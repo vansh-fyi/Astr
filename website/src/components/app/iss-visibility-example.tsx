@@ -30,12 +30,14 @@ export function AppIssPassExample({ passCase }: { passCase: IssCase }) {
   </div>;
 }
 
+const SHOWN = ISS.cases.filter((c) => c.show);
+
 /** The live playground: pick a case. */
 export function AppIssVisibilityPlayground() {
-  const [key, setKey] = useState(ISS.cases[0].key);
-  const passCase = ISS.cases.find((c) => c.key === key) ?? ISS.cases[0];
+  const [key, setKey] = useState(SHOWN[0].key);
+  const passCase = SHOWN.find((c) => c.key === key) ?? SHOWN[0];
   return <div className="app-ui app-stage is-column">
-    <AppChoiceGroup label="Pass" choices={ISS.cases.map((c) => ({ value: c.key, label: c.label }))} selected={key} onSelected={setKey} />
+    <AppChoiceGroup label="Pass" choices={SHOWN.map((c) => ({ value: c.key, label: c.label }))} selected={key} onSelected={setKey} />
     <AppIssPassExample passCase={passCase} />
   </div>;
 }

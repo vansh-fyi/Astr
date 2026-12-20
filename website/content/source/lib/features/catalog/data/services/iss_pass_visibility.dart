@@ -112,16 +112,18 @@ final class IssPass extends Equatable {
   List<Object?> get props => <Object?>[geometric, visibility];
 }
 
-/// The passes of one window. No pass is an answer, not a refusal.
+/// The passes of one window, and what ended it (D-08). No pass is an answer,
+/// not a refusal.
 final class IssPredictions extends Equatable {
-  const IssPredictions({required this.fromUtc, required this.untilUtc, required this.passes});
+  const IssPredictions({required this.fromUtc, required this.untilUtc, required this.horizon, required this.passes});
 
   final DateTime fromUtc;
   final DateTime untilUtc;
+  final SatelliteHorizon horizon;
   final List<IssPass> passes;
 
   @override
-  List<Object?> get props => <Object?>[fromUtc, untilUtc, passes];
+  List<Object?> get props => <Object?>[fromUtc, untilUtc, horizon, passes];
 }
 
 /// What the classification reads at one instant.
@@ -206,7 +208,8 @@ final class IssPassVisibility {
     ];
   }
 
-  /// Every pass of the request's window with its visibility, or the refusal
+  /// Every pass from the request's instant as far as predictions are trusted,
+  /// or to the request's own earlier end, with its visibility; or the refusal
   /// the geometry gave.
   Future<CatalogueObservation<IssPredictions>> predictions(
     CatalogueObservationRequest request,
@@ -228,7 +231,11 @@ final class IssPassVisibility {
         return CatalogueObservationComputed<IssPredictions>(
           request,
           IssPredictions(
-              fromUtc: track.fromUtc, untilUtc: track.untilUtc, passes: List<IssPass>.unmodifiable(passes)),
+            fromUtc: track.fromUtc,
+            untilUtc: track.untilUtc,
+            horizon: track.horizon,
+            passes: List<IssPass>.unmodifiable(passes),
+          ),
           identity: identity,
         );
       case CatalogueObservationUnsupported<SatelliteTrack>(
@@ -366,16 +373,41 @@ final class IssPassVisibility {
   }
 
   /// The parts of 0 to [span], in microseconds, where [admits] holds.
+  ///
+  /// The turning points are found first, so a part shorter than the sweep
+  /// step, or a short gap between two, is not stepped over. Each value may
+  /// turn at most once in two steps: over a low orbit the shadow margin turns
+  /// about twice a revolution and the Sun's altitude twice a day.
   static List<(int, int)> _spans(double Function(int) value, bool Function(double) admits, int span) {
     bool holds(int at) => admits(value(at));
-    final List<int> points = <int>[for (int at = 0; at < span; at += _sweep.inMicroseconds) at, span];
+    final int step = _sweep.inMicroseconds;
+    final List<int> samples = <int>[for (int at = 0; at < span; at += step) at, span];
+    final List<double> values = <double>[for (final int at in samples) value(at)];
+    final Set<int> turns = <int>{...samples};
+    for (int i = 1; i < samples.length - 1; i++) {
+      final bool high = values[i] > values[i - 1] && values[i] >= values[i + 1];
+      final bool low = values[i] < values[i - 1] && values[i] <= values[i + 1];
+      if (high || low) {
+        turns.add(SatelliteObserving.extremum(value, samples[i - 1], samples[i + 1], high ? 1 : -1));
+      }
+    }
+    // A turn inside the first or last step has no sample beyond it to show it.
+    if (samples.length > 1) {
+      for (final int sense in <int>[1, -1]) {
+        turns
+          ..add(SatelliteObserving.extremum(value, samples.first, samples[1], sense))
+          ..add(SatelliteObserving.extremum(value, samples[samples.length - 2], samples.last, sense));
+      }
+    }
+    final List<int> points = turns.toList()..sort();
+
     final List<(int, int)> found = <(int, int)>[];
     int previous = points.first;
     bool inside = holds(previous);
     int start = previous;
     for (final int point in points.skip(1)) {
       if (holds(point) != inside) {
-        final int change = _change(holds, previous, point, inside);
+        final int change = SatelliteObserving.crossing((int at) => holds(at) ? 1 : -1, previous, point, aboveAtLeft: inside);
         if (inside) {
           found.add((start, change));
         } else {
@@ -387,20 +419,5 @@ final class IssPassVisibility {
     }
     if (inside) found.add((start, span));
     return found;
-  }
-
-  /// Bisection of the one change between [left] and [right].
-  static int _change(bool Function(int) holds, int left, int right, bool atLeft) {
-    int a = left;
-    int b = right;
-    while (b - a > crossingPrecision.inMicroseconds) {
-      final int middle = a + (b - a) ~/ 2;
-      if (holds(middle) == atLeft) {
-        a = middle;
-      } else {
-        b = middle;
-      }
-    }
-    return a + (b - a) ~/ 2;
   }
 }

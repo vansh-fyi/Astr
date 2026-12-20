@@ -20,6 +20,10 @@ enum SatelliteOrbitClass { nearEarth, deepSpace, synchronousResonance, halfDayRe
 /// Where a satellite is from a site: geometric, no refraction or light time.
 typedef SatelliteLook = ({double altitude, double azimuth, double rangeKm});
 
+/// What ended a track: the end asked for, the longest search, the element-age
+/// limit, or the end of the verified UTC and Earth rotation data.
+enum SatelliteHorizon { requested, searchCap, elementAge, timeCoverage }
+
 /// The checked geometry of one interval: its passes, the site, and where the
 /// satellite is at any instant inside it. Positions are in km on Earth-fixed
 /// axes (UT1 = UTC, no polar motion), the axes the look is taken in.
@@ -27,6 +31,7 @@ final class SatelliteTrack {
   const SatelliteTrack({
     required this.fromUtc,
     required this.untilUtc,
+    required this.horizon,
     required this.passes,
     required this.observerKm,
     required this.positionKm,
@@ -35,6 +40,7 @@ final class SatelliteTrack {
 
   final DateTime fromUtc;
   final DateTime untilUtc;
+  final SatelliteHorizon horizon;
   final List<GeometricPass> passes;
   final List<double> observerKm;
   final List<double> Function(DateTime utc) positionKm;
@@ -46,6 +52,8 @@ typedef _Geometry = ({
   List<double> Function(DateTime) positionKm,
   SatelliteLook Function(DateTime) look,
 });
+
+typedef _Prepared = ({_Geometry geometry, Duration elementAge});
 
 /// A request that cannot be answered, carried out of the checks.
 final class _Refused implements Exception {
@@ -121,7 +129,7 @@ final class SatelliteObserving {
   }) async {
     final DateTime at = request.instant.toUtc();
     return _answer(request, identity, () {
-      final SatelliteLook look = _prepare(request, orbit, at, at).look(at);
+      final SatelliteLook look = _prepare(request, orbit, at, at).geometry.look(at);
       return CelestialPosition(
         name: name,
         time: request.instant,
@@ -143,37 +151,53 @@ final class SatelliteObserving {
   }) async {
     final DateTime from = request.instant.toUtc();
     final DateTime? to = request.until?.toUtc();
-    return _answer(request, identity, () => _passes(_interval(request, orbit, from, to).look, from, to!));
+    return _answer(request, identity, () {
+      if (to == null || to.difference(from) > maximumSearch) {
+        throw _Refused.notComputed(AstronomyFailure<Never>(AstronomyFailureKind.invalidInput,
+            recoverable: false, cause: ArgumentError('A pass search needs an end at most ten days later')));
+      }
+      return _passes(_prepare(request, orbit, from, to).geometry.look, from, to);
+    });
   }
 
-  /// [geometricPasses] with the positions behind them, for a caller that adds
-  /// to each pass. It takes the same checks and refusals.
+  /// The passes from the request's instant as far as they can be trusted, with
+  /// the positions behind them, for a caller that adds to each pass. The end is
+  /// the earliest of the request's own end, [maximumSearch], the element-age
+  /// limit and the verified UTC and Earth rotation data, and the track says
+  /// which. It refuses what [geometricPasses] refuses at the instant.
   Future<CatalogueObservation<SatelliteTrack>> track(
     CatalogueObservationRequest request,
     SatelliteOrbitInput orbit, {
     required Provenance identity,
   }) async {
     final DateTime from = request.instant.toUtc();
-    final DateTime? to = request.until?.toUtc();
     return _answer(request, identity, () {
-      final _Geometry geometry = _interval(request, orbit, from, to);
+      // Refuses an unusable start before anything is said about an end.
+      final Duration age = _prepare(request, orbit, from, from).elementAge;
+      DateTime until = from.add(maximumSearch);
+      SatelliteHorizon horizon = SatelliteHorizon.searchCap;
+      void endBy(DateTime end, SatelliteHorizon limit) {
+        if (!end.isBefore(until)) return;
+        until = end;
+        horizon = limit;
+      }
+
+      endBy(orbit.epoch.toUtc().add(age), SatelliteHorizon.elementAge);
+      endBy(_coverage.qualifiedTimeWindow(from, until).endUtc, SatelliteHorizon.timeCoverage);
+      // Last, so an end asked for exactly at a limit still names the limit.
+      final DateTime? asked = request.until?.toUtc();
+      if (asked != null) endBy(asked, SatelliteHorizon.requested);
+      final _Geometry geometry = _prepare(request, orbit, from, until).geometry;
       return SatelliteTrack(
         fromUtc: from,
-        untilUtc: to!,
-        passes: _passes(geometry.look, from, to),
+        untilUtc: until,
+        horizon: horizon,
+        passes: until.isAfter(from) ? _passes(geometry.look, from, until) : const <GeometricPass>[],
         observerKm: geometry.observerKm,
         positionKm: geometry.positionKm,
         look: geometry.look,
       );
     });
-  }
-
-  _Geometry _interval(CatalogueObservationRequest request, SatelliteOrbitInput orbit, DateTime from, DateTime? to) {
-    if (to == null || to.difference(from) > maximumSearch) {
-      throw _Refused.notComputed(AstronomyFailure<Never>(AstronomyFailureKind.invalidInput,
-          recoverable: false, cause: ArgumentError('A pass search needs an end at most ten days later')));
-    }
-    return _prepare(request, orbit, from, to);
   }
 
   CatalogueObservation<T> _answer<T>(
@@ -218,7 +242,7 @@ final class SatelliteObserving {
       };
 
   /// Every check for the interval from [from] to [to], cheapest first.
-  _Geometry _prepare(CatalogueObservationRequest request, SatelliteOrbitInput orbit, DateTime from, DateTime to) {
+  _Prepared _prepare(CatalogueObservationRequest request, SatelliteOrbitInput orbit, DateTime from, DateTime to) {
     const _Refused rejected = _Refused.unsupported(CatalogueUnsupportedCause.orbitSolutionRejected,
         'This element set cannot be used.', CapabilityAbsenceReason.noOrbitSolution);
     if (orbit.source != source || orbit.schemaVersion != schemaVersion || orbit.epoch.isBefore(_anyEpoch)) {
@@ -264,7 +288,7 @@ final class SatelliteObserving {
       final double minutes = end.difference(orbit.epoch).inMicroseconds / Duration.microsecondsPerMinute;
       if (propagator.meanPerigeeAltitudeKmAt(minutes) < 0) throw const Sgp4Exception(Sgp4Failure.decayed);
     }
-    return _observer(propagator, orbit.epoch, site, _height(propagator, site));
+    return (geometry: _observer(propagator, orbit.epoch, site, _height(propagator, site)), elementAge: age);
   }
 
   /// The site's WGS84 height in metres. A satellite is close enough that the
@@ -361,7 +385,7 @@ final class SatelliteObserving {
       if (!high && !low) continue;
       final int left = math.max(0, samples[i - 1]);
       final int right = math.min(span, samples[i + 1]);
-      if (right > left) turns.add(_extremum(altitude, left, right, high ? 1 : -1));
+      if (right > left) turns.add(extremum(altitude, left, right, high ? 1 : -1));
     }
     final List<int> points = turns.toList()..sort();
 
@@ -389,14 +413,14 @@ final class SatelliteObserving {
     for (final int point in points.skip(1)) {
       final double value = altitude(point);
       if (above != value > 0) {
-        final int crossing = _crossing(altitude, previous, point, above);
+        final int change = crossing(altitude, previous, point, aboveAtLeft: above);
         if (above) {
-          close(crossing);
+          close(change);
           above = false;
         } else {
           above = true;
-          rise = crossing;
-          best = crossing;
+          rise = change;
+          best = change;
           bestAltitude = 0;
         }
       }
@@ -410,40 +434,42 @@ final class SatelliteObserving {
     return List<GeometricPass>.unmodifiable(passes);
   }
 
-  /// Golden-section search for the highest ([sense] 1) or lowest (-1) offset,
-  /// to a millisecond.
-  static int _extremum(double Function(int) altitude, int left, int right, int sense) {
+  /// Golden-section search for the offset between [left] and [right], in
+  /// microseconds, where [value] is highest ([sense] 1) or lowest (-1), to a
+  /// millisecond.
+  static int extremum(double Function(int) value, int left, int right, int sense) {
     double a = left.toDouble();
     double b = right.toDouble();
     double c = b - _golden * (b - a);
     double d = a + _golden * (b - a);
-    double fc = sense * altitude(c.round());
-    double fd = sense * altitude(d.round());
+    double fc = sense * value(c.round());
+    double fd = sense * value(d.round());
     while (b - a > 1000) {
       if (fc > fd) {
         b = d;
         d = c;
         fd = fc;
         c = b - _golden * (b - a);
-        fc = sense * altitude(c.round());
+        fc = sense * value(c.round());
       } else {
         a = c;
         c = d;
         fc = fd;
         d = a + _golden * (b - a);
-        fd = sense * altitude(d.round());
+        fd = sense * value(d.round());
       }
     }
     return ((a + b) / 2).round();
   }
 
-  /// Bisection of the one crossing between [left] and [right] to a millisecond.
-  static int _crossing(double Function(int) altitude, int left, int right, bool aboveAtLeft) {
+  /// Bisection of the one change of sign of [value] between the offsets [left]
+  /// and [right], in microseconds, to a millisecond.
+  static int crossing(double Function(int) value, int left, int right, {required bool aboveAtLeft}) {
     int a = left;
     int b = right;
     while (b - a > 1000) {
       final int middle = a + (b - a) ~/ 2;
-      if ((altitude(middle) > 0) == aboveAtLeft) {
+      if ((value(middle) > 0) == aboveAtLeft) {
         a = middle;
       } else {
         b = middle;

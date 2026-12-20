@@ -28,6 +28,8 @@ export type IssCase = {
   key: string;
   label: string;
   kind: "signals" | "orbit";
+  /** Whether the playground offers this case; the exact-boundary controls stay out of it. */
+  show: boolean;
   window: { fromUtc: string; untilUtc: string };
   pass: IssPass;
   station?: { altitude: Tent[]; azimuthAtStartDegrees: number; azimuthPerSecond: number };
@@ -93,7 +95,24 @@ function change(holds: (at: number) => boolean, left: number, right: number, atL
   return (a + b) / 2;
 }
 
-/** The parts of 0 to span, in milliseconds, where admits holds for value. */
+/** Golden-section search for where value is highest (sense 1) or lowest (-1) between left and right. */
+function extremum(value: (at: number) => number, left: number, right: number, sense: number): number {
+  const golden = 0.6180339887498949;
+  let a = left;
+  let b = right;
+  while (b - a > ISS_POLICY.crossingPrecisionSeconds * 1000) {
+    const c = b - golden * (b - a);
+    const d = a + golden * (b - a);
+    if (sense * value(c) > sense * value(d)) b = d;
+    else a = c;
+  }
+  return (a + b) / 2;
+}
+
+/**
+ * The parts of 0 to span, in milliseconds, where admits holds for value. The turning points are found first, so a part
+ * shorter than the sweep step is not stepped over. Each value may turn at most once in two steps.
+ */
 function spans(value: (at: number) => number, admits: (v: number) => boolean, span: number): [number, number][] {
   const holds = (at: number) => {
     const v = value(at);
@@ -101,9 +120,24 @@ function spans(value: (at: number) => number, admits: (v: number) => boolean, sp
     return admits(v);
   };
   const sweep = ISS_POLICY.sweepSeconds * 1000;
-  const points: number[] = [];
-  for (let at = 0; at < span; at += sweep) points.push(at);
-  points.push(span);
+  const samples: number[] = [];
+  for (let at = 0; at < span; at += sweep) samples.push(at);
+  samples.push(span);
+  const values = samples.map(value);
+  const turns = new Set(samples);
+  for (let i = 1; i < samples.length - 1; i++) {
+    const high = values[i] > values[i - 1] && values[i] >= values[i + 1];
+    const low = values[i] < values[i - 1] && values[i] <= values[i + 1];
+    if (high || low) turns.add(extremum(value, samples[i - 1], samples[i + 1], high ? 1 : -1));
+  }
+  // A turn inside the first or last step has no sample beyond it to show it.
+  if (samples.length > 1) {
+    for (const sense of [1, -1]) {
+      turns.add(extremum(value, samples[0], samples[1], sense));
+      turns.add(extremum(value, samples[samples.length - 2], samples[samples.length - 1], sense));
+    }
+  }
+  const points = [...turns].sort((a, b) => a - b);
   const found: [number, number][] = [];
   let previous = points[0];
   let inside = holds(previous);
@@ -243,6 +277,9 @@ function signalsOf(c: IssCase): Signals | null {
 /** To the nearest second. Rounding happens here only, after the unrounded times were judged. */
 const clock = (utc: string | null) => utc === null ? null : `${new Date(Date.parse(utc) + 500).toISOString().slice(11, 19)} UTC`;
 
+/** Rounded down, so a pass under 10 degrees never reads 10.0. */
+const degrees = (value: number) => `${(Math.floor(value * 10) / 10).toFixed(1)}\u00b0`;
+
 const WORDS: Record<IssPassReason, string> = {
   veryLow: "Very low",
   inEarthShadow: "ISS in Earth\u2019s shadow",
@@ -252,7 +289,7 @@ const WORDS: Record<IssPassReason, string> = {
 
 /** A likely pass shows its first viewing interval. Any other shows the geometric pass and why. */
 export function readPass(pass: IssPass, visibility: IssVisibility): IssReading {
-  const altitude = { label: "Maximum altitude", value: `${pass.peakAltitudeDegrees.toFixed(1)}\u00b0` };
+  const altitude = { label: "Maximum altitude", value: degrees(pass.peakAltitudeDegrees) };
   if (visibility.class === "likely") {
     const first = visibility.intervals[0];
     return {
@@ -260,6 +297,8 @@ export function readPass(pass: IssPass, visibility: IssVisibility): IssReading {
         { label: "Viewing starts", value: clock(first.startUtc) },
         { label: "Viewing peak", value: clock(first.peakUtc) },
         { label: "Viewing ends", value: clock(first.endUtc) },
+        // The viewing interval may lie far below the pass maximum.
+        { label: "Highest while viewing", value: degrees(first.peakAltitude) },
         altitude,
       ],
       note: [

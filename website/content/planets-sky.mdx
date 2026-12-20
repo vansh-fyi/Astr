@@ -266,7 +266,24 @@ $$\theta + \alpha > \beta, \qquad \alpha = \arcsin\frac{R_\odot}{d}, \qquad \bet
   ]}
 />
 
-The shadow model is a proposal, not a measurement. It has no flattening and no atmosphere, so near the edge of the shadow the real station can fade or turn red at other times than these. Each change of sunlight or darkness is found to 1 millisecond and judged unrounded; times are rounded only when shown. The station comes from SGP4 and the Sun from DE442s, both on Earth-fixed axes at the same instants for the same site.
+The shadow model is a proposal, not a measurement. It has no flattening and no atmosphere, so near the edge of the shadow the real station can fade or turn red at other times than these. Each change of sunlight or darkness is found to 1 millisecond and judged unrounded; times are rounded only when shown. The station comes from SGP4 and the Sun from DE442s, both on Earth-fixed axes at the same instants for the same site. A stretch shorter than the 30 s search step is still found, because the turning points of the shadow margin and of the Sun's altitude are located first. That assumes each turns at most once a minute, which holds over a low orbit.
+
+A pass that is not likely visible says why:
+
+<DocTable
+  head={["Reads", "When"]}
+  rows={[
+    ["Very low", "the highest point of the pass is under 10°. A viewing interval of a higher pass may still lie wholly below 10°."],
+    ["ISS in Earth’s shadow", "no part of the pass is sunlit"],
+    ["Sky too bright", "the Sun is never 6° or more below the horizon during the pass"],
+    ["Sunlight and darkness do not overlap", "both happen during the pass, never at the same time"],
+    ["Visibility unknown", "the Sun could not be calculated; the geometric pass still stands"],
+  ]}
+/>
+
+Both thresholds are inclusive: a highest point of exactly 10° counts, and so does a Sun exactly 6° below. When the window opens or closes during viewing, the unseen start or end reads `--:--`. A likely pass also shows how high the station gets while it can be viewed, which can be far below the pass maximum. Altitudes are shown rounded down, so a pass under 10° never reads 10.0°.
+
+Predictions reach to the earliest of three ends, and the result says which: ten days after the selected instant, the element-age limit, or the end of the verified time data (Earth rotation ends on 27 February 2027). A window with no pass is an answer, not a failure. The web cards replay the classification only: the window ends, SGP4 and the planetary ephemeris are not ported.
 
 The cards below use made-up inputs. They show the rules and are not predictions. No app screen shows ISS passes yet, and the app as shipped still refuses them, because no element-age limit is measured.
 
@@ -349,6 +366,7 @@ Swiss Ephemeris, which the app used until 2026-10-12, is licensed under the GNU 
 - **Observer height and UT1**. Qualified position, event, observing-night and curve paths use the ground-height and UTC-as-UT1 limits above. No source of verified ellipsoidal height serves these paths, so a qualified ground site uses the recorded 0 m assumption, and UT1 is still approximated by UTC.
 - **Comet and asteroid coverage**: an orbit answers only within 365 days of its epoch, so many comets read unsupported. Serving them needs elements at a current epoch or a perturbed orbit, and neither is built.
 - **Satellites**: no element-age limit is measured, so nothing is computed. Low orbits other than the ISS also lack a verified height source.
+- **ISS viewing intervals**: the shadow has no atmosphere and no flattening, cloud and brightness are not inputs, and no interval was compared with a sighting.
 - **Screens** for the new families come later. No screen asks a provider for an orbit yet.
 - **Fixed objects**: no parallax or radial velocity is applied, Sirius and Procyon's orbital motion is not modelled, and the constellation directions have no recorded source. The M31, M42 and M45 centres are OpenNGC positions: one point each, not an extent.
 

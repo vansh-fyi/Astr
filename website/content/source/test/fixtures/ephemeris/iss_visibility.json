@@ -22,6 +22,7 @@
    "key": "likely",
    "label": "Lit and dark throughout",
    "kind": "signals",
+   "show": true,
    "window": {
     "fromUtc": "2026-12-20T18:00:00.000Z",
     "untilUtc": "2026-12-20T18:10:00.000Z"
@@ -87,6 +88,10 @@
       "value": "18:06:00 UTC"
      },
      {
+      "label": "Highest while viewing",
+      "value": "45.0°"
+     },
+     {
       "label": "Maximum altitude",
       "value": "45.0°"
      }
@@ -95,9 +100,1079 @@
    }
   },
   {
+   "key": "short",
+   "label": "Sunlit for four seconds",
+   "kind": "signals",
+   "show": true,
+   "window": {
+    "fromUtc": "2026-12-20T18:00:00.000Z",
+    "untilUtc": "2026-12-20T18:10:00.000Z"
+   },
+   "pass": {
+    "riseUtc": "2026-12-20T18:01:00.000Z",
+    "peakUtc": "2026-12-20T18:03:30.000Z",
+    "setUtc": "2026-12-20T18:06:00.000Z",
+    "peakAltitudeDegrees": 45.0
+   },
+   "station": {
+    "altitude": [
+     {
+      "peak": 45.0,
+      "at": 210.0,
+      "slope": 0.3
+     }
+    ],
+    "azimuthAtStartDegrees": 200.0,
+    "azimuthPerSecond": 0.5
+   },
+   "sunlit": [
+    {
+     "peak": 0.5,
+     "at": 107.3,
+     "slope": 0.25
+    }
+   ],
+   "sun": [
+    {
+     "peak": -12.0,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "expected": {
+    "class": "likely",
+    "reasons": [],
+    "intervals": [
+     {
+      "startUtc": "2026-12-20T18:01:45.300Z",
+      "startAzimuth": 252.650009,
+      "peakUtc": "2026-12-20T18:01:49.300Z",
+      "peakAltitude": 14.790005,
+      "peakAzimuth": 254.650009,
+      "endUtc": "2026-12-20T18:01:49.300Z",
+      "endAzimuth": 254.650009
+     }
+    ]
+   },
+   "reading": {
+    "values": [
+     {
+      "label": "Viewing starts",
+      "value": "18:01:45 UTC"
+     },
+     {
+      "label": "Viewing peak",
+      "value": "18:01:49 UTC"
+     },
+     {
+      "label": "Viewing ends",
+      "value": "18:01:49 UTC"
+     },
+     {
+      "label": "Highest while viewing",
+      "value": "14.7°"
+     },
+     {
+      "label": "Maximum altitude",
+      "value": "45.0°"
+     }
+    ],
+    "note": "Likely visible · Brightness unknown"
+   }
+  },
+  {
+   "key": "two-periods",
+   "label": "Two viewing periods",
+   "kind": "signals",
+   "show": true,
+   "window": {
+    "fromUtc": "2026-12-20T18:00:00.000Z",
+    "untilUtc": "2026-12-20T18:10:00.000Z"
+   },
+   "pass": {
+    "riseUtc": "2026-12-20T18:01:00.000Z",
+    "peakUtc": "2026-12-20T18:03:30.000Z",
+    "setUtc": "2026-12-20T18:06:00.000Z",
+    "peakAltitudeDegrees": 45.0
+   },
+   "station": {
+    "altitude": [
+     {
+      "peak": 45.0,
+      "at": 210.0,
+      "slope": 0.3
+     }
+    ],
+    "azimuthAtStartDegrees": 200.0,
+    "azimuthPerSecond": 0.5
+   },
+   "sunlit": [
+    {
+     "peak": 20.0,
+     "at": 90.3,
+     "slope": 0.5
+    },
+    {
+     "peak": 20.0,
+     "at": 320.3,
+     "slope": 0.5
+    }
+   ],
+   "sun": [
+    {
+     "peak": -12.0,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "expected": {
+    "class": "likely",
+    "reasons": [],
+    "intervals": [
+     {
+      "startUtc": "2026-12-20T18:01:00.000Z",
+      "startAzimuth": 230.0,
+      "peakUtc": "2026-12-20T18:02:10.300Z",
+      "peakAltitude": 21.090005,
+      "peakAzimuth": 265.150009,
+      "endUtc": "2026-12-20T18:02:10.300Z",
+      "endAzimuth": 265.150009
+     },
+     {
+      "startUtc": "2026-12-20T18:04:40.300Z",
+      "startAzimuth": 340.150009,
+      "peakUtc": "2026-12-20T18:04:40.300Z",
+      "peakAltitude": 23.909995,
+      "peakAzimuth": 340.150009,
+      "endUtc": "2026-12-20T18:06:00.000Z",
+      "endAzimuth": 20.0
+     }
+    ]
+   },
+   "reading": {
+    "values": [
+     {
+      "label": "Viewing starts",
+      "value": "18:01:00 UTC"
+     },
+     {
+      "label": "Viewing peak",
+      "value": "18:02:10 UTC"
+     },
+     {
+      "label": "Viewing ends",
+      "value": "18:02:10 UTC"
+     },
+     {
+      "label": "Highest while viewing",
+      "value": "21.0°"
+     },
+     {
+      "label": "Maximum altitude",
+      "value": "45.0°"
+     }
+    ],
+    "note": "Likely visible · 2 viewing periods · Brightness unknown"
+   }
+  },
+  {
+   "key": "no-overlap",
+   "label": "Dark only after the shadow",
+   "kind": "signals",
+   "show": true,
+   "window": {
+    "fromUtc": "2026-12-20T18:00:00.000Z",
+    "untilUtc": "2026-12-20T18:10:00.000Z"
+   },
+   "pass": {
+    "riseUtc": "2026-12-20T18:01:00.000Z",
+    "peakUtc": "2026-12-20T18:03:30.000Z",
+    "setUtc": "2026-12-20T18:06:00.000Z",
+    "peakAltitudeDegrees": 45.0
+   },
+   "station": {
+    "altitude": [
+     {
+      "peak": 45.0,
+      "at": 210.0,
+      "slope": 0.3
+     }
+    ],
+    "azimuthAtStartDegrees": 200.0,
+    "azimuthPerSecond": 0.5
+   },
+   "sunlit": [
+    {
+     "peak": 508.0,
+     "at": -10000.0,
+     "slope": 0.05
+    }
+   ],
+   "sun": [
+    {
+     "peak": 506.5,
+     "at": -10000.0,
+     "slope": 0.05
+    }
+   ],
+   "expected": {
+    "class": "notLikely",
+    "reasons": [
+     "noOverlap"
+    ],
+    "intervals": []
+   },
+   "reading": {
+    "values": [
+     {
+      "label": "Pass starts",
+      "value": "18:01:00 UTC"
+     },
+     {
+      "label": "Peak",
+      "value": "18:03:30 UTC"
+     },
+     {
+      "label": "Pass ends",
+      "value": "18:06:00 UTC"
+     },
+     {
+      "label": "Maximum altitude",
+      "value": "45.0°"
+     }
+    ],
+    "note": "Sunlight and darkness do not overlap"
+   }
+  },
+  {
+   "key": "shadow-and-day",
+   "label": "Daylight, in shadow",
+   "kind": "signals",
+   "show": true,
+   "window": {
+    "fromUtc": "2026-12-20T18:00:00.000Z",
+    "untilUtc": "2026-12-20T18:10:00.000Z"
+   },
+   "pass": {
+    "riseUtc": "2026-12-20T18:01:00.000Z",
+    "peakUtc": "2026-12-20T18:03:30.000Z",
+    "setUtc": "2026-12-20T18:06:00.000Z",
+    "peakAltitudeDegrees": 45.0
+   },
+   "station": {
+    "altitude": [
+     {
+      "peak": 45.0,
+      "at": 210.0,
+      "slope": 0.3
+     }
+    ],
+    "azimuthAtStartDegrees": 200.0,
+    "azimuthPerSecond": 0.5
+   },
+   "sunlit": [
+    {
+     "peak": -5.0,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "sun": [
+    {
+     "peak": 10.0,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "expected": {
+    "class": "notLikely",
+    "reasons": [
+     "inEarthShadow",
+     "skyTooBright"
+    ],
+    "intervals": []
+   },
+   "reading": {
+    "values": [
+     {
+      "label": "Pass starts",
+      "value": "18:01:00 UTC"
+     },
+     {
+      "label": "Peak",
+      "value": "18:03:30 UTC"
+     },
+     {
+      "label": "Pass ends",
+      "value": "18:06:00 UTC"
+     },
+     {
+      "label": "Maximum altitude",
+      "value": "45.0°"
+     }
+    ],
+    "note": "ISS in Earth’s shadow · Sky too bright"
+   }
+  },
+  {
+   "key": "very-low",
+   "label": "Highest point just under 10°",
+   "kind": "signals",
+   "show": true,
+   "window": {
+    "fromUtc": "2026-12-20T18:00:00.000Z",
+    "untilUtc": "2026-12-20T18:10:00.000Z"
+   },
+   "pass": {
+    "riseUtc": "2026-12-20T18:01:00.000Z",
+    "peakUtc": "2026-12-20T18:03:30.000Z",
+    "setUtc": "2026-12-20T18:06:00.000Z",
+    "peakAltitudeDegrees": 9.999999
+   },
+   "station": {
+    "altitude": [
+     {
+      "peak": 9.999999,
+      "at": 210.0,
+      "slope": 0.06666666
+     }
+    ],
+    "azimuthAtStartDegrees": 200.0,
+    "azimuthPerSecond": 0.5
+   },
+   "sunlit": [
+    {
+     "peak": 5.0,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "sun": [
+    {
+     "peak": -12.0,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "expected": {
+    "class": "notLikely",
+    "reasons": [
+     "veryLow"
+    ],
+    "intervals": []
+   },
+   "reading": {
+    "values": [
+     {
+      "label": "Pass starts",
+      "value": "18:01:00 UTC"
+     },
+     {
+      "label": "Peak",
+      "value": "18:03:30 UTC"
+     },
+     {
+      "label": "Pass ends",
+      "value": "18:06:00 UTC"
+     },
+     {
+      "label": "Maximum altitude",
+      "value": "9.9°"
+     }
+    ],
+    "note": "Very low"
+   }
+  },
+  {
+   "key": "ten-degrees",
+   "label": "Highest point exactly 10°",
+   "kind": "signals",
+   "show": false,
+   "window": {
+    "fromUtc": "2026-12-20T18:00:00.000Z",
+    "untilUtc": "2026-12-20T18:10:00.000Z"
+   },
+   "pass": {
+    "riseUtc": "2026-12-20T18:01:00.000Z",
+    "peakUtc": "2026-12-20T18:03:30.000Z",
+    "setUtc": "2026-12-20T18:06:00.000Z",
+    "peakAltitudeDegrees": 10.0
+   },
+   "station": {
+    "altitude": [
+     {
+      "peak": 10.0,
+      "at": 210.0,
+      "slope": 0.066666667
+     }
+    ],
+    "azimuthAtStartDegrees": 200.0,
+    "azimuthPerSecond": 0.5
+   },
+   "sunlit": [
+    {
+     "peak": 5.0,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "sun": [
+    {
+     "peak": -12.0,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "expected": {
+    "class": "likely",
+    "reasons": [],
+    "intervals": [
+     {
+      "startUtc": "2026-12-20T18:01:00.000Z",
+      "startAzimuth": 230.0,
+      "peakUtc": "2026-12-20T18:03:30.000Z",
+      "peakAltitude": 10.0,
+      "peakAzimuth": 305.0,
+      "endUtc": "2026-12-20T18:06:00.000Z",
+      "endAzimuth": 20.0
+     }
+    ]
+   },
+   "reading": {
+    "values": [
+     {
+      "label": "Viewing starts",
+      "value": "18:01:00 UTC"
+     },
+     {
+      "label": "Viewing peak",
+      "value": "18:03:30 UTC"
+     },
+     {
+      "label": "Viewing ends",
+      "value": "18:06:00 UTC"
+     },
+     {
+      "label": "Highest while viewing",
+      "value": "10.0°"
+     },
+     {
+      "label": "Maximum altitude",
+      "value": "10.0°"
+     }
+    ],
+    "note": "Likely visible · Brightness unknown"
+   }
+  },
+  {
+   "key": "sun-at-limit",
+   "label": "Sun exactly at −6°",
+   "kind": "signals",
+   "show": false,
+   "window": {
+    "fromUtc": "2026-12-20T18:00:00.000Z",
+    "untilUtc": "2026-12-20T18:10:00.000Z"
+   },
+   "pass": {
+    "riseUtc": "2026-12-20T18:01:00.000Z",
+    "peakUtc": "2026-12-20T18:03:30.000Z",
+    "setUtc": "2026-12-20T18:06:00.000Z",
+    "peakAltitudeDegrees": 45.0
+   },
+   "station": {
+    "altitude": [
+     {
+      "peak": 45.0,
+      "at": 210.0,
+      "slope": 0.3
+     }
+    ],
+    "azimuthAtStartDegrees": 200.0,
+    "azimuthPerSecond": 0.5
+   },
+   "sunlit": [
+    {
+     "peak": 5.0,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "sun": [
+    {
+     "peak": -6.0,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "expected": {
+    "class": "likely",
+    "reasons": [],
+    "intervals": [
+     {
+      "startUtc": "2026-12-20T18:01:00.000Z",
+      "startAzimuth": 230.0,
+      "peakUtc": "2026-12-20T18:03:30.000Z",
+      "peakAltitude": 45.0,
+      "peakAzimuth": 305.0,
+      "endUtc": "2026-12-20T18:06:00.000Z",
+      "endAzimuth": 20.0
+     }
+    ]
+   },
+   "reading": {
+    "values": [
+     {
+      "label": "Viewing starts",
+      "value": "18:01:00 UTC"
+     },
+     {
+      "label": "Viewing peak",
+      "value": "18:03:30 UTC"
+     },
+     {
+      "label": "Viewing ends",
+      "value": "18:06:00 UTC"
+     },
+     {
+      "label": "Highest while viewing",
+      "value": "45.0°"
+     },
+     {
+      "label": "Maximum altitude",
+      "value": "45.0°"
+     }
+    ],
+    "note": "Likely visible · Brightness unknown"
+   }
+  },
+  {
+   "key": "sun-above-limit",
+   "label": "Sun just above −6°",
+   "kind": "signals",
+   "show": false,
+   "window": {
+    "fromUtc": "2026-12-20T18:00:00.000Z",
+    "untilUtc": "2026-12-20T18:10:00.000Z"
+   },
+   "pass": {
+    "riseUtc": "2026-12-20T18:01:00.000Z",
+    "peakUtc": "2026-12-20T18:03:30.000Z",
+    "setUtc": "2026-12-20T18:06:00.000Z",
+    "peakAltitudeDegrees": 45.0
+   },
+   "station": {
+    "altitude": [
+     {
+      "peak": 45.0,
+      "at": 210.0,
+      "slope": 0.3
+     }
+    ],
+    "azimuthAtStartDegrees": 200.0,
+    "azimuthPerSecond": 0.5
+   },
+   "sunlit": [
+    {
+     "peak": 5.0,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "sun": [
+    {
+     "peak": -5.999999,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "expected": {
+    "class": "notLikely",
+    "reasons": [
+     "skyTooBright"
+    ],
+    "intervals": []
+   },
+   "reading": {
+    "values": [
+     {
+      "label": "Pass starts",
+      "value": "18:01:00 UTC"
+     },
+     {
+      "label": "Peak",
+      "value": "18:03:30 UTC"
+     },
+     {
+      "label": "Pass ends",
+      "value": "18:06:00 UTC"
+     },
+     {
+      "label": "Maximum altitude",
+      "value": "45.0°"
+     }
+    ],
+    "note": "Sky too bright"
+   }
+  },
+  {
+   "key": "sun-below-limit",
+   "label": "Sun just below −6°",
+   "kind": "signals",
+   "show": false,
+   "window": {
+    "fromUtc": "2026-12-20T18:00:00.000Z",
+    "untilUtc": "2026-12-20T18:10:00.000Z"
+   },
+   "pass": {
+    "riseUtc": "2026-12-20T18:01:00.000Z",
+    "peakUtc": "2026-12-20T18:03:30.000Z",
+    "setUtc": "2026-12-20T18:06:00.000Z",
+    "peakAltitudeDegrees": 45.0
+   },
+   "station": {
+    "altitude": [
+     {
+      "peak": 45.0,
+      "at": 210.0,
+      "slope": 0.3
+     }
+    ],
+    "azimuthAtStartDegrees": 200.0,
+    "azimuthPerSecond": 0.5
+   },
+   "sunlit": [
+    {
+     "peak": 5.0,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "sun": [
+    {
+     "peak": -6.000001,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "expected": {
+    "class": "likely",
+    "reasons": [],
+    "intervals": [
+     {
+      "startUtc": "2026-12-20T18:01:00.000Z",
+      "startAzimuth": 230.0,
+      "peakUtc": "2026-12-20T18:03:30.000Z",
+      "peakAltitude": 45.0,
+      "peakAzimuth": 305.0,
+      "endUtc": "2026-12-20T18:06:00.000Z",
+      "endAzimuth": 20.0
+     }
+    ]
+   },
+   "reading": {
+    "values": [
+     {
+      "label": "Viewing starts",
+      "value": "18:01:00 UTC"
+     },
+     {
+      "label": "Viewing peak",
+      "value": "18:03:30 UTC"
+     },
+     {
+      "label": "Viewing ends",
+      "value": "18:06:00 UTC"
+     },
+     {
+      "label": "Highest while viewing",
+      "value": "45.0°"
+     },
+     {
+      "label": "Maximum altitude",
+      "value": "45.0°"
+     }
+    ],
+    "note": "Likely visible · Brightness unknown"
+   }
+  },
+  {
+   "key": "disc-touching",
+   "label": "Solar disc just hidden",
+   "kind": "signals",
+   "show": false,
+   "window": {
+    "fromUtc": "2026-12-20T18:00:00.000Z",
+    "untilUtc": "2026-12-20T18:10:00.000Z"
+   },
+   "pass": {
+    "riseUtc": "2026-12-20T18:01:00.000Z",
+    "peakUtc": "2026-12-20T18:03:30.000Z",
+    "setUtc": "2026-12-20T18:06:00.000Z",
+    "peakAltitudeDegrees": 45.0
+   },
+   "station": {
+    "altitude": [
+     {
+      "peak": 45.0,
+      "at": 210.0,
+      "slope": 0.3
+     }
+    ],
+    "azimuthAtStartDegrees": 200.0,
+    "azimuthPerSecond": 0.5
+   },
+   "sunlit": [
+    {
+     "peak": 0.0,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "sun": [
+    {
+     "peak": -12.0,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "expected": {
+    "class": "notLikely",
+    "reasons": [
+     "inEarthShadow"
+    ],
+    "intervals": []
+   },
+   "reading": {
+    "values": [
+     {
+      "label": "Pass starts",
+      "value": "18:01:00 UTC"
+     },
+     {
+      "label": "Peak",
+      "value": "18:03:30 UTC"
+     },
+     {
+      "label": "Pass ends",
+      "value": "18:06:00 UTC"
+     },
+     {
+      "label": "Maximum altitude",
+      "value": "45.0°"
+     }
+    ],
+    "note": "ISS in Earth’s shadow"
+   }
+  },
+  {
+   "key": "disc-showing",
+   "label": "Solar disc just showing",
+   "kind": "signals",
+   "show": false,
+   "window": {
+    "fromUtc": "2026-12-20T18:00:00.000Z",
+    "untilUtc": "2026-12-20T18:10:00.000Z"
+   },
+   "pass": {
+    "riseUtc": "2026-12-20T18:01:00.000Z",
+    "peakUtc": "2026-12-20T18:03:30.000Z",
+    "setUtc": "2026-12-20T18:06:00.000Z",
+    "peakAltitudeDegrees": 45.0
+   },
+   "station": {
+    "altitude": [
+     {
+      "peak": 45.0,
+      "at": 210.0,
+      "slope": 0.3
+     }
+    ],
+    "azimuthAtStartDegrees": 200.0,
+    "azimuthPerSecond": 0.5
+   },
+   "sunlit": [
+    {
+     "peak": 1e-09,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "sun": [
+    {
+     "peak": -12.0,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "expected": {
+    "class": "likely",
+    "reasons": [],
+    "intervals": [
+     {
+      "startUtc": "2026-12-20T18:01:00.000Z",
+      "startAzimuth": 230.0,
+      "peakUtc": "2026-12-20T18:03:30.000Z",
+      "peakAltitude": 45.0,
+      "peakAzimuth": 305.0,
+      "endUtc": "2026-12-20T18:06:00.000Z",
+      "endAzimuth": 20.0
+     }
+    ]
+   },
+   "reading": {
+    "values": [
+     {
+      "label": "Viewing starts",
+      "value": "18:01:00 UTC"
+     },
+     {
+      "label": "Viewing peak",
+      "value": "18:03:30 UTC"
+     },
+     {
+      "label": "Viewing ends",
+      "value": "18:06:00 UTC"
+     },
+     {
+      "label": "Highest while viewing",
+      "value": "45.0°"
+     },
+     {
+      "label": "Maximum altitude",
+      "value": "45.0°"
+     }
+    ],
+    "note": "Likely visible · Brightness unknown"
+   }
+  },
+  {
+   "key": "clipped-both",
+   "label": "Cut off at both ends",
+   "kind": "signals",
+   "show": true,
+   "window": {
+    "fromUtc": "2026-12-20T18:00:00.000Z",
+    "untilUtc": "2026-12-20T18:10:00.000Z"
+   },
+   "pass": {
+    "riseUtc": null,
+    "peakUtc": "2026-12-20T18:03:30.000Z",
+    "setUtc": null,
+    "peakAltitudeDegrees": 45.0
+   },
+   "station": {
+    "altitude": [
+     {
+      "peak": 45.0,
+      "at": 210.0,
+      "slope": 0.3
+     }
+    ],
+    "azimuthAtStartDegrees": 200.0,
+    "azimuthPerSecond": 0.5
+   },
+   "sunlit": [
+    {
+     "peak": 5.0,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "sun": [
+    {
+     "peak": -12.0,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "expected": {
+    "class": "likely",
+    "reasons": [],
+    "intervals": [
+     {
+      "startUtc": null,
+      "startAzimuth": null,
+      "peakUtc": "2026-12-20T18:03:30.000Z",
+      "peakAltitude": 45.0,
+      "peakAzimuth": 305.0,
+      "endUtc": null,
+      "endAzimuth": null
+     }
+    ]
+   },
+   "reading": {
+    "values": [
+     {
+      "label": "Viewing starts",
+      "value": null
+     },
+     {
+      "label": "Viewing peak",
+      "value": "18:03:30 UTC"
+     },
+     {
+      "label": "Viewing ends",
+      "value": null
+     },
+     {
+      "label": "Highest while viewing",
+      "value": "45.0°"
+     },
+     {
+      "label": "Maximum altitude",
+      "value": "45.0°"
+     }
+    ],
+    "note": "Likely visible · In progress at window start · Continues beyond predictions · Brightness unknown"
+   }
+  },
+  {
+   "key": "clipped-start",
+   "label": "Window opens before viewing",
+   "kind": "signals",
+   "show": false,
+   "window": {
+    "fromUtc": "2026-12-20T18:00:00.000Z",
+    "untilUtc": "2026-12-20T18:10:00.000Z"
+   },
+   "pass": {
+    "riseUtc": null,
+    "peakUtc": "2026-12-20T18:03:30.000Z",
+    "setUtc": "2026-12-20T18:06:00.000Z",
+    "peakAltitudeDegrees": 45.0
+   },
+   "station": {
+    "altitude": [
+     {
+      "peak": 45.0,
+      "at": 210.0,
+      "slope": 0.3
+     }
+    ],
+    "azimuthAtStartDegrees": 200.0,
+    "azimuthPerSecond": 0.5
+   },
+   "sunlit": [
+    {
+     "peak": 494.0,
+     "at": 10000.0,
+     "slope": 0.05
+    }
+   ],
+   "sun": [
+    {
+     "peak": -12.0,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "expected": {
+    "class": "likely",
+    "reasons": [],
+    "intervals": [
+     {
+      "startUtc": "2026-12-20T18:02:00.000Z",
+      "startAzimuth": 260.000015,
+      "peakUtc": "2026-12-20T18:03:30.000Z",
+      "peakAltitude": 45.0,
+      "peakAzimuth": 305.0,
+      "endUtc": "2026-12-20T18:06:00.000Z",
+      "endAzimuth": 20.0
+     }
+    ]
+   },
+   "reading": {
+    "values": [
+     {
+      "label": "Viewing starts",
+      "value": "18:02:00 UTC"
+     },
+     {
+      "label": "Viewing peak",
+      "value": "18:03:30 UTC"
+     },
+     {
+      "label": "Viewing ends",
+      "value": "18:06:00 UTC"
+     },
+     {
+      "label": "Highest while viewing",
+      "value": "45.0°"
+     },
+     {
+      "label": "Maximum altitude",
+      "value": "45.0°"
+     }
+    ],
+    "note": "Likely visible · Brightness unknown"
+   }
+  },
+  {
+   "key": "sun-unknown",
+   "label": "Sun not available",
+   "kind": "signals",
+   "show": true,
+   "window": {
+    "fromUtc": "2026-12-20T18:00:00.000Z",
+    "untilUtc": "2026-12-20T18:10:00.000Z"
+   },
+   "pass": {
+    "riseUtc": "2026-12-20T18:01:00.000Z",
+    "peakUtc": "2026-12-20T18:03:30.000Z",
+    "setUtc": "2026-12-20T18:06:00.000Z",
+    "peakAltitudeDegrees": 45.0
+   },
+   "station": {
+    "altitude": [
+     {
+      "peak": 45.0,
+      "at": 210.0,
+      "slope": 0.3
+     }
+    ],
+    "azimuthAtStartDegrees": 200.0,
+    "azimuthPerSecond": 0.5
+   },
+   "sunlit": [
+    {
+     "peak": 5.0,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "sun": null,
+   "expected": {
+    "class": "unknown",
+    "reasons": [],
+    "intervals": []
+   },
+   "reading": {
+    "values": [
+     {
+      "label": "Pass starts",
+      "value": "18:01:00 UTC"
+     },
+     {
+      "label": "Peak",
+      "value": "18:03:30 UTC"
+     },
+     {
+      "label": "Pass ends",
+      "value": "18:06:00 UTC"
+     },
+     {
+      "label": "Maximum altitude",
+      "value": "45.0°"
+     }
+    ],
+    "note": "Visibility unknown"
+   }
+  },
+  {
    "key": "orbit-evening",
    "label": "Evening pass ending in shadow",
    "kind": "orbit",
+   "show": true,
    "window": {
     "fromUtc": "2026-12-20T18:00:00.000Z",
     "untilUtc": "2026-12-20T18:15:00.000Z"
@@ -154,6 +1229,356 @@
      {
       "label": "Viewing ends",
       "value": "18:06:42 UTC"
+     },
+     {
+      "label": "Highest while viewing",
+      "value": "48.8°"
+     },
+     {
+      "label": "Maximum altitude",
+      "value": "87.6°"
+     }
+    ],
+    "note": "Likely visible · Brightness unknown"
+   }
+  },
+  {
+   "key": "orbit-morning",
+   "label": "Morning pass leaving shadow",
+   "kind": "orbit",
+   "show": true,
+   "window": {
+    "fromUtc": "2026-12-20T18:00:00.000Z",
+    "untilUtc": "2026-12-20T18:15:00.000Z"
+   },
+   "pass": {
+    "riseUtc": "2026-12-20T18:02:13.993Z",
+    "peakUtc": "2026-12-20T18:07:29.179Z",
+    "setUtc": "2026-12-20T18:12:47.579Z",
+    "peakAltitudeDegrees": 87.628433757
+   },
+   "observer": {
+    "latitude": 40.0,
+    "longitude": 0.0,
+    "heightMetres": 0.0
+   },
+   "orbit": {
+    "radiusKm": 6798.137,
+    "inclinationDegrees": 51.6,
+    "nodeDegrees": -41.7,
+    "argumentDegrees": 26.0,
+    "degreesPerSecond": 0.064583
+   },
+   "sun": {
+    "distanceKm": 147100000.0,
+    "declinationDegrees": -23.4,
+    "longitudeDegrees": 100.0,
+    "longitudeDegreesPerSecond": -0.004166667
+   },
+   "expected": {
+    "class": "likely",
+    "reasons": [],
+    "intervals": [
+     {
+      "startUtc": "2026-12-20T18:07:36.543Z",
+      "startAzimuth": 36.717876,
+      "peakUtc": "2026-12-20T18:07:36.543Z",
+      "peakAltitude": 82.14271,
+      "peakAzimuth": 36.717876,
+      "endUtc": "2026-12-20T18:12:47.579Z",
+      "endAzimuth": 53.762479
+     }
+    ]
+   },
+   "reading": {
+    "values": [
+     {
+      "label": "Viewing starts",
+      "value": "18:07:37 UTC"
+     },
+     {
+      "label": "Viewing peak",
+      "value": "18:07:37 UTC"
+     },
+     {
+      "label": "Viewing ends",
+      "value": "18:12:48 UTC"
+     },
+     {
+      "label": "Highest while viewing",
+      "value": "82.1°"
+     },
+     {
+      "label": "Maximum altitude",
+      "value": "87.6°"
+     }
+    ],
+    "note": "Likely visible · Brightness unknown"
+   }
+  },
+  {
+   "key": "orbit-lit-low",
+   "label": "Sunlit only near the horizon",
+   "kind": "orbit",
+   "show": true,
+   "window": {
+    "fromUtc": "2026-12-20T18:00:00.000Z",
+    "untilUtc": "2026-12-20T18:15:00.000Z"
+   },
+   "pass": {
+    "riseUtc": "2026-12-20T18:02:13.993Z",
+    "peakUtc": "2026-12-20T18:07:29.179Z",
+    "setUtc": "2026-12-20T18:12:47.579Z",
+    "peakAltitudeDegrees": 87.628433757
+   },
+   "observer": {
+    "latitude": 40.0,
+    "longitude": 0.0,
+    "heightMetres": 0.0
+   },
+   "orbit": {
+    "radiusKm": 6798.137,
+    "inclinationDegrees": 51.6,
+    "nodeDegrees": -41.7,
+    "argumentDegrees": 26.0,
+    "degreesPerSecond": 0.064583
+   },
+   "sun": {
+    "distanceKm": 147100000.0,
+    "declinationDegrees": -23.4,
+    "longitudeDegrees": -115.0,
+    "longitudeDegreesPerSecond": -0.004166667
+   },
+   "expected": {
+    "class": "likely",
+    "reasons": [],
+    "intervals": [
+     {
+      "startUtc": "2026-12-20T18:02:13.993Z",
+      "startAzimuth": 234.616829,
+      "peakUtc": "2026-12-20T18:03:25.756Z",
+      "peakAltitude": 5.310437,
+      "peakAzimuth": 234.739174,
+      "endUtc": "2026-12-20T18:03:25.756Z",
+      "endAzimuth": 234.739174
+     }
+    ]
+   },
+   "reading": {
+    "values": [
+     {
+      "label": "Viewing starts",
+      "value": "18:02:14 UTC"
+     },
+     {
+      "label": "Viewing peak",
+      "value": "18:03:26 UTC"
+     },
+     {
+      "label": "Viewing ends",
+      "value": "18:03:26 UTC"
+     },
+     {
+      "label": "Highest while viewing",
+      "value": "5.3°"
+     },
+     {
+      "label": "Maximum altitude",
+      "value": "87.6°"
+     }
+    ],
+    "note": "Likely visible · Brightness unknown"
+   }
+  },
+  {
+   "key": "orbit-midnight",
+   "label": "Midnight pass in shadow",
+   "kind": "orbit",
+   "show": true,
+   "window": {
+    "fromUtc": "2026-12-20T18:00:00.000Z",
+    "untilUtc": "2026-12-20T18:15:00.000Z"
+   },
+   "pass": {
+    "riseUtc": "2026-12-20T18:02:13.993Z",
+    "peakUtc": "2026-12-20T18:07:29.179Z",
+    "setUtc": "2026-12-20T18:12:47.579Z",
+    "peakAltitudeDegrees": 87.628433757
+   },
+   "observer": {
+    "latitude": 40.0,
+    "longitude": 0.0,
+    "heightMetres": 0.0
+   },
+   "orbit": {
+    "radiusKm": 6798.137,
+    "inclinationDegrees": 51.6,
+    "nodeDegrees": -41.7,
+    "argumentDegrees": 26.0,
+    "degreesPerSecond": 0.064583
+   },
+   "sun": {
+    "distanceKm": 147100000.0,
+    "declinationDegrees": -23.4,
+    "longitudeDegrees": 180.0,
+    "longitudeDegreesPerSecond": -0.004166667
+   },
+   "expected": {
+    "class": "notLikely",
+    "reasons": [
+     "inEarthShadow"
+    ],
+    "intervals": []
+   },
+   "reading": {
+    "values": [
+     {
+      "label": "Pass starts",
+      "value": "18:02:14 UTC"
+     },
+     {
+      "label": "Peak",
+      "value": "18:07:29 UTC"
+     },
+     {
+      "label": "Pass ends",
+      "value": "18:12:48 UTC"
+     },
+     {
+      "label": "Maximum altitude",
+      "value": "87.6°"
+     }
+    ],
+    "note": "ISS in Earth’s shadow"
+   }
+  },
+  {
+   "key": "orbit-noon",
+   "label": "Noon pass",
+   "kind": "orbit",
+   "show": true,
+   "window": {
+    "fromUtc": "2026-12-20T18:00:00.000Z",
+    "untilUtc": "2026-12-20T18:15:00.000Z"
+   },
+   "pass": {
+    "riseUtc": "2026-12-20T18:02:13.993Z",
+    "peakUtc": "2026-12-20T18:07:29.179Z",
+    "setUtc": "2026-12-20T18:12:47.579Z",
+    "peakAltitudeDegrees": 87.628433757
+   },
+   "observer": {
+    "latitude": 40.0,
+    "longitude": 0.0,
+    "heightMetres": 0.0
+   },
+   "orbit": {
+    "radiusKm": 6798.137,
+    "inclinationDegrees": 51.6,
+    "nodeDegrees": -41.7,
+    "argumentDegrees": 26.0,
+    "degreesPerSecond": 0.064583
+   },
+   "sun": {
+    "distanceKm": 147100000.0,
+    "declinationDegrees": -23.4,
+    "longitudeDegrees": 0.0,
+    "longitudeDegreesPerSecond": -0.004166667
+   },
+   "expected": {
+    "class": "notLikely",
+    "reasons": [
+     "skyTooBright"
+    ],
+    "intervals": []
+   },
+   "reading": {
+    "values": [
+     {
+      "label": "Pass starts",
+      "value": "18:02:14 UTC"
+     },
+     {
+      "label": "Peak",
+      "value": "18:07:29 UTC"
+     },
+     {
+      "label": "Pass ends",
+      "value": "18:12:48 UTC"
+     },
+     {
+      "label": "Maximum altitude",
+      "value": "87.6°"
+     }
+    ],
+    "note": "Sky too bright"
+   }
+  },
+  {
+   "key": "orbit-twilight",
+   "label": "Twilight, then shadow",
+   "kind": "orbit",
+   "show": true,
+   "window": {
+    "fromUtc": "2026-12-20T18:00:00.000Z",
+    "untilUtc": "2026-12-20T18:15:00.000Z"
+   },
+   "pass": {
+    "riseUtc": "2026-12-20T18:02:13.993Z",
+    "peakUtc": "2026-12-20T18:07:29.179Z",
+    "setUtc": "2026-12-20T18:12:47.579Z",
+    "peakAltitudeDegrees": 87.628433757
+   },
+   "observer": {
+    "latitude": 40.0,
+    "longitude": 0.0,
+    "heightMetres": 0.0
+   },
+   "orbit": {
+    "radiusKm": 6798.137,
+    "inclinationDegrees": 51.6,
+    "nodeDegrees": -41.7,
+    "argumentDegrees": 26.0,
+    "degreesPerSecond": 0.064583
+   },
+   "sun": {
+    "distanceKm": 147100000.0,
+    "declinationDegrees": -23.4,
+    "longitudeDegrees": -75.0,
+    "longitudeDegreesPerSecond": -0.004166667
+   },
+   "expected": {
+    "class": "likely",
+    "reasons": [],
+    "intervals": [
+     {
+      "startUtc": "2026-12-20T18:10:27.436Z",
+      "startAzimuth": 53.438216,
+      "peakUtc": "2026-12-20T18:10:27.436Z",
+      "peakAltitude": 12.243667,
+      "peakAzimuth": 53.438216,
+      "endUtc": "2026-12-20T18:11:17.171Z",
+      "endAzimuth": 53.599439
+     }
+    ]
+   },
+   "reading": {
+    "values": [
+     {
+      "label": "Viewing starts",
+      "value": "18:10:27 UTC"
+     },
+     {
+      "label": "Viewing peak",
+      "value": "18:10:27 UTC"
+     },
+     {
+      "label": "Viewing ends",
+      "value": "18:11:17 UTC"
+     },
+     {
+      "label": "Highest while viewing",
+      "value": "12.2°"
      },
      {
       "label": "Maximum altitude",

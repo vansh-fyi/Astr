@@ -38,6 +38,9 @@ String? _clock(DateTime? utc) {
   return '${two(at.hour)}:${two(at.minute)}:${two(at.second)} UTC';
 }
 
+/// Rounded down, so a pass under 10 degrees never reads 10.0.
+String _degrees(double value) => '${((value * 10).floorToDouble() / 10).toStringAsFixed(1)}°';
+
 /// The words for a reason. Exhaustive, so a new reason cannot compile until it
 /// has words.
 String _words(IssPassReason reason) => switch (reason) {
@@ -51,7 +54,7 @@ String _words(IssPassReason reason) => switch (reason) {
 /// geometric pass and why, or that it could not be judged.
 IssPassReading readIssPass(IssPass pass) {
   final GeometricPass geometric = pass.geometric;
-  final IssValue altitude = (label: 'Maximum altitude', value: '${geometric.peakAltitudeDegrees.toStringAsFixed(1)}°');
+  final IssValue altitude = (label: 'Maximum altitude', value: _degrees(geometric.peakAltitudeDegrees));
   List<IssValue> geometry() => <IssValue>[
         (label: 'Pass starts', value: _clock(geometric.riseUtc)),
         (label: 'Peak', value: _clock(geometric.peakUtc)),
@@ -64,6 +67,8 @@ IssPassReading readIssPass(IssPass pass) {
           (label: 'Viewing starts', value: _clock(intervals.first.startUtc)),
           (label: 'Viewing peak', value: _clock(intervals.first.peakUtc)),
           (label: 'Viewing ends', value: _clock(intervals.first.endUtc)),
+          // The viewing interval may lie far below the pass maximum.
+          (label: 'Highest while viewing', value: _degrees(intervals.first.peakAltitudeDegrees)),
           altitude,
         ],
         <String>[
