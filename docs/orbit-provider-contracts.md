@@ -1,6 +1,6 @@
 # Live orbit providers (Phase 16, CAT-07, D-09)
 
-Status: 2026-12-20. The clients are built and tested with fake transports. **One live smoke test ran on 2026-12-20** (macOS: one SBDB lookup, one CelesTrak element request, both answered). The observing service and the owned cache call them ([Runtime contracts, orbit solutions](runtime-contracts.md#orbit-solutions-phase-16-plan-06)); no screen does yet.
+Status: 2026-12-20. The clients are built and tested with fake transports. **A refused CelesTrak request still stops the app's CelesTrak requests for good**; the recovery of decision D-04 is built and exercised with test doubles only ([Recovery after a refusal](#recovery-after-a-refusal-d-04-test-injection-only)). **One live smoke test ran on 2026-12-20** (macOS: one SBDB lookup, one CelesTrak element request, both answered). The observing service and the owned cache call them ([Runtime contracts, orbit solutions](runtime-contracts.md#orbit-solutions-phase-16-plan-06)); no screen does yet.
 
 ## Source gates
 
@@ -132,39 +132,58 @@ An empty answer is recognised as a header without rows, or the texts `No GP data
 - One CelesTrak request is open at a time. Equal requests share one answer.
 - One object's elements are asked at most once in 2 hours and its catalogue record once in 12 hours, also across restarts: the time is written **before** the request leaves. Inside the interval the client repeats its last answer, or after a restart says `cadenceWait`.
 - A request that got no answer at all (`offline` before any response) is not counted, so a device that was offline can ask again once it reconnects. The transport cannot prove that such a request never reached the server. After it, or after a timeout or broken answer, all requests wait 5, 10, 20 … seconds up to 15 minutes. A timeout or broken answer still counts towards the interval.
-- **Any status but 200 stops every CelesTrak request**, queued ones included. The stop records the status, the query and the time, survives restarts, and never lifts by itself. If it cannot be written it is held in memory and written at the next call that can; closing the app before then loses it.
+- **Any status but 200 stops every CelesTrak request**, queued ones included. The stop records the status, the query and the time, survives restarts, and in the app never lifts by itself. If it cannot be written it is held in memory and written at the next call that can; closing the app before then loses it.
 - `resumeAfterInvestigation` lifts it, given a written finding, and for 500 and 503 only after 15 minutes. The interval of the object asked still holds.
 - If the record cannot be read or written, no request is made (`policyStateUnavailable`). Recovering an unreadable record first becomes a stop with the 15-minute pause.
 
 The record (`IProviderPolicyStore`, `HiveProviderPolicyStore` for the app) holds the stop, the last finding, and catalogue numbers with the time of their last request. Each write drops the times whose interval has passed. It holds no name, element or payload. It sits outside the Recents and ownership rules, because it must survive the eviction of an object.
 
-### Recovery after a server error (D-04, test injection only)
+### Recovery after a refusal (D-04, test injection only)
 
-**The app does not retry.** The behaviour above is what runs on a device: `CelestrakOrbitClient` defaults to `CelestrakRecoveryPolicy.investigationOnly`, and the app's provider composition passes nothing else. `CelestrakRecoveryPolicy.automatic` is marked for tests only, so the analyzer warns if other app code chooses it. It stays that way while the permission to retry without a person looking first is open.
+| | |
+| --- | --- |
+| Intended (owner decision D-04, 2026-12-20) | About 24 hours after a 500 or 503 the app tries once by itself; any other refusal holds until the app is updated. No Retry button. **No person investigates before the retry.** A saved orbit keeps working inside its own limit meanwhile. |
+| What runs on a device | Neither. Every refusal stops CelesTrak requests until a written finding, and nothing in the app supplies one. |
+| Authorization | Open. No clarification has been obtained or requested. |
+
+`CelestrakOrbitClient` defaults to `CelestrakRecoveryPolicy.investigationOnly`, and the app's provider composition passes nothing else. `CelestrakRecoveryPolicy.automatic` is marked for tests only, so the analyzer warns if other app code chooses it.
+
+**The tension.** CelesTrak's usage policy, as read on 2026-12-19, says software must stop on any response that is not 200 **and report it to a person**, and that after 500 or 503 nothing may be requested for at least 15 minutes. A 24-hour wait is well past the 15 minutes. A retry that nobody has looked into does not meet the reporting and investigation rule, and an update of the app is not an investigation either. Nothing in the app reports a refusal to anyone. Repeated errors lead to a firewall block of the person's address.
+
+**Before the policy may run in the app**, one of these must be written down here: CelesTrak's own clarification that an unattended retry after a 500 or 503, and a new attempt after an app update, are acceptable; or an owner-approved reading that shows from CelesTrak's published policy why they comply. Owner approval to keep working is not that evidence. The change is then to choose the policy in `orbitProviderClientsProvider` and remove the test-only marker.
+
+**No Retry.** A screen showing this stop must offer no Retry control, under either policy.
 
 Under the test policy:
 
 | Case | Behaviour |
 | --- | --- |
-| A 500 or 503 | Every request stops, as above. The record keeps the status, the query, the UTC time of the stop and the time the wait runs from. |
+| A 500 or 503 | Every request stops, as above. The record keeps the status, the query, the UTC time of the stop, the time the wait runs from and the contact string, which carries the app version. |
 | A request inside 24 hours | Nothing leaves. The answer states the earliest time of an attempt. |
 | The first request at or after 24 hours | One attempt leaves. It is marked spent in the same write as its request time, before it leaves. Calls queued behind it wait for its outcome. |
 | The attempt gets a complete 200 | The stop is removed and requests continue. A body that cannot be read is still `malformed`. |
 | The attempt gets a 500 or 503 | A new stop, and another 24 hours. |
-| The attempt gets another status | A new stop with no attempt due. |
+| The attempt gets another status | A new stop that holds for this app version. |
+| Any other status | Every request stops for this app version. No wait lifts it. |
+| The first request of another app version | The stop ends and the request leaves. Another refusal stops that version. A build number alone, with the same version name, is not an update; an older version counts as another one. |
+| An update during a 500 or 503 wait | The wait is not shortened. |
 | No complete answer (offline, timeout, broken or oversized body) | The stop stands and waits 24 hours from this attempt. |
 | The attempt cannot be recorded | No request leaves (`policyStateUnavailable`). |
-| Its outcome is never recorded (the write fails, or the app ends first) | The stop on disk has no attempt due, so it stays. |
+| Its outcome is never recorded (the write fails, or the app ends first) | The stop on disk has no attempt due, so it stays until another app version. |
+| A stop with no recorded version: one made under the app's policy, one of an unreadable record, or any written before this rule | Never lifted by a wait or an update. |
+| A stop whose fields cannot be read | No request (`policyStateUnavailable`). |
 
-There is no timer and no background request: an attempt leaves only when a caller asks for an element set. The update interval and the outage waits above still apply. A stop written under the app's policy states no wait, so neither policy gives it an attempt.
+There is no timer and no background request: an attempt leaves only when a caller asks for an element set. The update interval and the outage waits above still apply. The record stays version 1 with two optional stop fields, so an older build reads a newer stop as a plain stop. A written finding still lifts a stop under either policy.
+
+A saved element set is served through a refusal with its original fetch time, and its element age is judged on its own: a stop neither extends nor shortens it.
 
 ### Open points
 
-- **No route in the app calls `resumeAfterInvestigation`.** As built, one refused request on a person's device stops satellite fetching there for good. Who may lift it, and from where, is an owner decision before satellites reach a screen.
+- **No route in the app calls `resumeAfterInvestigation`.** As built, one refused request on a person's device stops satellite fetching there for good. The owner has decided what should happen (D-04); whether CelesTrak's policy allows it is open ([Recovery after a refusal](#recovery-after-a-refusal-d-04-test-injection-only)).
 - **Shared addresses.** The limits are kept per device. CelesTrak counts per network address, so many devices behind one address can still be blocked. Astr runs no relay, and this stays unmeasured.
 
 ## Evidence
 
-`test/features/catalog/data/repositories/orbit_provider_client_test.dart`, with made-up payloads and fake transports. Two groups read real captures from the git-ignored cache and are skipped where they are absent: the seven SBDB responses of plan 16-03 (made without `nv-fmt=jd`; they state no validity limit) and every row of the two CelesTrak element snapshots of plan 16-09. No SATCAT or empty-answer capture exists.
+`test/features/catalog/data/repositories/orbit_provider_client_test.dart`, with made-up payloads and fake transports; the recovery cases there and in `test/features/catalog/data/services/catalogue_orbit_integration_test.dart` use an injected clock, and no live request has exercised them. Two groups read real captures from the git-ignored cache and are skipped where they are absent: the seven SBDB responses of plan 16-03 (made without `nv-fmt=jd`; they state no validity limit) and every row of the two CelesTrak element snapshots of plan 16-09. No SATCAT or empty-answer capture exists.
 
 These are fixture results. The one live check (plan 16-08, 2026-12-20, `integration_test/orbit_provider_native_smoke_test.dart`, macOS) got one asteroid solution and one near-Earth element set through these clients. Not established: a live comet or empty answer, phone behaviour, and whether many devices behind one address stay within the providers' limits.

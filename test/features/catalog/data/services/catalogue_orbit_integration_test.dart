@@ -11,8 +11,10 @@ import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
 import 'package:astr/features/catalog/data/owned_cache/catalogue_owned_cache.dart';
 import 'package:astr/features/catalog/data/owned_cache/catalogue_recents_store.dart';
+import 'package:astr/features/catalog/data/repositories/celestrak_orbit_client.dart';
 import 'package:astr/features/catalog/data/repositories/orbit_provider_transport.dart';
 import 'package:astr/features/catalog/data/repositories/orbit_solution_repository.dart';
+import 'package:astr/features/catalog/data/repositories/sbdb_orbit_client.dart';
 import 'package:astr/features/catalog/data/services/catalogue_observing_impl.dart';
 import 'package:astr/features/catalog/data/services/satellite_observing.dart';
 import 'package:astr/features/catalog/domain/identity/catalog_lookup.dart';
@@ -492,6 +494,124 @@ void main() {
       final OrbitSolutionUnavailable answer = await app.look(_satellite) as OrbitSolutionUnavailable;
       expect(answer.failure, OrbitFetchFailure.noCurrentElements);
       expect(app.notes.read(answer.objectId!)!.name, 'TESTSAT 1');
+    });
+  });
+
+  // The app never retries a refusal; the policy that does is injected here.
+  group('a refused element set', () {
+    /// The app's clients with the test recovery policy, at [version].
+    Override timedRecovery(String version) => orbitProviderClientsProvider.overrideWith((Ref ref) async {
+          final OrbitProviderAccess access = OrbitProviderAccess.from(
+              sourceApproved: true, userAgent: OrbitProviderAccess.userAgentFor(version));
+          return OrbitProviderClients(
+            sbdb: SbdbOrbitClient(transport: transport, access: access, now: clock.call),
+            celestrak: CelestrakOrbitClient(
+              transport: transport,
+              access: access,
+              store: HiveProviderPolicyStore(orbitProviderPolicyBox!),
+              now: clock.call,
+              recovery: CelestrakRecoveryPolicy.automatic,
+            ),
+          );
+        });
+
+    for (final int status in <int>[301, 403, 404, 500, 503]) {
+      test("gets no further request from the app's own composition after a $status", () async {
+        await restart(<Override>[_testAge]);
+        transport.body(_gp());
+        final OrbitSolutionFound fetched = await keep(_satellite);
+        clock.advance(const Duration(hours: 3));
+        transport.status(status);
+        await app.found(_satellite);
+
+        clock.advance(const Duration(days: 30));
+        await restart(<Override>[_testAge]);
+        final OrbitSolutionFound held = await app.found(_satellite);
+        expect((held.refreshFailure, held.retryAt), (OrbitFetchFailure.providerStopped, null));
+        expect(held.fetchedAt, _start);
+        expect(held.input, fetched.input);
+        expect(await app.look(_otherSatellite), unavailable(OrbitFetchFailure.providerStopped));
+        expect(transport.asked, hasLength(2));
+      });
+    }
+
+    test('keeps its saved set through a server error, its wait and the attempt', () async {
+      await restart(<Override>[_testAge, timedRecovery('1.0.0')]);
+      transport.body(_gp());
+      final OrbitSolutionFound fetched = await keep(_satellite);
+      clock.advance(const Duration(hours: 3));
+      final DateTime refusedAt = clock.time;
+      transport.status(503);
+      final OrbitSolutionFound stopped = await app.found(_satellite);
+      expect(stopped.refreshFailure, OrbitFetchFailure.providerStopped);
+      expect(stopped.retryAt, refusedAt.add(const Duration(hours: 24)));
+      expect(stopped.fetchedAt, _start);
+      expect(stopped.input, fetched.input);
+      await position(stopped.objectId, stopped.input);
+
+      clock.advance(const Duration(hours: 23, minutes: 59));
+      await restart(<Override>[_testAge, timedRecovery('1.0.0')]);
+      expect((await app.found(_satellite)).fetchedAt, _start);
+      expect(transport.asked, hasLength(2), reason: 'inside the wait');
+
+      // The attempt finds no connection: still the saved set, another day.
+      clock.advance(const Duration(minutes: 1));
+      transport.answers.add(OrbitTransportFault.offline);
+      final OrbitSolutionFound offline = await app.found(_satellite);
+      expect(offline.refreshFailure, OrbitFetchFailure.offline);
+      expect(offline.input, fetched.input);
+      clock.advance(const Duration(hours: 1));
+      expect((await app.found(_satellite)).refreshFailure, OrbitFetchFailure.providerStopped);
+      expect(transport.asked, hasLength(3));
+
+      clock.advance(const Duration(hours: 23));
+      transport.body(_gp(epoch: '2026-12-22T06:00:00.000000'));
+      final List<OrbitSolutionFound> both =
+          await Future.wait(<Future<OrbitSolutionFound>>[app.found(_satellite), app.found(_satellite)]);
+      expect(transport.asked, hasLength(4), reason: 'one attempt for both');
+      for (final OrbitSolutionFound recovered in both) {
+        expect(recovered.reopened, isFalse);
+        expect(recovered.fetchedAt, clock.time);
+        expect(recovered.input.epoch, DateTime.utc(2026, 12, 22, 6));
+      }
+    });
+
+    test('keeps the element age apart from the stop', () async {
+      await restart(<Override>[_testAge, timedRecovery('1.0.0')]);
+      transport.body(_gp());
+      await keep(_satellite);
+      clock.advance(const Duration(hours: 3));
+      transport.status(403);
+      await app.found(_satellite);
+
+      clock.advance(const Duration(days: 3));
+      final OrbitSolutionFound old = await app.found(_satellite);
+      expect(old.refreshFailure, OrbitFetchFailure.providerStopped);
+      expect(old.fetchedAt, _start);
+      expect(await app.observing.position(request(old.objectId, old.input, clock.time)),
+          refused(CatalogueUnsupportedCause.orbitOutsideValidity));
+      expect(transport.asked, hasLength(2));
+    });
+
+    test('asks again after another status only once the app is updated', () async {
+      await restart(<Override>[_testAge, timedRecovery('1.0.0')]);
+      transport.body(_gp());
+      await keep(_satellite);
+      clock.advance(const Duration(hours: 3));
+      transport.status(404);
+      await app.found(_satellite);
+
+      clock.advance(const Duration(days: 1));
+      await restart(<Override>[_testAge, timedRecovery('1.0.0')]);
+      expect((await app.found(_satellite)).refreshFailure, OrbitFetchFailure.providerStopped);
+      expect(transport.asked, hasLength(2));
+
+      await restart(<Override>[_testAge, timedRecovery('1.0.1')]);
+      transport.body(_gp(epoch: '2026-12-21T06:00:00.000000'));
+      final OrbitSolutionFound recovered = await app.found(_satellite);
+      expect(recovered.reopened, isFalse);
+      expect(recovered.refreshFailure, isNull);
+      expect(transport.asked, hasLength(3));
     });
   });
 

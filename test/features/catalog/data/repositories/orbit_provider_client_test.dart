@@ -1167,7 +1167,7 @@ void main() {
 
   // CelestrakRecoveryPolicy.automatic is chosen only here and in the
   // integration test; the app keeps its default.
-  group('CelesTrak recovery after a server error (test policy)', () {
+  group('CelesTrak recovery (test policy)', () {
     late _FakeTransport transport;
     late _Clock clock;
     late _MemoryStore store;
@@ -1180,6 +1180,14 @@ void main() {
         now: clock.call,
         recovery: CelestrakRecoveryPolicy.automatic);
 
+    /// The same device after an update of the app.
+    CelestrakOrbitClient updated([String version = '1.0.1']) => CelestrakOrbitClient(
+        transport: transport,
+        access: OrbitProviderAccess.from(sourceApproved: true, userAgent: OrbitProviderAccess.userAgentFor(version)),
+        store: store,
+        now: clock.call,
+        recovery: CelestrakRecoveryPolicy.automatic);
+
     setUp(() {
       transport = _FakeTransport();
       clock = _Clock();
@@ -1187,7 +1195,7 @@ void main() {
       sut = restarted();
     });
 
-    /// A 500 or 503 answer to a request made now.
+    /// A refusal of a request made now.
     Future<void> stopWith(int status) async {
       transport.status(status);
       expect(await sut.fetch(_satellite), _not(OrbitFetchFailure.providerStopped));
@@ -1367,6 +1375,133 @@ void main() {
       }
     });
 
+    test('holds any other status for the version that got it', () async {
+      for (final int status in <int>[204, 301, 302, 400, 403, 404, 429, 502]) {
+        store = _MemoryStore();
+        clock.time = _start;
+        sut = restarted();
+        transport.asked.clear();
+        await stopWith(status);
+
+        clock.advance(const Duration(days: 30));
+        for (final CelestrakOrbitClient client in <CelestrakOrbitClient>[sut, restarted()]) {
+          final OrbitNotFetched held = await client.fetch(_second) as OrbitNotFetched;
+          expect((held.failure, held.httpStatus, held.retryAt), (OrbitFetchFailure.providerStopped, status, null));
+        }
+        expect(transport.asked, hasLength(1), reason: '$status');
+
+        // The update's first request leaves; refused again, it stops that version.
+        transport.status(403);
+        final CelestrakOrbitClient newer = updated();
+        expect(await newer.fetch(_second), _not(OrbitFetchFailure.providerStopped));
+        clock.advance(const Duration(days: 30));
+        expect(await updated().fetch(_satellite), _not(OrbitFetchFailure.providerStopped));
+        expect(transport.asked, hasLength(2), reason: '$status');
+
+        transport.body(_csv(_gp()));
+        _elementSet(await updated('1.1.0').fetch(_satellite));
+        expect(await restarted().currentStop(), isNull);
+      }
+    });
+
+    test('keeps the interval of the stopped object after an update', () async {
+      await stopWith(403);
+      clock.advance(const Duration(hours: 1));
+
+      expect(await updated().fetch(_satellite), _not(OrbitFetchFailure.cadenceWait));
+      transport.body(_csv(_gp(<String, String>{'NORAD_CAT_ID': '999999002'})));
+      _elementSet(await updated().fetch(_second));
+      expect(transport.asked, hasLength(2));
+    });
+
+    test('does not let an update shorten a server wait', () async {
+      await stopWith(503);
+      clock.advance(almost);
+      expect(await updated().fetch(_second), _not(OrbitFetchFailure.providerStopped));
+      expect(transport.asked, hasLength(1));
+
+      clock.advance(second);
+      transport.body(_csv(_gp()));
+      _elementSet(await updated().fetch(_satellite));
+    });
+
+    test('holds a server error whose attempt left no outcome until an update', () async {
+      await stopWith(503);
+      clock.advance(const Duration(hours: 24));
+      transport
+        ..gate = Completer<void>()
+        ..status(503);
+      final CelestrakOrbitClient newer = updated();
+      final Future<OrbitFetchResult> attempt = newer.fetch(_satellite);
+      await pumpEventQueue();
+      final String spent = store.value!;
+      transport.gate!.complete();
+      transport.gate = null;
+      await attempt;
+      store.value = spent;
+      clock.advance(const Duration(days: 30));
+
+      // Spent by 1.0.1, so that version stays stopped and the next one asks.
+      expect(await updated().fetch(_second), _not(OrbitFetchFailure.providerStopped));
+      expect(transport.asked, hasLength(2));
+      transport.body(_csv(_gp(<String, String>{'NORAD_CAT_ID': '999999002'})));
+      _elementSet(await updated('1.0.2').fetch(_second));
+    });
+
+    test('never lifts a stop recorded without a version', () async {
+      for (final int status in <int>[0, 403, 503]) {
+        store = _MemoryStore()
+          ..value = '{"v":1,"stop":{"status":$status,"dataset":"gp","at":"2026-11-01T00:00:00.000Z"},'
+              '"sent":{},"recovery":null}';
+        expect(await restarted().fetch(_satellite), _not(OrbitFetchFailure.providerStopped), reason: '$status');
+        expect(await updated().fetch(_satellite), _not(OrbitFetchFailure.providerStopped), reason: '$status');
+      }
+      expect(transport.asked, isEmpty);
+    });
+
+    test('fails closed on a damaged or inconsistent stop', () async {
+      String record(String more) =>
+          '{"v":1,"stop":{"status":403,"dataset":"gp","at":"2026-11-01T00:00:00.000Z",$more},"sent":{}}';
+      for (final String unreadable in <String>['"retryFrom":"soon"', '"retryFrom":5', '"app":5']) {
+        store.value = record(unreadable);
+        expect(await updated().fetch(_satellite), _not(OrbitFetchFailure.policyStateUnavailable), reason: unreadable);
+      }
+      // A wait means nothing on any status but 500 and 503.
+      store.value = record('"retryFrom":"2026-11-01T00:00:00.000Z","app":"$_agent"');
+      expect(await updated().fetch(_satellite), _not(OrbitFetchFailure.providerStopped));
+      // A stop stamped ahead of the clock has not waited.
+      store = _MemoryStore();
+      sut = restarted();
+      await stopWith(503);
+      clock.time = _start.subtract(const Duration(days: 30));
+      expect(await restarted().fetch(_second), _not(OrbitFetchFailure.providerStopped));
+      expect(transport.asked, hasLength(1));
+    });
+
+    test('treats a refused catalogue request the same way', () async {
+      transport
+        ..body(CelestrakParser.noGpData)
+        ..status(503);
+      expect(await sut.fetch(_satellite), _not(OrbitFetchFailure.noCurrentElements));
+      expect((await sut.currentStop())!.dataset, CelestrakDataset.satcat);
+      expect(await sut.fetch(_second), _not(OrbitFetchFailure.providerStopped));
+
+      clock.advance(const Duration(hours: 24));
+      transport
+        ..body(CelestrakParser.noGpData)
+        ..status(403);
+      expect(await restarted().fetch(_satellite), _not(OrbitFetchFailure.noCurrentElements));
+      final CelestrakStop stop = (await restarted().currentStop())!;
+      expect((stop.status, stop.dataset, stop.retryFrom), (403, CelestrakDataset.satcat, null));
+      expect(transport.asked, hasLength(4));
+    });
+
+    test('still lifts a stop on a written finding', () async {
+      await stopWith(403);
+      expect(await sut.resumeAfterInvestigation('Block explained and lifted'), isTrue);
+      expect(await restarted().currentStop(), isNull);
+    });
+
     test("the app's policy sends nothing, and a stop it made gets no attempt", () async {
       CelestrakOrbitClient app() =>
           CelestrakOrbitClient(transport: transport, access: _cleared, store: store, now: clock.call);
@@ -1375,11 +1510,13 @@ void main() {
       expect(first.retryAt, isNull);
       final String written = store.value!;
       expect(written, isNot(contains('retryFrom')));
+      expect(written, isNot(contains('"app"')));
 
       clock.advance(const Duration(days: 30));
       expect(await app().fetch(_satellite), _not(OrbitFetchFailure.providerStopped));
-      // The older record states no wait, so it is not guessed.
+      // The record states no wait and no version, so neither is guessed.
       expect(await restarted().fetch(_satellite), _not(OrbitFetchFailure.providerStopped));
+      expect(await updated().fetch(_satellite), _not(OrbitFetchFailure.providerStopped));
       expect(transport.asked, hasLength(1));
       expect(store.value, contains('"status":503'));
     });
