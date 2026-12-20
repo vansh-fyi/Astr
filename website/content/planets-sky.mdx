@@ -10,6 +10,7 @@ export const meta = {
     { id: "night", title: "The night window" },
     { id: "moon", title: "Moon phase and the moon curve" },
     { id: "catalogue", title: "The catalogue today" },
+    { id: "families", title: "Object families" },
     { id: "licence", title: "Licences" },
     { id: "target", title: "What is still open" },
     { id: "implementation", title: "Implementation" },
@@ -202,6 +203,18 @@ That is a seed, not a catalogue. The object corpus is a core goal of the project
 
 </DocSection>
 
+<DocSection id="families" title="Object families">
+
+Pick a case to see what is computed for it. A value the app cannot support reads `--:--`, with one reason below, and the object keeps its name and identifier.
+
+<AppObservingFamilyPlayground />
+
+The card is made of components that already have pages: the [Readout](/components/readout) cells and the info form of the [Pill](/components/pill). Both examples read `docs/data/observing-family-vectors.json`. The Flutter example shows what the app's own typed operations return. The web example computes the star with a TypeScript port of the catalogue motion, stellar aberration and the horizon steps. It takes the Earth rotation matrix and the observer's state from the app, and does not recompute them. Neither example makes a network request.
+
+<SourceExcerpt file="lib/core/engine/ephemeris/fixed_sky_astrometry.dart" symbols={["fixedSkyDirectionAt"]} />
+
+</DocSection>
+
 <DocSection id="licence" title="Licences">
 
 Swiss Ephemeris, which the app used until 2026-10-12, is licensed under the GNU AGPL or a paid licence, and could not ship in an Apache-2.0 app. It has been removed from the code and the dependencies, and a test fails if it returns. Everything that replaced it can be redistributed. The ERFA and Astronomy Engine notices are in `NOTICE`, but the app's own licence screen does not show them yet, and it must before a store build:
@@ -232,8 +245,9 @@ Swiss Ephemeris, which the app used until 2026-10-12, is licensed under the GNU 
 
 Excerpts of the real files, cut out by name, copied into the site and checked against the repository on every build.
 
-<CodeTabs labels={["Ephemeris service", "Night window"]} second={<SourceExcerpt file="lib/features/astronomy/domain/logic/observing_night_logic.dart" symbols={["observingNightFromCrossings", "observingNightDates"]} />}>
+<CodeTabs labels={["Ephemeris service and React", "Night window and Flutter"]} second={<><SourceExcerpt file="lib/features/astronomy/domain/logic/observing_night_logic.dart" symbols={["observingNightFromCrossings", "observingNightDates"]} /><DartExcerpt file="content/flutter/observing_family_example.dart" symbols={["ObservingReading", "readFixedSky", "ObservingFamilyExample"]} /></>}>
 
+<ReactExcerpt file="src/components/app/observing-family-example.tsx" symbols={["AppObservingFamilyExample", "AppObservingFamilyPlayground"]} />
 <SourceExcerpt file="lib/features/astronomy/domain/services/i_observing_ephemeris.dart" symbols={["IQualifiedObservingEphemeris", "IObservingEphemeris"]} />
 <SourceExcerpt file="lib/features/astronomy/presentation/providers/observing_ephemeris_provider.dart" symbols={["observingEphemerisProvider", "qualifiedObservingEphemerisProvider"]} />
 <SourceExcerpt file="lib/features/astronomy/data/jpl_observing_ephemeris.dart" symbols={["naifId", "_ready", "altitudeTrajectory", "fixedTrajectory", "dailyEvents", "fixedDailyEvents", "observingNightAtSite", "observingNightForSite"]} />

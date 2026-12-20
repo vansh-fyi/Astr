@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "scope": "Public and made-up inputs only. Agreement with a reference is agreement between models, not accuracy on the sky. Written by test/features/catalog/presentation/observing_family_example_test.dart.",
+  "fixtures": [
+    {
+      "id": "fixed-sky-sofa",
+      "path": "test/fixtures/ephemeris/fixed_sky_sofa_reference.json",
+      "sha256": "33f3c5db1fbebd76bf342c3e56415867c946f4533234cff04a20d13482741202",
+      "rights": "Hipparcos (CDS I/239), Credit: ESA, CC BY-NC 3.0 IGO; IAU SOFA reference values"
+    }
+  ],
+  "cases": [
+    {
+      "key": "star",
+      "group": "fixed",
+      "label": "Star",
+      "name": "Arcturus",
+      "identifier": "HIP 69673",
+      "inputs": "ICRS · epoch J1991.25 · 19 Dec 2026 22:00 UTC · Sydney",
+      "operation": "fixedSky",
+      "fixture": "fixed-sky-sofa",
+      "utc": "2026-12-19T22:00:00.000Z",
+      "site": {
+        "name": "Sydney",
+        "latitudeDegrees": -33.8568,
+        "longitudeDegrees": 151.2153,
+        "heightMetres": 58.0
+      },
+      "record": {
+        "raDegrees": 213.91810971021437,
+        "decDegrees": 19.187270086204148,
+        "epochJulianYear": 1991.25,
+        "pmRaCosDecMasPerYear": -1093.449951171875,
+        "pmDecMasPerYear": -1999.4000244140625
+      },
+      "chain": {
+        "tdbSeconds": 850989669.1835674,
+        "celestialToTerrestrial": [
+          [
+            0.5274475353574695,
+            0.8495864292065773,
+            -0.0014130652314562064
+          ],
+          [
+            -0.8495835069448923,
+            0.5274494276013957,
+            0.002228463636230734
+          ],
+          [
+            0.002638592910816984,
+            0.000025119262318795688,
+            0.9999965185921768
+          ]
+        ],
+        "observerKm": [
+          5940610.603186161,
+          134248302.6498836,
+          58204658.560296476
+        ],
+        "observerVelocityKmPerSecond": [
+          -30.041091655524575,
+          0.6814120320303718,
+          0.4404987833143972
+        ],
+        "sunKm": [
+          -115810.64403932363,
+          -679245.7004650271,
+          -280721.48940176395
+        ],
+        "sunVelocityKmPerSecond": [
+          0.009822862619974577,
+          0.005208611867265026,
+          0.002024725629008522
+        ]
+      },
+      "computed": {
+        "altitudeDegrees": 36.930472824101685,
+        "azimuthDegrees": 5.314591094919169
+      },
+      "reference": {
+        "source": "IAU SOFA 2023-10-11",
+        "agreement": "model",
+        "altitudeDegrees": 36.93047175863726,
+        "azimuthDegrees": 5.314589933904937,
+        "limitArcseconds": 0.1
+      },
+      "reading": {
+        "values": [
+          {
+            "label": "ALTITUDE",
+            "value": "36.93°"
+          },
+          {
+            "label": "AZIMUTH",
+            "value": "5.31°"
+          }
+        ],
+        "note": null
+      }
+    },
+    {
+      "key": "date-limit",
+      "group": "fixed",
+      "label": "Unsupported date",
+      "name": "Arcturus",
+      "identifier": "HIP 69673",
+      "inputs": "ICRS · epoch J1991.25 · 1 Mar 2027 22:00 UTC · Sydney",
+      "operation": "fixedSky",
+      "fixture": "fixed-sky-sofa",
+      "utc": "2027-03-01T22:00:00.000Z",
+      "site": {
+        "name": "Sydney",
+        "latitudeDegrees": -33.8568,
+        "longitudeDegrees": 151.2153,
+        "heightMetres": 58.0
+      },
+      "record": {
+        "raDegrees": 213.91810971021437,
+        "decDegrees": 19.187270086204148,
+        "epochJulianYear": 1991.25,
+        "pmRaCosDecMasPerYear": -1093.449951171875,
+        "pmDecMasPerYear": -1999.4000244140625
+      },
+      "chain": null,
+      "computed": null,
+      "reference": null,
+      "reading": {
+        "values": [
+          {
+            "label": "ALTITUDE",
+            "value": null
+          },
+          {
+            "label": "AZIMUTH",
+            "value": null
+          }
+        ],
+        "note": "Date not supported"
+      }
+    }
+  ]
+}

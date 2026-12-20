@@ -121,6 +121,8 @@
     "lib/features/dashboard/presentation/providers/prime_view_provider.dart",
     "lib/features/dashboard/presentation/widgets/celestial_detail_sheet.dart",
     "lib/features/dashboard/presentation/providers/tonight_highlights_provider.dart",
-    "lib/features/dashboard/presentation/widgets/highlights_feed.dart"
+    "lib/features/dashboard/presentation/widgets/highlights_feed.dart",
+    "docs/data/observing-family-vectors.json",
+    "lib/core/engine/ephemeris/fixed_sky_astrometry.dart"
   ]
 }
