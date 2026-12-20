@@ -1,6 +1,6 @@
 # Observing reference and identity inputs (Phase 16, CAT-07)
 
-Status: 2026-12-19. This is the ledger of every outside input that Phase 16 may use to check a position, event or pass, or to list another planet's moons. It decides **who may do what with which version**. It holds no restricted raw data.
+Status: 2026-12-20. This is the ledger of every outside input that Phase 16 may use to check a position, event or pass, or to list another planet's moons. It decides **who may do what with which version**. It holds no restricted raw data.
 
 Check it with `python3 scripts/ephemeris/check_observing_reference_inputs.py --check-ledger` (audit and listing) and `--self-test` (audit plus proof that violations are rejected). After editing the ledger, run `--write-table`.
 
@@ -63,6 +63,16 @@ The five open decisions were put to the owner with a recommendation for each. Th
 
 **Residual gap (B and C).** The publisher states that the code has no licence and may be used for any purpose with citation. It does not mention redistribution, modification or the test files. The owner accepted this gap; it is not a licence grant.
 
+## Owner approval, 2026-12-20: the native smoke test
+
+The two live calls that approval A and the live-only decision left to plan 16-08 were put to the owner with their scope. The reply was "Approve both". The time of day was not recorded.
+
+| Approved | Not approved |
+| --- | --- |
+| One smoke test from one Mac, running the app's own provider clients in a test build. At most one SBDB lookup, one CelesTrak element request, and one CelesTrak catalogue request only if no element set comes back. Each sends the contact string of decision A and the network address; no email address. A private define file outside the repository. | Another object, provider, device or run; a retry; a reference download; correspondence; publishing any answer. |
+
+This adds no eligible use. It is the opt-in for calls whose runtime use was already eligible. The provider terms are the ones recorded on 2026-12-19; they were not read again.
+
 ## Local cache and reproduction
 
 Raw and restricted downloads sit in `data/reference-cache/` at the repository root. Git ignores it. `data/reference-cache/manifest.json` records the SHA-256, source address and retrieval time of each file; earlier audit pages whose address was not written down at retrieval say so. Check the cache before any request and reuse what is there.
@@ -99,7 +109,7 @@ Nothing below stops deterministic work. A blocked input leaves its named qualifi
 | Open input | Left open | Still runs |
 | --- | --- | --- |
 | Horizons cases (fetched once, 2026-12-19) | Nothing for plan 16-03; a new case or epoch is a new fetch with its own hash | Local comparison from the cache |
-| SBDB (called for the seven reference cases only) | Live smoke from the app, with its own opt-in (16-08) | Injected-transport client tests |
+| SBDB (called for the seven reference cases only, before the 16-08 smoke test) | One live smoke from the app, approved 2026-12-20 (16-08) | Injected-transport client tests |
 | Matched orbit windows (one element snapshot captured) | Satellite element-age limit and measured tolerance, low orbits first (16-04, 16-08) | TEME, frame and pass logic on vectors and synthetic elements |
 | Hipparcos parallax (cleared, not extracted) | Parallax use until the extract is pinned (16-01) | Position and proper motion |
 | IERS rows in new fixtures | Committing those rows | Local comparison |
@@ -127,7 +137,7 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
 ```json
 {
   "schema": 1,
-  "as_of": "2026-12-19",
+  "as_of": "2026-12-20",
   "evidence": {
     "naif-rules": {
       "kind": "source-terms",
@@ -265,6 +275,16 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
         "horizons-hyperbolic": {"version": "Horizons API 1.3", "operations": ["local_reference"]},
         "horizons-perturbed": {"version": "Horizons API 1.3", "operations": ["local_reference"]},
         "sbdb-live": {"version": "API 1.3", "operations": ["local_reference", "runtime_input"]}
+      }
+    },
+    "owner-f-smoke": {
+      "kind": "owner-approval",
+      "ref": "Owner reply to plan 16-08 Task 2",
+      "date": "2026-12-20",
+      "says": "One native smoke test from one Mac through the app's provider clients: at most one SBDB lookup, one CelesTrak element request and one catalogue request only when no element set comes back, sending the contact string of decision A and no email address. No other object, provider, device, run or retry. Reply: \"Approve both\".",
+      "covers": {
+        "sbdb-live": {"version": "API 1.3", "operations": ["runtime_input"]},
+        "celestrak-live": {"version": "GP CSV and SATCAT", "operations": ["runtime_input"]}
       }
     },
     "owner-b-sgp4-port": {
@@ -552,13 +572,13 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
       "terms": "API fair use: one request at a time, cache, back off. Identify as Astr/<app version> (https://github.com/vansh-fyi/Astr); send no other contact. No embedding in a website.",
       "operations": {
         "local_reference": {"disposition": "eligible", "evidence": ["owner-a-jpl"]},
-        "runtime_input": {"disposition": "eligible", "evidence": ["owner-a-jpl"]},
+        "runtime_input": {"disposition": "eligible", "evidence": ["owner-a-jpl", "owner-f-smoke"]},
         "identity_distribution": {"disposition": "declined", "reason": "Live-only: Astr publishes none of it (D-09)."},
         "public_fixture": {"disposition": "declined", "reason": "Live-only: Astr publishes none of it (D-09)."}
       },
       "disposition_date": "2026-12-19",
       "affects": ["16-03", "16-05", "16-06", "16-08"],
-      "blocked": "Publication of any payload. The native smoke call still waits for plan 16-08's opt-in."
+      "blocked": "Publication of any payload. One native smoke test approved on 2026-12-20 (plan 16-08); any further live check needs a new approval."
     },
     {
       "id": "celestrak-live",
@@ -570,13 +590,13 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
       "terms": "Usage policy. Device calls only, stop on any non-200.",
       "operations": {
         "local_reference": {"disposition": "eligible", "evidence": ["celestrak-policy"]},
-        "runtime_input": {"disposition": "eligible", "evidence": ["celestrak-policy", "live-only-decision"]},
+        "runtime_input": {"disposition": "eligible", "evidence": ["celestrak-policy", "live-only-decision", "owner-f-smoke"]},
         "identity_distribution": {"disposition": "declined", "reason": "Live-only: Astr publishes none of it (D-09)."},
         "public_fixture": {"disposition": "declined", "reason": "Live-only: Astr publishes none of it (D-09)."}
       },
       "disposition_date": "2026-12-19",
       "affects": ["16-05", "16-06", "16-08"],
-      "blocked": "Publication of any payload. The native smoke call still waits for plan 16-08's opt-in."
+      "blocked": "Publication of any payload. One native smoke test approved on 2026-12-20 (plan 16-08); any further live check needs a new approval."
     },
     {
       "id": "vallado-sgp4-code",

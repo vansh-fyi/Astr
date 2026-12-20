@@ -30,8 +30,7 @@ flutter test --no-pub test/features/astronomy/data test/features/catalog/data/se
 
 **Approvals not settled.**
 
-- The native live call to JPL SBDB, sending the app's product, version and contact string. Approval A leaves this call to its own opt-in.
-- The native live call to CelesTrak.
+- Settled on 2026-12-20: one native smoke test from this Mac, at most one SBDB request and two CelesTrak requests, was approved. It covers no other object, device, run or retry.
 - Not asked yet, because nothing is acquired: the IGS and ILRS orbit files (local comparison is already eligible in the ledger). Later CelesTrak element snapshots are already approved (decision D).
 
 **Run on 2026-12-20 for this task.**
@@ -45,6 +44,17 @@ flutter test --no-pub test/features/astronomy/data test/features/catalog/data/se
 | `catalogue_matrix_check.py --check-mdx`, `website/scripts/sync-source.mjs --check` | Passed; 127 source copies match |
 
 **Unrun:** any live provider call; the full Flutter suite; website build, HTTP checks and visual review (no website file or rendered surface changed); any device or release build.
+
+**Gates on 2026-12-20, before any live request (Task 2).**
+
+| Gate | State |
+| --- | --- |
+| Native live call to SBDB and to CelesTrak | Cleared: approved 2026-12-20, one smoke test |
+| Horizons and SBDB as local references, SGP4 port and vectors, moon names, live-only runtime use | Already satisfied (approvals A to E, 2026-12-19) |
+| Satellite element-age limit: matched orbit windows, a low-orbit source, a WGS84 height source | Blocked: not acquired, and not covered by this approval |
+| `NOTICE` credits (AIAA 2006-6753, NASA/JPL Solar System Dynamics) | Blocked: `NOTICE` holds other uncommitted work |
+
+No correspondence was sent.
 
 **Limits that do not block the audit.** The deep-sky and constellation centres have no recorded source. Many comets read unsupported because JPL's element epoch is more than 365 days old.
 
@@ -124,8 +134,8 @@ flutter test --no-pub test/features/astronomy/data test/features/catalog/data/se
        "run": {"date": "2026-12-20", "outcome": "passed"}}}
   ],
   "native_smoke": [
-    {"provider": "sbdb", "approval": {"status": "pending"}, "run": null},
-    {"provider": "celestrak", "approval": {"status": "pending"}, "run": null}
+    {"provider": "sbdb", "approval": {"status": "approved", "date": "2026-12-20"}, "run": null},
+    {"provider": "celestrak", "approval": {"status": "approved", "date": "2026-12-20"}, "run": null}
   ]
 }
 ```
