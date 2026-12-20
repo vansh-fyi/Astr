@@ -5,11 +5,11 @@ current_phase: 17
 current_phase_name: ISS tracking in Objects
 current_plan: 7
 status: executing
-stopped_at: Completed 17-06-PLAN.md
-last_updated: "2026-12-20T18:51:53.665Z"
+stopped_at: Halted 17-07 after Task 1 (68e7365); Task 2 recorded as hold; Task 3 not run
+last_updated: "2026-12-20T21:40:26.083Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 17 execution started
-state_head: faacb1ee1fae86bb2cd80b2a36361ff650a2f628
+state_head: 68e7365cd496a9cd07294e63756b81ebcf26eda5
 progress:
   total_phases: 13
   completed_phases: 2
@@ -408,6 +408,7 @@ Recent decisions affecting current work:
 - 16-08: CAT-07 open - NOTICE lacks the JPL SSD and AIAA 2006-6753 credits; no satellite element-age limit, precise low orbits or WGS84 height source
 - [Phase 17] ISS age limit: the held NASA OEM has no covariance or stated accuracy; without a bound on the reference uncertainty no window can qualify (D-02, owner). Captures due by hand: NASA release 2026-12-22 then every second day; element sets 2026-12-24 and 2026-12-28 (docs/iss-orbit-qualification.md section 5)
 - 17-04 for 17-09: the UI-SPEC sentence 'paused until the app is updated' is false under the app's current CelesTrak policy; an update lifts no stop
+- 17-07 halted at D-02: no bound on the NASA ISS reference uncertainty, 1 of 3 element sets, and the held set exceeds the 0.25 degree limit in the 1-day window before uncertainty is added. Owner hold recorded; ISS predictions stay unavailable. Resume steps in 17-07-SUMMARY.md. Blocks 17-08 to 17-10.
 
 ### Quick Tasks Completed
 
@@ -439,9 +440,9 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-20T18:51:53.487Z
-Stopped at: Completed 17-06-PLAN.md
-Resume file: None
+Last session: 2026-12-20T21:40:22.174Z
+Stopped at: Halted 17-07 after Task 1 (68e7365); Task 2 recorded as hold; Task 3 not run
+Resume file: .planning/phases/17-iss-tracking-in-objects/17-07-SUMMARY.md
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
 Next action: Execute Phase 17.
