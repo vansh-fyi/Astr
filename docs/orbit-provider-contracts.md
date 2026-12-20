@@ -121,6 +121,8 @@ An element set is used only with exactly one data row, unique column names, well
 | no request made: waiting after a failure, or inside the update interval with no answer held | `backingOff`, `cadenceWait` |
 | no request made: the record of requests cannot be read or written | `policyStateUnavailable` |
 
+Once the element query has said there is no element set, the catalogue can only add detail. If its request fails (offline, timeout, too large, back-off, a refused status) or its answer cannot be read exactly (unreadable, another number, several rows), the object reads `noCurrentElements` without name or decay date; a refused status still stops every request. The `identityMismatch`, `ambiguous`, `malformed`, `providerStopped` and transport outcomes above therefore come from the catalogue query as `noCurrentElements`.
+
 The decay date and the identity are only as good as the catalogue answer held in memory. If that request failed, or the app restarted within 12 hours of it, an object with no element set reads `noCurrentElements` without name or decay date.
 
 An empty answer is recognised as a header without rows, or the texts `No GP data found` and `No SATCAT records found`. The documentation read does not state these texts. **They are still unverified:** the live check of 2026-12-20 received elements, not an empty answer. Any other text reads as `malformed`, never as absence.

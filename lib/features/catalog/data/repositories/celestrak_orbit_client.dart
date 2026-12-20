@@ -410,6 +410,13 @@ final class CelestrakOrbitClient {
   static const int _memos = 64;
   static const int _noteLength = 200;
 
+  /// What a catalogue record can add to an empty element query.
+  static const Set<OrbitFetchFailure> _catalogueStatements = <OrbitFetchFailure>{
+    OrbitFetchFailure.decayed,
+    OrbitFetchFailure.noCurrentElements,
+    OrbitFetchFailure.noRecord,
+  };
+
   final IOrbitProviderTransport _transport;
   final OrbitProviderAccess _access;
   final IProviderPolicyStore _store;
@@ -556,16 +563,20 @@ final class CelestrakOrbitClient {
   }
 
   /// Asked only when there is no element set, to tell a decayed object from
-  /// one whose elements are merely missing.
+  /// one whose elements are merely missing. A request that fails, or an answer
+  /// that cannot be read exactly, costs that detail and nothing else: the
+  /// element query's statement stands. A stop is still recorded.
   Future<OrbitFetchResult> _catalogueEntry(_Policy policy, NoradCatalogNumber number, String userAgent) async {
+    const OrbitNotFetched withoutDetail = OrbitNotFetched(OrbitFetchFailure.noCurrentElements);
     final DateTime? sent = policy.sent[_key(CelestrakDataset.satcat, number)];
     if (sent != null && _within(sent, _now().toUtc(), CelestrakDataset.satcat.cadence)) {
-      return _entries[number]?.result ?? const OrbitNotFetched(OrbitFetchFailure.noCurrentElements);
+      return _entries[number]?.result ?? withoutDetail;
     }
     _entries.remove(number);
     final _Answer answer = await _send(policy, CelestrakDataset.satcat, number, userAgent);
-    if (answer.failure != null) return answer.failure!;
-    final OrbitNotFetched result = CelestrakParser.satcat(answer.body!, number);
+    if (answer.failure != null) return withoutDetail;
+    OrbitNotFetched result = CelestrakParser.satcat(answer.body!, number);
+    if (!_catalogueStatements.contains(result.failure)) result = withoutDetail;
     _remember(_entries, number, result);
     return result;
   }

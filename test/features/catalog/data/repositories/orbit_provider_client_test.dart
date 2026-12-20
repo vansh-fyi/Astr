@@ -992,8 +992,13 @@ void main() {
         'no elements': (_csv(_catalogueRow()), OrbitFetchFailure.noCurrentElements),
         'no record': (CelestrakParser.noSatcatData, OrbitFetchFailure.noRecord),
         'header only': ('${_catalogueRow().keys.join(',')}\r\n', OrbitFetchFailure.noRecord),
-        'other object': (_csv(_catalogueRow(number: '999999002')), OrbitFetchFailure.identityMismatch),
-        'error page': ('<html>Error</html>', OrbitFetchFailure.malformed),
+        // An answer that cannot be read exactly leaves the first one standing.
+        'other object': (_csv(_catalogueRow(number: '999999002')), OrbitFetchFailure.noCurrentElements),
+        'several rows': (
+          '${_csv(_catalogueRow())}${_catalogueRow().values.join(',')}\r\n',
+          OrbitFetchFailure.noCurrentElements
+        ),
+        'error page': ('<html>Error</html>', OrbitFetchFailure.noCurrentElements),
       };
       for (final MapEntry<String, (String, OrbitFetchFailure)> entry in cases.entries) {
         store = _MemoryStore();
@@ -1043,9 +1048,29 @@ void main() {
         ..body(CelestrakParser.noGpData)
         ..status(403);
 
-      expect(await sut.fetch(_satellite), _not(OrbitFetchFailure.providerStopped));
+      expect(await sut.fetch(_satellite), _not(OrbitFetchFailure.noCurrentElements));
       expect((await sut.currentStop())?.dataset, CelestrakDataset.satcat);
+      expect(await sut.fetch(_second), _not(OrbitFetchFailure.providerStopped));
       expect(transport.asked, hasLength(2));
+    });
+
+    test('a failed catalogue request costs the decay detail, not the statement', () async {
+      for (final OrbitTransportFault fault in <OrbitTransportFault>[
+        OrbitTransportFault.offline,
+        OrbitTransportFault.timeout,
+        OrbitTransportFault.interrupted,
+        OrbitTransportFault.tooLarge,
+      ]) {
+        store = _MemoryStore();
+        sut = restarted();
+        transport
+          ..asked.clear()
+          ..body(CelestrakParser.noGpData)
+          ..answers.add(fault);
+
+        expect(await sut.fetch(_satellite), _not(OrbitFetchFailure.noCurrentElements), reason: fault.name);
+        expect(transport.asked, hasLength(2), reason: fault.name);
+      }
     });
 
     test('rejects what it cannot read exactly', () {

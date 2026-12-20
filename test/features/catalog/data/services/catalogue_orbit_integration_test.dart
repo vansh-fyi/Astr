@@ -435,6 +435,20 @@ void main() {
       expect((offline as OrbitSolutionUnavailable).objectId, fetched.objectId);
     });
 
+    test('a withdrawn element set is not served when the catalogue request fails', () async {
+      transport.body(_gp());
+      await keep(_satellite);
+      clock.advance(const Duration(hours: 3));
+      transport
+        ..body('No GP data found')
+        ..answers.add(OrbitTransportFault.timeout);
+      expect(await app.look(_satellite), unavailable(OrbitFetchFailure.noCurrentElements));
+
+      clock.advance(const Duration(hours: 3));
+      transport.answers.add(OrbitTransportFault.offline);
+      expect(await app.look(_satellite), unavailable(OrbitFetchFailure.offline));
+    });
+
     test('a provider stop keeps the retained set usable and stops every other request', () async {
       transport.body(_gp());
       await keep(_satellite);

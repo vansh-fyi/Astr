@@ -477,7 +477,7 @@ Not touched by any of the above: the bundled catalogue, installed release files,
 | The provider | Answer for a recent with a retained solution |
 | --- | --- |
 | cannot be asked or gives no usable answer (offline, timeout, stop, back-off, malformed and the like) | the retained solution, with that reason as `refreshFailure` |
-| states the satellite decayed, or that it holds no current elements or record | the typed reason; the retained slot is dropped |
+| states the satellite decayed, or that it holds no current elements or record | the typed reason; the retained slot is dropped. For a satellite, a catalogue request that then fails or cannot be read does not undo an empty element query |
 
 Without a retained solution the answer is the typed reason, with the identity when it is known. The observing request then carries no orbit and answers `orbitSolutionMissing`: no position, rise or set, or pass.
 
