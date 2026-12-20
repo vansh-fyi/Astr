@@ -177,6 +177,22 @@ Phase 16 adds time-dependent catalogue records beside the Phase 11 stored direct
 
 **Reference.** IAU SOFA `iauPmsafe` and `iauAtco13` with refraction off agree within 0.029″ over 272 positions and within 0.033 s over 44 rise and set crossings (limits fixed beforehand: 0.1″ and 1 s). This is model agreement under the app's UT1 = UTC policy, not accuracy of a catalogue record. Records, sources, tolerances and limits: [fixed-sky qualification](fixed-sky-qualification.md).
 
+## Per-family support and examples — 2026-12-20
+
+What each family computes today, and its open gates. No new family has an app screen.
+
+| Family | Operations | Validity | Evidence | Open |
+| --- | --- | --- | --- | --- |
+| Listed stars, deep-sky centres, constellations | Position, civil-day events, altitude curve | 2000-01-01 to 2027-02-27, end excluded | IAU SOFA, 0.029″ and 0.033 s ([record](fixed-sky-qualification.md)) | Parallax, radial velocity, binary motion, source of stored centres |
+| Sun, Moon, planets, Pluto | Unchanged Phase 11 operations | As the acceptance record | CSPICE | As the acceptance record |
+| Moons of other planets | Identity only; position and events unsupported | None | Listing only ([directory](natural-satellite-directory.md)) | No kernel or model |
+| Comets and asteroids | Position, civil-day events, estimated magnitude from one SBDB orbit | 365 days either side of the element epoch, with the refusal rules | CSPICE (algorithm) and JPL Horizons, at most 0.094° ([record](small-body-qualification.md)); bar 0.5° | Orbits with old epochs read unsupported, many comets among them |
+| Artificial satellites | SGP4/SDP4 position and geometric passes, refused in the product | No element-age limit for any class | Published cases and a CSPICE/ERFA chain: implementation only ([record](satellite-qualification.md)) | Element age, a tolerance tighter than 0.5°, verified height for low orbits |
+
+Agreement with these references is agreement between models. No row was checked against an observation of the sky.
+
+The website's Planets and the sky page shows one example case per situation in React and Flutter, from [the shared vectors](data/observing-family-vectors.json). They hold public and made-up inputs only. The Flutter example reads the app's typed outcomes; the TypeScript port computes catalogue motion, two-body motion, magnitudes, aberration and the horizon steps from inputs the app exports, and agrees within 1e-7 degrees. It ports neither the close-approach rule nor SGP4. No satellite pass is shown as computed.
+
 ## Required acceptance sequence
 
 1. Freeze input/output conventions: canonical target/centre, UTC input and explicit internal time scales, frame and epoch, observer elevation provenance, geometric/apparent coordinates, refraction policy, event horizon definition and typed unavailable/no-event outcomes. Resolve the catalogue identity and observer contracts rather than introducing parallel ones.

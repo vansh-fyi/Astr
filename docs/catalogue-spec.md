@@ -253,6 +253,8 @@ Every object declares capabilities independently: identity, position, rise and s
 
 **Observing contract (Phase 16, built for identity dispatch).** `ICatalogueObserving` (`lib/features/catalog/domain/services/i_catalogue_observing.dart`) takes one canonical ID, the observer site, an instant or interval and, for an orbit family, a dated solution. It offers position, daily events, geometric passes and an estimated magnitude. Every answer is typed: computed, unsupported (with a cause), not computed (the engine's own unsupported date, required height or failure) or unidentified (the lookup's answer). No answer carries a substitute target. Passes are an operation of this contract only; the version 1 `ObjectCapabilities` set is unchanged.
 
+**Examples (Phase 16).** The website shows the computed and refused cases of this contract in React and Flutter from [public and made-up vectors](data/observing-family-vectors.json) (`website/content/planets-sky.mdx`). They are examples, not screens: unavailable values read `--:--` with one reason, identity stays, and a fetched or saved orbit shows its fetch date. Support per family and its open gates are in [the astronomy record](astronomy-replacement.md#per-family-support-and-examples--2026-12-20).
+
 | Family | Position and daily events | Passes | Estimated magnitude |
 | --- | --- | --- | --- |
 | Sun, Moon, planets, Pluto | The existing planetary operations, with their date, site and kernel limits. Mars to Pluto remain system barycentres. | Not offered | The planetary model's value |
@@ -310,7 +312,7 @@ The per-source rights status, route, prototype or candidate label and request st
 | Gaia DR3 | ESA states CC BY-NC 3.0 IGO; archive terms require authorisation for use that directly or indirectly generates financial gain | Keep Astr free of any financial gain; credit ESA/Gaia/DPAC; live lookups and a bundled bright subset only. An ESA confirmation is optional. |
 | Hipparcos and Tycho | ESA states CC BY-NC 3.0 IGO and "Credit: ESA"; a third-party list calls them public domain, which ESA's page overrides | Same conditions as Gaia; or choose a source with clearer terms |
 | OpenNGC | Maintainer documents CC BY-SA 4.0, source attribution and the addendum | Pin release/hash, carry attribution, validate core completeness including non-NGC/IC Messier entries |
-| JPL SBDB/Horizons/kernels | API fair-use policy reviewed; SSD FAQ asks publishers for permission | Live calls follow the policy. A bundled orbit set needs permission. Verify kernel redistribution terms and provenance. |
+| JPL SBDB/Horizons/kernels | API fair-use policy reviewed; SSD FAQ, read 2026-12-19, says no permissions are needed and the data are considered public domain (an earlier reading that it asks publishers for permission is out of date) | Live calls follow the policy. SBDB stays live-only by decision: no orbit set is bundled. Cite the source, imply no endorsement. Verify kernel redistribution terms and provenance. |
 | JPL SSD satellite listing | Names and identifiers only, as read 2026-12-19; SSD FAQ read the same day states public domain; owner approval E ([ledger](observing-reference-inputs.md)) | Credit NASA/JPL Solar System Dynamics in `NOTICE`, imply no endorsement; a newer reading needs new evidence |
 | CelesTrak | Access policy reviewed; it says nothing on redistribution | Live device calls only until redistribution is confirmed |
 | CDS (Simbad, VizieR, Sesame) | Datasets follow their own licences; cite the service | Use as a lookup service; keep each dataset's terms |
