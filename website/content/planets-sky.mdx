@@ -19,7 +19,7 @@ export const meta = {
 
 <DocSection id="what" title="What is computed">
 
-Everything about where things are, and when, is computed on the device. The quantities below need no network. A comet, asteroid or satellite also needs an orbit fetched from its provider, and no screen asks for one yet ([Object families](#families)).
+Everything about where things are, and when, is computed on the device. The quantities below need no network. A comet, asteroid or satellite also needs an orbit fetched from its provider, and no screen asks for one yet: the station's Objects route would, but only once an element-age limit is qualified, and none is ([Object families](#families)).
 
 <DocTable
   head={["Quantity", "Computed for", "How often"]}
@@ -220,7 +220,7 @@ Pick a case to see what is computed for it. A value the app cannot support reads
     ["Sun, Moon, planets, Pluto", "the same, unchanged", "DE442s", "the same; Mars to Pluto are system barycentres", "current screens"],
     ["Moons of other planets", "nothing: position and events are unsupported", "460 names and identifiers, NASA/JPL Solar System Dynamics, 2026-12-19", "no satellite kernel or model", "listed in code, no screen"],
     ["Comets and asteroids", "position, rise and set, estimated magnitude", "one JPL SBDB orbit, fetched by the device", "within 365 days of the orbit's epoch, and the refusal rules below", "engine and lookup, no screen"],
-    ["Artificial satellites", "nothing yet: the pass calculation exists and is refused", "one CelesTrak element set, fetched by the device", "no element-age limit is measured for any orbit class", "engine and lookup, no screen"],
+    ["Artificial satellites", "nothing yet: the pass calculation exists and is refused", "one CelesTrak element set, fetched by the device", "no element-age limit is measured for any orbit class", "engine, lookup, and the station's Objects route, which shows only its unavailable state"],
   ]}
 />
 
@@ -285,9 +285,15 @@ Both thresholds are inclusive: a highest point of exactly 10° counts, and so do
 
 Predictions reach to the earliest of three ends, and the result says which: ten days after the selected instant, the element-age limit, or the end of the verified time data (Earth rotation ends on 27 February 2027). A window with no pass is an answer, not a failure. The web cards replay the classification only: the window ends, SGP4 and the planetary ephemeris are not ported.
 
-The cards below use made-up inputs. They show the rules and are not predictions. No app screen shows ISS passes yet, and the app as shipped still refuses them, because no element-age limit is measured.
+The cards below use made-up inputs. They show the rules and are not predictions. The station's Objects route exists, and the app as shipped still refuses every pass and position on it, because no element-age limit is measured. What it shows today is the unavailable state described next, never a prediction.
 
 <AppIssVisibilityPlayground />
+
+### What the station's route shows today
+
+The Objects details route for the International Space Station reads one projection. With no element-age limit measured, the app as shipped shows `--:--` where the next pass, the position and the passes would be, one info [Pill](/components/pill) saying **Orbit accuracy not yet verified**, no pass rows, no orbit details, and no Retry. It asks CelesTrak for nothing and runs no clock while that holds. This is the withheld example: it is the real state of the app, not a mock-up.
+
+Every qualified state, the next likely visible pass, the live position, the pass rows and the orbit epoch and fetch time, has been drawn only with a made-up 51.6° element set under a test-only age window, and checked against the independent CSPICE and ERFA control above. The [List row](/components/list-row) and [Readout](/components/readout) pages show those states with made-up values. None of them is a prediction, and no code path of the shipped app can produce one.
 
 ### Evidence against independent references
 
@@ -303,7 +309,8 @@ The limits in this table were fixed before the comparisons were made. Agreement 
     ["SGP4 and SDP4 against the published Vallado outputs", "32 element sets", "$10^{-4}$ km", "$4.1 \\times 10^{-6}$ km", "the implementation only"],
     ["Passes against CSPICE and ERFA", "published and synthetic element sets", "1 s", "0.29 s at the peak, 0.0004 s at rise and set", "the pass search only"],
     ["ISS viewing intervals against CSPICE and ERFA", "a published element set and a made-up ISS-like one at two sites", "1 s", "0.011 s", "the rules are applied as written, not that the station is seen"],
-    ["Satellite element age against precise orbits", "none", "0.25° at every sample", "not measured", "open: no satellite tolerance is published"],
+    ["ISS element age against NASA's public ISS ephemeris", "1 of the 3 required element sets, one NASA release", "0.25° at every sample", "over the limit inside the shortest, 1-day window, even with the reference uncertainty set to zero", "blocked: the held release states no accuracy, and one element set cannot qualify a window"],
+    ["Other satellite element age against precise orbits", "none", "0.25° at every sample", "not measured", "open: no satellite tolerance is published"],
   ]}
 />
 
@@ -365,9 +372,10 @@ Swiss Ephemeris, which the app used until 2026-10-12, is licensed under the GNU 
 - **Planet centres**: Mars to Pluto use their system barycentres, as above. Centres need supplementary satellite kernels.
 - **Observer height and UT1**. Qualified position, event, observing-night and curve paths use the ground-height and UTC-as-UT1 limits above. No source of verified ellipsoidal height serves these paths, so a qualified ground site uses the recorded 0 m assumption, and UT1 is still approximated by UTC.
 - **Comet and asteroid coverage**: an orbit answers only within 365 days of its epoch, so many comets read unsupported. Serving them needs elements at a current epoch or a perturbed orbit, and neither is built.
-- **Satellites**: no element-age limit is measured, so nothing is computed. Low orbits other than the ISS also lack a verified height source.
+- **Satellites**: no element-age limit is measured, so nothing is computed. Low orbits other than the ISS also lack a verified height source. For the ISS the first comparison was run and is blocked: the NASA release states no uncertainty, one of three element sets is held, and the held set is over the limit inside the 1-day window. No limit is assumed and none is enabled. The owner's decision on the rule is open.
 - **ISS viewing intervals**: the shadow has no atmosphere and no flattening, cloud and brightness are not inputs, and no interval was compared with a sighting.
-- **Screens** for the new families come later. No screen asks a provider for an orbit yet.
+- **ISS orbit refusals**: after any refusal by the element provider the app stops asking for good. A retry about a day after a server error is decided but not enabled, because the provider's usage policy asks that a person look into each refusal and no written permission or supported reading exists. No Retry control is offered.
+- **Screens** for the other new families come later. The station's route is the only one, and as shipped it asks no provider for an orbit and shows only the unavailable state. It has not been run on a phone or with a screen reader.
 - **Fixed objects**: no parallax or radial velocity is applied, Sirius and Procyon's orbital motion is not modelled, and the constellation directions have no recorded source. The M31, M42 and M45 centres are OpenNGC positions: one point each, not an extent.
 
 </DocSection>
