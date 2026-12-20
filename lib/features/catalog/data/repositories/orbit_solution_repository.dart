@@ -234,6 +234,10 @@ final class OrbitSolutionRepository {
   /// the element age or the model window, which the observing models apply.
   static const Duration smallBodyRefresh = Duration(days: 1);
 
+  /// How far ahead of the clock a retained fetch time may be and still be
+  /// believed.
+  static const Duration _clockSlack = Duration(minutes: 5);
+
   static const String _kind = 'orbit';
 
   /// The provider's own statements that end the use of a retained solution.
@@ -267,7 +271,8 @@ final class OrbitSolutionRepository {
   }
 
   /// Keeps [found] under [ticket], the current ownership token of its object.
-  /// An older answer never replaces a newer one.
+  /// An older answer never replaces a newer one, unless the retained copy is
+  /// stamped further ahead of the clock than [_clockSlack].
   Future<RetainOutcome> retain(OwnershipToken ticket, OrbitSolutionFound found,
       {bool Function()? inputsCurrent}) async {
     final CatalogueOwnedCache? cache = _cache;
@@ -294,7 +299,9 @@ final class OrbitSolutionRepository {
     return cache.putFetched(ticket, key, data, inputsCurrent: () {
       if (!_isCurrent(inputsCurrent)) return false;
       final ProviderOrbit? held = _reopen(ticket, target);
-      return held == null || !held.fetchedAt.isAfter(orbit.fetchedAt);
+      if (held == null) return true;
+      // A stamp from the future was left by a wrong clock and outranks nothing.
+      return held.fetchedAt.isAfter(_now().toUtc().add(_clockSlack)) || !held.fetchedAt.isAfter(orbit.fetchedAt);
     });
   }
 

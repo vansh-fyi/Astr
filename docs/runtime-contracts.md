@@ -481,7 +481,7 @@ Not touched by any of the above: the bundled catalogue, installed release files,
 
 Without a retained solution the answer is the typed reason, with the identity when it is known. The observing request then carries no orbit and answers `orbitSolutionMissing`: no position, rise or set, or pass.
 
-**Late completion.** The token is captured before the provider is asked. An eviction, a reopening, a merge or a changed request (`inputsCurrent`) before the commit's turn writes nothing, an older answer never replaces a newer one, and an owner evicted during a failed refresh offers nothing.
+**Late completion.** The token is captured before the provider is asked. An eviction, a reopening, a merge or a changed request (`inputsCurrent`) before the commit's turn writes nothing, an older answer never replaces a newer one (a retained copy stamped more than 5 minutes ahead of the clock was left by a wrong clock and does not count as newer), and an owner evicted during a failed refresh offers nothing.
 
 **Limits.** Satellites compute nothing in the product until element ages are measured (`orbitAgeUnqualified`). The web has no live provider access. Pass searches run on the calling isolate, bounded to 10 days. The provider policy record (`orbitProviderPolicy` box) is outside these rules; without it CelesTrak is not asked.
 

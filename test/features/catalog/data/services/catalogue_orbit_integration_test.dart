@@ -527,6 +527,22 @@ void main() {
       expect(reopened.fetchedAt, _start.add(const Duration(days: 2)));
     });
 
+    test('a copy stamped by a fast clock is replaced once the clock is corrected', () async {
+      clock.advance(const Duration(days: 30));
+      transport.body(_sbdb());
+      await keep(_asteroid);
+      clock.time = _start;
+
+      transport.body(_sbdb(orbitId: '8'));
+      final OrbitSolutionFound corrected = await app.found(_asteroid);
+      expect(corrected.retention, RetainOutcome.retained);
+
+      final OrbitSolutionFound reopened = await app.found(_asteroid);
+      expect(reopened.reopened, isTrue);
+      expect(reopened.orbit.solutionId, '8');
+      expect(transport.asked, hasLength(2));
+    });
+
     test('altered stored bytes are not offered', () async {
       transport.body(_sbdb());
       await keep(_asteroid);
