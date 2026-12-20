@@ -35,14 +35,15 @@ export const meta = {
 
 <DocSection id="objects-lookup" title="Objects lookup" description="How the Objects screen uses the field: one exact local lookup for the International Space Station. It is not a search of the catalogue.">
 
-The field takes one exact name. `ISS` opens the International Space Station's page as soon as it is typed, and keeps a [list row](/components/list-row) under the field to open it again after coming back. The help line says beforehand that an exact name opens its page. Capital letters and spaces around the name are ignored; a longer text, a part of a name or a bare number is not a match, and the help line says `No exact match`. Nothing is searched, no service is asked and the category list stays as it was.
+The field takes three exact names: `ISS`, `International Space Station` and `NORAD 25544`. Each opens the International Space Station's page as soon as it is typed, the same page and the same Recents slot, and keeps a [list row](/components/list-row) under the field to open it again after coming back. The help line says beforehand that an exact name opens its page. Capital letters, spaces around a name and repeated spaces between its words are ignored; a longer text, a part of a name, a bare number or another number is not a match, and the help line says `No exact match`. Nothing is searched, no service is asked and the category list stays as it was.
 
-The examples below are the empty field, an exact name and a text that is not one; they open nothing here. The [playground](#variants) has the same three states under `Objects ISS lookup`.
+The examples below are the empty field, the long name, the NORAD number and a bare number, which is not a name; they open nothing here. The [playground](#variants) has these and `ISS` under `Objects ISS lookup`.
 
 <Gallery column>
   <IssLookupExample />
-  <IssLookupExample initial="ISS" />
-  <IssLookupExample initial="Vega" />
+  <IssLookupExample initial="international space station" />
+  <IssLookupExample initial="NORAD 25544" />
+  <IssLookupExample initial="25544" />
 </Gallery>
 
 </DocSection>
@@ -72,7 +73,7 @@ The Objects lookup, from the app's own screen and catalogue repository:
 
 <SourceExcerpt file="lib/features/catalog/presentation/screens/catalog_screen.dart" symbols={["_IssLookup", "_IssLookupState"]} />
 
-<SourceExcerpt file="lib/features/catalog/data/repositories/catalog_repository_impl.dart" symbols={["exactIssMatch"]} />
+<SourceExcerpt file="lib/features/catalog/data/repositories/catalog_repository_impl.dart" symbols={["_issNameKeys", "exactIssMatch"]} />
 
 </>}>
 <CodeBlock lang="javascript" filename="Usage" code={`<AppTextField label="Location" placeholder="Where are you observing from?" glyph="pin" />

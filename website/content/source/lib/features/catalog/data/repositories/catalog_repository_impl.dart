@@ -59,10 +59,11 @@ const CelestialObject _issObject = CelestialObject(
 );
 
 /// The station's exact names, as `name` keys of [normaliseAliasKey].
-const Set<String> _issNameKeys = <String>{'iss'};
+const Set<String> _issNameKeys = <String>{'iss', 'international space station', 'norad $kIssNoradNumber'};
 
-/// The station when [query] is one of its exact names, ignoring ASCII case and
-/// ASCII spacing; otherwise null. Nothing is searched or guessed: a part of a
+/// The station when [query] is one of its three exact names (ISS, International
+/// Space Station, NORAD 25544), ignoring ASCII case and runs of ASCII spacing;
+/// otherwise null. Nothing is searched or guessed: a part of a
 /// name, a longer text and a bare number are not names.
 ExactObjectMatch? exactIssMatch(String query) => _issNameKeys.contains(normaliseAliasKey('name', query))
     ? (id: kIssObjectId, name: kIssName, designation: 'NORAD $kIssNoradNumber')
