@@ -110,7 +110,7 @@ class _IssLookupState extends ConsumerState<_IssLookup> {
         children: <Widget>[
           AstrGlassTextField(
               label: 'Find the ISS',
-              hintText: 'ISS',
+              hintText: 'ISS or NORAD 25544',
               helperText: match == null && _query.trim().isNotEmpty
                   ? 'No exact match'
                   : 'An exact name opens its page',

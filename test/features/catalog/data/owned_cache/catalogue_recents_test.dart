@@ -12,6 +12,7 @@ import 'dart:typed_data';
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/features/catalog/data/owned_cache/catalogue_owned_cache.dart';
 import 'package:astr/features/catalog/data/owned_cache/catalogue_recents_store.dart';
+import 'package:astr/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
 import 'package:astr/features/catalog/domain/identity/catalog_object.dart';
@@ -598,6 +599,98 @@ void main() {
         for (final dynamic key in box.keys)
           if ((key as String).contains('@')) key
       ];
+
+  // ---- The International Space Station (Phase 17, ISS-01) ------------------
+
+  group('the space station, whichever name opened it', () {
+    const List<String> aliases = <String>['ISS', 'International Space Station', 'NORAD 25544'];
+    final ObjectId issId = ObjectId.parse(kIssObjectId);
+
+    /// One detail route opened by [alias]: the exact lookup, the bundled
+    /// answer for its route key, and the visit that answer settles.
+    Future<void> openBy(CatalogueVisitRecorder recorder, String alias) async {
+      final String routeKey = exactIssMatch(alias)!.id;
+      final CatalogueVisitIntent intent = recorder.begin(routeKey);
+      final CelestialObject object = (await CatalogRepositoryImpl().getObjectData(routeKey)).payload!;
+      expect(await recorder.settle(intent, object), isA<RecentsVisited>(), reason: alias);
+    }
+
+    test('every name is the same identity before any visit settles', () async {
+      final CatalogueRecentsStore store = await open();
+      final CatalogueVisitRecorder recorder = CatalogueVisitRecorder(store: store);
+      for (final String alias in aliases) {
+        final CatalogueVisitIntent intent = recorder.begin(exactIssMatch(alias)!.id);
+        expect(recorder.canonicalIdFor(intent.routeKey), issId, reason: alias);
+        recorder.cancel(intent);
+      }
+      expect(store.recents, isEmpty, reason: 'a lookup is not a visit');
+      await store.dispose();
+    });
+
+    test('the three names take one slot, and a restart restores it', () async {
+      CatalogueRecentsStore store = await open();
+      CatalogueIdentityNotes container = CatalogueIdentityNotes.open(box: notes);
+      CatalogueVisitRecorder recorder = CatalogueVisitRecorder(store: store, notes: container);
+      await openBy(recorder, aliases.first);
+      final OwnershipToken token = store.tokenFor(issId)!;
+      for (final String alias in aliases.skip(1)) {
+        await openBy(recorder, alias);
+        expect(store.recents, <ObjectId>[issId], reason: alias);
+        expect(store.tokenFor(issId), token, reason: alias);
+      }
+      await container.flush();
+      expect(container.writeOrder, <ObjectId>[issId]);
+      expect(container.read(issId)!.name, 'International Space Station');
+
+      store = await restart(store);
+      expect(store.recents, <ObjectId>[issId]);
+      expect(store.tokenFor(issId), token);
+      container = CatalogueIdentityNotes.open(box: notes);
+      recorder = CatalogueVisitRecorder(store: store, notes: container);
+      await openBy(recorder, 'norad 25544');
+      expect(store.recents, <ObjectId>[issId]);
+      expect(store.tokenFor(issId), token);
+      await store.dispose();
+    });
+
+    test('40 other objects evict it, a late write is refused, and the bundled and noted facts stay', () async {
+      final CatalogueRecentsStore store = await open();
+      final CatalogueIdentityNotes container = CatalogueIdentityNotes.open(box: notes);
+      final CatalogueVisitRecorder recorder = CatalogueVisitRecorder(store: store, notes: container);
+      final CatalogueOwnedCache owned = cacheOn(store);
+      await openBy(recorder, 'NORAD 25544');
+      final OwnershipToken ticket = owned.ticketFor(store.tokenFor(issId))!;
+      expect(await owned.putFetched(ticket, detailKey, 'orbit'), RetainOutcome.retained);
+      await container.flush();
+      final Map<dynamic, String> noted = notes.toMap();
+
+      // 39 others leave it in the list; the 40th distinct one evicts it.
+      await fill(store, 39);
+      expect(store.recents, contains(issId));
+      expect(owned.readFetched(ticket, detailKey), 'orbit');
+      final RecentsVisited fortieth =
+          (await store.visit(idOf(40), sequence: store.nextVisitSequence())) as RecentsVisited;
+      expect(fortieth.evicted, issId);
+      expect(store.recents, hasLength(CatalogueLimits.recentsCap));
+
+      expect(await owned.putFetched(ticket, detailKey, 'late'), RetainOutcome.notOwner);
+      expect(await owned.putCalculation(ticket, calcKey, 'late'), RetainOutcome.notOwner);
+      await store.flush();
+      expect(ownerKeys(payloads), isEmpty);
+      expect(ownerKeys(calculations), isEmpty);
+      expect(notes.toMap(), noted, reason: 'eviction changes no saved fact');
+      expect((await CatalogRepositoryImpl().getObjectData(kIssObjectId)).payload!.name,
+          'International Space Station', reason: 'the bundled identity is not a cache entry');
+
+      // Opening it again by another name starts a new, empty ownership.
+      await openBy(recorder, 'International Space Station');
+      final OwnershipToken reopened = store.tokenFor(issId)!;
+      expect(reopened.generation, greaterThan(ticket.generation));
+      expect(owned.readFetched(reopened, detailKey), isNull);
+      expect(await owned.putFetched(ticket, detailKey, 'later still'), RetainOutcome.notOwner);
+      await store.dispose();
+    });
+  });
 
   group('a late write after eviction', () {
     for (final bool calculation in <bool>[false, true]) {

@@ -13,7 +13,6 @@ import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_list.dart';
 import 'package:astr/core/error/failure.dart';
-import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/core/services/location_service_provider.dart';
 import 'package:astr/features/astronomy/presentation/providers/astronomy_provider.dart';
 import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
@@ -44,12 +43,12 @@ import 'package:astr/features/profile/presentation/providers/settings_provider.d
 import 'package:astr/features/profile/presentation/providers/tos_provider.dart';
 import 'package:astr/features/splash/presentation/providers/initialization_provider.dart';
 import 'package:astr/features/splash/presentation/providers/startup_intro_provider.dart';
+import 'package:astr/hive/hive.dart' show openCatalogueOwnedBoxes;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart' show Either;
 import 'package:hive_ce/hive.dart';
-import 'package:astr/hive/hive.dart' show openCatalogueOwnedBoxes;
 import 'package:timezone/data/latest.dart' as tz_data;
 
 import '../../../../navigation/navigation_test.dart'
@@ -152,11 +151,23 @@ void main() {
       }
     });
 
-    test('only an exact name is a match, whatever the case and the spacing around it', () {
-      for (final String name in <String>['ISS', 'iss', 'Iss', '  ISS  ', 'iss\n']) {
-        expect(exactIssMatch(name)?.id, kIssObjectId, reason: '"$name"');
+    test('the three names are one match, whatever the case and the spacing', () {
+      for (final String name in <String>[
+        'ISS', 'iss', 'Iss', '  ISS  ', 'iss\n',
+        'International Space Station', 'international space station', '  INTERNATIONAL   Space Station ',
+        'NORAD 25544', 'norad 25544', ' Norad  25544\t',
+      ]) {
+        expect(exactIssMatch(name), (id: kIssObjectId, name: 'International Space Station', designation: 'NORAD 25544'),
+            reason: '"$name"');
       }
-      for (final String other in <String>['', ' ', 'IS', 'I SS', 'ISSS', 'ISS Zarya', 'Vega', '25544', 'İSS']) {
+    });
+
+    test('nothing else is a match: no part, longer text, bare or other number', () {
+      for (final String other in <String>[
+        '', ' ', 'IS', 'I SS', 'ISSS', 'İSS', 'The ISS', 'ISS Zarya', 'ISS (ZARYA)', 'Vega',
+        'Space Station', 'International Space', 'InternationalSpaceStation', 'International Space Stations',
+        '25544', 'NORAD', 'NORAD25544', 'NORAD-25544', 'NORAD 025544', 'NORAD 25545', 'SATCAT 25544',
+      ]) {
         expect(exactIssMatch(other), isNull, reason: '"$other"');
       }
     });
@@ -292,10 +303,28 @@ void main() {
       await finish(tester);
     });
 
+    testWidgets('the long name and the NORAD number open the same page and keep one slot',
+        (WidgetTester tester) async {
+      await app(tester);
+      final List<String> names = <String>['  international space station  ', 'NORAD 25544', 'International Space Station', 'norad 25544'];
+      for (final String name in names) {
+        await type(tester, '');
+        await type(tester, name);
+        expect(detail(tester).objectId, kIssObjectId, reason: name);
+        expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, <ObjectId>[_issId], reason: name);
+        await back(tester);
+        expect(find.widgetWithText(AstrListRow, 'NORAD 25544'), findsOneWidget, reason: name);
+      }
+      expect(repository.asked.toSet(), <String>{kIssObjectId}, reason: 'the raw text is never asked for');
+      expect(lookup.calls, 0);
+      expect(orbitClients, 0);
+      await finish(tester);
+    });
+
     testWidgets('an unrelated query opens nothing, asks nothing and leaves the categories', (WidgetTester tester) async {
       await app(tester);
       expect(find.text('Mercury'), findsOneWidget);
-      for (final String query in <String>['Vega', 'ISS Zarya', '25544', 'IS', 'International Space Station']) {
+      for (final String query in <String>['Vega', 'ISS Zarya', '25544', 'IS', 'Space Station', 'NORAD 25545']) {
         await type(tester, query);
         expect(find.byType(ObjectDetailScreen), findsNothing, reason: query);
         expect(find.text('No exact match'), findsOneWidget, reason: query);
