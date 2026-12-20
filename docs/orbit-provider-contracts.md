@@ -1,6 +1,6 @@
 # Live orbit providers (Phase 16, CAT-07, D-09)
 
-Status: 2026-12-20. The clients are built and tested with fake transports. **No live SBDB or CelesTrak data request has been made from them.** The observing service and the owned cache call them ([Runtime contracts, orbit solutions](runtime-contracts.md#orbit-solutions-phase-16-plan-06)); no screen does yet.
+Status: 2026-12-20. The clients are built and tested with fake transports. **One live smoke test ran on 2026-12-20** (macOS: one SBDB lookup, one CelesTrak element request, both answered). The observing service and the owned cache call them ([Runtime contracts, orbit solutions](runtime-contracts.md#orbit-solutions-phase-16-plan-06)); no screen does yet.
 
 ## Source gates
 
@@ -123,7 +123,7 @@ An element set is used only with exactly one data row, unique column names, well
 
 The decay date and the identity are only as good as the catalogue answer held in memory. If that request failed, or the app restarted within 12 hours of it, an object with no element set reads `noCurrentElements` without name or decay date.
 
-An empty answer is recognised as a header without rows, or the texts `No GP data found` and `No SATCAT records found`. The documentation read does not state these texts. **They are unverified until a live call (plan 16-08).** Any other text reads as `malformed`, never as absence.
+An empty answer is recognised as a header without rows, or the texts `No GP data found` and `No SATCAT records found`. The documentation read does not state these texts. **They are still unverified:** the live check of 2026-12-20 received elements, not an empty answer. Any other text reads as `malformed`, never as absence.
 
 ### Request discipline
 
@@ -145,4 +145,4 @@ The record (`IProviderPolicyStore`, `HiveProviderPolicyStore` for the app) holds
 
 `test/features/catalog/data/repositories/orbit_provider_client_test.dart`, with made-up payloads and fake transports. Two groups read real captures from the git-ignored cache and are skipped where they are absent: the seven SBDB responses of plan 16-03 (made without `nv-fmt=jd`; they state no validity limit) and every row of the two CelesTrak element snapshots of plan 16-09. No SATCAT or empty-answer capture exists.
 
-These are fixture results. There is no operational evidence yet. Not established: a live call from the app (plan 16-08, with its own opt-in), device behaviour, and whether many devices behind one address stay within the providers' limits.
+These are fixture results. The one live check (plan 16-08, 2026-12-20, `integration_test/orbit_provider_native_smoke_test.dart`, macOS) got one asteroid solution and one near-Earth element set through these clients. Not established: a live comet or empty answer, phone behaviour, and whether many devices behind one address stay within the providers' limits.

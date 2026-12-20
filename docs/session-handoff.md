@@ -7,9 +7,9 @@
 | Family | State today | What blocks it |
 | --- | --- | --- |
 | Stars, deep-sky, planets | Supported | — |
+| Asteroid, comet, near-parabolic, hyperbolic | Supported | — |
 | Moons of other planets (listed, position declared unsupported) | Blocked | `NOTICE` lacks the NASA/JPL Solar System Dynamics credit |
-| Asteroid, comet, near-parabolic, hyperbolic | Blocked | No approved native live call to SBDB |
-| Artificial satellites, near-Earth and deep-space | Blocked | No element-age limit or calibration, no precise orbit file, no approved native live call to CelesTrak, `NOTICE` lacks the AIAA 2006-6753 citation. No source of precise low orbits is confirmed |
+| Artificial satellites, near-Earth and deep-space | Blocked | No element-age limit or calibration, `NOTICE` lacks the AIAA 2006-6753 citation. A limit needs precise orbit files that are not acquired, and no source of precise low orbits is confirmed |
 
 **Evidence, by kind.**
 
@@ -17,7 +17,8 @@
 | --- | --- | --- |
 | Science (model agreement) | [Fixed sky](fixed-sky-qualification.md), [small bodies](small-body-qualification.md), [satellites](satellite-qualification.md), [Phase 11 positions](data/astronomy-phase-11-qualification.json) | Where an object is in the sky |
 | Runtime (fake transports) | `orbit_provider_client_test.dart`, `catalogue_orbit_integration_test.dart` | Behaviour against a live provider |
-| Source | [Input ledger](observing-reference-inputs.md), [provider contracts](orbit-provider-contracts.md), [source matrix](data/catalogue-source-matrix.json) | A live call opt-in |
+| Native live (one macOS run) | The table below, `orbit_provider_native_smoke_test.dart` | A live comet or deep-space satellite answer, an empty answer, a phone |
+| Source | [Input ledger](observing-reference-inputs.md), [provider contracts](orbit-provider-contracts.md), [source matrix](data/catalogue-source-matrix.json) | Permission for another live call |
 | Examples | [Vectors](data/observing-family-vectors.json), the Planets and the sky page | A computed satellite pass: none is shown |
 
 **Local-only reference commands.** They need `data/reference-cache/` (git-ignored) and make no request:
@@ -33,17 +34,34 @@ flutter test --no-pub test/features/astronomy/data test/features/catalog/data/se
 - Settled on 2026-12-20: one native smoke test from this Mac, at most one SBDB request and two CelesTrak requests, was approved. It covers no other object, device, run or retry.
 - Not asked yet, because nothing is acquired: the IGS and ILRS orbit files (local comparison is already eligible in the ledger). Later CelesTrak element snapshots are already approved (decision D).
 
-**Run on 2026-12-20 for this task.**
+**Native live smoke test, 2026-12-20 06:29 UTC (Task 3).** macOS 27.2.1 desktop, debug test build, Flutter 3.35.1, Xcode 27.2, the app's own provider clients. Run once, passed. Two provider requests were sent.
+
+| Provider | Outcome | Requests | Policy record |
+| --- | --- | --- | --- |
+| JPL SBDB | Solution found, identity bound, retained, reopened from storage, position computed | 1 lookup | Contact string of decision A, no retry. The reopen sent nothing |
+| CelesTrak | Element set found, identity bound, retained, reopened from storage, position refused (`orbitAgeUnqualified`) | 1 element request, no catalogue request | CSV, no retry, no stop. The stored record holds one element request |
+
+The two lookups gave two identities and wrote no Recents entry until the test visited them. No identifier, payload or contact value is recorded here. The test build was then rebuilt without the private values, and the define file was removed.
+
+The project's macOS deployment target (10.15) does not build with Xcode 27.2. The build used `FLUTTER_XCODE_MACOSX_DEPLOYMENT_TARGET=12.0`; no project file changed.
+
+**Checks on 2026-12-20 (Task 3).**
 
 | Check | Result |
 | --- | --- |
-| `flutter test --no-pub` on the three astronomy data tests, the small-body and satellite observing tests, the natural-satellite observing test, the provider client test and the orbit integration test | 200 passed, the local Horizons and capture groups included |
+| `flutter test --no-pub test/features/astronomy test/features/catalog test/core/engine` | 1,036 passed |
+| `flutter analyze` on the catalogue and astronomy features, the engine, their tests and `integration_test` | Exit 1: no errors, 16 warnings, 235 infos. This plan changed no Dart file |
 | `validate_phase11_topocentric.dart` | Passed; largest difference 9.99″ (25″ limit for the fallback policy) |
-| `check_observing_reference_inputs.py --check-ledger` | Valid: 24 inputs |
-| `flutter analyze` on the catalogue feature, its tests and `integration_test` | Exit 1: no errors, 1 warning, 120 infos. This task changed no Dart file |
-| `catalogue_matrix_check.py --check-mdx`, `website/scripts/sync-source.mjs --check` | Passed; 127 source copies match |
+| `catalogue_matrix_check.py --check` and `--check-mdx`, `catalogue_identity_check.py --check`, ledger `--check-ledger` and `--self-test`, audit `--self-test` | All exit 0 |
+| `python3 -m unittest scripts/test_catalogue_matrix_check.py scripts/test_catalogue_release.py` | 154 passed, 1 skipped |
+| `website/scripts/sync-source.mjs --check`, `check-observing-families.mjs` | Passed; 127 source copies match |
+| `tsc --noEmit`, `lint`, `build`, `build:turbo`, `check`, `check -- --http prod` in `website/` | All exit 0; `build:turbo` keeps its file-tracing warning. The check's Chrome had the Clarity hosts mapped to nothing |
 
-**Unrun:** any live provider call; the full Flutter suite; website build, HTTP checks and visual review (no website file or rendered surface changed); any device or release build.
+The Dart and website checks ran on a working tree that also holds other uncommitted work in `NOTICE`, `pubspec.yaml`, `catalogue_release_reader.dart` and new icon files.
+
+**Reopened tasks:** none. No newly approved input was admitted, so 16-01 Task 2, 16-02 Task 2, 16-03 Task 2, 16-04 Task 2, 16-06 Task 2 and 16-07 Task 2 were not rerun.
+
+**Unrun:** the full Flutter suite; a phone, release build or web smoke test; visual review (no website file or rendered surface changed). **Not established:** the CelesTrak empty-answer texts, a live comet answer, and the providers' limits for many devices behind one address.
 
 **Gates on 2026-12-20, before any live request (Task 2).**
 
@@ -134,8 +152,14 @@ No correspondence was sent.
        "run": {"date": "2026-12-20", "outcome": "passed"}}}
   ],
   "native_smoke": [
-    {"provider": "sbdb", "approval": {"status": "approved", "date": "2026-12-20"}, "run": null},
-    {"provider": "celestrak", "approval": {"status": "approved", "date": "2026-12-20"}, "run": null}
+    {"provider": "sbdb", "approval": {"status": "approved", "date": "2026-12-20"},
+     "run": {"kind": "native-live", "outcome": "passed", "date": "2026-12-20",
+       "environment": "macOS 27.2.1 desktop, debug test build, Flutter 3.35.1",
+       "policy": "one lookup, approved contact string, no retry"}},
+    {"provider": "celestrak", "approval": {"status": "approved", "date": "2026-12-20"},
+     "run": {"kind": "native-live", "outcome": "passed", "date": "2026-12-20",
+       "environment": "macOS 27.2.1 desktop, debug test build, Flutter 3.35.1",
+       "policy": "one CSV element request, no catalogue request, no stop, no retry"}}
   ]
 }
 ```

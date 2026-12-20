@@ -485,7 +485,7 @@ Without a retained solution the answer is the typed reason, with the identity wh
 
 **Limits.** Satellites compute nothing in the product until element ages are measured (`orbitAgeUnqualified`). The web has no live provider access. Pass searches run on the calling isolate, bounded to 10 days. The provider policy record (`orbitProviderPolicy` box) is outside these rules; without it CelesTrak is not asked.
 
-Evidence: `test/features/catalog/data/services/catalogue_orbit_integration_test.dart` (made-up payloads, fake transport and clock, real Hive boxes). No live request has been made. `integration_test/orbit_provider_native_smoke_test.dart` is the opt-in live check of plan 16-08 and has not run against a provider.
+Evidence: `test/features/catalog/data/services/catalogue_orbit_integration_test.dart` (made-up payloads, fake transport and clock, real Hive boxes). `integration_test/orbit_provider_native_smoke_test.dart` is the opt-in live check; it ran once on macOS on 2026-12-20, with one request to each provider ([session handoff](session-handoff.md#phase-16-observing-acceptance--2026-12-20-plan-16-08)).
 
 Air quality has its own box (`airQualityCache`, one `openBox` line in `initHive`) and its own repository, but no ledger of its own: its eligible places are the selected place plus whatever the weather repository retains, so there is one owner of which places are kept. See "Air quality input (Phase 13)".
 
