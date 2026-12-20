@@ -1,5 +1,46 @@
 # Session handoff — 2026-10-11
 
+## Phase 17 ISS tracking acceptance — 2026-12-21 (plan 17-10)
+
+**Phase 17 is NOT accepted and the ISS is NOT launch-ready.** ISS-01 to ISS-04 are not marked complete. The app as shipped shows the station's Objects route with `--:--`, one pill reading "Orbit accuracy not yet verified", no passes and no orbit details. It sends no request to CelesTrak and runs no clock. Every qualified screen has been seen only under a test-only age window with a made-up element set.
+
+**What works (checked this run).**
+
+| Check | Result |
+| --- | --- |
+| `generate_iss_visibility_reference.py --check` (system Python) | 21 signal and orbit cases match; reference cases not recomputed (wheels absent) |
+| Same, in the scratch venv of the pinned wheels | ok: references recomputed with CSPICE and ERFA, all match |
+| `node website/scripts/check-iss-visibility.mjs` | ok, 21 cases (13 likely, 7 not likely, 1 unknown) |
+| `iss_pass_visibility_test.dart` | 39 passed; largest differences 0.011 s, 0.00001 km |
+| `orbit_provider_client_test.dart` | 63 passed (fake clocks; says nothing about provider permission) |
+| `flutter test test/features/astronomy test/features/catalog test/core/engine` | 1172 passed, 0 failed |
+| `sync-source.mjs` and `--check` | ok, 130 copies match |
+| Website `tsc`, `lint`, `build`, `build:turbo`, `check` (serialised, no site dev server running) | all exit 0 |
+| `flutter analyze lib` | **exit 1**: 516 findings, 0 errors, 21 warnings, none on a line Phase 17 wrote (blame checked on the two Phase 17-touched files) |
+| `npm run check -- --http prod` | **Not run**: it requests the production site (no production request this run) |
+
+**What blocks acceptance.**
+
+| Gate | State |
+| --- | --- |
+| D-01/D-02 element-age limit | Open. 17-07 halted: no bound on the NASA reference uncertainty, 1 of 3 element sets, and the held set is over 0.25 degrees inside the 1-day window with `U` = 0. No limit exists and none was enabled |
+| D-04 retry after 500 or 503 | Open, **keep-stopped recorded**. CelesTrak's policy asks that a person investigate each refusal and allows nothing within 15 minutes; a 24-hour unattended retry has no written permission. Nothing was sent or requested |
+| Height evidence | 30 m largest difference at seven sites against 100 m. A check, not a bound; cliffs and elevated observers are not covered |
+| Device, VoiceOver, TalkBack, real Red Mode, reduced motion | **Not run.** No device or simulator. Only Flutter test-engine renders and a semantics tree dump were reviewed |
+| Visibility never compared with a sighting | Open |
+| Human review of the route's wording and layout, 17-08 choices (cloud basis, cadence, 6 hour roll) | Not done |
+
+**Visual review (test-engine renders, not a device; icon glyphs draw as boxes).** The real `ObjectDetailScreen` at 390 and 1200 wide, shipped and test-window states, one pass open, other passes shown, 150 percent text, 320 wide at 200 percent, and the `RedModeOverlay`. No overflow was seen. Findings: at 320 wide and 200 percent text the title breaks inside words ("Inter / natio / nal"); the shared fallback art for the station is the Sun picture, with a generic Satellite pill and `Distance N/A` (pre-existing, logged); under Red Mode the outline "Show all passes" is dim. The website sky page was captured at 500 and 1440 wide (no horizontal overflow, no console error). Semantics tree: headers, spoken values ("14 degrees", "east-south-east"), expanded-state buttons, one live region ("Brightness unknown"); not a screen-reader session.
+
+**How to resume.**
+
+1. Do the manual captures of [orbit qualification, section 5](iss-orbit-qualification.md#5-captures-and-due-dates), get a bound on the NASA reference uncertainty, then decide D-02 (keep 0.25 degrees and accept the ISS may have no window, change the rule in writing before the next score is read, or withhold predictions and close ISS-04 as not offered).
+2. Only with a recorded pass and the owner's ISS-only authorisation, run 17-07 Task 3, re-summarise 17-07, then re-verify 17-08 to 17-10.
+3. Obtain CelesTrak's written clarification or write down an owner-approved reading of the policy ([provider contracts](orbit-provider-contracts.md#recovery-after-a-refusal-d-04-test-injection-only)); only then change the provider composition.
+4. Run the station's route on a device: VoiceOver, TalkBack, Red Mode, reduced motion, 200 percent text on a narrow phone.
+5. Run `npm run check -- --http prod` when a production request is allowed.
+6. Clear or accept the 516 `flutter analyze lib` findings so the plan's command can exit 0.
+
 ## Phase 16 observing acceptance — 2026-12-20 (plan 16-08)
 
 **CAT-07 is open.** `python3 scripts/ephemeris/check_observing_family_acceptance.py --check` reads the evidence map at the end of this section, exits 1 while any family is blocked, and prints each reason. `--self-test` shows that a complete made-up set passes and that known gaps are refused. The audit checks what was recorded, the pinned files, the input ledger, the source matrix, `NOTICE` and the product's satellite age limits. It does not run the reference tests.

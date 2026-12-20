@@ -145,6 +145,7 @@ The record (`IProviderPolicyStore`, `HiveProviderPolicyStore` for the app) holds
 | Intended (owner decision D-04, 2026-12-20) | About 24 hours after a 500 or 503 the app tries once by itself; any other refusal holds until the app is updated. No Retry button. **No person investigates before the retry.** A saved orbit keeps working inside its own limit meanwhile. |
 | What runs on a device | Neither. Every refusal stops CelesTrak requests until a written finding, and nothing in the app supplies one. |
 | Authorization | Open. No clarification has been obtained or requested. |
+| Disposition (plan 17-10, 2026-12-21) | **Keep stopped.** No written CelesTrak clarification and no documented, owner-approved reading from the published policy exists, and an owner preference alone is not provider permission. No message was sent, no live request was made, and the production composition still passes `investigationOnly` (no file under `lib/` other than the client names `CelestrakRecoveryPolicy`). D-04 therefore stays open, and so does ISS-04 acceptance. The fake-clock tests passing says nothing about permission. |
 
 `CelestrakOrbitClient` defaults to `CelestrakRecoveryPolicy.investigationOnly`, and the app's provider composition passes nothing else. `CelestrakRecoveryPolicy.automatic` is marked for tests only, so the analyzer warns if other app code chooses it.
 
@@ -179,6 +180,7 @@ A saved element set is served through a refusal with its original fetch time, an
 
 ### Open points
 
+- **Decision recorded 2026-12-21 (17-10): keep stopped.** To resume, either obtain CelesTrak's written statement that an unattended retry about 24 hours after a 500 or 503 (and a new attempt after an app update) is acceptable, or write down here an owner-approved reading of the published policy that shows why it complies. Then choose the policy in `orbitProviderClientsProvider` and remove the test-only marker.
 - **No route in the app calls `resumeAfterInvestigation`.** As built, one refused request on a person's device stops satellite fetching there for good. The owner has decided what should happen (D-04); whether CelesTrak's policy allows it is open ([Recovery after a refusal](#recovery-after-a-refusal-d-04-test-injection-only)).
 - **Shared addresses.** The limits are kept per device. CelesTrak counts per network address, so many devices behind one address can still be blocked. Astr runs no relay, and this stays unmeasured.
 
