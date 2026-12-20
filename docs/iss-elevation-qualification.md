@@ -110,7 +110,33 @@ python3 scripts/ephemeris/qualify_iss_elevation.py grid <us_nga_egm08_25.tif>
 python3 scripts/ephemeris/qualify_iss_elevation.py compare <us_nga_egm08_25.tif> data/reference-cache/iss-elevation/20261220T172244Z
 ```
 
-## 10. Decision and open items
+## 10. What the app holds, and for how long
+
+`issObserverSiteProvider` (`lib/core/providers/iss_observer_site_provider.dart`) gives the selected place either a WGS84 height or a typed refusal with no site.
+
+No new store is added and no converted height is saved. The height is computed each time from the elevation in the weather cache and the bundled grid.
+
+| Field | In the `weatherCache` box |
+| --- | --- |
+| Key | `weather_v3_hours_<latitude>:<longitude>`, the exact selected coordinates |
+| Elevation | `grid.elevation`, metres above EGM2008, or absent |
+| Qualification | `provider` `open-meteo` and `schema` 1; `grid.lat` and `grid.lon` within 0.5 degrees of the place |
+| Fetch time | `fetchedAt`, UTC |
+
+- **Lifetime.** The cache keeps a place's entry after all its weather hours have expired: the selected place, and two others visited in the last six days. A dropped place loses its elevation too. Within that lifetime there is no age limit on the elevation. A newer response replaces it, including one without an elevation.
+- **Offline.** The retained elevation is used before any request.
+- **Old rows.** A row without an elevation stays readable for weather and gives no height.
+- **Same site.** Coordinates must match exactly. A GPS fix a few metres away is another place and needs one forecast of its own.
+- **Saved places.** A saved place that the cache has dropped needs one forecast online before the ISS works there offline.
+
+| Refusal | When |
+| --- | --- |
+| `elevationUnavailable` | no elevation is held or could be fetched, or the entry is damaged |
+| `elevationUnqualified` | another provider or schema, or a weather cell far from the place |
+| `elevationOutOfRange` | elevation outside -500 to 9,000 m, or height outside -600 to 10,000 m |
+| `conversionUnavailable` | the bundled grid is missing or not the qualified file |
+
+## 11. Decision and open items
 
 The five rules of section 5 hold, so the ISS path may use `H + N`.
 

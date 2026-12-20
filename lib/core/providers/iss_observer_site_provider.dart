@@ -202,6 +202,11 @@ bool _near(double latitude, double longitude, WeatherGrid cell) {
 /// The app's one weather response for exactly these coordinates. No request is
 /// made for elevation alone. The place is asked for by name rather than through
 /// the selected forecast, so a late answer cannot belong to another selection.
+///
+/// Terrain does not go stale with the weather. The cache keeps a place's grid
+/// cell, with its elevation, after every hour in it has expired, for as long as
+/// it keeps the place: the selected one and two visited in the last six days.
+/// That retained elevation is used first, so it also answers offline.
 final Provider<Future<DataEnvelope<WeatherForecast>> Function(GeoLocation)> issElevationForecastProvider =
     Provider<Future<DataEnvelope<WeatherForecast>> Function(GeoLocation)>((Ref ref) {
   final IWeatherRepository repository = ref.watch(weatherRepositoryProvider);
@@ -210,6 +215,8 @@ final Provider<Future<DataEnvelope<WeatherForecast>> Function(GeoLocation)> issE
     if (repository is! CachedWeatherRepository) {
       return const DataEnvelope<WeatherForecast>.failed(FailureReason.unsupportedRequest);
     }
+    final DataEnvelope<WeatherForecast>? held = repository.cachedForecast(location);
+    if (held?.payload?.grid.elevationM != null) return held!;
     return repository.getForecast(location);
   };
 });

@@ -93,12 +93,12 @@ A refused request has no position and no passes, never an empty list, and says w
 
 **The decay rule** was added when a test found that the model's own decay error is not lasting: published case 29141 is lost 423 minutes after its epoch and gives states again from 1376 minutes, on the far side of an orbit that no longer exists. The mean perigee from the model's drag terms is below the surface at every one of those times, so it decides. It is a model statement, not a re-entry prediction.
 
-**Height.** The rule of section 3 allows the assumed height only for perigees above about 5,740 km. Navigation and geostationary satellites pass it. Every low orbit, the ISS included, and every elliptical orbit with a low perigee needs a verified WGS84 height, and **the app has no source for one** (`verifiedAstronomyHeightProvider` returns nothing).
+**Height.** The rule of section 3 allows the assumed height only for perigees above about 5,740 km. Navigation and geostationary satellites pass it. Every low orbit, the ISS included, and every elliptical orbit with a low perigee needs a verified WGS84 height. Since Phase 17 the ISS has a source for one (`issObserverSiteProvider`, [elevation qualification](iss-elevation-qualification.md)). No other satellite has: `verifiedAstronomyHeightProvider` returns nothing.
 
 ## 7. Open gates
 
 - **Element age (D-10).** No class is qualified. One CelesTrak capture (2026-12-19) is not a matched window, and no precise orbit file is held. IGS final files for that date are due from about 2026-12-31; they can only cover navigation satellites. **No source of precise low orbits is confirmed**, so the near-Earth class, which holds the ISS, has no way to be qualified yet (see [the input ledger](observing-reference-inputs.md#the-matched-window-is-not-there-yet)). Nothing is scheduled.
 - **No physical accuracy is claimed.** Agreement with the published outputs and with CSPICE shows that Astr computes SGP4 correctly, not where a satellite is.
 - **Manoeuvres** cannot be seen in an element set. An age limit does not cover them.
-- **Verified height** for low orbits, as above.
+- **Verified height** for low orbits other than the ISS, as above.
 - **Not built:** an app screen, a provider, a live element fetch (plan 16-05), illumination and visibility (Phase 17).

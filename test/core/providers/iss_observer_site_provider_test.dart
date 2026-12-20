@@ -6,11 +6,13 @@
 // independent of the elevation model; the undulations beside them were
 // evaluated with PROJ on the 2.5 minute EGM2008 grid. The orbit is synthetic
 // and only resembles the station's.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/core/providers/astronomy_observer_site_provider.dart';
 import 'package:astr/core/providers/iss_observer_site_provider.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
@@ -24,6 +26,7 @@ import 'package:astr/features/context/domain/entities/observer_timezone.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:astr/features/dashboard/data/datasources/open_meteo_weather_service.dart';
 import 'package:astr/features/dashboard/data/models/weather_cache_entry.dart';
+import 'package:astr/features/dashboard/data/repositories/cached_weather_repository.dart';
 import 'package:astr/features/dashboard/data/repositories/weather_repository_impl.dart';
 import 'package:astr/features/dashboard/domain/entities/hourly_forecast.dart';
 import 'package:astr/features/dashboard/domain/entities/weather_forecast.dart';
@@ -194,10 +197,19 @@ class _Service extends OpenMeteoWeatherService {
   final List<GeoLocation> requests = <GeoLocation>[];
   final Map<GeoLocation, double?> elevations = <GeoLocation, double?>{};
 
+  /// A place held here answers only when its completer does.
+  final Map<GeoLocation, Completer<void>> held = <GeoLocation, Completer<void>>{};
+  bool offline = false;
+  DateTime now = _now;
+
   @override
   Future<Map<String, dynamic>> getHourlyForecast(GeoLocation location) async {
     requests.add(location);
-    final (DateTime start, DateTime end) = weatherWindow(location, _now);
+    await held[location]?.future;
+    if (offline) {
+      throw DioException(requestOptions: RequestOptions(), type: DioExceptionType.connectionError);
+    }
+    final (DateTime start, DateTime end) = weatherWindow(location, now);
     final List<String> times = <String>[
       for (DateTime t = start; t.isBefore(end); t = t.add(const Duration(hours: 1))) t.toIso8601String(),
     ];
@@ -389,7 +401,7 @@ void main() {
       final ProviderContainer container = ProviderContainer(overrides: <Override>[
         astrContextProvider.overrideWith(() => context),
         weatherServiceProvider.overrideWithValue(service),
-        observerClockProvider.overrideWithValue(() => _now),
+        observerClockProvider.overrideWithValue(() => service.now),
       ]);
       addTearDown(container.dispose);
       container.listen(issObserverSiteProvider, (CurrentInput<IssObserverSite>? _, CurrentInput<IssObserverSite> __) {});
@@ -405,6 +417,154 @@ void main() {
       expect(site.site.timeZoneId, _contextAt(_place(s)).timezone);
       expect(site.elevationFetchedAt, _now);
       expect(service.requests, <GeoLocation>[_place(s)]);
+    });
+
+    Box<WeatherCacheEntry> box() => Hive.box<WeatherCacheEntry>('weatherCache');
+    String key(GeoLocation p) => 'weather_v3_hours_${CachedWeatherRepository.locationKey(p)}';
+
+    /// Opens the place online, then closes the app.
+    Future<void> visit(GeoLocation place) async {
+      final ProviderContainer container = open(_Context(_contextAt(place)));
+      await _settled(container);
+      await pumpEventQueue();
+      container.dispose();
+    }
+
+    /// Reopens the app [after] the first visit with no connection.
+    Future<IssObserverSite> offlineAt(GeoLocation place, Duration after) async {
+      service
+        ..offline = true
+        ..now = _now.add(after);
+      final ProviderContainer container = open(_Context(_contextAt(place)));
+      return (await _settled(container)).value!;
+    }
+
+    WeatherCacheEntry withJson(WeatherCacheEntry entry, String json) => WeatherCacheEntry(
+        h3Index: entry.h3Index, date: entry.date, fetchedAt: entry.fetchedAt, cacheKey: entry.cacheKey, jsonData: json);
+
+    Future<void> rewrite(GeoLocation place, void Function(Map<String, dynamic> data) change) async {
+      final WeatherCacheEntry entry = box().get(key(place))!;
+      final Map<String, dynamic> data = jsonDecode(entry.jsonData) as Map<String, dynamic>;
+      change(data);
+      await box().put(key(place), withJson(entry, jsonEncode(data)));
+    }
+
+    const GeoLocation other = GeoLocation(latitude: 51.5, longitude: 0);
+    const GeoLocation third = GeoLocation(latitude: 28.6, longitude: 77.2);
+    const GeoLocation fourth = GeoLocation(latitude: -33.9, longitude: 151.2);
+
+    test('the elevation outlives its weather hours and a restart, offline', () async {
+      await visit(_place(s));
+      final IssSiteQualified site = await offlineAt(_place(s), const Duration(days: 40)) as IssSiteQualified;
+      expect(_height(site), closeTo(_number(s, 'referenceEllipsoidalMetres'), _budgetMetres));
+      expect(site.elevationFetchedAt, _now);
+      final Map<String, dynamic> data = jsonDecode(box().get(key(_place(s)))!.jsonData) as Map<String, dynamic>;
+      expect(data['hours'], isEmpty, reason: 'every weather hour had expired');
+    });
+
+    test('a recent place keeps its elevation for six days', () async {
+      service.elevations[other] = 20;
+      await visit(_place(s));
+      service.now = _now.add(const Duration(days: 1));
+      await visit(other);
+      expect(await offlineAt(_place(s), const Duration(days: 5)), isA<IssSiteQualified>());
+    });
+
+    test('a place left more than six days ago is forgotten once another is opened', () async {
+      service.elevations[other] = 20;
+      await visit(_place(s));
+      service.now = _now.add(const Duration(days: 1));
+      await visit(other);
+      // Opening another place after the six days is what drops the first one.
+      await offlineAt(other, const Duration(days: 8));
+      expect(await offlineAt(_place(s), const Duration(days: 8, hours: 1)),
+          const IssSiteUnavailable(IssSiteRefusal.elevationUnavailable, reason: FailureReason.offline));
+    });
+
+    test('only the selected place and two recent ones keep an elevation', () async {
+      for (final GeoLocation place in <GeoLocation>[other, third, fourth]) {
+        service.elevations[place] = 20;
+      }
+      await visit(_place(s));
+      for (final GeoLocation place in <GeoLocation>[other, third, fourth]) {
+        service.now = service.now.add(const Duration(minutes: 1));
+        await visit(place);
+      }
+      expect(_refusal(await offlineAt(_place(s), const Duration(hours: 1))), IssSiteRefusal.elevationUnavailable);
+    });
+
+    test('a weather-only row stays readable and gives no height', () async {
+      await visit(_place(s));
+      await rewrite(_place(s), (Map<String, dynamic> data) => (data['grid'] as Map<String, dynamic>).remove('elevation'));
+      expect(_refusal(await offlineAt(_place(s), const Duration(hours: 1))), IssSiteRefusal.elevationUnavailable);
+      final Map<String, dynamic> data = jsonDecode(box().get(key(_place(s)))!.jsonData) as Map<String, dynamic>;
+      expect(data['hours'], isNotEmpty);
+    });
+
+    test('an unqualified row gives no height', () async {
+      await visit(_place(s));
+      await rewrite(_place(s), (Map<String, dynamic> data) => data['schema'] = 2);
+      expect(_refusal(await offlineAt(_place(s), const Duration(hours: 1))), IssSiteRefusal.elevationUnqualified);
+    });
+
+    test('a damaged row gives no height', () async {
+      await visit(_place(s));
+      await box().put(key(_place(s)), withJson(box().get(key(_place(s)))!, '{"grid":'));
+      expect(_refusal(await offlineAt(_place(s), const Duration(hours: 1))), IssSiteRefusal.elevationUnavailable);
+    });
+
+    test('a GPS fix and a map pick of one place are the same site', () async {
+      final _Context context = _Context(_contextAt(_place(s)));
+      final ProviderContainer container = open(context);
+      final IssObserverSite picked = (await _settled(container)).value!;
+      context.select(AstrContext(selectedDate: _now.add(const Duration(hours: 5)), location: _place(s)));
+      expect(container.read(issObserverSiteProvider).value, picked, reason: 'no reload for origin or time');
+      expect((await _settled(container)).value, picked);
+      expect(service.requests, hasLength(1));
+    });
+
+    test('another fix a few metres away is another place', () async {
+      await visit(_place(s));
+      final GeoLocation moved =
+          GeoLocation(latitude: _number(s, 'latitude') + 0.0001, longitude: _number(s, 'longitude'));
+      expect(_refusal(await offlineAt(moved, const Duration(hours: 1))), IssSiteRefusal.elevationUnavailable);
+    });
+
+    test('a late answer for the place left behind never reaches the new one', () async {
+      service.elevations[other] = 20;
+      service.held[_place(s)] = Completer<void>();
+      final _Context context = _Context(_contextAt(_place(s)));
+      final ProviderContainer container = open(context);
+      await container.read(astrContextProvider.future);
+      await pumpEventQueue();
+      expect(container.read(issObserverSiteProvider).isLoading, isTrue);
+
+      context.select(_contextAt(other));
+      final IssSiteQualified second = (await _settled(container)).value! as IssSiteQualified;
+      expect(second.orthometricMetres, 20);
+
+      service.held[_place(s)]!.complete();
+      await pumpEventQueue();
+      final CurrentInput<IssObserverSite> after = await _settled(container);
+      expect(after.key!.latitude, other.latitude);
+      expect(after.value, second);
+    });
+
+    test('another place is pending at once, never with the last height', () async {
+      service.elevations[other] = 20;
+      final _Context context = _Context(_contextAt(_place(s)));
+      final ProviderContainer container = open(context);
+      await _settled(container);
+      context.select(_contextAt(other));
+      expect(container.read(issObserverSiteProvider).value, isNull);
+      expect(container.read(issObserverSiteProvider).isLoading, isTrue);
+      await _settled(container);
+    });
+
+    test('other astronomy keeps its own height', () async {
+      final ProviderContainer container = open(_Context(_contextAt(_place(s))));
+      expect((await _settled(container)).value, isA<IssSiteQualified>());
+      expect(container.read(astronomyObserverSiteProvider)!.verifiedHeight, isNull);
     });
 
     test('a damaged grid refuses the site', () async {
