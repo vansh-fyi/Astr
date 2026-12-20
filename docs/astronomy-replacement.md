@@ -175,7 +175,7 @@ Phase 16 adds time-dependent catalogue records beside the Phase 11 stored direct
 
 **Entry points.** `IFixedSkyObservingEphemeris` (an opt-in companion of the typed observing interface) gives a position, the civil day's events and an altitude curve on `JplObservingEphemeris`; `JplAstroEngine.getFixedSkyPositionForSite` gives the same position through the engine. Every sample evaluates the direction at its own instant. The Object detail events and graph find a listed star's record by its seed id; an ephemeris without the companion serves the stored direction.
 
-**Reference.** IAU SOFA `iauPmsafe` and `iauAtco13` with refraction off agree within 0.029″ over 272 positions and within 0.033 s over 44 rise and set crossings (limits fixed beforehand: 0.1″ and 1 s). This is model agreement under the app's UT1 = UTC policy, not accuracy of a catalogue record. Records, sources, tolerances and limits: [fixed-sky qualification](fixed-sky-qualification.md).
+**Reference.** IAU SOFA `iauPmsafe` and `iauAtco13` with refraction off agree within 0.029″ over 304 positions and within 0.033 s over 44 rise and set crossings (limits fixed beforehand: 0.1″ and 1 s). This is model agreement under the app's UT1 = UTC policy, not accuracy of a catalogue record. Since 2026-12-20 the M31, M42 and M45 centres are OpenNGC v20260501 positions (CC BY-SA 4.0). Records, sources, tolerances and limits: [fixed-sky qualification](fixed-sky-qualification.md).
 
 ## Per-family support and examples — 2026-12-20
 
@@ -183,7 +183,7 @@ What each family computes today, and its open gates. No new family has an app sc
 
 | Family | Operations | Validity | Evidence | Open |
 | --- | --- | --- | --- | --- |
-| Listed stars, deep-sky centres, constellations | Position, civil-day events, altitude curve | 2000-01-01 to 2027-02-27, end excluded | IAU SOFA, 0.029″ and 0.033 s ([record](fixed-sky-qualification.md)) | Parallax, radial velocity, binary motion, source of stored centres |
+| Listed stars, deep-sky centres, constellations | Position, civil-day events, altitude curve | 2000-01-01 to 2027-02-27, end excluded | IAU SOFA, 0.029″ and 0.033 s ([record](fixed-sky-qualification.md)) | Parallax, radial velocity, binary motion, source of the constellation directions |
 | Sun, Moon, planets, Pluto | Unchanged Phase 11 operations | As the acceptance record | CSPICE | As the acceptance record |
 | Moons of other planets | Identity only; position and events unsupported | None | Listing only ([directory](natural-satellite-directory.md)) | No kernel or model |
 | Comets and asteroids | Position, civil-day events, estimated magnitude from one SBDB orbit | 365 days either side of the element epoch, with the refusal rules | CSPICE (algorithm) and JPL Horizons, at most 0.094° ([record](small-body-qualification.md)); bar 0.5° | Orbits with old epochs read unsupported, many comets among them |

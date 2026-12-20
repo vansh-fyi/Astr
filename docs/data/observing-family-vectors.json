@@ -5,8 +5,8 @@
     {
       "id": "fixed-sky-sofa",
       "path": "test/fixtures/ephemeris/fixed_sky_sofa_reference.json",
-      "sha256": "33f3c5db1fbebd76bf342c3e56415867c946f4533234cff04a20d13482741202",
-      "rights": "Hipparcos (CDS I/239), Credit: ESA, CC BY-NC 3.0 IGO; IAU SOFA reference values"
+      "sha256": "5e8dacb845f5da533d4fed3ae1adbe0fe97aa9ce2d50aa0e7d3dbaa40028173e",
+      "rights": "Hipparcos (CDS I/239), Credit: ESA, CC BY-NC 3.0 IGO; OpenNGC v20260501 by Mattia Verga, CC BY-SA 4.0; IAU SOFA reference values"
     },
     {
       "id": "phase11-position",
@@ -173,7 +173,7 @@
       "group": "fixed",
       "label": "Deep sky",
       "name": "Andromeda Galaxy (M31)",
-      "identifier": "Stored J2000 centre",
+      "identifier": "OpenNGC NGC0224",
       "inputs": "J2000 · no motion · 19 Dec 2026 22:00 UTC · Greenwich",
       "operation": "fixedSky",
       "fixture": "fixed-sky-sofa",
@@ -185,8 +185,8 @@
         "heightMetres": 46.0
       },
       "record": {
-        "raDegrees": 10.68,
-        "decDegrees": 41.27,
+        "raDegrees": 10.684791666666666,
+        "decDegrees": 41.26905555555555,
         "epochJulianYear": 2000.0,
         "pmRaCosDecMasPerYear": null,
         "pmDecMasPerYear": null
@@ -232,14 +232,14 @@
         ]
       },
       "computed": {
-        "altitudeDegrees": 56.44694270550171,
-        "azimuthDegrees": 271.5985141145262
+        "altitudeDegrees": 56.44940486268293,
+        "azimuthDegrees": 271.5934601176038
       },
       "reference": {
         "source": "IAU SOFA 2023-10-11",
         "agreement": "model",
-        "altitudeDegrees": 56.44694380526684,
-        "azimuthDegrees": 271.5985133247331,
+        "altitudeDegrees": 56.449405962394366,
+        "azimuthDegrees": 271.5934593276684,
         "limitArcseconds": 0.1
       },
       "reading": {
@@ -250,7 +250,7 @@
           },
           {
             "label": "AZIMUTH",
-            "value": "271.60°"
+            "value": "271.59°"
           }
         ],
         "note": null

@@ -50,6 +50,14 @@ double? _optional(Object? value) => value == null ? null : _number(value);
 
 FixedSkyInput _record(String id) {
   final Map<String, dynamic> star = _rows('stars').firstWhere((Map<String, dynamic> s) => s['id'] == id);
+  if (star['kind'] == 'centre') {
+    return FixedSkyInput.stationary(
+      raDegrees: _number(star['raDegrees']),
+      decDegrees: _number(star['decDegrees']),
+      sourceId: star['entry'] as String,
+      source: 'OpenNGC v20260501; CC BY-SA 4.0',
+    );
+  }
   return FixedSkyInput(
     sourceId: star['kind'] == 'catalogue' ? 'HIP ${star['hip']}' : id,
     source: star['kind'] == 'catalogue' ? 'Hipparcos (CDS I/239); Credit: ESA' : 'Synthetic test record',
@@ -480,6 +488,18 @@ void main() {
         expect(largest, greaterThan(20), reason: 'arcseconds from the stored direction');
       });
     }
+
+    test('the deep-sky centres are the pinned OpenNGC rows', () {
+      final List<Map<String, dynamic>> centres =
+          _rows('stars').where((Map<String, dynamic> s) => s['kind'] == 'centre').toList();
+      expect(centres.map((Map<String, dynamic> c) => c['id']), <String>['andromeda-galaxy', 'orion-nebula', 'pleiades']);
+      for (final Map<String, dynamic> centre in centres) {
+        final CelestialObject object = listed[centre['id']]!;
+        // The list holds them to six decimal places.
+        expect(object.ra, closeTo(_number(centre['raDegrees']), 1e-6), reason: object.id);
+        expect(object.dec, closeTo(_number(centre['decDegrees']), 1e-6), reason: object.id);
+      }
+    });
 
     test('a deep-sky centre keeps its stored direction', () async {
       final CelestialObject andromeda = listed['andromeda-galaxy']!;

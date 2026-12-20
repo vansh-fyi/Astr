@@ -248,6 +248,13 @@ lib/features/catalog/data/legacy/natural_satellite_data.dart)
   Changes: Astr took names, numbers, designations and NAIF codes, reconciled the two pages and added its own
   identifiers. No NASA, JPL or Caltech endorsement is implied.
 
+Deep-sky centres of M31, M42 and M45 (lib/features/catalog/data/repositories/catalog_repository_impl.dart)
+  OpenNGC by Mattia Verga, release v20260501 (https://github.com/mattiaverga/OpenNGC), licensed CC BY-SA 4.0:
+  https://creativecommons.org/licenses/by-sa/4.0/
+  Rows NGC0224 and NGC1976 of NGC.csv and Mel022 of addendum.csv. Changes: Astr took only the J2000 centre and
+  converted it to degrees. These values, and their copies in the test fixture, the example vectors and the
+  documentation site, stay under CC BY-SA 4.0.
+
 Photographs on the documentation site (website/images)
   Credited per image in website/src/lib/images.ts; each keeps its original licence.
 
@@ -264,7 +271,7 @@ Planned data sources (not yet shipped)
 
 JPL Small-Body Database, Minor Planet Center orbits, CelesTrak GP data,
 Gaia DR3 (CC BY-NC 3.0 IGO; strictly non-commercial use with attribution), Hipparcos/Tycho-2,
-OpenNGC (CC BY-SA 4.0), HyperLEDA, SIMBAD, NED. Each will be listed here with its licence when it is
+the rest of OpenNGC (CC BY-SA 4.0), HyperLEDA, SIMBAD, NED. Each will be listed here with its licence when it is
 first included. (Globe at Night is in use for zone calibration since Phase 14; see above.)
 
 Gaia terms checked 2026-10-10: https://www.cosmos.esa.int/web/gaia-users/license

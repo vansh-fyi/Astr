@@ -213,7 +213,7 @@ Future<_Case> _fixedSky(
           p['star'] == star && p['site'] == placeId && DateTime.parse(p['utc'] as String) == utc)
       .firstOrNull;
   final bool computed = outcome is AstronomyComputed<AstronomySkyPosition>;
-  final String identifier = moves ? input.sourceId : 'Stored J2000 centre';
+  final String identifier = moves ? input.sourceId : 'OpenNGC ${record['entry']}';
   final String frame = moves ? 'ICRS · epoch J1991.25' : 'J2000 · no motion';
   return _case(
     key: key,
@@ -750,7 +750,7 @@ void main() {
           key: 'deep-sky',
           label: 'Deep sky',
           name: 'Andromeda Galaxy (M31)',
-          star: 'deep-sky-centre',
+          star: 'andromeda-galaxy',
           placeId: 'greenwich',
           utc: DateTime.utc(2026, 12, 19, 22)),
       await _body(observing, kernel,
@@ -864,7 +864,8 @@ void main() {
           'not accuracy on the sky. Written by test/features/catalog/presentation/observing_family_example_test.dart.',
       'fixtures': <Object?>[
         _fixture('fixed-sky-sofa', _sofa,
-            'Hipparcos (CDS I/239), Credit: ESA, CC BY-NC 3.0 IGO; IAU SOFA reference values'),
+            'Hipparcos (CDS I/239), Credit: ESA, CC BY-NC 3.0 IGO; OpenNGC v20260501 by Mattia Verga, '
+                'CC BY-SA 4.0; IAU SOFA reference values'),
         _fixture('phase11-position', _phase11, 'CSPICE on unmodified NAIF kernels (Phase 11 acceptance record)'),
         _fixture('small-body-conics', _conics, 'Synthetic orbits computed with CSPICE; NAIF rules'),
         _fixture('satellite-passes', _passes,

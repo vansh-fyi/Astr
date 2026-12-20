@@ -15,7 +15,7 @@ Credit: **NASA/JPL Solar System Dynamics**. No endorsement is implied.
 
 The owner approved shipping **names and identifiers** from these two pages as this dated snapshot, and using them in test data (input `jpl-satellite-identity`, approval E, [observing reference inputs](observing-reference-inputs.md)). The approval does not cover a newer reading or the mean elements as a position source. No discovery year, discoverer or orbital element is taken.
 
-Open before release: the credit line has to be added to `NOTICE`, and the source matrix has no `jpl-ssd-satellites` row yet, which the records name as their attribution reference.
+`NOTICE` carries the NASA/JPL Solar System Dynamics credit, and the records name the source matrix row `jpl-ssd-satellites` as their attribution reference.
 
 ## What is listed
 

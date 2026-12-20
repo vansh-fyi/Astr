@@ -73,6 +73,10 @@ The two live calls that approval A and the live-only decision left to plan 16-08
 
 This adds no eligible use. It is the opt-in for calls whose runtime use was already eligible. The provider terms are the ones recorded on 2026-12-19; they were not read again.
 
+## Owner decision, 2026-12-20: deep-sky centres
+
+The stored M31, M42 and M45 positions had no recorded source. Asked which the app should use, the owner answered "Adopt OpenNGC". The app's three centres now come from the pinned v20260501 files, with the CC BY-SA 4.0 credit in `NOTICE`. The licence already made this use eligible, so the ledger's dispositions are unchanged.
+
 ## Local cache and reproduction
 
 Raw and restricted downloads sit in `data/reference-cache/` at the repository root. Git ignores it. `data/reference-cache/manifest.json` records the SHA-256, source address and retrieval time of each file; earlier audit pages whose address was not written down at retrieval say so. Check the cache before any request and reuse what is there.
@@ -114,7 +118,7 @@ Nothing below stops deterministic work. A blocked input leaves its named qualifi
 | Hipparcos parallax (cleared, not extracted) | Parallax use until the extract is pinned (16-01) | Position and proper motion |
 | IERS rows in new fixtures | Committing those rows | Local comparison |
 
-Follow-up outside this plan: add the SGP4 citation (Vallado, Crawford, Hujsak, Kelso, AIAA 2006-6753) and the JPL Solar System Dynamics credit to NOTICE when the code or snapshot ships. NOTICE was not edited here because it holds other uncommitted work.
+`NOTICE` carries the SGP4 citation (Vallado, Crawford, Hujsak, Kelso, AIAA 2006-6753), the JPL Solar System Dynamics credit and the OpenNGC credit since 2026-12-20.
 
 ## Findings from this audit
 
@@ -122,7 +126,7 @@ Follow-up outside this plan: add the SGP4 citation (Vallado, Crawford, Hujsak, K
 - The [CelesTrak GitHub repository](https://github.com/CelesTrak/fundamentals-of-astrodynamics) with Vallado's code is AGPL-3.0. It must not be the source of a port. The [AIAA 2006-6753 package](https://celestrak.org/publications/AIAA/2006-6753/) comes with a different statement, quoted below.
 - The AIAA package holds Fortran, Java and MATLAB expected outputs. No C++ `tcppver.out` was found in it.
 - No data reuse licence was found for the IERS series. The rows Phase 11 already committed are unchanged; new rows in new fixtures are `pending`.
-- The bundled Sky Map data holds position and proper motion for all ten listed stars, but no parallax. The coordinates in the app's current object list have no recorded source.
+- The bundled Sky Map data holds position and proper motion for all ten listed stars, but no parallax. The coordinates in the app's object list had no recorded source. The M31, M42 and M45 centres were replaced by OpenNGC values on 2026-12-20; the star and constellation directions are as they were.
 - The two JPL satellite pages agree after reconciliation: 459 satellites with NAIF codes, plus S/2009 S1 in the discovery list with no code. Two names are spelled differently (Megaclite, Philophrosyne) and Puck has two element rows. The discovery page's footer still reads 2023-May-23.
 
 ## How this audit was done
@@ -415,7 +419,7 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
       },
       "disposition_date": "2026-12-19",
       "affects": ["16-01"],
-      "blocked": "Nothing. The files are not in the repository and must match these hashes."
+      "blocked": "Nothing. The files are not in the repository and must match these hashes. The app's M31, M42 and M45 centres are taken from them since 2026-12-20."
     },
     {
       "id": "sofa-c",
@@ -614,7 +618,7 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
       },
       "disposition_date": "2026-12-19",
       "affects": ["16-04"],
-      "blocked": "Nothing for a port of this package. The NOTICE credit is still to be written."
+      "blocked": "Nothing for a port of this package."
     },
     {
       "id": "vallado-sgp4-agpl-repository",

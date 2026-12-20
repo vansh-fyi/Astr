@@ -35,7 +35,8 @@ SATELLITE_GATES = [("celestrak-live", "runtime_input"), ("vallado-sgp4-code", "r
                    ("matched-gp-windows", "local_reference")]
 FAMILIES = {
     "star": {"gates": [("hipparcos-i239-listed-stars", "runtime_input"), ("sofa-c", "local_reference")]},
-    "deep-sky": {"gates": [("sofa-c", "local_reference")]},
+    "deep-sky": {"notice": "OpenNGC by Mattia Verga",
+                 "gates": [("openngc-listed-deep-sky", "runtime_input"), ("sofa-c", "local_reference")]},
     "planet": {"gates": [("phase11-position-reference", "local_reference")]},
     # Listed with its position declared unsupported (D-01): no computed claim.
     "natural-satellite": {"listing": True, "notice": "Solar System Dynamics",
@@ -219,7 +220,7 @@ def _synthetic_set():
         "routes": {row: "live-only" for row in PROVIDERS.values()},
         "coverage_end": _date("2001-01-01"),
         "satellite_window": True,
-        "notice": "2006-6753 Solar System Dynamics",
+        "notice": "2006-6753 Solar System Dynamics OpenNGC by Mattia Verga",
         "sha": lambda path: digest,
         "exists": lambda path: True,
     }
@@ -278,6 +279,8 @@ def self_test():
         ("contact kept in the record", "asteroid", "only its status and date",
          lambda m, f: smoke(m)["approval"].update(contact="made-up")),
         ("missing credit", "natural-satellite", "missing from NOTICE",
+         lambda m, f: f.update(notice="")),
+        ("missing share-alike credit", "deep-sky", "missing from NOTICE",
          lambda m, f: f.update(notice="")),
     ]
     for name, family, reason, change in cases:

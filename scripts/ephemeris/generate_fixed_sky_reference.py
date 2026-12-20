@@ -5,7 +5,9 @@ Builds the pinned SOFA ANSI C release in a temporary directory and calls it for
 space motion (iauPmsafe to J2000.0) and observed place (iauAtco13) with
 refraction off, then finds rise and set roots by bisection. The catalogue
 records are the listed stars packed in assets/sky_map/bright.bin (Hipparcos,
-CDS I/239; Credit: ESA) and clearly labelled synthetic records.
+CDS I/239; Credit: ESA), the M31, M42 and M45 centres of OpenNGC v20260501
+(CC BY-SA 4.0), read from its two files after a hash check, and clearly labelled
+synthetic records.
 
 The policies match the app so that the comparison measures the models: UT1 is
 taken as UTC and polar motion is zero, so no Earth-orientation data enters the
@@ -15,8 +17,10 @@ Dart comparison.
 
   python3 -I scripts/ephemeris/generate_fixed_sky_reference.py \\
       data/reference-cache/sofa-2023-10-11/sofa_c-20231011.tar.gz \\
-      assets/sky_map/bright.bin test/fixtures/ephemeris/fixed_sky_sofa_reference.json
+      assets/sky_map/bright.bin data/reference-cache/openngc-v20260501 \\
+      test/fixtures/ephemeris/fixed_sky_sofa_reference.json
 """
+import csv
 import ctypes
 import datetime as dt
 import hashlib
@@ -34,6 +38,12 @@ from zoneinfo import ZoneInfo
 SOFA_SHA256 = 'd9c10833cae8b4d9361a0ffda31ec361fd1262362025bec4d4e51a880150ace2'
 SOFA_URL = 'https://www.iausofa.org/s/sofa_c-20231011tar.gz'
 BRIGHT_SHA256 = '563d9de3b613d574efdf0a177a53bd6917a22c471a5bd6a4cf8c3210cfcc7dc7'
+OPENNGC_URL = 'https://github.com/mattiaverga/OpenNGC/tree/v20260501/database_files'
+OPENNGC_SHA256 = {'NGC.csv': '840fe0c9ee1332e551b2e722a0e92726cd7b157914a3d2177602832aadd3aa9e',
+                  'addendum.csv': '1d8f0914e643ada325a5a94d88d8fefad6a4937a2f77cc34f21483af22b11983'}
+# The listed deep-sky objects by seed id: file and entry of the pinned release.
+DEEP_SKY = [('andromeda-galaxy', 'NGC.csv', 'NGC0224'), ('orion-nebula', 'NGC.csv', 'NGC1976'),
+            ('pleiades', 'addendum.csv', 'Mel022')]
 
 TOLERANCE = {'separationArcsec': 0.1, 'eventSeconds': 1.0}
 STANDARD_ALTITUDE = -34 / 60
@@ -57,8 +67,6 @@ SYNTHETIC = [
     synthetic('synthetic-near-parallax', 120.0, 10.0, parallax=750.0),
     synthetic('synthetic-motion-only', 200.0, -55.0, -3000.0, 800.0),
     synthetic('synthetic-non-positive-parallax', 200.0, -55.0, -3000.0, 800.0, -2.0, 50.0),
-    # The stored M31 centre of the app's object list, with no motion.
-    synthetic('deep-sky-centre', 10.68, 41.27),
 ]
 
 SITES = [('greenwich', 51.4779, -0.0015, 46.0, 'Europe/London'),
@@ -66,13 +74,35 @@ SITES = [('greenwich', 51.4779, -0.0015, 46.0, 'Europe/London'),
          ('sydney', -33.8568, 151.2153, 58.0, 'Australia/Sydney'),
          ('tromso', 69.6492, 18.9553, 100.0, 'Europe/Oslo')]
 INSTANTS = ['2000-01-02T00:00:00Z', '2010-06-21T03:00:00Z', '2026-12-19T22:00:00Z', '2027-02-20T05:00:00Z']
-EVENT_DAYS = [(star, site, day) for star in ('arcturus', 'sirius', 'synthetic-high-motion', 'deep-sky-centre')
+EVENT_DAYS = [(star, site, day) for star in ('arcturus', 'sirius', 'synthetic-high-motion', 'andromeda-galaxy')
               for site in ('greenwich', 'quito', 'sydney') for day in ('2010-06-21', '2027-01-15')]
 TRAJECTORY = ('arcturus', 'greenwich', '2027-01-15T18:00:00Z', '2027-01-16T06:00:00Z')
 
 
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def sexagesimal(text):
+    """'-05:23:22.8' as a signed number in the unit of its first field."""
+    whole, minutes, seconds = (float(part) for part in text.lstrip('+-').split(':'))
+    return (-1 if text.startswith('-') else 1) * (whole + minutes / 60 + seconds / 3600)
+
+
+def openngc_centres(directory):
+    """The J2000 centres of the listed deep-sky objects, with no motion."""
+    centres = []
+    for name, file, entry in DEEP_SKY:
+        path = Path(directory) / file
+        if sha(path) != OPENNGC_SHA256[file]:
+            raise SystemExit(f'hash mismatch: {path}')
+        with open(path, newline='', encoding='utf-8') as text:
+            [row] = [r for r in csv.DictReader(text, delimiter=';') if r['Name'] == entry]
+        centres.append({'id': name, 'kind': 'centre', 'entry': entry, 'raDegrees': sexagesimal(row['RA']) * 15,
+                        'decDegrees': sexagesimal(row['Dec']), 'epochJulianYear': 2000.0,
+                        'pmRaCosDecMasPerYear': None, 'pmDecMasPerYear': None, 'parallaxMas': None,
+                        'radialVelocityKmPerSecond': None})
+    return centres
 
 
 def build_sofa(archive, directory):
@@ -166,7 +196,7 @@ def crossings(sofa, catalogue, site, start, end):
     return found
 
 
-def main(archive, bright, out_path):
+def main(archive, bright, openngc, out_path):
     for path, expected in ((archive, SOFA_SHA256), (bright, BRIGHT_SHA256)):
         if sha(path) != expected:
             raise SystemExit(f'hash mismatch: {path}')
@@ -178,7 +208,7 @@ def main(archive, bright, out_path):
                       'decDegrees': math.degrees(dec), 'epochJulianYear': 1991.25,
                       'pmRaCosDecMasPerYear': pm_ra, 'pmDecMasPerYear': pm_dec, 'parallaxMas': None,
                       'radialVelocityKmPerSecond': None})
-    stars += SYNTHETIC
+    stars += openngc_centres(openngc) + SYNTHETIC
     by_id = {s['id']: s for s in stars}
     sites = {s[0]: s for s in SITES}
 
@@ -211,7 +241,9 @@ def main(archive, bright, out_path):
     result = {
         'sources': {'sofa_c-20231011.tar.gz': {'sha256': SOFA_SHA256, 'url': SOFA_URL},
                     'assets/sky_map/bright.bin': {'sha256': BRIGHT_SHA256,
-                                                  'credit': 'Hipparcos (CDS I/239); Credit: ESA; CC BY-NC 3.0 IGO'}},
+                                                  'credit': 'Hipparcos (CDS I/239); Credit: ESA; CC BY-NC 3.0 IGO'},
+                    'OpenNGC v20260501': {'sha256': OPENNGC_SHA256, 'url': OPENNGC_URL,
+                                          'credit': 'OpenNGC by Mattia Verga; CC BY-SA 4.0'}},
         'reference': {'method': 'iauPmsafe to J2000.0, iauAtco13 without refraction, bisected roots',
                       'compiler': compiler, 'python': sys.version.split()[0], 'host': platform.platform()},
         'policy': {'ut1MinusUtcSeconds': 0, 'polarMotion': 0, 'refraction': 'none',
@@ -232,6 +264,6 @@ def main(archive, bright, out_path):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 4:
-        raise SystemExit('usage: generate_fixed_sky_reference.py SOFA_TARBALL BRIGHT_BIN OUT')
-    main(*sys.argv[1:4])
+    if len(sys.argv) != 5:
+        raise SystemExit('usage: generate_fixed_sky_reference.py SOFA_TARBALL BRIGHT_BIN OPENNGC_DIR OUT')
+    main(*sys.argv[1:5])

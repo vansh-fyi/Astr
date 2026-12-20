@@ -7,6 +7,14 @@
   "assets/sky_map/bright.bin": {
    "sha256": "563d9de3b613d574efdf0a177a53bd6917a22c471a5bd6a4cf8c3210cfcc7dc7",
    "credit": "Hipparcos (CDS I/239); Credit: ESA; CC BY-NC 3.0 IGO"
+  },
+  "OpenNGC v20260501": {
+   "sha256": {
+    "NGC.csv": "840fe0c9ee1332e551b2e722a0e92726cd7b157914a3d2177602832aadd3aa9e",
+    "addendum.csv": "1d8f0914e643ada325a5a94d88d8fefad6a4937a2f77cc34f21483af22b11983"
+   },
+   "url": "https://github.com/mattiaverga/OpenNGC/tree/v20260501/database_files",
+   "credit": "OpenNGC by Mattia Verga; CC BY-SA 4.0"
   }
  },
  "reference": {
@@ -147,6 +155,42 @@
    "radialVelocityKmPerSecond": null
   },
   {
+   "id": "andromeda-galaxy",
+   "kind": "centre",
+   "entry": "NGC0224",
+   "raDegrees": 10.684791666666666,
+   "decDegrees": 41.26905555555555,
+   "epochJulianYear": 2000.0,
+   "pmRaCosDecMasPerYear": null,
+   "pmDecMasPerYear": null,
+   "parallaxMas": null,
+   "radialVelocityKmPerSecond": null
+  },
+  {
+   "id": "orion-nebula",
+   "kind": "centre",
+   "entry": "NGC1976",
+   "raDegrees": 83.81866666666666,
+   "decDegrees": -5.389666666666667,
+   "epochJulianYear": 2000.0,
+   "pmRaCosDecMasPerYear": null,
+   "pmDecMasPerYear": null,
+   "parallaxMas": null,
+   "radialVelocityKmPerSecond": null
+  },
+  {
+   "id": "pleiades",
+   "kind": "centre",
+   "entry": "Mel022",
+   "raDegrees": 56.869166666666665,
+   "decDegrees": 24.10527777777778,
+   "epochJulianYear": 2000.0,
+   "pmRaCosDecMasPerYear": null,
+   "pmDecMasPerYear": null,
+   "parallaxMas": null,
+   "radialVelocityKmPerSecond": null
+  },
+  {
    "id": "synthetic-high-motion",
    "kind": "synthetic",
    "raDegrees": 269.45,
@@ -211,17 +255,6 @@
    "pmDecMasPerYear": 800.0,
    "parallaxMas": -2.0,
    "radialVelocityKmPerSecond": 50.0
-  },
-  {
-   "id": "deep-sky-centre",
-   "kind": "synthetic",
-   "raDegrees": 10.68,
-   "decDegrees": 41.27,
-   "epochJulianYear": 1991.25,
-   "pmRaCosDecMasPerYear": null,
-   "pmDecMasPerYear": null,
-   "parallaxMas": null,
-   "radialVelocityKmPerSecond": null
   }
  ],
  "sites": [
@@ -1376,6 +1409,342 @@
    "azimuthDegrees": 354.71178539564903
   },
   {
+   "star": "andromeda-galaxy",
+   "site": "greenwich",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 30.92340318214675,
+   "azimuthDegrees": 298.8209852848987
+  },
+  {
+   "star": "andromeda-galaxy",
+   "site": "greenwich",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 50.708931080878756,
+   "azimuthDegrees": 82.01064953802717
+  },
+  {
+   "star": "andromeda-galaxy",
+   "site": "greenwich",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 56.449405962394366,
+   "azimuthDegrees": 271.5934593276684
+  },
+  {
+   "star": "andromeda-galaxy",
+   "site": "greenwich",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 7.455460208116321,
+   "azimuthDegrees": 24.91947267710603
+  },
+  {
+   "star": "andromeda-galaxy",
+   "site": "quito",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 47.19201660363943,
+   "azimuthDegrees": 346.92825943267985
+  },
+  {
+   "star": "andromeda-galaxy",
+   "site": "quito",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -32.270719213240824,
+   "azimuthDegrees": 38.834065551514506
+  },
+  {
+   "star": "andromeda-galaxy",
+   "site": "quito",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 39.83597847580913,
+   "azimuthDegrees": 30.206224566152834
+  },
+  {
+   "star": "andromeda-galaxy",
+   "site": "quito",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -32.40756685942901,
+   "azimuthDegrees": 321.40911665595286
+  },
+  {
+   "star": "andromeda-galaxy",
+   "site": "sydney",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -41.71848739663446,
+   "azimuthDegrees": 62.223128929496596
+  },
+  {
+   "star": "andromeda-galaxy",
+   "site": "sydney",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -24.69823225523203,
+   "azimuthDegrees": 304.51879559835356
+  },
+  {
+   "star": "andromeda-galaxy",
+   "site": "sydney",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -73.43978277354537,
+   "azimuthDegrees": 57.38216603936969
+  },
+  {
+   "star": "andromeda-galaxy",
+   "site": "sydney",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 14.578598907656314,
+   "azimuthDegrees": 356.0703314030528
+  },
+  {
+   "star": "andromeda-galaxy",
+   "site": "tromso",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 32.166914507214436,
+   "azimuthDegrees": 303.0297039370675
+  },
+  {
+   "star": "andromeda-galaxy",
+   "site": "tromso",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 55.67423788981292,
+   "azimuthDegrees": 125.5338952901938
+  },
+  {
+   "star": "andromeda-galaxy",
+   "site": "tromso",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 46.43981304045686,
+   "azimuthDegrees": 265.73489761711636
+  },
+  {
+   "star": "andromeda-galaxy",
+   "site": "tromso",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 27.559041028026364,
+   "azimuthDegrees": 42.36706525824236
+  },
+  {
+   "star": "orion-nebula",
+   "site": "greenwich",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 31.268086613009046,
+   "azimuthDegrees": 200.0610043803296
+  },
+  {
+   "star": "orion-nebula",
+   "site": "greenwich",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -28.019895778013804,
+   "azimuthDegrees": 60.14147202278624
+  },
+  {
+   "star": "orion-nebula",
+   "site": "greenwich",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 29.06178733656663,
+   "azimuthDegrees": 150.46461602621437
+  },
+  {
+   "star": "orion-nebula",
+   "site": "greenwich",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -33.6065430967831,
+   "azimuthDegrees": 310.8629361162715
+  },
+  {
+   "star": "orion-nebula",
+   "site": "quito",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 28.54190508714227,
+   "azimuthDegrees": 96.0418507978874
+  },
+  {
+   "star": "orion-nebula",
+   "site": "quito",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -61.29379862644478,
+   "azimuthDegrees": 258.4006199838586
+  },
+  {
+   "star": "orion-nebula",
+   "site": "quito",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -14.030614264171788,
+   "azimuthDegrees": 95.58299980430067
+  },
+  {
+   "star": "orion-nebula",
+   "site": "quito",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 27.599182449896354,
+   "azimuthDegrees": 264.02837327143317
+  },
+  {
+   "star": "orion-nebula",
+   "site": "sydney",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -49.23181625600975,
+   "azimuthDegrees": 197.93964413880013
+  },
+  {
+   "star": "orion-nebula",
+   "site": "sydney",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 55.246250578867,
+   "azimuthDegrees": 320.2431660294847
+  },
+  {
+   "star": "orion-nebula",
+   "site": "sydney",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -25.391522189989786,
+   "azimuthDegrees": 243.6900661416172
+  },
+  {
+   "star": "orion-nebula",
+   "site": "sydney",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 21.192610172172195,
+   "azimuthDegrees": 82.00110775368239
+  },
+  {
+   "star": "orion-nebula",
+   "site": "tromso",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 11.052042133679748,
+   "azimuthDegrees": 216.68747975953826
+  },
+  {
+   "star": "orion-nebula",
+   "site": "tromso",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -12.168618676946295,
+   "azimuthDegrees": 72.21761626861395
+  },
+  {
+   "star": "orion-nebula",
+   "site": "tromso",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 14.83917671091136,
+   "azimuthDegrees": 173.11034060760645
+  },
+  {
+   "star": "orion-nebula",
+   "site": "tromso",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -24.366246499255226,
+   "azimuthDegrees": 337.7286095213972
+  },
+  {
+   "star": "pleiades",
+   "site": "greenwich",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 46.713113576944,
+   "azimuthDegrees": 247.8350286583319
+  },
+  {
+   "star": "pleiades",
+   "site": "greenwich",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 11.177990225733609,
+   "azimuthDegrees": 65.09991529000884
+  },
+  {
+   "star": "pleiades",
+   "site": "greenwich",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 62.69597175895398,
+   "azimuthDegrees": 182.45476133152903
+  },
+  {
+   "star": "pleiades",
+   "site": "greenwich",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -13.553808395453558,
+   "azimuthDegrees": 348.4084105383633
+  },
+  {
+   "star": "pleiades",
+   "site": "quito",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 48.762389725664725,
+   "azimuthDegrees": 51.45320504081242
+  },
+  {
+   "star": "pleiades",
+   "site": "quito",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -66.01132978276101,
+   "azimuthDegrees": 357.1219989967262
+  },
+  {
+   "star": "pleiades",
+   "site": "quito",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 11.554631558607397,
+   "azimuthDegrees": 65.23537196115406
+  },
+  {
+   "star": "pleiades",
+   "site": "quito",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 0.684478134504559,
+   "azimuthDegrees": 294.1946184581137
+  },
+  {
+   "star": "pleiades",
+   "site": "sydney",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -73.4756904455335,
+   "azimuthDegrees": 122.15667330311122
+  },
+  {
+   "star": "pleiades",
+   "site": "sydney",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 15.980513874765691,
+   "azimuthDegrees": 314.7762735453448
+  },
+  {
+   "star": "pleiades",
+   "site": "sydney",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -64.14655995036816,
+   "azimuthDegrees": 255.3496645746655
+  },
+  {
+   "star": "pleiades",
+   "site": "sydney",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 20.006231691718696,
+   "azimuthDegrees": 39.70089804716538
+  },
+  {
+   "star": "pleiades",
+   "site": "tromso",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 31.79287433940766,
+   "azimuthDegrees": 253.173437364847
+  },
+  {
+   "star": "pleiades",
+   "site": "tromso",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 24.667344009846317,
+   "azimuthDegrees": 86.8032097892616
+  },
+  {
+   "star": "pleiades",
+   "site": "tromso",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 42.994384378806906,
+   "azimuthDegrees": 205.4963305631869
+  },
+  {
+   "star": "pleiades",
+   "site": "tromso",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 3.959877158636573,
+   "azimuthDegrees": 6.024971260592385
+  },
+  {
    "star": "synthetic-high-motion",
    "site": "greenwich",
    "utc": "2000-01-02T00:00:00Z",
@@ -2046,118 +2415,6 @@
    "utc": "2027-02-20T05:00:00Z",
    "altitudeDegrees": -38.685271837638055,
    "azimuthDegrees": 210.26737619617757
-  },
-  {
-   "star": "deep-sky-centre",
-   "site": "greenwich",
-   "utc": "2000-01-02T00:00:00Z",
-   "altitudeDegrees": 30.921437926528995,
-   "azimuthDegrees": 298.824672010258
-  },
-  {
-   "star": "deep-sky-centre",
-   "site": "greenwich",
-   "utc": "2010-06-21T03:00:00Z",
-   "altitudeDegrees": 50.71242782074021,
-   "azimuthDegrees": 82.01266787527483
-  },
-  {
-   "star": "deep-sky-centre",
-   "site": "greenwich",
-   "utc": "2026-12-19T22:00:00Z",
-   "altitudeDegrees": 56.44694380526684,
-   "azimuthDegrees": 271.5985133247331
-  },
-  {
-   "star": "deep-sky-centre",
-   "site": "greenwich",
-   "utc": "2027-02-20T05:00:00Z",
-   "altitudeDegrees": 7.457607200559707,
-   "azimuthDegrees": 24.922540837706954
-  },
-  {
-   "star": "deep-sky-centre",
-   "site": "quito",
-   "utc": "2000-01-02T00:00:00Z",
-   "altitudeDegrees": 47.19003174053726,
-   "azimuthDegrees": 346.92362341014865
-  },
-  {
-   "star": "deep-sky-centre",
-   "site": "quito",
-   "utc": "2010-06-21T03:00:00Z",
-   "altitudeDegrees": -32.267192244043315,
-   "azimuthDegrees": 38.83547543624039
-  },
-  {
-   "star": "deep-sky-centre",
-   "site": "quito",
-   "utc": "2026-12-19T22:00:00Z",
-   "altitudeDegrees": 39.83769237624118,
-   "azimuthDegrees": 30.201919630183543
-  },
-  {
-   "star": "deep-sky-centre",
-   "site": "quito",
-   "utc": "2027-02-20T05:00:00Z",
-   "altitudeDegrees": -32.41003685734087,
-   "azimuthDegrees": 321.41241706799593
-  },
-  {
-   "star": "deep-sky-centre",
-   "site": "sydney",
-   "utc": "2000-01-02T00:00:00Z",
-   "altitudeDegrees": -41.715165432687854,
-   "azimuthDegrees": 62.22087543881581
-  },
-  {
-   "star": "deep-sky-centre",
-   "site": "sydney",
-   "utc": "2010-06-21T03:00:00Z",
-   "altitudeDegrees": -24.70190277616517,
-   "azimuthDegrees": 304.51810996287605
-  },
-  {
-   "star": "deep-sky-centre",
-   "site": "sydney",
-   "utc": "2026-12-19T22:00:00Z",
-   "altitudeDegrees": -73.43608239674725,
-   "azimuthDegrees": 57.383620632405815
-  },
-  {
-   "star": "deep-sky-centre",
-   "site": "sydney",
-   "utc": "2027-02-20T05:00:00Z",
-   "altitudeDegrees": 14.577381669230903,
-   "azimuthDegrees": 356.06669539754336
-  },
-  {
-   "star": "deep-sky-centre",
-   "site": "tromso",
-   "utc": "2000-01-02T00:00:00Z",
-   "altitudeDegrees": 32.166387989479794,
-   "azimuthDegrees": 303.0340585020089
-  },
-  {
-   "star": "deep-sky-centre",
-   "site": "tromso",
-   "utc": "2010-06-21T03:00:00Z",
-   "altitudeDegrees": 55.67647041295527,
-   "azimuthDegrees": 125.539178941723
-  },
-  {
-   "star": "deep-sky-centre",
-   "site": "tromso",
-   "utc": "2026-12-19T22:00:00Z",
-   "altitudeDegrees": 46.43898698960192,
-   "azimuthDegrees": 265.7401662876061
-  },
-  {
-   "star": "deep-sky-centre",
-   "site": "tromso",
-   "utc": "2027-02-20T05:00:00Z",
-   "altitudeDegrees": 27.561065639135265,
-   "azimuthDegrees": 42.370590247699
   }
  ],
  "events": [
@@ -2450,80 +2707,80 @@
    ]
   },
   {
-   "star": "deep-sky-centre",
+   "star": "andromeda-galaxy",
    "site": "greenwich",
    "startUtc": "2010-06-20T23:00:00.000Z",
    "endUtc": "2010-06-21T23:00:00.000Z",
    "crossings": []
   },
   {
-   "star": "deep-sky-centre",
+   "star": "andromeda-galaxy",
    "site": "greenwich",
    "startUtc": "2027-01-15T00:00:00.000Z",
    "endUtc": "2027-01-16T00:00:00.000Z",
    "crossings": []
   },
   {
-   "star": "deep-sky-centre",
+   "star": "andromeda-galaxy",
    "site": "quito",
    "startUtc": "2010-06-21T05:00:00.000Z",
    "endUtc": "2010-06-22T05:00:00.000Z",
    "crossings": [
     {
      "kind": "rise",
-     "utc": "2010-06-21T05:57:27.908Z"
+     "utc": "2010-06-21T05:57:29.052Z"
     },
     {
      "kind": "set",
-     "utc": "2010-06-21T18:00:15.119Z"
+     "utc": "2010-06-21T18:00:16.264Z"
     }
    ]
   },
   {
-   "star": "deep-sky-centre",
+   "star": "andromeda-galaxy",
    "site": "quito",
    "startUtc": "2027-01-15T05:00:00.000Z",
    "endUtc": "2027-01-16T05:00:00.000Z",
    "crossings": [
     {
      "kind": "rise",
-     "utc": "2027-01-15T16:16:07.332Z"
+     "utc": "2027-01-15T16:16:08.486Z"
     },
     {
      "kind": "set",
-     "utc": "2027-01-16T04:18:54.800Z"
+     "utc": "2027-01-16T04:18:55.945Z"
     }
    ]
   },
   {
-   "star": "deep-sky-centre",
+   "star": "andromeda-galaxy",
    "site": "sydney",
    "startUtc": "2010-06-20T14:00:00.000Z",
    "endUtc": "2010-06-21T14:00:00.000Z",
    "crossings": [
     {
      "kind": "rise",
-     "utc": "2010-06-20T17:03:22.033Z"
+     "utc": "2010-06-20T17:03:22.857Z"
     },
     {
      "kind": "set",
-     "utc": "2010-06-21T00:21:54.070Z"
+     "utc": "2010-06-21T00:21:55.544Z"
     }
    ]
   },
   {
-   "star": "deep-sky-centre",
+   "star": "andromeda-galaxy",
    "site": "sydney",
    "startUtc": "2027-01-14T13:00:00.000Z",
    "endUtc": "2027-01-15T13:00:00.000Z",
    "crossings": [
     {
      "kind": "rise",
-     "utc": "2027-01-15T03:22:35.012Z"
+     "utc": "2027-01-15T03:22:35.827Z"
     },
     {
      "kind": "set",
-     "utc": "2027-01-15T10:40:00.279Z"
+     "utc": "2027-01-15T10:40:01.762Z"
     }
    ]
   }

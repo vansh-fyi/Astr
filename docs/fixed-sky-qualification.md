@@ -1,14 +1,14 @@
 # Fixed-sky qualification (Phase 16, CAT-07)
 
-Status: 2026-12-19. Stars and deep-sky objects that the app already lists. The ten listed stars now move with their Hipparcos proper motion; deep-sky centres and constellations keep their stored directions. This record says what goes into each, what is corrected, what was compared and what is still open. The model and typed entry points are summarised in [the astronomy record](astronomy-replacement.md#fixed-sky-records--2026-12-19).
+Status: 2026-12-20. Stars and deep-sky objects that the app already lists. The ten listed stars now move with their Hipparcos proper motion; the three deep-sky centres are the OpenNGC positions; constellations keep their stored directions. This record says what goes into each, what is corrected, what was compared and what is still open. The model and typed entry points are summarised in [the astronomy record](astronomy-replacement.md#fixed-sky-records--2026-12-19).
 
 ## Inputs
 
 | Objects | Source and release | Frame, epoch, time scale | Fields used | Fields missing |
 | --- | --- | --- | --- | --- |
 | Sirius, Canopus, Arcturus, Vega, Capella, Rigel, Procyon, Betelgeuse, Altair, Aldebaran | Hipparcos main catalogue, CDS I/239, as packed in `assets/sky_map/bright.bin`. Credit: ESA, CC BY-NC 3.0 IGO | ICRS, J1991.25, TT | RA, Dec, mu alpha star (cos δ included), mu delta | Parallax (cleared, not extracted), radial velocity (not in I/239) |
-| Andromeda Galaxy, Orion Nebula, Pleiades | The stored direction in the app's object list. **Its source is not recorded** | J2000, stationary | RA, Dec | All motion |
-| Ten constellations | The stored direction in the object list, a label position and not a boundary | J2000, stationary | RA, Dec | All motion |
+| Andromeda Galaxy, Orion Nebula, Pleiades | OpenNGC v20260501 by Mattia Verga, CC BY-SA 4.0, held in the app's object list (`catalog_repository_impl.dart`) | J2000, stationary | RA, Dec of the catalogue centre | Motion (not applied) |
+| Ten constellations | The stored direction in the object list, a label position and not a boundary. **Its source is not recorded** | J2000, stationary | RA, Dec | All motion |
 
 `fixed_sky_seed_inputs.dart` finds a star's record by its stable seed id. Each record carries its HIP number, and a test matches that number to the object's name through `assets/sky_map/star_names.json` and to the values in `bright.bin`. `bright.bin` stores 32-bit numbers, so a position is rounded by less than 0.1″.
 
@@ -42,11 +42,11 @@ The evaluator also applies annual parallax and radial velocity when a record hol
 
 The reference is IAU SOFA ANSI C, release 2023-10-11: `iauPmsafe` takes each record to J2000.0 and `iauAtco13` gives the observed direction with refraction off. Rise and set are bisected roots of the SOFA altitude at −34′. SOFA uses its own Earth ephemeris, IAU 2006/2000A precession and nutation and solar light deflection. Its precession and nutation share their origin with the ERFA-derived port in the app, so that part is parity. UT1 is taken as UTC and polar motion as zero on both sides, so the fixture holds no Earth-orientation data.
 
-Cases: the ten listed stars; synthetic records for high proper motion with parallax and radial velocity, 89.99° declination, the right ascension wrap, a 750 mas parallax, motion without parallax, a negative parallax, and the stored Andromeda centre. Four sites (Greenwich, Quito, Sydney, Tromsø) and four instants from 2000-01-02 to 2027-02-20.
+Cases: the ten listed stars; synthetic records for high proper motion with parallax and radial velocity, 89.99° declination, the right ascension wrap, a 750 mas parallax, motion without parallax, a negative parallax, and the three OpenNGC centres, which the generator reads from the hash-checked OpenNGC files. Four sites (Greenwich, Quito, Sydney, Tromsø) and four instants from 2000-01-02 to 2027-02-20.
 
 | Compared | Cases | Limit, fixed before the comparison | Largest difference |
 | --- | --- | --- | --- |
-| Direction, `getFixedSkyPositionForSite` and `fixedSkyPosition` | 272 | 0.1″ | 0.029″ (Betelgeuse) |
+| Direction, `getFixedSkyPositionForSite` and `fixedSkyPosition` | 304 | 0.1″ | 0.029″ (Betelgeuse) |
 | Rise and set, `fixedSkyDailyEvents` | 44 crossings in 24 days, two of them with none | 1 s | 0.033 s |
 | Altitude curve, `fixedSkyTrajectory` | 49 samples, Arcturus at Greenwich | 0.1″ | Within limit |
 
@@ -54,12 +54,13 @@ The older CSPICE comparison of stored directions is unchanged ([event ledger](da
 
 Agreement shows that the two implementations model the same thing. It says nothing about how accurate a catalogue value, the assumed UT1 or the refraction convention is.
 
-Reproduce from the repository root. The SOFA archive is in the git-ignored `data/reference-cache/` ([ledger](observing-reference-inputs.md)); the script checks both input hashes, builds SOFA in a temporary directory with the system C compiler and writes the fixture. On this host two runs were byte-identical.
+Reproduce from the repository root. The SOFA archive and the two OpenNGC files are in the git-ignored `data/reference-cache/` ([ledger](observing-reference-inputs.md)); the script checks every input hash, builds SOFA in a temporary directory with the system C compiler and writes the fixture. On this host two runs were byte-identical.
 
 ```sh
 python3 -I scripts/ephemeris/generate_fixed_sky_reference.py \
   data/reference-cache/sofa-2023-10-11/sofa_c-20231011.tar.gz \
-  assets/sky_map/bright.bin test/fixtures/ephemeris/fixed_sky_sofa_reference.json
+  assets/sky_map/bright.bin data/reference-cache/openngc-v20260501 \
+  test/fixtures/ephemeris/fixed_sky_sofa_reference.json
 flutter test test/features/astronomy/data/fixed_sky_observing_test.dart
 ```
 
@@ -84,15 +85,15 @@ The object's rise and set and its visibility graph read the same record through 
 
 ## Deep-sky centres
 
-A catalogue centre is one point, not an edge, size or brightness claim. The stored centres were compared with OpenNGC v20260501 (CC BY-SA 4.0), which the app does not use:
+The owner decided on 2026-12-20 to use OpenNGC for the three listed deep-sky objects. A catalogue centre is one point, not an edge, size or brightness claim. The values are CC BY-SA 4.0, credited in `NOTICE`, and are held to six decimal places of a degree. Magnitudes were not taken from the release.
 
-| Object | OpenNGC entry | Difference from the stored centre |
-| --- | --- | --- |
-| Andromeda Galaxy (M31) | NGC0224 | 13″ |
-| Orion Nebula (M42) | NGC1976 | 35″ |
-| Pleiades (M45) | Mel022 | 395″ (6.6′) |
+| Object | OpenNGC entry | J2000 RA, Dec | Moved from the earlier stored centre |
+| --- | --- | --- | --- |
+| Andromeda Galaxy (M31) | `NGC0224`, `NGC.csv` | 00:42:44.35, +41:16:08.6 | 13″ |
+| Orion Nebula (M42) | `NGC1976`, `NGC.csv` | 05:35:16.48, −05:23:22.8 | 35″ |
+| Pleiades (M45) | `Mel022`, `addendum.csv` | 03:47:28.6, +24:06:19 | 395″ (6.6′) |
 
-The Pleiades span about two degrees, so their centre depends on the definition. The stored values are kept; their provenance stays open.
+The earlier values (10.68, 41.27; 83.82, −5.38; 56.75, 24.12 degrees) had no recorded source. The Pleiades span about two degrees, so their centre depends on the definition; this is OpenNGC's. A test compares the object list with the centres read from the pinned files. The retired SQLite table in `assets/db/astr.db` holds its own older values; no calculation reads it, and it was not changed.
 
 ## Limits and open items
 
@@ -100,5 +101,5 @@ The Pleiades span about two degrees, so their centre depends on the definition. 
 - **Parallax.** CDS I/239 parallax is cleared but not pinned. On 2026-12-19 one VizieR request answered 404 and one TAP request did not connect, so nothing was extracted.
 - **Radial velocity.** Not available from the pinned source.
 - **Catalogue uncertainty.** The formal errors of the records are not carried or shown.
-- **Stored centres.** No recorded source for the deep-sky and constellation directions.
+- **Stored directions.** No recorded source for the constellation directions.
 - **Not checked.** No observation of the sky, device run or release build was made for this change.
