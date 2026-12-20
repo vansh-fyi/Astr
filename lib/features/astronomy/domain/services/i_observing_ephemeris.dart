@@ -131,6 +131,24 @@ abstract interface class IHeliocentricObservingEphemeris {
   });
 }
 
+/// The Sun from a site at one instant: geometric altitude (no refraction),
+/// azimuth from north through east, and range.
+typedef AstronomySunSighting = ({double altitudeDegrees, double azimuthDegrees, double rangeKm});
+
+/// A companion to [IQualifiedObservingEphemeris] for a caller that needs the
+/// Sun at many instants of one interval, such as a satellite pass.
+// ignore: one_member_abstracts
+abstract interface class ISunObservingEphemeris {
+  /// The Sun from [start] through [end]. The whole interval is checked once by
+  /// the site, height, date and kernel rules of the other operations. The
+  /// returned function answers any instant inside it and throws outside it.
+  Future<AstronomyOutcome<AstronomySunSighting Function(DateTime)>> sunOver({
+    required DateTime start,
+    required DateTime end,
+    required AstronomyObserverSite site,
+  });
+}
+
 /// The stable public name of the one typed observing interface. Startup and
 /// the migrated feature callers read the same instance through
 /// `observingEphemerisProvider` and `qualifiedObservingEphemerisProvider`.
