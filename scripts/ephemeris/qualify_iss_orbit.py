@@ -13,17 +13,25 @@ ships in the app. Standard library only.
              Never retries; any status but 200 stops that source until looked into.
   inventory  what is held and what is missing: captured, needs-capture or blocked.
              Reads the cache only.
-  compare    the age comparison. No result exists yet: it needs SGP4 states from
-             the app's own propagator and a bound on the reference uncertainty.
-             --report exits 0 for that pending verdict.
+  compare    the age comparison. Replays the app's own SGP4 propagator (Dart, through
+             validate_iss_orbit.dart) over the native NASA states, moves them to EME2000 by
+             the ERFA route, checks that route against a separate CSPICE one, and applies
+             the preregistered rule. --report exits 0 for any well-formed verdict (qualified,
+             blocked or pending) and 1 for a failed tool or unusable input; --require-qualified
+             exits 1 unless a passing eligible window is recorded. Needs the pinned wheels of
+             scripts/ephemeris/requirements.txt and `dart`; without them the verdict is pending.
+             Live values stay in the git-ignored cache and out of the printed report.
 """
 import argparse
+import contextlib
 import csv
 import datetime
 import hashlib
 import importlib.util
+import io
 import json
 import math
+import re
 import subprocess
 import sys
 import tempfile
@@ -45,6 +53,11 @@ LIMIT_DEGREES = 0.25
 MAX_LEAD_SECONDS = 72 * 3600
 MAX_GAP_SECONDS = 8 * 60
 MIN_ELEMENT_SETS = 3
+# Frame and replay controls, fixed in docs/iss-orbit-qualification.md and satellite-qualification.md.
+FRAME_CONTROL_KM = 0.01
+SGP4_CONTROL_KM = 0.01
+SGP4_CONTROL_KM_S = 1e-5
+INTERPOLATION_KM = 0.1
 
 # WGS72, as the element sets are fitted.
 MU_KM3_S2 = 398600.8
@@ -606,6 +619,7 @@ def self_test():
     expect(select_window([(perigee, long_arc)] * 3, 0.0)['windowDays'] == 2, 'covered two-day arc not selected')
     expect(select_window([(perigee, spoiled)] * 3, 0.0)['windowDays'] == 1, 'the shorter window was not kept')
 
+    comparison_self_test(expect, perigee, good, oem)
     capture_self_test(expect, refused)
 
     for failure in failures:
@@ -613,6 +627,58 @@ def self_test():
     if not failures:
         print(f'ok   {checks[0]} checks: synthetic arc accepted and scored; bad inputs refused')
     return 1 if failures else 0
+
+
+def comparison_self_test(expect, perigee, good, oem):
+    """Manoeuvres, interpolation, the verdicts and the exit codes, on synthetic arcs. No Dart, no network."""
+    stamp_at = EPOCH + datetime.timedelta(hours=3)
+    release = dict(oem, comments=['COMMENT-free text', f'Reboost burn at {stamp(stamp_at)}'])
+    listed, problems = manoeuvre_times([release])
+    expect(listed == [stamp_at] and not problems, 'a manoeuvre time was not read')
+    listed, problems = manoeuvre_times([dict(oem, comments=['planned reboost, time to follow'])])
+    expect(not listed and len(problems) == 1, 'a manoeuvre comment without a time was not flagged')
+    two = dict(oem, segments=[oem['segments'][0], dict(oem['segments'][0], start=EPOCH + datetime.timedelta(days=2))])
+    expect(manoeuvre_times([two])[0] == [EPOCH + datetime.timedelta(days=2)], 'a segment break was not a manoeuvre')
+
+    worst, tried = interpolation_error([oem])
+    expect(tried > 100 and worst <= INTERPOLATION_KM, f'interpolation of a smooth arc: {worst} over {tried}')
+    expect(interpolation_error([oem], [EPOCH])[1] < tried, 'samples around a manoeuvre were interpolated')
+    expect(interpolation_error([oem], [EPOCH + datetime.timedelta(minutes=10 * k) for k in range(-144, 145)])[1] == 0,
+           'every sample was interpolated across manoeuvres')
+    nodes = [(t, (t ** 3, t ** 2, t), (3 * t * t, 2 * t, 1.0)) for t in (-2.0, -1.0, 1.0, 3.0)]
+    expect(max(abs(a - b) for a, b in zip(hermite(nodes, 0.5), (0.125, 0.25, 0.5))) < 1e-12, 'hermite inexact on a cubic')
+
+    # Verdicts: qualified only with three covering sets and a stated bound.
+    sets = [(perigee, good)] * 3
+    expect(assess(sets, (0.0, 'test'))['verdict'] == 'qualified', 'three covered sets with a bound were not qualified')
+    expect(assess(sets, (None, 'none'))['verdict'] == 'blocked', 'no bound did not block')
+    failing = assess([(perigee, age_samples(EPOCH, [oem], lambda when: tuple(v * (1 + 2.0 / RADIUS) for v in circle(when))))] * 3,
+                     (0.0, 'test'))
+    expect(failing['verdict'] == 'blocked' and any('shortest candidate window' in r for r in failing['reasons']),
+           'a window that fails before any uncertainty was not reported')
+    expect(assess(sets[:2], (0.0, 'test'))['verdict'] == 'pending', 'two sets were not pending')
+    expect(exit_code(assess(sets, (0.0, 'test')), True) == 0, 'a qualified result failed require-qualified')
+    expect(exit_code(assess(sets, (None, 'none')), True) == 1, 'a blocked result passed require-qualified')
+    expect(exit_code(assess(sets, (None, 'none')), False) == 0, 'a blocked report exited non-zero')
+    expect(exit_code({'verdict': 'qualified', 'windowDays': None}, True) == 1, 'a qualified verdict without a window passed')
+
+    with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as out:
+        empty = Path(folder)
+        report = compare(False, cache=empty, tools=(None, 'test'))
+        strict = compare(True, cache=empty, tools=(None, 'test'))
+    answer = json.loads(out.getvalue().split('\n}\n')[0] + '\n}')
+    expect(report == 0 and strict == 1, 'report and require-qualified exit codes on an empty cache')
+    expect(answer['verdict'] == 'blocked' and answer['windowDays'] is None and answer['reasons']
+           and 'nextDue' in answer and 'uncertaintyKm' in answer, 'the report is not well formed')
+
+    tools, _ = frame_tools()
+    if tools:
+        routes = FrameRoutes(tools)
+        gap = routes.control([EPOCH + datetime.timedelta(hours=7 * step) for step in range(40)])
+        expect(gap <= FRAME_CONTROL_KM, f'the frame routes disagree by {gap} km')
+        print(f'ok   frame routes agree on a synthetic control')
+    else:
+        print('note frame-route self-check not run: pinned wheels are not installed')
 
 
 def capture_self_test(expect, refused):
@@ -681,13 +747,366 @@ def capture_self_test(expect, refused):
         expect(inventory(cache, yes)['verdict'] == 'blocked', 'a stop was not blocked')
 
 
-def compare(report):
-    """No real score exists yet; say what is missing rather than computing part of one."""
-    print(json.dumps({'verdict': 'pending', 'windowDays': None, 'reasons': [
-        'no SGP4 states from the app propagator are supplied (plan 17-07)',
-        'reference uncertainty not bounded',
-    ]}, indent=1))
-    return 0 if report else 1
+# --- comparison ------------------------------------------------------------
+
+MANOEUVRE_WORDS = re.compile(r'\b(man(?:o)?euvre|maneuver|reboost|burn|delta[- ]?v|pdam|dam)\b', re.IGNORECASE)
+STAMP_IN_TEXT = re.compile(r'\d{4}-(?:\d{3}|\d{2}-\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d+)?')
+ACCURACY_WORDS = re.compile(r'accuracy|uncertaint|covariance|sigma', re.IGNORECASE)
+DART_VALIDATOR = ROOT / 'scripts/ephemeris/validate_iss_orbit.dart'
+LSK = CACHE / 'naif/naif0012.tls'
+LSK_SHA256 = '678e32bdb5a744117a467cd9601cd6b373f0e9bc9bbde1371d5eee39600a039b'
+
+
+def manoeuvre_times(releases):
+    """Manoeuvre instants read from the held releases, and what could not be read.
+
+    A comment naming a manoeuvre must carry a UTC time or the release cannot be used. The start of
+    every segment after the first is also treated as a manoeuvre: it only ever excludes more samples.
+    """
+    times, problems = set(), []
+    for release in releases:
+        for comment in release['comments']:
+            if MANOEUVRE_WORDS.search(comment):
+                found = STAMP_IN_TEXT.findall(comment)
+                if not found:
+                    problems.append('a manoeuvre comment has no readable UTC time')
+                times.update(utc_time(text) for text in found)
+        times.update(segment['start'] for segment in release['segments'][1:])
+    return sorted(times), problems
+
+
+def reference_uncertainty(releases):
+    """(bound in km or None, why). Nothing is read from a file: a bound is stated by the owner on the
+    command line, from a NASA accuracy or covariance or other flight-dynamics evidence (rule of section 3)."""
+    mentioned = any(ACCURACY_WORDS.search(comment) for release in releases for comment in release['comments'])
+    return None, ('a held release mentions accuracy or uncertainty; its number is not read automatically'
+                  if mentioned else 'no held release carries a covariance block or states an accuracy')
+
+
+def hermite(nodes, at):
+    """Position at [at] seconds from a Hermite polynomial through [nodes], each (seconds, position, velocity).
+
+    Newton divided differences on doubled nodes, one coordinate at a time. Four nodes give degree 7.
+    """
+    times = [t for t, _, _ in nodes for _ in (0, 1)]
+    result = []
+    for axis in range(3):
+        values = [position[axis] for _, position, _ in nodes for _ in (0, 1)]
+        slopes = [velocity[axis] for _, _, velocity in nodes]
+        table = list(values)
+        coefficients = [table[0]]
+        for order in range(1, len(times)):
+            table = [slopes[index // 2] if order == 1 and times[index] == times[index + 1]
+                     else (table[index + 1] - table[index]) / (times[index + order] - times[index])
+                     for index in range(len(times) - order)]
+            coefficients.append(table[0])
+        value, factor = 0.0, 1.0
+        for order, coefficient in enumerate(coefficients):
+            value += coefficient * factor
+            factor *= at - times[order]
+        result.append(value)
+    return tuple(result)
+
+
+def interpolation_error(releases, manoeuvres=()):
+    """Largest error, in km, of reproducing withheld native samples, and how many were tried.
+
+    The withheld state is rebuilt from the two native states either side of it at the native spacing.
+    Only inside one segment's usable interval, with equal spacing and clear of every manoeuvre.
+    """
+    worst, tried = 0.0, 0
+    for release in releases:
+        for segment in release['segments']:
+            states = segment['states']
+            for index in range(2, len(states) - 2, 7):
+                around = states[index - 2:index + 3]
+                steps = {(later[0] - earlier[0]).total_seconds() for earlier, later in zip(around, around[1:])}
+                if len(steps) != 1 or any(around[0][0] <= at <= around[-1][0] for at in manoeuvres):
+                    continue
+                if not (segment['usable'][0] <= around[0][0] and around[-1][0] <= segment['usable'][1]):
+                    continue
+                zero = around[2][0]
+                nodes = [((state[0] - zero).total_seconds(), state[1], state[2]) for state in around if state[0] != zero]
+                guess = hermite(nodes, 0.0)
+                worst, tried = max(worst, vector_norm([a - b for a, b in zip(guess, around[2][1])])), tried + 1
+    return worst, tried
+
+
+def held_evidence(cache, allowed):
+    """(releases, element sets, blockers) in the cache, judged by the current checks.
+
+    A withdrawn right or a stopped source is a blocker, never a qualification. A missing or altered file raises.
+    """
+    manifest = read_manifest(cache)
+    blockers = []
+    for source in SOURCES:
+        if not allowed(source):
+            blockers.append(f'{SOURCES[source]["ledger"][0]}: the ledger does not allow this use')
+        stop = stopped(manifest, source)
+        if stop:
+            blockers.append(f'{SOURCES[source]["ledger"][0]}: stopped by HTTP {stop["http_status"]}')
+    if blockers:
+        return [], [], blockers
+    releases, sets = [], []
+    for name, entry in records(manifest, 'oem'):
+        if entry['http_status'] == 200:
+            try:
+                release = parse_oem(held_bytes(cache, name, entry, MAX_OEM_BYTES))
+            except Refused:
+                continue
+            release['digest'], release['fetched'] = entry['sha256'], utc_time(entry['retrieved_utc'])
+            releases.append(release)
+    counted = []
+    for name, entry in records(manifest, 'gp'):
+        if entry['http_status'] != 200:
+            continue
+        try:
+            gp = parse_gp(held_bytes(cache, name, entry, MAX_GP_BYTES))
+        except Refused:
+            continue
+        fetched = utc_time(entry['retrieved_utc'])
+        counts = all(entry['sha256'] != other['sha256'] and gp['epoch'] != other['epoch']
+                     and fetched - other['fetched'] >= ELEMENT_SPACING for other in counted)
+        if counts:
+            counted.append({'sha256': entry['sha256'], 'epoch': gp['epoch'], 'fetched': fetched})
+        sets.append({'gp': gp, 'counts': counts, 'fetched': fetched})
+    return releases, sets, []
+
+
+def windows_of(sets):
+    """Per candidate window: element sets covering it, and the worst angle with no uncertainty added.
+
+    The angle is a diagnostic only. It never qualifies anything.
+    """
+    return [{'days': days, 'setsCovering': sum(covered(samples, days) for _, samples in sets),
+             'setsRequired': MIN_ELEMENT_SETS,
+             'diagnosticMaxAngleDegWithoutBound': max(
+                 (angle_degrees(difference, 0.0, perigee) for perigee, samples in sets
+                  for age, difference, counts in samples if counts and abs(age) <= days * DAY), default=None)}
+            for days in WINDOWS_DAYS]
+
+
+def assess(sets, uncertainty, detail=None, counting=None):
+    """The preregistered rule over [sets], one (perigee altitude km, samples) per counting element set."""
+    chosen = select_window(sets, uncertainty[0])
+    windows = windows_of(sets)
+    counting = len(sets) if counting is None else counting
+    reasons = []
+    if counting < MIN_ELEMENT_SETS:
+        reasons.append(f'{counting} of {MIN_ELEMENT_SETS} element sets on distinct dates are held')
+    if uncertainty[0] is None:
+        reasons.append(f'reference uncertainty not bounded: {uncertainty[1]}')
+    first = next((w for w in windows if w['days'] == WINDOWS_DAYS[0]), None)
+    fails = bool(first and first['diagnosticMaxAngleDegWithoutBound'] is not None
+                 and first['diagnosticMaxAngleDegWithoutBound'] > LIMIT_DEGREES)
+    if fails:
+        # Every element set must pass, so more captures cannot rescue a window an held set already fails.
+        reasons.append('a held element set exceeds the limit inside the shortest candidate window '
+                       'even before any reference uncertainty is added')
+    if chosen['verdict'] == 'blocked' and not reasons:
+        reasons.append(chosen['reason'])
+    if chosen['verdict'] == 'qualified':
+        verdict = 'qualified'
+    elif uncertainty[0] is None or fails or counting >= MIN_ELEMENT_SETS:
+        verdict = 'blocked'
+    else:
+        verdict = 'pending'
+    return {'verdict': verdict, 'windowDays': chosen['windowDays'], 'reasons': reasons, 'windows': windows,
+            'uncertaintyKm': uncertainty[0], 'uncertaintySource': uncertainty[1], **(detail or {})}
+
+
+def exit_code(report, require_qualified):
+    """0 for a well-formed verdict; 1 when a qualified one was demanded and is not recorded."""
+    qualified = report.get('verdict') == 'qualified' and bool(report.get('windowDays'))
+    return 0 if qualified or not require_qualified else 1
+
+
+def frame_tools():
+    """(erfa, spiceypy) when the pinned wheels are importable, else (None, reason)."""
+    try:
+        import erfa
+        import spiceypy
+    except ImportError as problem:
+        return None, f'pinned wheels are not installed ({problem.name}); run with the interpreter of requirements.txt'
+    return (erfa, spiceypy), None
+
+
+class FrameRoutes:
+    """TEME to EME2000 two separate ways. ERFA: IAU 1976 precession, 1980 nutation and the equation of the
+    equinoxes, as matrices. CSPICE: its own dynamic frames for the same models, with the equation of the
+    equinoxes rebuilt from CSPICE's nutation matrix. Neither route uses Earth rotation, so no Earth
+    orientation file or UT1 enters either side."""
+
+    def __init__(self, tools):
+        self.erfa, self.spice = tools
+        spice = self.spice
+        refuse(not LSK.is_file() or hashlib.sha256(LSK.read_bytes()).hexdigest() != LSK_SHA256,
+               'the leap second kernel is missing or differs from its pin')
+        spice.kclear()
+        spice.furnsh(str(LSK))
+        for name, number, family, nutation in (('ASTR_MOD', 1900001, 'MEAN_EQUATOR_AND_EQUINOX_OF_DATE', False),
+                                               ('ASTR_TOD', 1900002, 'TRUE_EQUATOR_AND_EQUINOX_OF_DATE', True)):
+            lines = [f'FRAME_{name} = {number}', f"FRAME_{number}_NAME = '{name}'", f'FRAME_{number}_CLASS = 5',
+                     f'FRAME_{number}_CLASS_ID = {number}', f'FRAME_{number}_CENTER = 399',
+                     f"FRAME_{number}_RELATIVE = 'J2000'", f"FRAME_{number}_DEF_STYLE = 'PARAMETERIZED'",
+                     f"FRAME_{number}_FAMILY = '{family}'", f"FRAME_{number}_ROTATION_STATE = 'ROTATING'",
+                     f"FRAME_{number}_PREC_MODEL = 'EARTH_IAU_1976'", f"FRAME_{number}_OBLIQ_MODEL = 'EARTH_IAU_1980'"]
+            if nutation:
+                lines.append(f"FRAME_{number}_NUT_MODEL = 'EARTH_IAU_1980'")
+            spice.lmpool(lines)
+
+    @staticmethod
+    def about_z(angle):
+        c, s = math.cos(angle), math.sin(angle)
+        return [[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]]
+
+    @staticmethod
+    def apply(matrix, vector):
+        return tuple(sum(row[i] * vector[i] for i in range(3)) for row in matrix)
+
+    def erfa_route(self, position, when):
+        part1, part2 = self.erfa.dtf2d('UTC', when.year, when.month, when.day, when.hour, when.minute,
+                                       when.second + when.microsecond / 1e6)
+        tt1, tt2 = self.erfa.taitt(*self.erfa.utctai(part1, part2))
+        equinoxes = self.erfa.eqeq94(tt1, tt2)
+        in_date = self.apply(self.about_z(-equinoxes), position)
+        mean_of_date = self.apply(self.erfa.nutm80(tt1, tt2).T.tolist(), in_date)
+        return self.apply(self.erfa.pmat76(tt1, tt2).T.tolist(), mean_of_date)
+
+    def cspice_route(self, position, when):
+        spice = self.spice
+        et = spice.str2et(when.strftime('%Y-%m-%dT%H:%M:%S.%f'))
+        nutation = spice.mxm(spice.pxform('J2000', 'ASTR_TOD', et), spice.pxform('ASTR_MOD', 'J2000', et))
+        # N = R1(-eps - dEps) R3(-dPsi) R1(eps): its first row is (cos dPsi, -sin dPsi cos eps, -sin dPsi sin eps).
+        obliquity = math.atan2(nutation[0][2], nutation[0][1])
+        longitude = math.atan2(-nutation[0][1] / math.cos(obliquity), nutation[0][0])
+        node = math.radians(125.04452222 - 1934.1362608 * et / (86400.0 * 36525.0))
+        equinoxes = longitude * math.cos(obliquity) + math.radians(
+            (0.00264 * math.sin(node) + 0.000063 * math.sin(2 * node)) / 3600.0)
+        return self.apply(spice.pxform('ASTR_TOD', 'J2000', et), self.apply(self.about_z(-equinoxes), position))
+
+    def control(self, instants):
+        """Largest disagreement of the two routes, km, over [instants] and three directions."""
+        worst = 0.0
+        for when in instants:
+            for vector in ((6700.0, 0.0, 0.0), (0.0, -4100.0, 5300.0), (-3900.0, 3500.0, -4200.0)):
+                a, b = self.erfa_route(vector, when), self.cspice_route(vector, when)
+                worst = max(worst, vector_norm([x - y for x, y in zip(a, b)]))
+        return worst
+
+    def evsgp4(self, gp):
+        """Reference TEME states from CSPICE's own SGP4, the control of Phase 16 (docs/satellite-qualification.md)."""
+        spice, elements = self.spice, gp['elements']
+        constants = 60.0 / math.sqrt(EARTH_RADIUS_KM ** 3 / MU_KM3_S2)
+        geophys = [1.082616e-3, -2.53881e-6, -1.65597e-6, constants, 120.0, 78.0, EARTH_RADIUS_KM, 1.0]
+        et = spice.str2et(gp['epoch'].strftime('%Y-%m-%dT%H:%M:%S.%f'))
+        rad = math.radians
+        parameters = [0.0, 0.0, elements['BSTAR'], rad(elements['INCLINATION']), rad(elements['RA_OF_ASC_NODE']),
+                      elements['ECCENTRICITY'], rad(elements['ARG_OF_PERICENTER']), rad(elements['MEAN_ANOMALY']),
+                      elements['MEAN_MOTION'] * 2 * math.pi / 1440.0, et]
+        return lambda seconds: spice.evsgp4(et + seconds, geophys, parameters)
+
+
+def replay_sgp4(gp, offsets):
+    """TEME states from the app's Dart propagator, by offset in seconds, or a reason it gave none."""
+    request = {'epochUtc': gp['epoch'].strftime('%Y-%m-%dT%H:%M:%S.%fZ'), 'secondsFromEpoch': offsets,
+               'elements': {'meanMotion': gp['elements']['MEAN_MOTION'], 'eccentricity': gp['elements']['ECCENTRICITY'],
+                            'inclination': gp['elements']['INCLINATION'],
+                            'ascendingNode': gp['elements']['RA_OF_ASC_NODE'],
+                            'argumentOfPericenter': gp['elements']['ARG_OF_PERICENTER'],
+                            'meanAnomaly': gp['elements']['MEAN_ANOMALY'], 'bstar': gp['elements']['BSTAR']}}
+    with tempfile.TemporaryDirectory() as folder:
+        source, target = Path(folder) / 'request.json', Path(folder) / 'states.json'
+        source.write_text(json.dumps(request))
+        run = subprocess.run(['dart', 'run', str(DART_VALIDATOR), str(source), str(target)],
+                             capture_output=True, text=True, check=False, cwd=ROOT)
+        refuse(run.returncode != 0 or not target.is_file(), f'the Dart replay failed: {run.stderr.strip()[:200]}')
+        states = json.loads(target.read_text())['states']
+    refuse(len(states) != len(offsets), 'the Dart replay returned a different number of states')
+    return states
+
+
+def replay_arc(gp, releases, routes, manoeuvres):
+    """One element set against the held reference. Returns (samples, check, problems); values stay local."""
+    states = [state for state in reference_states(releases)
+              if abs((state[0] - gp['epoch']).total_seconds()) <= max(WINDOWS_DAYS) * DAY]
+    offsets = [(when - gp['epoch']).total_seconds() for when, _, _ in states]
+    replay = replay_sgp4(gp, offsets)
+    problems = []
+    refused = [item for item in replay if item[1] is None]
+    if refused:
+        problems.append(f'the app propagator gave no state at {len(refused)} instants')
+    reference = routes.evsgp4(gp)
+    position_gap = velocity_gap = 0.0
+    for item in replay[:: max(1, len(replay) // 400)]:
+        if item[1] is None:
+            continue
+        state = reference(item[0])
+        position_gap = max(position_gap, vector_norm([a - b for a, b in zip(item[1:4], state[:3])]))
+        velocity_gap = max(velocity_gap, vector_norm([a - b for a, b in zip(item[4:7], state[3:6])]))
+    predicted = {state[0]: routes.erfa_route(item[1:4], state[0])
+                 for state, item in zip(states, replay) if item[1] is not None}
+    samples = [(age, d, counts) for age, d, counts in age_samples(
+        gp['epoch'], releases, lambda when: predicted.get(when, (math.inf,) * 3), manoeuvres) if math.isfinite(d)]
+    check = {'positionKm': position_gap, 'velocityKmS': velocity_gap,
+             'passes': position_gap <= SGP4_CONTROL_KM and velocity_gap <= SGP4_CONTROL_KM_S}
+    return samples, check, problems
+
+
+def compare(require_qualified=False, uncertainty=(None, None), cache=CACHE, allowed=None, tools=None):
+    """Run the comparison and print one JSON verdict with no element, state or difference values."""
+    releases, sets, blockers = ([], [], []) if not (cache / 'manifest.json').is_file() \
+        else held_evidence(cache, allowed or disposition)
+    reasons = list(blockers)
+    manoeuvres, manoeuvre_problems = manoeuvre_times(releases)
+    bound = uncertainty if uncertainty[0] is not None else reference_uncertainty(releases)
+    tools = tools if tools is not None else frame_tools()
+    checks, evidence = {}, []
+    if blockers:
+        pass
+    elif tools[0] is None:
+        reasons.append(f'frame control and SGP4 replay not run: {tools[1]}')
+    elif not releases or not sets:
+        reasons.append('no element set or release is held')
+    else:
+        routes = FrameRoutes(tools[0])
+        first = releases[0]['segments'][0]['start']
+        gap = routes.control([first + datetime.timedelta(hours=6 * step) for step in range(60)])
+        checks['frameRoutesAgreeKm'] = {'worst': gap, 'limit': FRAME_CONTROL_KM, 'passes': gap <= FRAME_CONTROL_KM}
+        worst, tried = interpolation_error(releases, manoeuvres)
+        checks['interpolation'] = {'withheldSamples': tried, 'worstKm': worst, 'limitKm': INTERPOLATION_KM,
+                                   'passes': tried > 0 and worst <= INTERPOLATION_KM}
+        if not checks['frameRoutesAgreeKm']['passes']:
+            reasons.append('the two frame routes disagree beyond the control')
+        if not checks['interpolation']['passes']:
+            reasons.append('interpolation did not reproduce withheld native samples')
+        for item in (item for item in sets if item['counts']):
+            samples, arc, problems = replay_arc(item['gp'], releases, routes, manoeuvres)
+            checks.setdefault('sgp4VersusCspice', []).append(arc)
+            if not arc['passes']:
+                reasons.append('the app propagator disagrees with CSPICE evsgp4 beyond the control')
+            reasons.extend(problems)
+            evidence.append((perigee_altitude_km(item['gp']['elements']), samples))
+    reasons.extend(manoeuvre_problems)
+    detail = {'elementSetsHeld': len(sets), 'releasesHeld': len(releases), 'checks': checks,
+              'manoeuvres': {'listed': len(manoeuvres), 'unreadable': len(manoeuvre_problems)}}
+    verdict = assess(evidence, bound, detail, sum(item['counts'] for item in sets))
+    if reasons and verdict['verdict'] == 'qualified':
+        verdict.update(verdict='blocked', windowDays=None)
+    verdict['reasons'] = reasons + verdict['reasons']
+    verdict['nextDue'] = next_due(sets, releases)
+    verdict['d02'] = 'owner decision needed before any enablement' if verdict['verdict'] == 'blocked' else None
+    print(json.dumps(verdict, indent=1))
+    return exit_code(verdict, require_qualified)
+
+
+def next_due(sets, releases):
+    """Earliest hand-run capture times, derived from what is held."""
+    fetched = [item['fetched'] for item in sets if item['counts']]
+    missing = MIN_ELEMENT_SETS - len(fetched)
+    return {'elementSetsUtc': [zulu(max(fetched) + ELEMENT_SPACING * step) for step in range(1, missing + 1)]
+            if fetched else [],
+            'releaseUtc': [zulu(max(release['fetched'] for release in releases) + OEM_SPACING)] if releases else []}
 
 
 def main():
@@ -696,12 +1115,24 @@ def main():
     commands.add_parser('self-test')
     commands.add_parser('capture').add_argument('--oem-only', action='store_true')
     commands.add_parser('inventory')
-    commands.add_parser('compare').add_argument('--report', action='store_true')
+    verdict = commands.add_parser('compare')
+    mode = verdict.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--report', action='store_true')
+    mode.add_argument('--require-qualified', action='store_true')
+    verdict.add_argument('--reference-uncertainty-km', type=float)
+    verdict.add_argument('--uncertainty-source')
     args = parser.parse_args()
     if args.command == 'self-test':
         return self_test()
     if args.command == 'compare':
-        return compare(args.report)
+        if (args.reference_uncertainty_km is None) != (args.uncertainty_source is None):
+            parser.error('--reference-uncertainty-km and --uncertainty-source go together')
+        bound = (args.reference_uncertainty_km, args.uncertainty_source)
+        try:
+            return compare(args.require_qualified, bound)
+        except (OSError, KeyError, ValueError, subprocess.SubprocessError) as problem:
+            print(f'FAIL {problem}', file=sys.stderr)
+            return 1
     try:
         if args.command == 'capture':
             wanted = ['oem'] if args.oem_only else ['gp', 'oem']

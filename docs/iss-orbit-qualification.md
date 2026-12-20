@@ -1,6 +1,6 @@
 # ISS orbit element-age qualification (Phase 17, ISS-04)
 
-Status: 2026-12-20. **Nothing is qualified. No ISS position or pass is computed by the app, and no score has been computed from a real capture.** One element set and one NASA release are held; two more element capture dates are the minimum still missing. Sections 1 to 3 were committed before any capture was compared; a failed rule is reported as a block, never loosened to make a result pass.
+Status: 2026-12-20. **Nothing is qualified. No ISS position or pass is computed by the app.** One element set and one NASA release are held, and the first comparison has been run on them ([section 7](#7-first-comparison-plan-17-07)): it is blocked, and the owner's decision (D-02) is open. Sections 1 to 3 were committed before any capture was compared; a failed rule is reported as a block, never loosened to make a result pass.
 
 ## 1. Scope
 
@@ -37,7 +37,9 @@ The reference is an operator's projection of the orbit, updated about three time
 
 **Frames.** The OEM states (EME2000) and the SGP4 states (TEME) are compared in one Earth-centred frame at the same instant, using ERFA's IAU 1976 precession, IAU 1980 nutation and equation of the equinoxes. Before any score, that transform must agree within 0.01 km with a CSPICE route written separately, at control instants inside the Earth kernel's coverage, with the same Earth orientation on both sides. The Phase 16 implementation tolerances stay unchanged.
 
-**Interpolation (pass timing only).** Never across a segment boundary, a manoeuvre or outside a usable interval. Before use it must reproduce withheld native samples within 0.1 km.
+*How the control is built (plan 17-07).* TEME to EME2000 does not use the Earth's rotation, so neither route reads an Earth orientation file or UT1, and "the same Earth orientation on both sides" holds trivially. The ERFA route multiplies the matrices of `eqeq94`, `nutm80` and `pmat76`. The CSPICE route defines the same IAU 1976 and 1980 models as its own parameterized dynamic frames, reads the nutation in longitude and the mean obliquity back out of CSPICE's rotation matrix, and forms the equation of the equinoxes itself. The control instants are every six hours across the held release, which lies beyond the coverage of the Earth kernel; that wording of the rule is moot for a route that needs no Earth kernel, and the 0.01 km limit is unchanged.
+
+**Interpolation (pass timing only).** Never across a segment boundary, a manoeuvre or outside a usable interval. Before use it must reproduce withheld native samples within 0.1 km. The method was not fixed in advance: a cubic through two neighbours was tried first and missed the limit by more than an order of magnitude on any smooth stretch, so a degree-7 Hermite polynomial through the four nearest native states (position and velocity) is used. The limit did not change.
 
 ### What prevents qualification
 
@@ -62,7 +64,11 @@ Run from the repository root. Python's standard library and `curl` are enough.
 | `python3 scripts/ephemeris/qualify_iss_orbit.py capture` | One GET to CelesTrak, then one to NASA, saved under `data/reference-cache/` (never committed) |
 | `python3 scripts/ephemeris/qualify_iss_orbit.py capture --oem-only` | The NASA release only |
 | `python3 scripts/ephemeris/qualify_iss_orbit.py inventory` | Reads the cache: what is held, what each element set's reference coverage reaches, and `captured`, `needs-capture` or `blocked` |
-| `python3 scripts/ephemeris/qualify_iss_orbit.py compare --report` | States that the verdict is pending and why |
+| `scripts/ephemeris/qualify_iss_orbit.py compare --report` | Replays the app's SGP4 for each counting element set over the native NASA states (through `dart run scripts/ephemeris/validate_iss_orbit.dart`), checks the two frame routes, the replay against CSPICE `evsgp4` and the interpolation, applies section 3 and prints one verdict: `qualified`, `blocked` or `pending`, with reasons and the next due captures. Exits 0 for any well-formed verdict and 1 for a failed tool or an unusable, missing or altered input. Run it with the interpreter that holds the pinned wheels of `scripts/ephemeris/requirements.txt`; without them the frame and replay checks are not run and the verdict says so |
+| `... compare --require-qualified` | The same, and exits 1 unless a passing eligible window is recorded |
+| `... compare --report --reference-uncertainty-km K --uncertainty-source "..."` | How the owner supplies a bound on `U` once a NASA accuracy, covariance or other flight-dynamics evidence exists. The two flags go together and the source text is printed. Nothing is read from the files automatically |
+
+The report prints no element or state value, and no difference except a diagnostic angle per window that ignores `U` and qualifies nothing. Nothing derived from a capture is committed.
 
 `capture` sends `User-Agent: Astr/1.0.0` and nothing personal, follows no redirect and retries nothing. It refuses before any request when the input ledger does not allow the use or when an element set was fetched less than 72 hours ago. A release saved less than 24 hours ago is not requested again: `capture` then fetches the element set alone, and `--oem-only` refuses. Any status but 200 ends the run and stops that source. To lift a stop, look into the answer, then add `"investigated": "<finding>"` to its entry in `data/reference-cache/manifest.json`.
 
@@ -96,8 +102,34 @@ Follow each with `inventory`. A release that is replaced before it is fetched is
 | Element sets on three dates | 1 of 3 held | Owner runs the captures |
 | Both-sided coverage of any window by three element sets | None | More captures |
 | Bound on the reference uncertainty `U` | None held. The held release has no covariance block and states no accuracy | Owner (D-02) if none can be obtained |
-| Manoeuvre times read from a release | Not built; the held release's comments list none, so their format is unseen | Plan 17-07 |
-| Frame transform and its CSPICE control, SGP4 states from the app | Not built | Plan 17-07 |
-| ISS-only entry under the two-object class rule | Not decided | Owner (plan 17-07) |
+| Manoeuvre times read from a release | Built: a comment naming a manoeuvre must carry a UTC time or the release is blocked, and the start of every segment after the first counts as one. The held release lists none, so the real comment format is still unseen | Review when a release lists one |
+| Frame transform and its CSPICE control, SGP4 states from the app | Built and run (section 7); passes | Closed for the held data |
+| A held element set inside the shortest window | Fails before any reference uncertainty is added (section 7) | Owner (D-02) |
+| ISS-only entry under the two-object class rule | Not decided. Plan 17-07 recorded **hold**; ISS predictions stay unavailable | Owner |
 
 If `U` cannot be bounded, the measurement cannot qualify whatever the captures show. Asking NASA or finding flight-dynamics evidence early is worth more than waiting for the last capture.
+
+## 7. First comparison (plan 17-07)
+
+Run 2026-12-20 on the one element set and the one NASA release held (section 5). Nothing below is a measured limit.
+
+**Checks that ran and passed**
+
+| Check | Result |
+| --- | --- |
+| Two frame routes (ERFA matrices and CSPICE dynamic frames), 60 instants and three directions | Agree within 0.01 km |
+| App SGP4 (Dart, `Sgp4Propagator`) against CSPICE `evsgp4` on the held element set, TEME state | Within the Phase 16 limits of 0.01 km and 1e-5 km/s |
+| Interpolation reproducing withheld native samples, degree 7 | Within 0.1 km |
+| `qualify_iss_orbit.py self-test` | 76 checks without the pinned wheels, 77 with them |
+
+**Verdict: blocked.** Three reasons, each sufficient:
+
+1. **Element sets.** 1 of the 3 required on distinct dates is held. The second and third element sets are due from 2026-12-23 and 2026-12-26, and a new release from 2026-12-21.
+2. **Reference uncertainty.** The held release has no covariance block and states no accuracy, so no `U` can be formed ([section 3](#3-predeclared-rules)).
+3. **The shortest window fails by itself.** For the held element set, the worst counting sample inside the 1-day window is over 0.25 degrees even with `U` set to zero. The rule requires every element set to pass, so further captures cannot lift this window and the longer windows are no better. The comparison found this; it was not assumed. The error is small before the epoch and grows after it, as expected for a forecast from mean elements. The limit is tight for the ISS: at a perigee near 410 km, 0.25 degrees is under 2 km.
+
+Reasons 2 and 3 are the cases named in D-02: an inadequate reference, and no eligible window passing. Work stops there and the owner decides. Plan 17-07 was resolved as **hold**: no limit is assumed, the ISS stays unavailable and no age limit enters the app. Hold is not an authorisation to enable an ISS-only entry.
+
+**What this comparison could not show.** Any window longer than 1 day (the held release starts on 2026-12-18T12:00 and each side must be covered); whether the failure repeats on other element sets; anything about manoeuvres (the release lists none); the true error of the reference.
+
+**To resume.** (1) Keep the manual captures of section 5. (2) Ask NASA/JSC TOPO, or find flight-dynamics evidence, for an accuracy or covariance of the OEM states, then pass it with `--reference-uncertainty-km` and `--uncertainty-source`. (3) Decide with the owner whether the 0.25 degree bar, set for half the product bar and for orbits much higher than the ISS, is the right criterion for a low orbit, or whether launch predictions stay withheld. A change to the rule must be written here, before the next score is read, or not made. (4) Run `compare --report` after each capture and `compare --require-qualified` before any app change. (5) Only a recorded pass and the owner's ISS-only authorisation allow plan 17-07 Task 3.
