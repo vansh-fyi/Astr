@@ -1,5 +1,136 @@
 # Session handoff — 2026-10-11
 
+## Phase 16 observing acceptance — 2026-12-20 (plan 16-08)
+
+**CAT-07 is open.** `python3 scripts/ephemeris/check_observing_family_acceptance.py --check` reads the evidence map at the end of this section, exits 1 while any family is blocked, and prints each reason. `--self-test` shows that a complete made-up set passes and that known gaps are refused. The audit checks what was recorded, the pinned files, the input ledger, the source matrix, `NOTICE` and the product's satellite age limits. It does not run the reference tests.
+
+| Family | State today | What blocks it |
+| --- | --- | --- |
+| Stars, deep-sky, planets | Supported | — |
+| Moons of other planets (listed, position declared unsupported) | Blocked | `NOTICE` lacks the NASA/JPL Solar System Dynamics credit |
+| Asteroid, comet, near-parabolic, hyperbolic | Blocked | No approved native live call to SBDB |
+| Artificial satellites, near-Earth and deep-space | Blocked | No element-age limit or calibration, no precise orbit file, no approved native live call to CelesTrak, `NOTICE` lacks the AIAA 2006-6753 citation. No source of precise low orbits is confirmed |
+
+**Evidence, by kind.**
+
+| Kind | Where | What it does not show |
+| --- | --- | --- |
+| Science (model agreement) | [Fixed sky](fixed-sky-qualification.md), [small bodies](small-body-qualification.md), [satellites](satellite-qualification.md), [Phase 11 positions](data/astronomy-phase-11-qualification.json) | Where an object is in the sky |
+| Runtime (fake transports) | `orbit_provider_client_test.dart`, `catalogue_orbit_integration_test.dart` | Behaviour against a live provider |
+| Source | [Input ledger](observing-reference-inputs.md), [provider contracts](orbit-provider-contracts.md), [source matrix](data/catalogue-source-matrix.json) | A live call opt-in |
+| Examples | [Vectors](data/observing-family-vectors.json), the Planets and the sky page | A computed satellite pass: none is shown |
+
+**Local-only reference commands.** They need `data/reference-cache/` (git-ignored) and make no request:
+
+```sh
+python3 scripts/ephemeris/check_observing_reference_inputs.py --check-ledger
+dart run scripts/ephemeris/validate_phase11_topocentric.dart assets/ephemeris/de442s.bsp test/fixtures/ephemeris/phase11_topocentric_reference.json
+flutter test --no-pub test/features/astronomy/data test/features/catalog/data/services/small_body_observing_test.dart test/features/catalog/data/services/satellite_observing_test.dart
+```
+
+**Approvals not settled.**
+
+- The native live call to JPL SBDB, sending the app's product, version and contact string. Approval A leaves this call to its own opt-in.
+- The native live call to CelesTrak.
+- Not asked yet, because nothing is acquired: the IGS and ILRS orbit files (local comparison is already eligible in the ledger). Later CelesTrak element snapshots are already approved (decision D).
+
+**Run on 2026-12-20 for this task.**
+
+| Check | Result |
+| --- | --- |
+| `flutter test --no-pub` on the three astronomy data tests, the small-body and satellite observing tests, the natural-satellite observing test, the provider client test and the orbit integration test | 200 passed, the local Horizons and capture groups included |
+| `validate_phase11_topocentric.dart` | Passed; largest difference 9.99″ (25″ limit for the fallback policy) |
+| `check_observing_reference_inputs.py --check-ledger` | Valid: 24 inputs |
+| `flutter analyze` on the catalogue feature, its tests and `integration_test` | Exit 1: no errors, 1 warning, 120 infos. This task changed no Dart file |
+| `catalogue_matrix_check.py --check-mdx`, `website/scripts/sync-source.mjs --check` | Passed; 127 source copies match |
+
+**Unrun:** any live provider call; the full Flutter suite; website build, HTTP checks and visual review (no website file or rendered surface changed); any device or release build.
+
+**Limits that do not block the audit.** The deep-sky and constellation centres have no recorded source. Many comets read unsupported because JPL's element epoch is more than 365 days old.
+
+<!-- observing-acceptance:json:begin -->
+```json
+{
+  "schema": 1,
+  "claims": [
+    {"family": "star", "basis": "model-agreement",
+     "domain": {"from": "2000-01-01", "until_exclusive": "2027-02-27"},
+     "calibration": {"limit": 0.1, "measured": 0.029, "unit": "arcsec"},
+     "reference": {"inputs": "real", "command": "flutter test test/features/astronomy/data/fixed_sky_observing_test.dart",
+       "test": "test/features/astronomy/data/fixed_sky_observing_test.dart", "record": "docs/fixed-sky-qualification.md",
+       "files": {"test/fixtures/ephemeris/fixed_sky_sofa_reference.json": "33f3c5db1fbebd76bf342c3e56415867c946f4533234cff04a20d13482741202"},
+       "run": {"date": "2026-12-20", "outcome": "passed"}}},
+    {"family": "deep-sky", "basis": "model-agreement",
+     "domain": {"from": "2000-01-01", "until_exclusive": "2027-02-27"},
+     "calibration": {"limit": 0.1, "measured": 0.029, "unit": "arcsec"},
+     "reference": {"inputs": "real", "command": "flutter test test/features/astronomy/data/fixed_sky_observing_test.dart",
+       "test": "test/features/astronomy/data/fixed_sky_observing_test.dart", "record": "docs/fixed-sky-qualification.md",
+       "files": {"test/fixtures/ephemeris/fixed_sky_sofa_reference.json": "33f3c5db1fbebd76bf342c3e56415867c946f4533234cff04a20d13482741202"},
+       "run": {"date": "2026-12-20", "outcome": "passed"}}},
+    {"family": "planet", "basis": "model-agreement",
+     "domain": {"from": "2000-01-01", "until_exclusive": "2027-02-27"},
+     "calibration": {"limit": 25.0, "measured": 9.99, "unit": "arcsec"},
+     "reference": {"inputs": "real", "command": "dart run scripts/ephemeris/validate_phase11_topocentric.dart assets/ephemeris/de442s.bsp test/fixtures/ephemeris/phase11_topocentric_reference.json",
+       "test": "scripts/ephemeris/validate_phase11_topocentric.dart", "record": "docs/data/astronomy-phase-11-qualification.json",
+       "files": {"test/fixtures/ephemeris/phase11_topocentric_reference.json": "ace473dc8e270759c9d5ca4146dbd3c195337c3cd34c211c68589497d648fca1"},
+       "run": {"date": "2026-12-20", "outcome": "passed"}}},
+    {"family": "natural-satellite", "basis": "model-agreement",
+     "domain": {"snapshot": "2026-12-19"},
+     "reference": {"command": "flutter test test/features/catalog/domain/identity/natural_satellite_observing_test.dart",
+       "test": "test/features/catalog/domain/identity/natural_satellite_observing_test.dart", "record": "docs/observing-reference-inputs.md",
+       "files": {"docs/data/natural-satellite-directory.json": "c7510bca150a4daa1af4ea0f23ac2ae1b62ec3905e8ab87efe08d07f0c5dc68f"},
+       "run": {"date": "2026-12-20", "outcome": "passed"}}},
+    {"family": "asteroid", "basis": "model-agreement",
+     "domain": {"from": "2000-01-01", "until_exclusive": "2027-02-27", "element_window_days": 365},
+     "calibration": {"limit": 0.25, "measured": 0.025, "unit": "degree"},
+     "reference": {"inputs": "real", "command": "flutter test test/features/catalog/data/services/small_body_observing_test.dart",
+       "test": "test/features/catalog/data/services/small_body_observing_test.dart", "record": "docs/small-body-qualification.md",
+       "files": {"data/reference-cache/small-bodies/dataset.json": "39074fdbf5f990d50985d3c635789bc15ea626f0ce579b840bb692a590efd3a8"},
+       "run": {"date": "2026-12-20", "outcome": "passed"}}},
+    {"family": "comet", "basis": "model-agreement",
+     "domain": {"from": "2000-01-01", "until_exclusive": "2027-02-27", "element_window_days": 365},
+     "calibration": {"limit": 0.25, "measured": 0.026, "unit": "degree"},
+     "reference": {"inputs": "real", "command": "flutter test test/features/catalog/data/services/small_body_observing_test.dart",
+       "test": "test/features/catalog/data/services/small_body_observing_test.dart", "record": "docs/small-body-qualification.md",
+       "files": {"data/reference-cache/small-bodies/dataset.json": "39074fdbf5f990d50985d3c635789bc15ea626f0ce579b840bb692a590efd3a8"},
+       "run": {"date": "2026-12-20", "outcome": "passed"}}},
+    {"family": "near-parabolic", "basis": "model-agreement",
+     "domain": {"from": "2000-01-01", "until_exclusive": "2027-02-27", "element_window_days": 365},
+     "calibration": {"limit": 0.25, "measured": 0.029, "unit": "degree"},
+     "reference": {"inputs": "real", "command": "flutter test test/features/catalog/data/services/small_body_observing_test.dart",
+       "test": "test/features/catalog/data/services/small_body_observing_test.dart", "record": "docs/small-body-qualification.md",
+       "files": {"data/reference-cache/small-bodies/dataset.json": "39074fdbf5f990d50985d3c635789bc15ea626f0ce579b840bb692a590efd3a8"},
+       "run": {"date": "2026-12-20", "outcome": "passed"}}},
+    {"family": "hyperbolic", "basis": "model-agreement",
+     "domain": {"from": "2000-01-01", "until_exclusive": "2027-02-27", "element_window_days": 365},
+     "calibration": {"limit": 0.25, "measured": 0.094, "unit": "degree"},
+     "reference": {"inputs": "real", "command": "flutter test test/features/catalog/data/services/small_body_observing_test.dart",
+       "test": "test/features/catalog/data/services/small_body_observing_test.dart", "record": "docs/small-body-qualification.md",
+       "files": {"data/reference-cache/small-bodies/dataset.json": "39074fdbf5f990d50985d3c635789bc15ea626f0ce579b840bb692a590efd3a8"},
+       "run": {"date": "2026-12-20", "outcome": "passed"}}},
+    {"family": "satellite-near-earth", "basis": "model-agreement",
+     "domain": {"from": "2000-01-01", "until_exclusive": "2027-02-27", "element_window_days": null},
+     "calibration": null,
+     "reference": {"inputs": "real", "command": "flutter test test/features/catalog/data/services/satellite_observing_test.dart",
+       "test": "test/features/catalog/data/services/satellite_observing_test.dart", "record": "docs/satellite-qualification.md",
+       "files": {"test/fixtures/ephemeris/satellite_pass_reference.json": "6ceff6266a77442770e7b5468bdd3ea4c3621896246e1db83ff4af59b56e2254", "test/fixtures/ephemeris/sgp4/tforverf.out": "cbe6f3ed115de11e0fe0a803910a3f99d41ccf2bb678881836b1cb5fee1efec7"},
+       "run": {"date": "2026-12-20", "outcome": "passed"}}},
+    {"family": "satellite-deep-space", "basis": "model-agreement",
+     "domain": {"from": "2000-01-01", "until_exclusive": "2027-02-27", "element_window_days": null},
+     "calibration": null,
+     "reference": {"inputs": "real", "command": "flutter test test/features/catalog/data/services/satellite_observing_test.dart",
+       "test": "test/features/catalog/data/services/satellite_observing_test.dart", "record": "docs/satellite-qualification.md",
+       "files": {"test/fixtures/ephemeris/satellite_pass_reference.json": "6ceff6266a77442770e7b5468bdd3ea4c3621896246e1db83ff4af59b56e2254", "test/fixtures/ephemeris/sgp4/tforverf.out": "cbe6f3ed115de11e0fe0a803910a3f99d41ccf2bb678881836b1cb5fee1efec7"},
+       "run": {"date": "2026-12-20", "outcome": "passed"}}}
+  ],
+  "native_smoke": [
+    {"provider": "sbdb", "approval": {"status": "pending"}, "run": null},
+    {"provider": "celestrak", "approval": {"status": "pending"}, "run": null}
+  ]
+}
+```
+<!-- observing-acceptance:json:end -->
+
 ## Phase 15 catalogue release and owned-cache evidence
 
 The catalogue lookup page now demonstrates the offline, prior stale release, interrupted and
