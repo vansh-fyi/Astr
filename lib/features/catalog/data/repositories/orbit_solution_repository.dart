@@ -48,6 +48,10 @@ enum OrbitIdentityProblem {
   /// The installed catalogue lists the identifier for another kind of object.
   familyMismatch,
 
+  /// The catalogue could not be read and no note holds the identifier. It may
+  /// list the object, so no identity is minted.
+  catalogueUnavailable,
+
   split,
   retired,
 
@@ -207,8 +211,8 @@ const OrbitIdentityUnresolved _notKept = OrbitIdentityUnresolved(OrbitIdentityPr
 /// Resolves one exact provider identifier to an identity and a solution.
 ///
 /// An identity comes from the installed catalogue, then from this device's
-/// identity notes. A new one is minted only after the provider has named the
-/// object, and only the note is written: orbit bytes are stored for the newest
+/// identity notes. A new one is minted only when the catalogue was read and the
+/// provider has named the object, and only the note is written: orbit bytes are stored for the newest
 /// 40 opened objects and no others. A lookup is never a visit.
 final class OrbitSolutionRepository {
   OrbitSolutionRepository({
@@ -390,10 +394,19 @@ final class OrbitSolutionRepository {
           problem: OrbitIdentityUnresolved(OrbitIdentityProblem.ambiguous,
               choices: <ObjectId>[for (final CatalogCandidate c in candidates) c.id]),
         );
-      case CatalogNotFound() || CatalogUnavailable():
-        final IdentityRecord? note = _notes?.readByAlias(target.noteAlias);
-        return note == null ? _unknown : _noted(note);
+      case CatalogNotFound():
+        return _fromNote(target) ?? _unknown;
+      // An outage is never a miss: the release may list the identifier.
+      case CatalogUnavailable():
+        return _fromNote(target) ??
+            (known: null, problem: const OrbitIdentityUnresolved(OrbitIdentityProblem.catalogueUnavailable));
     }
+  }
+
+  /// The identity this device noted for [target], or null when it noted none.
+  _Identity? _fromNote(_Target target) {
+    final IdentityRecord? note = _notes?.readByAlias(target.noteAlias);
+    return note == null ? null : _noted(note);
   }
 
   /// What a note means now, through the redirects.

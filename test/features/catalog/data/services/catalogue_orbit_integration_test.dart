@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
 import 'package:astr/features/catalog/data/owned_cache/catalogue_owned_cache.dart';
@@ -14,12 +15,15 @@ import 'package:astr/features/catalog/data/repositories/orbit_provider_transport
 import 'package:astr/features/catalog/data/repositories/orbit_solution_repository.dart';
 import 'package:astr/features/catalog/data/services/catalogue_observing_impl.dart';
 import 'package:astr/features/catalog/data/services/satellite_observing.dart';
+import 'package:astr/features/catalog/domain/identity/catalog_lookup.dart';
 import 'package:astr/features/catalog/domain/identity/catalog_object.dart';
 import 'package:astr/features/catalog/domain/identity/identity_record.dart';
 import 'package:astr/features/catalog/domain/identity/identity_redirects.dart';
 import 'package:astr/features/catalog/domain/identity/namespaced_alias.dart';
 import 'package:astr/features/catalog/domain/identity/object_id.dart';
+import 'package:astr/features/catalog/domain/repositories/i_catalog_lookup.dart';
 import 'package:astr/features/catalog/domain/services/i_catalogue_observing.dart';
+import 'package:astr/features/catalog/presentation/providers/catalog_lookup_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/catalogue_artifacts_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/catalogue_observing_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/catalogue_recents_provider.dart';
@@ -73,6 +77,22 @@ class _Redirects implements IRedirectTable {
 
   @override
   IdentityRedirect? redirectFor(ObjectId id) => links[id];
+}
+
+/// An installed catalogue that lists nothing, or cannot be read.
+class _Installed implements ICatalogLookup {
+  bool readable = true;
+
+  CatalogLookup get _answer => readable
+      ? CatalogNotFound(
+          CoverageScope(sourceReleases: const <String>{'test'}, mode: QueryMode.exact, complete: false))
+      : const CatalogUnavailable(FailureReason.malformedResponse);
+
+  @override
+  Future<CatalogLookup> resolveAlias(NamespacedAlias alias) async => _answer;
+
+  @override
+  Future<CatalogLookup> resolveId(ObjectId id) async => _answer;
 }
 
 /// A made-up SBDB response in the documented shape.
@@ -607,6 +627,33 @@ void main() {
       final CatalogueDeviceObserving observing = app.observing;
       expect(await observing.resolveExactProviderOrbit(_asteroid), unresolved(OrbitIdentityProblem.notKept));
       expect(transport.asked, isEmpty);
+    });
+  });
+
+  group('a catalogue that cannot be read', () {
+    late _Installed installed;
+
+    setUp(() async {
+      installed = _Installed();
+      await restart(<Override>[catalogLookupProvider.overrideWithValue(installed)]);
+    });
+
+    test('mints no identity and asks no provider', () async {
+      installed.readable = false;
+      expect(await app.look(_asteroid), unresolved(OrbitIdentityProblem.catalogueUnavailable));
+      expect(transport.asked, isEmpty);
+      expect(app.notes.writeOrder, isEmpty);
+    });
+
+    test('answers with the identity already noted', () async {
+      transport.body(_sbdb());
+      final OrbitSolutionFound first = await app.found(_asteroid);
+
+      installed.readable = false;
+      transport.body(_sbdb(orbitId: '8'));
+      final OrbitSolutionFound during = await app.found(_asteroid);
+      expect(during.objectId, first.objectId);
+      expect(app.notes.writeOrder, <ObjectId>[first.objectId]);
     });
   });
 
