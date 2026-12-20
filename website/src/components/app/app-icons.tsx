@@ -2,7 +2,7 @@ import "./app-ui.css";
 import type { MouseEventHandler } from "react";
 import { TONE_STOP, type Tone } from "./tokens";
 
-export type GlyphName = "info-circle" | "moon" | "cloud" | "graph" | "search" | "compass" | "layers" | "telescope" | "home" | "planet" | "calendar" | "settings" | "map" | "pin" | "chevron-left" | "chevron-right" | "star" | "play" | "pause" | "replay" | "close" | "menu" | "copy" | "check";
+export type GlyphName = "info-circle" | "moon" | "cloud" | "graph" | "search" | "compass" | "layers" | "telescope" | "home" | "planet" | "calendar" | "settings" | "map" | "pin" | "chevron-left" | "chevron-right" | "chevron-down" | "chevron-up" | "star" | "play" | "pause" | "replay" | "close" | "menu" | "copy" | "check";
 
 /** Tabler Icons 3.56.0 outline, MIT (public/licenses/tabler-icons.txt): stroke 2 on a 24 grid with round caps and joins,
  * path data copied verbatim from the release. The Flutter app uses the same release through tabler_icons_plus. */
@@ -23,6 +23,8 @@ const GLYPHS: Record<GlyphName, readonly string[]> = {
   pin: ["M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0", "M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0"],
   "chevron-left": ["M15 6l-6 6l6 6"],
   "chevron-right": ["M9 6l6 6l-6 6"],
+  "chevron-down": ["M6 9l6 6l6 -6"],
+  "chevron-up": ["M6 15l6 -6l6 6"],
   star: ["M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873l-6.158 -3.245"],
   play: ["M7 4v16l13 -8l-13 -8"],
   pause: ["M6 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -12", "M14 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -12"],

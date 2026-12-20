@@ -84,16 +84,41 @@ export function AppSectionHeader({ label, trailing }: { label: string; trailing?
 /**
  * List row. A selected row is marked by the tone edge and wash and reported as selected (aria-pressed); `selectedLabel` is an optional pill, none by default.
  * The subtitle shows up to `subtitleMaxLines` lines, two by default; null shows every line, for a sentence that must never be cut at large text.
+ * `spokenSubtitle` is heard in place of the subtitle, for units and compass points in full.
+ * A defined `expanded` makes the row a disclosure: it reports aria-expanded, draws its own chevron, shows the whole subtitle, and is
+ * named `label` with its own words as the description. `detailsId` names the element it controls while that element is drawn.
  */
-export function AppListRow({ title, subtitle, subtitleMaxLines = 2, glyph, trailing, selected, selectedLabel, disabled, tone = "deep-space", onClick }: {
-  title: string; subtitle?: string; subtitleMaxLines?: number | null; glyph?: GlyphName; trailing?: ReactNode; selected?: boolean; selectedLabel?: string; disabled?: boolean; tone?: Tone; onClick?: () => void;
+export function AppListRow({ title, subtitle, subtitleMaxLines = 2, spokenSubtitle, glyph, trailing, selected, selectedLabel, disabled, tone = "deep-space", expanded, label, detailsId, onClick }: {
+  title: string; subtitle?: string; subtitleMaxLines?: number | null; spokenSubtitle?: string; glyph?: GlyphName; trailing?: ReactNode; selected?: boolean; selectedLabel?: string; disabled?: boolean; tone?: Tone; expanded?: boolean; label?: string; detailsId?: string; onClick?: () => void;
 }) {
-  const subtitleClass = subtitleMaxLines === null ? "app-label-sm is-full" : "app-label-sm";
-  const subtitleStyle = subtitleMaxLines !== null && subtitleMaxLines !== 2 ? { ["--subtitle-lines" as string]: subtitleMaxLines } : undefined;
-  const body = <>{glyph && <span className="app-row-mark"><Glyph name={glyph} /></span>}<span className="app-row-copy"><span className="app-heading">{title}</span>{subtitle && <span className={subtitleClass} style={subtitleStyle}>{subtitle}</span>}</span>{(trailing || (selected && selectedLabel)) && <span className="app-row-end">{trailing}{selected && selectedLabel && <AppPill text={selectedLabel} />}</span>}</>;
+  const copyId = useId();
+  const disclosure = expanded !== undefined;
+  const lines = disclosure ? null : subtitleMaxLines;
+  const subtitleClass = lines === null ? "app-label-sm is-full" : "app-label-sm";
+  const subtitleStyle = lines !== null && lines !== 2 ? { ["--subtitle-lines" as string]: lines } : undefined;
+  const words = spokenSubtitle ? <><span aria-hidden="true">{subtitle}</span><span className="app-sr-only">{spokenSubtitle}</span></> : subtitle;
+  const end = trailing || (selected && selectedLabel) || disclosure;
+  const body = <>{glyph && <span className="app-row-mark"><Glyph name={glyph} /></span>}<span id={copyId} className="app-row-copy"><span className="app-heading">{title}</span>{subtitle && <span className={subtitleClass} style={subtitleStyle}>{words}</span>}</span>{end && <span className="app-row-end">{trailing}{selected && selectedLabel && <AppPill text={selectedLabel} />}{disclosure && <Glyph name={expanded ? "chevron-up" : "chevron-down"} />}</span>}</>;
   return onClick
-    ? <AppPressable className="app-list-row" tone={tone} aria-pressed={selected} disabled={disabled} onClick={onClick}>{body}</AppPressable>
+    ? <AppPressable className="app-list-row" tone={tone} aria-pressed={selected} aria-expanded={expanded} aria-controls={detailsId} aria-label={label} aria-describedby={label ? copyId : undefined} disabled={disabled} onClick={onClick}>{body}</AppPressable>
     : <div className="app-ui app-list-row" style={{ ["--tone" as string]: `var(--color-${TONE_STOP[tone]})` }} data-selected={selected || undefined} aria-disabled={disabled || undefined}>{body}</div>;
+}
+
+/**
+ * A list row that shows and hides its `details` in place, f8 apart: the row, the details while `expanded`, then the optional `note`.
+ * The caller owns `expanded`. The whole row is the one control, named "Show {detailsName}" or "Hide {detailsName}"; it keeps the
+ * focus when it opens or closes, and the details appear at once, so there is no movement to reduce. `note` is the one statement
+ * about the row, usually an info pill that says why a value reads --:--, and it shows closed and open.
+ */
+export function AppDisclosureRow({ title, subtitle, spokenSubtitle, detailsName, expanded, onExpandedChange, details, note, tone = "deep-space" }: {
+  title: string; subtitle?: string; spokenSubtitle?: string; detailsName: string; expanded: boolean; onExpandedChange: (expanded: boolean) => void; details: ReactNode; note?: ReactNode; tone?: Tone;
+}) {
+  const id = useId();
+  return <div className="app-ui app-disclosure">
+    <AppListRow title={title} subtitle={subtitle} spokenSubtitle={spokenSubtitle} tone={tone} expanded={expanded} label={`${expanded ? "Hide" : "Show"} ${detailsName}`} detailsId={expanded ? id : undefined} onClick={() => onExpandedChange(!expanded)} />
+    {expanded && <div id={id}>{details}</div>}
+    {note}
+  </div>;
 }
 
 export function AppChoiceGroup({ choices, selected, onSelected, scroll = false, tone = "deep-space", label = "Choose one" }: {
@@ -112,18 +137,20 @@ export type ReadoutState = "data" | "loading" | "stale" | "unavailable";
  * `placeholder` is an opt-in for the unavailable state: with it set (such as "--") the value slot draws that string at the
  * title step, the badge stays, and no detail, meter or bars are drawn. Without it the unavailable look is the word Unavailable and the detail.
  * `onInfo` (with `infoLabel`, its spoken name) is an opt-in info button: an info-circle glyph in place of the badge and an invisible 55 square at the cell's top end as its hit area. It shows in every state except loading.
+ * `spokenValue` and `spokenDetail` are heard instead of the words drawn, such as "48 degrees" for "48°". The words here always wrap (Flutter opts in with `wrap`).
  */
-export function AppReadout({ label, value, detail, badge, meter, bars, state = "data", placeholder, onInfo, infoLabel }: { label: string; value?: string; detail?: string; badge?: string; meter?: number; bars?: number; state?: ReadoutState; placeholder?: string; onInfo?: () => void; infoLabel?: string }) {
+export function AppReadout({ label, value, detail, badge, meter, bars, state = "data", placeholder, onInfo, infoLabel, spokenValue, spokenDetail }: { label: string; value?: string; detail?: string; badge?: string; meter?: number; bars?: number; state?: ReadoutState; placeholder?: string; onInfo?: () => void; infoLabel?: string; spokenValue?: string; spokenDetail?: string }) {
   const id = useId();
   const known = state === "data" || state === "stale";
   const dashed = state === "unavailable" && placeholder !== undefined;
   const labelSpan = <span id={id} className="app-label-sm">{label}</span>;
   const info = onInfo !== undefined && state !== "loading";
+  const heard = (text: ReactNode, spoken?: string) => spoken ? <><span aria-hidden="true">{text}</span><span className="app-sr-only">{spoken}</span></> : text;
   return <div className="app-ui app-readout-cell" aria-labelledby={id}>
     {info ? <div className="app-readout-head">{labelSpan}<span aria-hidden="true" className="app-readout-info-slot"><Glyph name="info-circle" /></span></div> : (known || dashed) && badge ? <div className="app-readout-head">{labelSpan}<AppPill text={badge} compact /></div> : labelSpan}
     {info && <button type="button" className="app-readout-info" aria-label={infoLabel} onClick={onInfo} />}
-    {state === "loading" ? <AppSpinner /> : <span className="app-title">{known ? value : dashed ? placeholder : "Unavailable"}</span>}
-    {state !== "loading" && !dashed && (detail || state === "stale") && <span className="app-label-sm">{detail ?? "Stale"}</span>}
+    {state === "loading" ? <AppSpinner /> : <span className="app-title">{heard(known ? value : dashed ? placeholder : "Unavailable", spokenValue)}</span>}
+    {state !== "loading" && !dashed && (detail || state === "stale") && <span className="app-label-sm">{heard(detail ?? "Stale", spokenDetail)}</span>}
     {known && bars !== undefined ? <AppRatingBars lit={bars} /> : known && meter !== undefined && <div className="app-readout-meter" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={1} aria-valuenow={Math.max(0, Math.min(1, meter))}><i style={{ width: `${Math.max(0, Math.min(1, meter)) * 100}%` }} /></div>}
   </div>;
 }

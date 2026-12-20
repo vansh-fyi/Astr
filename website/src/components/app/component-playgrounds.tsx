@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Config, Values } from "./playground";
 import { AppButton, AppIconTile } from "./app-icons";
-import { AppChoiceGroup, AppHitTarget, AppFocusRing, AppHourlyList, AppListRow, AppPill, AppPressable, AppRatingBars, AppReadout, AppReadoutGrid, AppScreen, AppScreenHeader, AppSectionHeader, AppSpinner, AppTheme, type AppHour, type ReadoutState, type SpinnerShape } from "./app-foundations";
+import { AppChoiceGroup, AppDisclosureRow, AppHitTarget, AppFocusRing, AppHourlyList, AppListRow, AppPill, AppPressable, AppRatingBars, AppReadout, AppReadoutGrid, AppScreen, AppScreenHeader, AppSectionHeader, AppSpinner, AppTheme, type AppHour, type ReadoutState, type SpinnerShape } from "./app-foundations";
 import { AppDialog, AppSheet, AppStatus, AppToast, type StatusKind } from "./app-feedback";
 import { AppGraphChrome } from "./app-graph-chrome";
 import { AppConditionsGraph, AppLegend, type LegendKind } from "./app-graphs";
@@ -47,6 +47,51 @@ function RowPreview({ values }: { values: Values }) {
   const [selected, setSelected] = useState(Boolean(values.selected));
   return <AppListRow title="London" subtitle={values.subtitle ? rowSubtitle(values) : undefined} subtitleMaxLines={values.fullSubtitle ? null : undefined} glyph={values.icon ? "pin" : undefined} selected={selected} selectedLabel={values.selectedLabel ? "Selected" : undefined} disabled={Boolean(values.disabled)} tone={tone(values)} onClick={values.pressable ? () => setSelected((current) => !current) : undefined} />;
 }
+
+/**
+ * Made-up pass values for the disclosure example: no orbit, place or prediction behind them. The preview and both code tabs
+ * are built from this one object, so they cannot disagree. A null value reads --:--.
+ */
+type PassEvent = { label: string; value: string | null; direction?: string; heard?: string };
+type PassSample = { when: string; facts: string; heard: string; events: PassEvent[]; note?: string; noteHeard?: string };
+const PASS_SAMPLES: Record<string, PassSample> = {
+  qualified: {
+    when: "Tue 22 Dec, 19:41",
+    facts: "Maximum altitude 48° · SW to NE · Forecast cloud cover 20%",
+    heard: "Maximum altitude 48 degrees, south-west to north-east, forecast cloud cover 20 percent",
+    events: [
+      { label: "Pass starts", value: "19:41", direction: "SW", heard: "south-west" },
+      { label: "Peak", value: "19:44", direction: "SE", heard: "south-east" },
+      { label: "Pass ends", value: "19:47", direction: "NE", heard: "north-east" },
+    ],
+  },
+};
+const passSample = (v: Values) => PASS_SAMPLES[String(v.disclosure)];
+const passDetailsName = (pass: PassSample) => `pass details for ${pass.when}`;
+
+function PassRowPreview({ values }: { values: Values }) {
+  const [expanded, setExpanded] = useState(Boolean(values.expanded));
+  const pass = passSample(values);
+  return <div className="app-ui app-disclosure">
+    <p className="app-label-sm">Made-up pass, not a prediction</p>
+    <AppDisclosureRow title={pass.when} subtitle={pass.facts} spokenSubtitle={pass.heard} detailsName={passDetailsName(pass)} expanded={expanded} onExpandedChange={setExpanded} tone={tone(values)}
+      details={<AppReadoutGrid>{pass.events.map((e) => <AppReadout key={e.label} label={e.label} value={e.value ?? undefined} detail={e.direction} spokenDetail={e.heard} state={e.value === null ? "unavailable" : "data"} placeholder="--:--" />)}</AppReadoutGrid>}
+      note={pass.note && <AppPill text={pass.note} spoken={pass.noteHeard} quiet info />} />
+  </div>;
+}
+
+const passReact = (v: Values) => {
+  const pass = passSample(v);
+  const cells = pass.events.map((e) => `\n    <AppReadout label="${e.label}"${e.value === null ? ' state="unavailable" placeholder="--:--"' : ` value="${e.value}"`}${e.direction ? ` detail="${e.direction}" spokenDetail="${e.heard}"` : ""} />`).join("");
+  const note = pass.note ? `\n  note={<AppPill text="${pass.note}" spoken="${pass.noteHeard}" quiet info />}` : "";
+  return `// Made-up values, not a prediction.\n<AppDisclosureRow\n  title="${pass.when}"\n  subtitle="${pass.facts}"\n  spokenSubtitle="${pass.heard}"\n  detailsName="${passDetailsName(pass)}"\n  expanded={expanded}\n  onExpandedChange={setExpanded}${v.tone !== "deep-space" ? `\n  tone="${v.tone}"` : ""}\n  details={<AppReadoutGrid>${cells}\n  </AppReadoutGrid>}${note}\n/>`;
+};
+const passFlutter = (v: Values) => {
+  const pass = passSample(v);
+  const cells = pass.events.map((e) => `\n    AstrReadout(label: '${e.label}', ${e.value === null ? "state: AstrDataState.unavailable, placeholder: '--:--'" : `value: '${e.value}'`}${e.direction ? `, detail: '${e.direction}', spokenDetail: '${e.heard}'` : ""}, wrap: true),`).join("");
+  const note = pass.note ? `\n  note: const AstrPill('${pass.note}', spoken: '${pass.noteHeard}', quiet: true, info: true),` : "";
+  return `// Made-up values, not a prediction.\nAstrDisclosureRow(\n  title: '${pass.when}',\n  subtitle: '${pass.facts}',\n  spokenSubtitle: '${pass.heard}',\n  detailsName: '${passDetailsName(pass)}',\n  expanded: expanded,\n  onExpandedChanged: (bool value) => setState(() => expanded = value),${v.tone !== "deep-space" ? `\n  tone: ${dt(v)},` : ""}\n  details: const AstrReadoutGrid(children: <Widget>[${cells}\n  ]),${note}\n)`;
+};
 
 function ScreenPreview({ values }: { values: Values }) {
   const [back, setBack] = useState(false);
@@ -213,10 +258,10 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
     flutter: (v) => v.state === "error" ? `AstrStartup(logo: const AssetImage('assets/icons/astr/astr-mark.png'), failure: '${startupFailure(v)}'${v.retry ? ", onRetry: retry" : ""}, ready: appReady, onLeaving: showLoader, onFinished: showHome)` : v.state === "loading" ? `AstrStartup(logo: const AssetImage('assets/icons/astr/astr-mark.png'), status: '${startupStatus(v)}', ready: appReady, onLeaving: showLoader, onFinished: showHome)` : "AstrStartup(logo: const AssetImage('assets/icons/astr/astr-mark.png'), ready: appReady, onLeaving: showLoader, onFinished: showHome)",
   },
   "list-row": {
-    controls: [toneControl, { kind: "toggle", key: "selected", label: "Selected" }, { kind: "toggle", key: "disabled", label: "Disabled" }, { kind: "toggle", key: "pressable", label: "Pressable" }, { kind: "toggle", key: "subtitle", label: "Subtitle" }, { kind: "toggle", key: "icon", label: "Icon" }, { kind: "toggle", key: "selectedLabel", label: "Selected label" }, { kind: "toggle", key: "fullSubtitle", label: "Full subtitle" }], initial: { tone: "deep-space", selected: false, disabled: false, pressable: true, subtitle: true, icon: true, selectedLabel: false, fullSubtitle: false }, column: true,
-    preview: (v) => <RowPreview key={`${v.selected}-${v.disabled}-${v.pressable}-${v.selectedLabel}-${v.fullSubtitle}`} values={v} />,
-    react: (v) => `<AppListRow title="London"${v.subtitle ? ` subtitle="${rowSubtitle(v)}"` : ""}${v.subtitle && v.fullSubtitle ? " subtitleMaxLines={null}" : ""}${v.icon ? ' glyph="pin"' : ""} selected={${v.selected}}${v.selectedLabel ? ' selectedLabel="Selected"' : ""} disabled={${v.disabled}} tone="${v.tone}"${v.pressable ? " onClick={openPlace}" : ""} />`,
-    flutter: (v) => `AstrListRow(title: 'London'${v.subtitle ? `, subtitle: '${rowSubtitle(v)}'` : ""}${v.subtitle && v.fullSubtitle ? ", subtitleMaxLines: null" : ""}${v.icon ? ", icon: TablerIcons.mapPin" : ""}, selected: ${v.selected}${v.selectedLabel ? ", selectedLabel: 'Selected'" : ""}, enabled: ${!v.disabled}, tone: ${dt(v)}${v.pressable ? ", onPressed: openPlace" : ""})`,
+    controls: [toneControl, { kind: "toggle", key: "selected", label: "Selected" }, { kind: "toggle", key: "disabled", label: "Disabled" }, { kind: "toggle", key: "pressable", label: "Pressable" }, { kind: "toggle", key: "subtitle", label: "Subtitle" }, { kind: "toggle", key: "icon", label: "Icon" }, { kind: "toggle", key: "selectedLabel", label: "Selected label" }, { kind: "toggle", key: "fullSubtitle", label: "Full subtitle" }, { kind: "segment", key: "disclosure", label: "Disclosure", options: [{ value: "off", label: "Off" }, { value: "qualified", label: "Likely visible" }] }, { kind: "toggle", key: "expanded", label: "Starts open (disclosure)" }], initial: { tone: "deep-space", selected: false, disabled: false, pressable: true, subtitle: true, icon: true, selectedLabel: false, fullSubtitle: false, disclosure: "off", expanded: false }, column: true,
+    preview: (v) => v.disclosure === "off" ? <RowPreview key={`${v.selected}-${v.disabled}-${v.pressable}-${v.selectedLabel}-${v.fullSubtitle}`} values={v} /> : <PassRowPreview key={`${v.disclosure}-${v.expanded}`} values={v} />,
+    react: (v) => v.disclosure !== "off" ? passReact(v) : `<AppListRow title="London"${v.subtitle ? ` subtitle="${rowSubtitle(v)}"` : ""}${v.subtitle && v.fullSubtitle ? " subtitleMaxLines={null}" : ""}${v.icon ? ' glyph="pin"' : ""} selected={${v.selected}}${v.selectedLabel ? ' selectedLabel="Selected"' : ""} disabled={${v.disabled}} tone="${v.tone}"${v.pressable ? " onClick={openPlace}" : ""} />`,
+    flutter: (v) => v.disclosure !== "off" ? passFlutter(v) : `AstrListRow(title: 'London'${v.subtitle ? `, subtitle: '${rowSubtitle(v)}'` : ""}${v.subtitle && v.fullSubtitle ? ", subtitleMaxLines: null" : ""}${v.icon ? ", icon: TablerIcons.mapPin" : ""}, selected: ${v.selected}${v.selectedLabel ? ", selectedLabel: 'Selected'" : ""}, enabled: ${!v.disabled}, tone: ${dt(v)}${v.pressable ? ", onPressed: openPlace" : ""})`,
   },
   "choice-group": {
     controls: [toneControl, { kind: "segment", key: "selected", label: "Selected", options: choices }, { kind: "toggle", key: "scroll", label: "Horizontal scroll" }], initial: { tone: "deep-space", selected: "planets", scroll: false }, column: true,

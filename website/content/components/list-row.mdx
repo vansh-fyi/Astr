@@ -1,17 +1,21 @@
 export const meta = {
   title: "List row", group: "Components",
-  description: "A shared row for objects, saved places, settings and choices in sheets. A selected row is marked by a tone edge and wash and reported as selected; words are optional.",
+  description: "A shared row for objects, saved places, settings, choices in sheets and details that open in place. A selected row is marked by a tone edge and wash and reported as selected; words are optional.",
   sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
 };
 
-<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="list-row" /><ComponentPreview name="list-row" values={{ fullSubtitle: true, pressable: false }} /></Gallery></DocSection>
+<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="list-row" /><ComponentPreview name="list-row" values={{ fullSubtitle: true, pressable: false }} /><ComponentPreview name="list-row" values={{ disclosure: "qualified" }} /><ComponentPreview name="list-row" values={{ disclosure: "qualified", expanded: true }} /></Gallery></DocSection>
 <DocSection id="variants" title="Variants"><Playground name="list-row" /></DocSection>
 <DocSection id="implementation" title="Implementation">
-<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_list.dart" symbols={["AstrListRow"]} />}>
-<ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppListRow"]} />
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-list-row", ".app-list-row[aria-pressed=\"true\"]", ".app-row-copy", ".app-row-copy > .app-label-sm", ".app-row-copy > .app-label-sm.is-full", ".app-row-end", ".app-row-end > .app-glyph", ".app-row-mark"]} />
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_list.dart" symbols={["AstrListRow", "AstrDisclosureRow"]} />}>
+<ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppListRow", "AppDisclosureRow"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-list-row", ".app-list-row[aria-pressed=\"true\"]", ".app-row-copy", ".app-row-copy > .app-label-sm", ".app-row-copy > .app-label-sm.is-full", ".app-row-end", ".app-row-end > .app-glyph", ".app-row-mark", ".app-disclosure", ".app-disclosure > .app-zone-pill"]} />
 </CodeTabs>
 The subtitle shows up to two lines by default and ends in an ellipsis; `subtitleMaxLines` changes the count, and null shows every line (a CSS role, `.app-row-copy > .app-label-sm.is-full`, lifts the clamp on the web). A row that must never be cut passes null so no sentence is cut at large text. A selected row is marked by the tone edge and the wash (brightness as well as hue, so the mark does not rest on hue alone) and is reported as selected to assistive technology: `aria-pressed` on the web and `Semantics` selected in Flutter. Words are optional through `selectedLabel`, which is empty by default, by the owner's decision of 2026-11-22: no word like Selected is drawn unless a caller passes one. Prime rule 7 (never express meaning by hue alone) asks for a word, a shape or a position beside the colour, so this is open for the owner's review. The trailing content and the optional selected pill sit together at the end and wrap onto a second line, never taking more than the golden-ratio share (0.618) of the row, so the title keeps the rest and nothing overflows at large text. A row without an action is static, with no hover glow or button semantics. An actionable row uses the pressable contract. Flutter also supports long press for location options. Put interactive trailing controls only on a static row so controls are not nested inside buttons.
+
+A disclosure row (`AppDisclosureRow`, `AstrDisclosureRow`) opens its details in place, under the row. The whole row is the one control, so it is at least 55 tall, takes Enter and Space, and keeps the keyboard focus when it opens or closes. It reports the expanded state (`aria-expanded` on the web, `Semantics` expanded in Flutter), is named Show or Hide with what opens, and draws its own chevron, down when closed and up when open: the state is a shape, not a hue. Its title and subtitle are never cut, whatever `subtitleMaxLines` says, and `spokenSubtitle` lets a screen reader hear degrees and compass points in full. The details are ordinary components, here [Readouts](/components/readout) with `wrap` on, so large text takes more lines in place of an ellipsis. A missing value reads `--:--` and one info [Pill](/components/pill), passed as the row's `note`, says why, closed or open. The caller holds the expanded state.
+
+The pass in the examples is made up to show the layout. No orbit, place or prediction is behind it, and the app does not show a pass yet.
 </DocSection>
 <DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
   ["title, subtitle", "title, subtitle", "Required heading; optional secondary description."],
@@ -20,7 +24,10 @@ The subtitle shows up to two lines by default and ends in an ellipsis; `subtitle
   ["selected", "selected", "Tone edge and wash, reported as selected."],
   ["selectedLabel", "selectedLabel", "Optional pill at the end of a selected row. None by default (nullable in Flutter, absent in React)."],
   ["tone, disabled, onClick", "tone, enabled, onPressed, onLongPress", "Colour tone, availability and actions."],
-  ["Native button text", "semanticLabel", "Optional Flutter accessible name override."],
+  ["Native button text; label", "semanticLabel", "Optional accessible name override."],
+  ["spokenSubtitle", "spokenSubtitle", "Heard instead of the subtitle."],
+  ["expanded, detailsId", "expanded", "Makes the row a disclosure: the expanded state, the chevron and uncut text."],
+  ["AppDisclosureRow: detailsName, expanded, onExpandedChange, details, note", "AstrDisclosureRow: detailsName, expanded, onExpandedChanged, details, note", "The row with its details and the one note. detailsName completes Show and Hide."],
 ]} /></DocSection>
 <DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
   ["Minimum height", "--spacing-f55", "AstrSize.touchTarget", "Objects, forecast, settings, places and sheets"],
@@ -30,6 +37,8 @@ The subtitle shows up to two lines by default and ends in an ellipsis; `subtitle
   ["Subtitle lines", "--subtitle-lines (default 2); .is-full lifts the clamp", "subtitleMaxLines (default 2; null for no limit)", "Two lines everywhere, unless a row sets it to null for a sentence that must never be cut"],
   ["Selected edge", "tone border (--tone)", "tone.color", "Selected places and civil nights"],
   ["Selected wash", "tone at --mag-4", "tone.color at Mag.m4", "Selected places and civil nights"],
+  ["Disclosure chevron", "--spacing-f13, muted stroke: chevron-down, chevron-up", "TablerIcons.chevronDown, chevronUp at AstrSize.iconSmall", "Not used by a screen yet"],
+  ["Disclosure gap", "--spacing-f8", "AstrSpace.f8", "Not used by a screen yet"],
 ]} /></DocSection>
 
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
@@ -42,5 +51,7 @@ The subtitle shows up to two lines by default and ends in an ellipsis; `subtitle
   ]}
   reduced="Reduced motion removes the lift and the squeeze and keeps the glow."
 />
+
+Opening or closing a disclosure row moves nothing: the details and the chevron change at once, with or without reduced motion.
 
 </DocSection>
