@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 16
+open_count: 20
 waived_count: 0
 fixed_count: 4
-total_count: 20
-last_updated: 2026-12-18T18:30:38.636Z
+total_count: 24
+last_updated: 2026-12-20T06:35:06.553Z
 ---
 
 # Broken Windows Ledger
@@ -35,6 +35,10 @@ last_updated: 2026-12-18T18:30:38.636Z
 | 18 | 15 | stub | lib/features/catalog/data/owned_cache/catalogue_owned_cache.dart |  | 15-06: no production code produces a retained fetched, orbit or calculated payload or reads the query cache yet; the guarded write path is proven with real Hive in tests and the screens only drop memory copies on eviction. Producers arrive with Phase 16 models and Phase 18 search | open |  | 2026-12-18T18:30:38.414Z |  |
 | 19 | 15 | unrun-verify | docs/catalogue-spec.md |  | 15-06: owned-payload and query-response budgets (64 KiB, 128 KiB, 48 h, 4 entries, 32 x 24 KiB, 5 min, 50 candidates) are unmeasured proposals; no device run and no on-disk size after Hive compaction observed (Phase 20) | open |  | 2026-12-18T18:30:38.525Z |  |
 | 20 | 15 | unrun-verify | test/features/catalog/data/owned_cache/catalogue_recents_test.dart |  | 15-06: neighbouring-store byte comparison uses stand-ins (a release directory and plain Hive boxes named for saved, pinned, weather, air and Sky Map stores) plus the real identity-notes container, not the real repositories | open |  | 2026-12-18T18:30:38.636Z |  |
+| 21 | 16 | deviation | docs/data/natural-satellite-directory.json |  | 460 natural-satellite IDs are not lines of the owner-approved ID ledger; adopt them (reusing the stored IDs) before a release that lets a person save a moon | open |  | 2026-12-19T16:24:33.507Z |  |
+| 22 | 16 | unmet-truth | lib/features/catalog/data/services/satellite_observing.dart |  | No satellite element-age limit is measured, so every satellite position and pass is refused (D-10); low orbits also lack a verified WGS84 height source | open |  | 2026-12-19T17:24:01.734Z |  |
+| 23 | 16 | unmet-truth | NOTICE |  | CAT-07 audit blocked: NOTICE lacks the NASA/JPL Solar System Dynamics credit and the AIAA 2006-6753 SGP4 citation | open |  | 2026-12-20T06:35:06.444Z |  |
+| 24 | 16 | deviation | macos/Podfile |  | Xcode 27.2 rejects MACOSX_DEPLOYMENT_TARGET 10.15; 16-08 built with an environment override to 12.0, project files unchanged | open |  | 2026-12-20T06:35:06.553Z |  |
 
 ````json
 [
@@ -295,6 +299,58 @@ last_updated: 2026-12-18T18:30:38.636Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-12-18T18:30:38.636Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 21,
+    "kind": "deviation",
+    "phase": "16",
+    "file": "docs/data/natural-satellite-directory.json",
+    "line": null,
+    "description": "460 natural-satellite IDs are not lines of the owner-approved ID ledger; adopt them (reusing the stored IDs) before a release that lets a person save a moon",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-19T16:24:33.507Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 22,
+    "kind": "unmet-truth",
+    "phase": "16",
+    "file": "lib/features/catalog/data/services/satellite_observing.dart",
+    "line": null,
+    "description": "No satellite element-age limit is measured, so every satellite position and pass is refused (D-10); low orbits also lack a verified WGS84 height source",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-19T17:24:01.734Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 23,
+    "kind": "unmet-truth",
+    "phase": "16",
+    "file": "NOTICE",
+    "line": null,
+    "description": "CAT-07 audit blocked: NOTICE lacks the NASA/JPL Solar System Dynamics credit and the AIAA 2006-6753 SGP4 citation",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-20T06:35:06.444Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 24,
+    "kind": "deviation",
+    "phase": "16",
+    "file": "macos/Podfile",
+    "line": null,
+    "description": "Xcode 27.2 rejects MACOSX_DEPLOYMENT_TARGET 10.15; 16-08 built with an environment override to 12.0, project files unchanged",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-20T06:35:06.553Z",
     "resolved_at": null,
     "milestone": "v1.1"
   }

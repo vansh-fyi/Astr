@@ -1,20 +1,20 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.1
-current_phase: 16
-current_phase_name: Per-family observing support
+current_phase: 17
+current_phase_name: ISS tracking in Objects
 current_plan: Not started
 status: planning
-stopped_at: Phase 16 context gathered
-last_updated: "2026-12-19T13:57:40.289Z"
-last_activity: 2026-12-19
-last_activity_desc: Phase 15 complete, transitioned to Phase 16
-state_head: 82b5f28ed3bded57223cbfd75e415a3f7d4bf269
+stopped_at: Phase 16 complete, ready to plan Phase 17
+last_updated: "2026-12-20T10:36:03.006Z"
+last_activity: 2026-12-20
+last_activity_desc: Phase 16 complete, transitioned to Phase 17
+state_head: ab95ab3cdecfb587eee055bd15744c56b0acc8db
 progress:
   total_phases: 13
   completed_phases: 2
-  total_plans: 110
-  completed_plans: 110
+  total_plans: 119
+  completed_plans: 119
 milestone_name: Launch Completion
 ---
 
@@ -25,19 +25,19 @@ milestone_name: Launch Completion
 See: .planning/PROJECT.md (updated 2026-12-14)
 
 **Core value:** Know instantly whether tonight's sky is worth going outside — and if not, know why.
-**Current focus:** Phase 15 — Catalogue artifacts and owned caches
+**Current focus:** Phase 16 — Per-family observing support
 
 **Baseline update, 2026-12-08:** The owner-approved interactive Sky Map is implemented in the current app. Future phases should preserve the centre nav route, shared observer selection, sensor and touch controls, map search/tracking and attribution. The map's search and tile caches have their own coverage. Keep the Objects catalogue work and the map's device and release qualification in their existing phases. [Sky Map implementation and evidence](../docs/catalogue-spec.md#13-interactive-sky-map)
 
 ## Current Position
 
 Current Plan: Not started
-Total Plans in Phase: 7
-Phase: 16 — Per-family observing support
-Plan: 7 of 7
+Total Plans in Phase: 9
+Phase: 17 — ISS tracking in Objects
+Plan: 9 of 9
 Status: Ready to plan
-Last activity: 2026-12-19 — Phase 15 complete, transitioned to Phase 16
-Next step: /gsd-plan-phase 15 --gaps (see 15-VERIFICATION.md).
+Last activity: 2026-12-20 — Phase 16 complete, transitioned to Phase 17
+Next step: /gsd-discuss-phase 17 (CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
 
 Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora-chance/14.1-UAT.md) and [fresh verification](phases/14.1-natural-sky-and-aurora-chance/14.1-VERIFICATION.md).
 
@@ -45,7 +45,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 
 **Velocity:**
 
-- Total plans completed: 66
+- Total plans completed: 75
 - Average duration: — min
 - Total execution time: 0 hours
 
@@ -58,6 +58,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | 13 | 11 | - | - |
 | 14.1 | 19 | - | - |
 | 15 | 7 | - | - |
+| 16 | 9 | - | - |
 
 **Recent Trend:**
 
@@ -161,6 +162,15 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 15 P05 | 26 min | 2 tasks | 10 files |
 | Phase 15 P04 | 11min | 2 tasks | 5 files |
 | Phase 15 P06 | 34min | 2 tasks | 16 files |
+| Phase 16 PP09 | 20 min | 2 tasks | 3 files |
+| Phase 16 P01 | 18min | 2 tasks | 24 files |
+| Phase 16 P02 | 15min | 2 tasks | 13 files |
+| Phase 16 P03 | 29 min | 2 tasks | 16 files |
+| Phase 16 P04 | 26 min | 2 tasks | 16 files |
+| Phase 16 P05 | resumed, 2 sessions | 2 tasks | 8 files |
+| Phase 16 P06 | 15 min | 2 tasks | 10 files |
+| Phase 16 P07 | 30 min | 2 tasks | 21 files |
+| Phase 16 P08 | resumed, 2 sessions | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -337,6 +347,21 @@ Recent decisions affecting current work:
 - [Phase 15]: 15-06: Trivia previews are current-screen work (per-card map), not an owned payload, so nothing outlives the catalogue's ownership
 - [Phase 15]: 15-06: D-11 budgets (64 KiB, 128 KiB, 48 h, 4 entries, 32 x 24 KiB, 5 min, 50 candidates) are Dart-only, labelled unmeasured proposals and checked against docs/catalogue-spec.md
 - [Phase 15]: 15-06: An evicted object's query responses are dropped whole, never edited, so no response is served as complete with a hole
+- [Phase 16]: 16-09: owner 2026-12-19, by delegation: SBDB and Horizons identified by the public project URL; SGP4 port and published vectors with citation (redistribution not addressed by publisher); ILRS local only with forward CelesTrak capture; dated JPL satellite names
+- [Phase 16]: 16-01: listed stars use pinned Hipparcos position and proper motion; deep-sky centres and constellations keep stored directions of unrecorded source; parallax not pinned
+- [Phase 16]: 16-02: 460 moons listed with position unsupported; their hosted-scope IDs are stored with the snapshot, not yet in the owner-approved ID ledger; only ledger-named bodies reach the planetary engine
+- [Phase 16]: 16-03: comets and asteroids use two-body motion from a JPL SBDB solution within 365 days of its element epoch; close approaches, poor orbits and older epochs compute nothing
+- [Phase 16]: 16-04: SGP4/SDP4 is translated from the AIAA 2006-6753 code; no element-age limit is measured, so every satellite request is refused until 16-08 qualifies a class
+- [Phase 16]: 16-04: low orbits require a verified WGS84 height, and a mean perigee below the surface refuses an orbit as decayed
+- [Phase 16]: 16-05: any CelesTrak status but 200 stops all CelesTrak requests on the device until a written finding; never inside 15 minutes of a 500 or 503
+- [Phase 16]: 16-05: a CelesTrak request with no answer at all is not counted towards the 2-hour interval; the transport cannot prove it never arrived
+- [Phase 16]: Retained SBDB solutions refresh after 1 day and GP sets after 2 hours; a failed refresh falls back to the retained one
+- [Phase 16]: A decayed, no-elements or no-record answer drops the retained satellite set
+- [Phase 16]: Exact orbit lookup takes only an SPK ID or a NORAD catalogue number; the identity note is written only after the provider names the object
+- [Phase 16]: Examples show satellites as refused until element ages are measured; no web SGP4 port (approval B covers the app only)
+- [Phase 16]: Moon listing recorded as matrix row jpl-ssd-satellites; JPL SSD FAQ wording corrected with no gate or route change
+- [Phase 16]: 16-08: CAT-07 stays open; 7 of 10 families pass the audit, moons and both satellite branches are blocked
+- [Phase 16]: 16-08: owner approved one native smoke test on 2026-12-20; it ran once on macOS with one SBDB and one CelesTrak request
 
 ### Pending Todos
 
@@ -357,6 +382,11 @@ Recent decisions affecting current work:
 - 14-15 pilot (build-pilot.json, sha 6542875b): holes check fails on 150 centre cells with zero direct radiance inside lit areas (~32k global); owner decision needed before Task 3
 - [Phase 14] Before the 14-23 candidate run: zone_validation.sensitivity_reports hard-codes the 2024-only slice; it must read window.sensitivity ([2025], gating) and window.reportOnlySlices ([2024], reported only) from preregistration version 2.
 - 14-26 pilot failed the hard holes check (10 cells); global build (14-15 Task 3) blocked pending the owner decision at 14-15 Task 2
+- [Phase 16] No orbit source is confirmed for low-orbit element-age error: ILRS routine products seen only for LAGEOS and LARES-2, near 5,800 km (plan 16-04)
+- [Phase 16] 16-03: SBDB comet element epochs are often years old, so many comets read unsupported today (4 of 7 reference objects); needs a decision on perturbation integration or current-epoch elements before 16-07 and 16-08
+- [Phase 16] 16-04: no verified WGS84 height source exists in the app, so ISS passes stay unavailable even after element age is qualified; needs a decision before Phase 18
+- 16-05: nothing calls resumeAfterInvestigation, so one refused CelesTrak request stops satellite fetching on that device; owner decision needed before satellites reach a screen
+- 16-08: CAT-07 open - NOTICE lacks the JPL SSD and AIAA 2006-6753 credits; no satellite element-age limit, precise low orbits or WGS84 height source
 
 ### Quick Tasks Completed
 
@@ -388,9 +418,9 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-19T13:57:39.897Z
-Stopped at: Phase 16 context gathered
-Resume file: .planning/phases/16-per-family-observing-support/16-CONTEXT.md
+Last session: 2026-12-20T06:35:06.052Z
+Stopped at: Phase 16 complete, ready to plan Phase 17
+Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
 Next action: Discuss or plan Phase 15.

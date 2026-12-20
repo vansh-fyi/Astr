@@ -145,7 +145,7 @@ Requirements approved 2026-10-31. Approved roadmap maps every requirement to exa
 | CAT-04 | Phase 18 | Pending |
 | CAT-05 | Phase 15 | Complete |
 | CAT-06 | Phase 15 | Complete |
-| CAT-07 | Phase 16 | Pending |
+| CAT-07 | Phase 16 | Pending (satellites deferred, backlog 999.2) |
 | CAT-08 | Phase 18 | Pending |
 | ISS-01 | Phase 17 | Pending |
 | ISS-02 | Phase 17 | Pending |

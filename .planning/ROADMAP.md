@@ -45,7 +45,7 @@ No separate re-verification loop is required. Existing scientific accuracy, regr
 | 14 | Rebuilt and validated zone release | ZREL-01, ZREL-02, ZREL-03, ZREL-04 | In Progress |
 | 14.1 | Natural sky and aurora chance | NSKY-01–04, AUR-01–03 | Complete (2026-12-14) |
 | 15 | Catalogue artifacts and owned caches | CAT-05, CAT-06 | Complete    |
-| 16 | Per-family observing support | CAT-07 | Not started |
+| 16 | Per-family observing support | CAT-07 | Complete    |
 | 17 | ISS tracking in Objects | ISS-01, ISS-02, ISS-03, ISS-04 | Not started |
 | 18 | Extensive catalogue discovery and observing details | CAT-03, CAT-04, CAT-08 | Not started |
 | 19 | Forecast and migrated-screen acceptance | UX-01, UX-02, UX-03 | Not started |
@@ -444,7 +444,29 @@ Plans:
 **Existing-plan mapping:** D2 remaining families; preserves completed planetary backend
 **Depends on:** Phases 11 and 12; Phase 15 artifact contracts where required
 **Requirements:** CAT-07
-**Plans:** Not created — ready for phase discussion/planning.
+**Plans:** 9/9 plans complete across 6 waves
+
+Plans:
+**Wave 1**
+- [x] 16-09-PLAN.md — Reference eligibility and acquisition ledger
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 16-01-PLAN.md — Fixed-sky astrometry through existing observing paths
+- [x] 16-02-PLAN.md — Family capabilities and natural-moon discovery
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 16-03-PLAN.md — Small-body calculation and qualification
+- [x] 16-04-PLAN.md — Artificial satellite calculation and geometric passes
+- [x] 16-05-PLAN.md — Native orbit source clients and access policies
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [x] 16-06-PLAN.md — Exact provider identities and owned offline orbit data
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [x] 16-07-PLAN.md — Family science pages and runnable examples
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [x] 16-08-PLAN.md — Source, native access and science acceptance
 
 **Success criteria:**
 
@@ -589,6 +611,15 @@ Check platform requirements and developer-account eligibility early and again du
 
 **Goal:** Make the hourly Seeing value agree with the sky. Today the hourly forecast in Atmospherics reads Seeing as Excellent even at 98-99% cloud (seen at the Test place, 1N 1E, Nov 21: 01:00 98% and 02:00 99% cloud, both Excellent). The score (`lib/core/services/seeing_calculator.dart`, a Pickering score from temperature and wind) does not use cloud. Decide how seeing relates to cloud (cap it, combine it, or separate seeing from transparency), update the sky docs first, then the algorithm, the hourly list and its tints (cloud and seeing are tinted by state in the hourly list).
 **Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd-review-backlog when ready)
+
+### Phase 999.2: Satellite validation for CAT-07 (BACKLOG)
+
+**Goal:** Finish the satellite evidence deferred when Phase 16 closed (owner, 2026-12-20): measure element-age limits from captures on at least three dates (only 2026-12-19 exists) against precise orbits, choose a low-orbit reference source and a verified WGS84 height source, then enable satellite positions and passes. Also: move the pass search off the calling isolate (T-16-14), decide CelesTrak stop recovery, and decide comet coverage (16-03 D5). Details: phases/16-per-family-observing-support/deferred-items.md.
+**Requirements:** CAT-07 (unchecked)
 **Plans:** 0 plans
 
 Plans:
