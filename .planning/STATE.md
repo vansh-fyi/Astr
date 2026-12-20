@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 17
 current_phase_name: ISS tracking in Objects
-current_plan: 8
+current_plan: 10
 status: executing
-stopped_at: Completed 17-08-PLAN.md (built behind the 17-07 hold)
-last_updated: "2026-12-20T22:04:31.463Z"
+stopped_at: Completed 17-09-PLAN.md (built behind the 17-07 hold)
+last_updated: "2026-12-20T22:51:15.844Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 17 execution started
-state_head: 9bb159c909f300e2a7ef83bbdadd22fb94b88b55
+state_head: 6a54b23d597ded41115995bfc080e7104561b6ae
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 129
-  completed_plans: 126
+  completed_plans: 128
 milestone_name: Launch Completion
 ---
 
@@ -31,13 +31,13 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 8
+Current Plan: 10
 Total Plans in Phase: 10
 Phase: 17 (ISS tracking in Objects) — EXECUTING
-Plan: 8 of 10
+Plan: 10 of 10
 Status: Ready to execute
-Last activity: 2026-12-20 — Phase 17 execution started
-Next step: /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 was built behind that hold, see 17-08-SUMMARY.md; CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
+Last activity: 2026-12-21 — 17-09 built behind the 17-07 hold (route shows the unavailable state as shipped)
+Next step: /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
 
 Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora-chance/14.1-UAT.md) and [fresh verification](phases/14.1-natural-sky-and-aurora-chance/14.1-VERIFICATION.md).
 
@@ -178,6 +178,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 17 P05 | 35 min | 2 tasks | 21 files |
 | Phase 17 P06 | 23 min | 3 tasks | 9 files |
 | Phase 17 P08 | not measured | 2 tasks | 9 files |
+| Phase 17 P09 | not measured | 2 tasks | 17 files |
 
 ## Accumulated Context
 
@@ -383,6 +384,8 @@ Recent decisions affecting current work:
 - [Phase 17]: 17-06: a pass row is AstrDisclosureRow (AstrListRow plus details and one note), named Show or Hide with what opens, cutting no text; 17-09 gives each row a stable key and holds its expanded state
 - [Phase 17]: 17-06: ISS loading uses the Readout Loading variant (spinner per cell) with one Loading ISS data pill, following the owner's standing rule over the UI-SPEC's single shared spinner
 - [Phase 17]: 17-08: no ISS age limit in product code; the shipped projection refuses with orbitUnqualified and qualified paths run only under the test-only element age
+- [Phase 17]: 17-09: no ISS age limit enabled; the shipped route shows --:-- with one 'Orbit accuracy not yet verified' pill; qualified states run only under the test-only age window
+- [Phase 17]: 17-09: while no age limit exists the projection asks CelesTrak for nothing and starts no clock (closes the 17-08 deferred item)
 
 ### Pending Todos
 
@@ -442,8 +445,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-20T22:04:31.306Z
-Stopped at: Completed 17-08-PLAN.md (built behind the 17-07 hold)
+Last session: 2026-12-20T22:51:15.692Z
+Stopped at: Completed 17-09-PLAN.md (built behind the 17-07 hold)
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
