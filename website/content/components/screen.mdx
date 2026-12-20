@@ -21,8 +21,8 @@ The screen header has 34 above it, under the top bar, and 21 below it before the
   ["AppScreen / AstrScreen", "children / body; header; pinned; scrollHeader (Flutter)", "Required body, optional header, and an optional strip that stays at the top under a scrolling header. Flutter scrolls the header away only when scrollHeader is set, and then the body must be one primary list or a status."],
   ["AstrScreen", "background, underNavBar, onRefresh", "Optional sky backdrop, shell flag and real asynchronous refresh callback."],
   ["AstrScreen.scrollPadding", "context, underNavBar = true", "21 sides/top; nav height plus 55 and bottom inset, or 34 plus inset."],
-  ["AppScreenHeader / AstrScreenHeader", "title, subtitle, onBack, actions", "Title and optional subtitle/back/action controls. Flutter also takes backIcon and backLabel."],
-  ["AppSectionHeader / AstrSectionHeader", "label, trailing", "Small semantic heading with an optional trailing control."],
+  ["AppScreenHeader / AstrScreenHeader", "title, subtitle, onBack, actions; wrapTitle (Flutter)", "Title and optional subtitle/back/action controls. Flutter also takes backIcon and backLabel. The web title always wraps. Flutter shows two lines with an ellipsis unless wrapTitle is set, which shows every line and breaks inside a word that is wider than the space beside the back tile; the ISS details route sets it so the station's name is never cut at large text."],
+  ["AppSectionHeader / AstrSectionHeader", "label, trailing; wrap (Flutter)", "Small semantic heading with an optional trailing control. The web heading always wraps. Flutter keeps one line with an ellipsis unless wrap is set, which shows every line; the ISS tracking sections set it so no heading is cut at large text."],
 ]} /></DocSection>
 <DocSection id="tokens" title="Design tokens" description="The frame and its headers take these tokens. The startup's tokens are on the Startup page."><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
   ["Ground", "--color-space-grey-950", "AstrColors.spaceGrey[950]", "Home and rebuilt screens"],

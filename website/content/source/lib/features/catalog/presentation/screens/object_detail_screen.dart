@@ -15,11 +15,14 @@ import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../../dashboard/presentation/providers/home_facts_provider.dart' show observerIsToday;
 import '../../../dashboard/presentation/widgets/conditions_card.dart';
+import '../../data/repositories/catalog_repository_impl.dart' show kIssNoradNumber, kIssObjectId;
 import '../../domain/entities/celestial_object.dart';
 import '../../domain/entities/celestial_type.dart';
+import '../providers/catalogue_observing_provider.dart' show IssObserving;
 import '../providers/catalogue_recents_provider.dart';
 import '../providers/object_detail_notifier.dart';
 import '../providers/rise_set_provider.dart';
+import '../widgets/iss_tracking_section.dart';
 import '../widgets/visibility_graph_widget.dart';
 
 /// An object's identity facts, then the rise and set that depend on the
@@ -34,6 +37,11 @@ import '../widgets/visibility_graph_widget.dart';
 /// the order when it is entered and records the visit when the object is first
 /// identified. A rebuild, Retry or reload does not record again, and leaving
 /// before the object resolves records nothing.
+///
+/// The International Space Station has no sky position to rise or set from; its
+/// route leads with the observer-relative tracking of [IssTrackingSection]
+/// instead, which starts only once the visit is recorded so that the station's
+/// orbit is kept under the visit's own place in Recents.
 class ObjectDetailScreen extends ConsumerStatefulWidget {
   const ObjectDetailScreen({super.key, required this.objectId});
   final String objectId;
@@ -92,6 +100,10 @@ class _ObjectDetailScreenState extends ConsumerState<ObjectDetailScreen> {
   CatalogueVisitIntent? _intent;
   ProviderSubscription<ObjectDetailState>? _identified;
 
+  /// Set when the visit of the station's route has been recorded. Until then
+  /// the tracking is not started.
+  bool _visitRecorded = false;
+
   String get objectId => widget.objectId;
 
   @override
@@ -136,12 +148,22 @@ class _ObjectDetailScreenState extends ConsumerState<ObjectDetailScreen> {
     if (intent != null) _recorder?.cancel(intent);
     _intent = null;
     _recorder = null;
+    _visitRecorded = false;
   }
 
   void _settle(CatalogueVisitRecorder recorder, CatalogueVisitIntent intent, ObjectDetailState state) {
     final CelestialObject? object = state.object;
     if (object == null || intent.closed) return;
-    unawaited(recorder.settle(intent, object));
+    final Future<Object?> settled = recorder.settle(intent, object);
+    if (object.id == kIssObjectId) {
+      // The projection takes the visit's ownership when it is created, so it
+      // is created after the visit is recorded, whatever the outcome.
+      unawaited(settled.whenComplete(() {
+        if (mounted && identical(_recorder, recorder)) setState(() => _visitRecorded = true);
+      }));
+    } else {
+      unawaited(settled);
+    }
   }
 
   @override
@@ -161,6 +183,8 @@ class _ObjectDetailScreenState extends ConsumerState<ObjectDetailScreen> {
     return AstrScreen(
         header: AstrScreenHeader(
             title: object?.name ?? '',
+            subtitle: object?.id == kIssObjectId ? 'NORAD $kIssNoradNumber' : null,
+            wrapTitle: object?.id == kIssObjectId,
             onBack: () => context.pop(),
             backIcon: TablerIcons.chevronLeft),
         body: body);
@@ -217,12 +241,15 @@ class _ObjectDetailScreenState extends ConsumerState<ObjectDetailScreen> {
 
   Widget _detail(BuildContext context, CelestialObject object) {
     final String fallback = _getDefaultIconForType(object.type);
+    final bool station = object.id == kIssObjectId;
     return SingleChildScrollView(
         padding: AstrScreen.scrollPadding(context),
         child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AstrSpace.f21,
             children: <Widget>[
+              if (station)
+                IssTrackingSection(objectId: IssObserving.objectId, active: _visitRecorded),
               Center(
                   child: Image.asset(
                       object.iconPath.isEmpty ? fallback : object.iconPath,
@@ -246,8 +273,11 @@ class _ObjectDetailScreenState extends ConsumerState<ObjectDetailScreen> {
                         ? 'Variable'
                         : 'N/A'),
               ]),
-              _events(object),
-              VisibilityGraphWidget(objectId: objectId),
+              // The station has no sky position to rise, set or graph from.
+              if (!station) ...<Widget>[
+                _events(object),
+                VisibilityGraphWidget(objectId: objectId),
+              ],
             ]));
   }
 

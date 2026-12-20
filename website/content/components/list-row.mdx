@@ -15,7 +15,7 @@ The subtitle shows up to two lines by default and ends in an ellipsis; `subtitle
 
 A disclosure row (`AppDisclosureRow`, `AstrDisclosureRow`) opens its details in place, under the row. The whole row is the one control, so it is at least 55 tall, takes Enter and Space, and keeps the keyboard focus when it opens or closes. It reports the expanded state (`aria-expanded` on the web, `Semantics` expanded in Flutter), is named Show or Hide with what opens, and draws its own chevron, down when closed and up when open: the state is a shape, not a hue. Its title and subtitle are never cut, whatever `subtitleMaxLines` says, and `spokenSubtitle` lets a screen reader hear degrees and compass points in full. The details are ordinary components, here [Readouts](/components/readout) with `wrap` on, so large text takes more lines in place of an ellipsis. A missing value reads `--:--` and one info [Pill](/components/pill), passed as the row's `note`, says why, closed or open. The caller holds the expanded state.
 
-The Disclosure control shows a likely visible pass, one that is sunlit for part of its time, one that stays very low, one cut off at the start of the predictions and one whose visibility is not known. The passes in the examples are made up to show the layout. No orbit, place or prediction is behind it, and the app does not show a pass yet.
+The Disclosure control shows a likely visible pass, one that is sunlit for part of its time, one that stays very low, one cut off at the start of the predictions and one whose visibility is not known. The passes in the examples are made up to show the layout. No orbit, place or prediction is behind these examples. The ISS details route in the app draws this row for each pass of a qualified orbit, with the maximum altitude, the compass direction, the reason or the forecast cloud cover on their own lines. No orbit age limit is measured yet, so the app as shipped computes no pass and its route shows only the unavailable states (see [Readout](/components/readout)).
 </DocSection>
 <DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
   ["title, subtitle", "title, subtitle", "Required heading; optional secondary description."],
@@ -37,8 +37,8 @@ The Disclosure control shows a likely visible pass, one that is sunlit for part 
   ["Subtitle lines", "--subtitle-lines (default 2); .is-full lifts the clamp", "subtitleMaxLines (default 2; null for no limit)", "Two lines everywhere, unless a row sets it to null for a sentence that must never be cut"],
   ["Selected edge", "tone border (--tone)", "tone.color", "Selected places and civil nights"],
   ["Selected wash", "tone at --mag-4", "tone.color at Mag.m4", "Selected places and civil nights"],
-  ["Disclosure chevron", "--spacing-f13, muted stroke: chevron-down, chevron-up", "TablerIcons.chevronDown, chevronUp at AstrSize.iconSmall", "Not used by a screen yet"],
-  ["Disclosure gap", "--spacing-f8", "AstrSpace.f8", "Not used by a screen yet"],
+  ["Disclosure chevron", "--spacing-f13, muted stroke: chevron-down, chevron-up", "TablerIcons.chevronDown, chevronUp at AstrSize.iconSmall", "ISS pass rows on the Objects details route, for a qualified orbit"],
+  ["Disclosure gap", "--spacing-f8", "AstrSpace.f8", "ISS pass rows on the Objects details route, for a qualified orbit"],
 ]} /></DocSection>
 
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
