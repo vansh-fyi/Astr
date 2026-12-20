@@ -36,7 +36,7 @@ import '../../data/repositories/celestrak_orbit_client.dart' show CelestrakDatas
 import '../../data/repositories/orbit_provider_transport.dart' show OrbitFetchFailure;
 import '../../data/repositories/orbit_solution_repository.dart';
 import '../../data/services/iss_pass_visibility.dart';
-import '../../data/services/satellite_observing.dart' show SatelliteHorizon;
+import '../../data/services/satellite_observing.dart' show SatelliteHorizon, SatelliteOrbitClass;
 import '../../domain/identity/namespaced_alias.dart';
 import '../../domain/identity/object_id.dart';
 import '../../domain/services/i_catalogue_observing.dart';
@@ -459,7 +459,10 @@ final AutoDisposeStateNotifierProviderFamily<IssTrackingController, IssTracking,
     ..listen<AsyncValue<AstrContext>>(astrContextProvider, (_, __) => controller.inputsChanged())
     ..listen<CurrentInput<IssObserverSite>>(issObserverSiteProvider, (_, __) => controller.inputsChanged())
     ..listen<AsyncValue<void>>(weatherRevisionProvider, (_, __) => controller.weatherChanged());
-  controller.start(ref.read(issTickerProvider)());
+  // While no age limit is measured nothing is computed, so nothing moves and no
+  // clock needs to wake the app every second.
+  final bool computes = ref.read(satelliteObservingProvider).hasQualifiedElementAge(SatelliteOrbitClass.nearEarth);
+  controller.start(computes ? ref.read(issTickerProvider)() : const Stream<void>.empty());
   return controller;
 });
 
@@ -574,6 +577,15 @@ class IssTrackingController extends StateNotifier<IssTracking> {
   /// for an object that is no longer the one that asked.
   Future<void> _resolveOrbit() async {
     if (!mounted || _orbitBusy) return;
+    // The station is a near-Earth orbit. While no age limit is measured for
+    // that class nothing can be computed from any element set, so none is asked
+    // for: opening the route sends no request to the element provider.
+    if (!_ref.read(satelliteObservingProvider).hasQualifiedElementAge(SatelliteOrbitClass.nearEarth)) {
+      _orbitAsked = true;
+      _orbitRefusal = IssRefusal.orbitUnqualified;
+      _reconcile();
+      return;
+    }
     final int generation = ++_orbitGeneration;
     _orbitBusy = true;
     final OwnershipGuard guard = captureOwnership(_ref, _id.value);

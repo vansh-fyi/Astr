@@ -267,6 +267,7 @@ void main() {
   final List<GeoLocation> forecastAsks = <GeoLocation>[];
   late DataEnvelope<WeatherForecast> Function(GeoLocation) forecastFor;
   final List<IssTracking> states = <IssTracking>[];
+  bool tickerStarted = false;
   late ProviderSubscription<IssTracking> subscription;
 
   /// Opens the boxes and builds the production providers with only the sources
@@ -295,7 +296,10 @@ void main() {
       astrContextProvider.overrideWith(() => _Context(context ?? _context())),
       _siteHolder.overrideWith((Ref ref) => site ?? _ready(_qualified())),
       issObserverSiteProvider.overrideWith((Ref ref) => ref.watch(_siteHolder)),
-      issTickerProvider.overrideWithValue(() => ticks.stream),
+      issTickerProvider.overrideWithValue(() {
+        tickerStarted = true;
+        return ticks.stream;
+      }),
       weatherRevisionProvider.overrideWith((Ref ref) => weatherChanges.stream),
       issCloudForecastProvider.overrideWithValue((GeoLocation place) async {
         forecastAsks.add(place);
@@ -366,6 +370,7 @@ void main() {
     forecastAsks.clear();
     forecastFor = (GeoLocation place) => const DataEnvelope<WeatherForecast>.failed(FailureReason.providerUnavailable);
     states.clear();
+    tickerStarted = false;
   });
 
   tearDown(() async {
@@ -503,16 +508,32 @@ void main() {
       expect(box('catalogueRecentPayloads').keys, hasLength(1));
     });
 
-    test('the app as shipped refuses: no age limit is measured, and the epoch and fetch time are still shown', () async {
+    test('the app as shipped refuses and asks the element provider for nothing: no age limit is measured', () async {
       transport.body(_gp());
       await start(qualified: false, visit: iss);
       final IssTracking state = await ready();
 
       expect(state.position, const IssUnavailable<IssPositionReading>(IssRefusal.orbitUnqualified));
       expect(state.predictions, const IssUnavailable<IssPredictionWindow>(IssRefusal.orbitUnqualified));
-      expect(state.orbit!.epochUtc, _epoch);
-      expect(state.orbit!.fetchedAt, orbitClock.time);
+      expect(state.orbit, isNull, reason: 'no element set was asked for, so none is described');
+      expect(transport.asked, isEmpty, reason: 'nothing can be computed, so no request is made');
       expect(sun.asked, 0, reason: 'no Sun and no pass search for a refused orbit');
+
+      // No clock is started for a station that cannot be computed.
+      expect(tickerStarted, isFalse);
+
+      // A recheck tick much later still asks for nothing.
+      orbitClock.advance(const Duration(days: 1));
+      await tick(2);
+      expect(transport.asked, isEmpty);
+      expect(read().position, const IssUnavailable<IssPositionReading>(IssRefusal.orbitUnqualified));
+    });
+
+    test('a qualified age window does ask for the element set, once', () async {
+      transport.body(_gp());
+      await start(visit: iss);
+      await ready();
+      expect(transport.asked, hasLength(1));
     });
 
     test('any other object asks nothing and computes nothing', () async {

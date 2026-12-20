@@ -99,6 +99,10 @@ final class SatelliteObserving {
   /// class that is absent has none.
   static const Map<SatelliteOrbitClass, Duration> qualifiedElementAge = <SatelliteOrbitClass, Duration>{};
 
+  /// Whether [orbitClass] has a measured element-age limit, so that anything can
+  /// be computed for it. Asking costs nothing and reads no element set.
+  bool hasQualifiedElementAge(SatelliteOrbitClass orbitClass) => _elementAge[orbitClass] != null;
+
   /// The longest interval one pass request may cover.
   static const Duration maximumSearch = Duration(days: 10);
 
