@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 18
 current_phase_name: Extensive catalogue discovery and observing details
-current_plan: 8
+current_plan: 9
 status: executing
-stopped_at: Completed 18-06-PLAN.md
-last_updated: "2026-12-25T18:05:11.747Z"
+stopped_at: Completed 18-07-PLAN.md
+last_updated: "2026-12-25T18:33:12.675Z"
 last_activity: 2026-12-25
 last_activity_desc: Phase 18 execution started
-state_head: a08c009cee6031ffe10cfb665e9e299d1c1018ee
+state_head: bccf54af3a60e2f5ffab4eeaed3d662da6495179
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 146
-  completed_plans: 136
+  completed_plans: 137
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 8
+Current Plan: 9
 Total Plans in Phase: 17
 Phase: 18 (Extensive catalogue discovery and observing details) — EXECUTING
-Plan: 8 of 17
+Plan: 9 of 17
 Status: Ready to execute
 Last activity: 2026-12-25 — Phase 18 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
@@ -188,6 +188,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 18 P04 | 29 min | 2 tasks | 14 files |
 | Phase 18 P05 | 33 min | 2 tasks | 13 files |
 | Phase 18 P06 | 25 min | 2 tasks | 16 files |
+| Phase 18 P07 | 29 min | 2 tasks | 17 files |
 
 ## Accumulated Context
 
@@ -409,6 +410,9 @@ Recent decisions affecting current work:
 - [Phase 18]: 18-05: an adapter may answer under two ids and yield to a local exact answer through CatalogueRemoteSourcePolicy; the production repository waits 25 s for a remote so the gate's 10 s request and a backup are not cut — the gate clears no operation, so every fixed-sky group reads unavailable (denied) and sends nothing
 - [Phase 18]: 18-06: JPL discovery and the orbit client are one client of JPL: one jpl_sbdb queue, one wait, each reporting with its own clock — JPL's fair use asks for one request at a time; the registry's wait is the single record, and a search wait holds an orbit refresh back and the reverse
 - [Phase 18]: 18-06: a JPL list is never exact and never paged; over 50 rows, an unsendable designation or an oversize answer is truncated, and an exact request is confirmed only for the designation sent — PANSTARRS must stay a candidate list and a correction needs the person's selection (D-07, D-10)
+- [Phase 18]: 18-07: the gate asks the service's own durable record (ICatalogueServicePolicy) before every CelesTrak exchange and the orbit client is that record, so search, element refresh, catalogue detail and the Sky Map share one queue, one 12-hour interval per number and one investigation-only stop that survives a restart; any non-200 is a pause with no Retry (D-07, D-06)
+- [Phase 18]: 18-07: a SATCAT record is an identity with or without elements and no GP request is made for a candidate; the empty text is an empty answer with no release; a name list is cut at 50 whatever MAX returned and truncated at the cut; names are not counted in a durable per-name record, only repeated for 12 hours from memory
+- [Phase 18]: 18-07: the Sky Map's saved active group is read through ISavedActiveGroup, which cannot ask the provider: no request, no write, no queue turn; eligible for two hours and 8 MiB, otherwise no scope (unsupported); it claims no release and no completeness, and the station keeps its own Astr ID (D-08)
 
 ### Pending Todos
 
@@ -470,8 +474,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-25T18:05:11.574Z
-Stopped at: Completed 18-06-PLAN.md
+Last session: 2026-12-25T18:33:12.521Z
+Stopped at: Completed 18-07-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
