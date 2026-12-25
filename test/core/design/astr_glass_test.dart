@@ -717,4 +717,97 @@ void main() {
       expect(() => AstrGlassTextField(label: 'Search', clearable: on, clearIcon: Icons.close, maxLines: 3), throwsAssertionError);
     });
   });
+
+  group('text field submit', () {
+    Widget field({List<String>? submitted, bool withSubmit = true, TextInputAction? action, bool clearable = false, bool enabled = true, TextEditingController? controller}) =>
+        SizedBox(
+          width: AstrLayout.w233,
+          child: AstrGlassTextField(
+            label: 'Search',
+            controller: controller,
+            onSubmitted: withSubmit ? (submitted ?? <String>[]).add : null,
+            textInputAction: action,
+            clearable: clearable,
+            clearIcon: clearable ? Icons.close : null,
+            enabled: enabled,
+          ),
+        );
+
+    TextField widgetField(WidgetTester tester) => tester.widget<TextField>(find.byType(TextField));
+    bool focused(WidgetTester tester) => tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus;
+
+    testWidgets('a field with onSubmitted asks the keyboard for Search', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(field()));
+      expect(widgetField(tester).textInputAction, TextInputAction.search);
+    });
+
+    testWidgets('a caller textInputAction wins over the Search default', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(field(action: TextInputAction.go)));
+      expect(widgetField(tester).textInputAction, TextInputAction.go);
+    });
+
+    testWidgets('without onSubmitted nothing changes: no action, no submit callback', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(field(withSubmit: false)));
+      expect(widgetField(tester).textInputAction, isNull);
+      expect(widgetField(tester).onSubmitted, isNull);
+      expect(widgetField(tester).onEditingComplete, isNull);
+    });
+
+    testWidgets('the Search action submits the text once and keeps focus and text', (WidgetTester tester) async {
+      final List<String> submitted = <String>[];
+      await tester.pumpWidget(_host(field(submitted: submitted)));
+      await tester.enterText(find.byType(TextField), 'M31');
+      await tester.showKeyboard(find.byType(TextField));
+      expect(focused(tester), isTrue);
+
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(submitted, <String>['M31']);
+      expect(focused(tester), isTrue);
+      expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, 'M31');
+    });
+
+    testWidgets('typing alone submits nothing', (WidgetTester tester) async {
+      final List<String> submitted = <String>[];
+      await tester.pumpWidget(_host(field(submitted: submitted)));
+      await tester.enterText(find.byType(TextField), 'M');
+      await tester.enterText(find.byType(TextField), 'M31');
+      await tester.pumpAndSettle();
+      expect(submitted, isEmpty);
+    });
+
+    testWidgets('after Clear the field keeps focus, submits nothing, and a later Search submits the new text', (WidgetTester tester) async {
+      final List<String> submitted = <String>[];
+      await tester.pumpWidget(_host(field(submitted: submitted, clearable: true)));
+      await tester.enterText(find.byType(TextField), 'M31');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(AstrGlassTile));
+      await tester.pumpAndSettle();
+      expect(submitted, isEmpty);
+      expect(focused(tester), isTrue);
+
+      await tester.enterText(find.byType(TextField), 'Vega');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(submitted, <String>['Vega']);
+      expect(focused(tester), isTrue);
+    });
+
+    testWidgets('a disabled field cannot be submitted', (WidgetTester tester) async {
+      final List<String> submitted = <String>[];
+      final TextEditingController controller = TextEditingController(text: 'Vega');
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(_host(field(submitted: submitted, enabled: false, controller: controller)));
+      await tester.tap(find.byType(TextField), warnIfMissed: false);
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(submitted, isEmpty);
+    });
+
+    test('submit needs a single line', () {
+      final bool on = DateTime.now().millisecondsSinceEpoch > 0;
+      expect(() => AstrGlassTextField(label: 'Notes', maxLines: 3, onSubmitted: on ? (String _) {} : null), throwsAssertionError);
+      expect(() => const AstrGlassTextField(label: 'Notes', maxLines: 3), returnsNormally);
+    });
+  });
 }

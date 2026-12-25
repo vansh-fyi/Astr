@@ -779,11 +779,14 @@ class AstrGlassTextField extends StatefulWidget {
     this.maxLines = 1,
     this.enabled = true,
     this.onChanged,
+    this.onSubmitted,
+    this.textInputAction,
     this.keyboardType,
     this.clearable = false,
     this.clearIcon,
   })  : assert(!clearable || clearIcon != null, 'A clear action needs a clearIcon'),
-        assert(!clearable || (!compact && maxLines == 1), 'The clear tile needs a single-line field at the default size');
+        assert(!clearable || (!compact && maxLines == 1), 'The clear tile needs a single-line field at the default size'),
+        assert(onSubmitted == null || maxLines == 1, 'Submit needs a single-line field: Enter in a multiline field starts a new line');
 
   final String label;
   final TextEditingController? controller;
@@ -798,6 +801,13 @@ class AstrGlassTextField extends StatefulWidget {
   final int maxLines;
   final bool enabled;
   final ValueChanged<String>? onChanged;
+
+  /// Called once with the text when the keyboard action is pressed, on a single-line field. The field keeps focus and
+  /// the text, so the keyboard stays up while the answer arrives. Nothing is sent by typing, clearing or losing focus.
+  final ValueChanged<String>? onSubmitted;
+
+  /// The keyboard action key. Left null it is the platform default, or Search when [onSubmitted] is set.
+  final TextInputAction? textInputAction;
   final TextInputType? keyboardType;
 
   /// Offers the Clear tile while the field is enabled and holds text.
@@ -864,6 +874,9 @@ class _AstrGlassTextFieldState extends State<AstrGlassTextField> {
     return KeyEventResult.handled;
   }
 
+  /// Submitting leaves focus where it is.
+  void _keepFocus() {}
+
   void _clear() {
     _controller.clear();
     widget.onChanged?.call('');
@@ -897,6 +910,10 @@ class _AstrGlassTextFieldState extends State<AstrGlassTextField> {
             focusNode: _focus,
             enabled: widget.enabled,
             onChanged: widget.onChanged,
+            onSubmitted: widget.onSubmitted,
+            // A supplied onEditingComplete replaces the default unfocus that Search, Done and Go would do.
+            onEditingComplete: widget.onSubmitted == null ? null : _keepFocus,
+            textInputAction: widget.textInputAction ?? (widget.onSubmitted == null ? null : TextInputAction.search),
             keyboardType: widget.keyboardType,
             maxLines: widget.maxLines,
             style: AstrType.style(step).copyWith(color: text),
