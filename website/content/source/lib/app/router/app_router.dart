@@ -131,8 +131,9 @@ GoRouter goRouter(Ref ref) {
             routes: <RouteBase>[
               GoRoute(
                 path: '/catalog',
-                pageBuilder: (BuildContext context, GoRouterState state) => const NoTransitionPage(
-                  child: CatalogScreen(),
+                pageBuilder: (BuildContext context, GoRouterState state) => NoTransitionPage(
+                  // The Sky Map's text arrives as the `q` query (and its hand-over mark as `h`).
+                  child: CatalogScreen(handoff: CatalogueHandoff.fromUri(state.uri)),
                 ),
                 routes: <RouteBase>[
                   GoRoute(

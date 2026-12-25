@@ -13,6 +13,7 @@ export const meta = {
     { id: "live", title: "Path 3: live lookups" },
     { id: "routing", title: "How the app chooses" },
     { id: "search", title: "Search grammar and scoped results" },
+    { id: "objects", title: "The Objects screen" },
     { id: "recovery", title: "Offline and recovery states" },
     { id: "measured", title: "What was measured" },
     { id: "limits", title: "Limits and unverified claims" },
@@ -496,6 +497,36 @@ Rehearsed with 240 synthetic objects through a local fake bucket (fixture behavi
 The same rules on the real OpenNGC v20260501 rows, built from the local reference copy on a laptop and never published (aggregate numbers only): 54,692 name aliases, of which 12,819 designation-only names are left out because the identifier route carries them; a release of 18.4 MB in 1,119 shard pages at name width 4 and typo width 2; a 172 KB directory and a 4 KB manifest. A prefix read is one page, from 275 bytes for `andromeda` to 24.5 KB for a crowded survey prefix such as `ugc 12` (truncated at 50 rows). A typo read is up to 3 pages: `andromeda galxy` finds `andromeda galaxy` in 1.1 KB, while a name beginning `2m`, `sdss` or `mcg ` truncates because its shard needs more pages than the read limit. `NGC224` costs 2 reads and 27.6 KB because the NGC fence index is 23 KB.
 
 **Not established:** reads or bytes on a named device, latency, a real bucket's behaviour, the cost of 18 MB of release traffic, an HTTP compression ratio (bytes are counted as delivered), recall on names a person actually types, a PGC route beyond the cross-identifiers OpenNGC lists, and any real AT-HYG or Hipparcos portion. A phone keeps only the pages it fetched. This is logic with no visible component, so there is no React and TypeScript port and no screenshot; the Python builder and the Dart reader are checked against each other by the tests.
+
+</DocSection>
+
+<DocSection id="objects" title="The Objects screen">
+
+The Objects screen is one search field and what the typed search answers. Nothing on it is computed on the screen: `buildCatalogueSearchView` turns the controller's one snapshot into the groups, the scope line, the explicit choices and the one whole-screen answer, and the screen draws them with the shared Search group, Scope line, List row, Pill and Status components. With an empty field it shows Recents (at most 40, newest first) and then Popular under its families. A visit is written only when a detail route is entered; typing, clearing, ranking and tapping a suggestion write none.
+
+<DocTable
+  head={["Part", "What it shows", "What it never does"]}
+  rows={[
+    ["Scope line", "`Searched Popular objects and live JPL`, `Searching ...`, or `... only` when offline. It names only what answered: Popular always, the saved active satellites, the installed catalogue and the name index only with a release on the device, and a service only once it answered", "name a service that was pending, failed or not cleared, or say a search was global"],
+    ["Group, in fixed order", "Stars, Deep sky, Solar system, Small bodies, Satellites. A group appears with a row or a status, never as an empty card, and carries no count", "reorder by relevance"],
+    ["Group status pill", "`Searching JPL`, `JPL took too long`, `Couldn't reach JPL`, `Offline`, `JPL is busy · Try again shortly`, `Satellite search paused`, `JPL can't search this way · Try a designation`, `Satellite search not available`, `Showing the first 50 · Refine your search`, `No match in JPL`", "word an outage, timeout, offline, pause, unsupported or uncleared state as a miss"],
+    ["Retry", "the small replay icon beside the pill, for a timeout or an outage only; while it runs the group reads `Searching` and the icon is gone", "retry a rate limit, a pause, an uncleared or unsupported service, or ask another service"],
+    ["Search online", "one row per family under a bare name: stars (Sesame and VizieR), small bodies (JPL name search), satellites (CelesTrak SATCAT). A tap sends the typed text to that one service at once; a family that is not cleared stays, disabled, `Not available`", "send a bare name on its own, or ask a second service"],
+    ["Choose what N is", "one row per namespace that can hold a bare number: `25544` offers PGC, HIP, NORAD and SATCAT, and hides Messier, NGC, IC and Gaia", "pick a namespace, or assume Gaia or NORAD"],
+    ["Did you mean", "labelled `Suggestion` rows after every group. A spelling candidate needs no exact miss; a digit change (`Changes the number you typed`) needs the exact identity to be a confirmed miss", "open anything, or rewrite the typed text"],
+    ["Whole-screen answer", "`No match`, `Offline` or `Search unavailable`, once, only with no row and nothing still being asked. Every asked service failing is `Search unavailable`", "appear beside a row, or claim anything outside the scope its words name"],
+  ]}
+/>
+
+A row is the same form in every group: the family image or glyph, the name, then the matched designation (or the first one) and the kind, wrapping in full, with a `Mag` pill only when the magnitude is known. A row that a service or portion supplies before it has a canonical Astr ID opens its source identity, URI-encoded; its detail page belongs to the next plan. The list is one scrolling column, so keyboard and reading order are rank order, and a settled online answer with rows is announced once, politely.
+
+Two choices keep a running search alive. The repository reads Popular without Recents, so recording a visit does not rebuild it and wipe the results a person comes back to; and when it is rebuilt for a new installed release the screen starts the search again for the text in the field, once, only after Popular has loaded.
+
+The tests run the real screen, controller and repository over fake sources and a fake clock, so no service is asked. They cover the five groups and their order, each service's own status and Retry, offline against an outage, scope names, the explicit choices, every digit-change case (local hit, late remote hit, pending, timeout, truncated and a validated complete miss), a superseded and a disposed search, fifty rows in one list, 320 pixels wide at 200 percent text, and the production repository with nothing cleared. Nothing was timed on a phone, and TalkBack and VoiceOver were not run.
+
+<SourceExcerpt file="lib/features/catalog/presentation/providers/catalogue_search_provider.dart" symbols={["CatalogueGroupView", "CatalogueSearchView", "buildCatalogueSearchView"]} />
+
+<SourceExcerpt file="lib/features/catalog/presentation/screens/catalog_screen.dart" symbols={["CatalogScreen", "_CatalogScreenState"]} />
 
 </DocSection>
 
