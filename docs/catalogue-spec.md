@@ -246,6 +246,17 @@ A SATCAT record is an identity; it says nothing about whether current elements e
 
 These rules are exercised with synthetic answers written from the documented SATCAT columns, a fake transport, an in-memory policy record and the real gate. **Not established:** that a live answer has these columns, the text CelesTrak answers for an empty query, and what `NAME` matches beyond a substring. Each needs the owner's clearance of the operation first, and none was attempted; no CelesTrak request was made.
 
+**Active satellites from the map's saved copy (Phase 18, plan 07, D-08).** `lib/features/catalog/data/repositories/catalogue_active_satellites.dart` adds `ActiveSatellitesLocalSource`, a local source (`active_satellites`) that searches the one copy of CelesTrak's active group the Sky Map has saved on the device. It reads it through the orbit client's read-only accessor, so it never starts a download, never calls the refreshing accessor and leaves the map's cadence, history and copy alone. The copy is eligible only inside the two hours of its request, non-empty and at most 8 MiB; otherwise the source says `unsupported` (no scope, never a miss) and only the explicit SATCAT search remains. The index is built off the UI isolate; a keystroke filters it.
+
+| Input | What the copy gives | What it claims |
+| --- | --- | --- |
+| A name of two or more characters | the entries whose name is the text (exact), starts with it or has a word that does (prefix), best first, at most 50, truncated at the cut; case, `-`, `/` and brackets fold | no release and not complete, so a miss is never a confirmed miss |
+| `NORAD n` or `SATCAT n` the copy holds | an exact row; a SATCAT request then yields to it | the same; a number it does not hold is still asked of SATCAT |
+| The station (25544) | its own Astr ID, so the row merges with the installed and legacy identity | one row, however many sources name it |
+| No eligible copy | nothing | `unsupported` |
+
+The source is optional: no search waits for it and it decides no exact identity. Which scope a screen names (`active satellites`) and the `Search SATCAT for more satellites` row belong to plan 18-09; this plan gives them the source results to read.
+
 Not built here: the prefix index portions (18-08) and the screen wiring (18-09). The repository, its sources, the controller and the cursor binding are exercised by fake bounded readers and scripted services only.
 
 ## 6. Architecture: no catalogue server

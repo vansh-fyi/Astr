@@ -212,6 +212,17 @@ final class CelestrakActiveCopy {
   final Uint8List body;
 }
 
+/// Read-only access to the Sky Map's saved active group, for a reader that must
+/// never cause a download. Neither call sends a request or writes anything.
+abstract interface class ISavedActiveGroup {
+  /// The request time of the saved copy when it is eligible now (inside the
+  /// two-hour interval of that request), else null. Reads the policy record only.
+  Future<DateTime?> savedActiveGroupRequestedAt();
+
+  /// The eligible copy itself, or null (see [CelestrakOrbitClient.savedActiveGroup]).
+  Future<CelestrakActiveCopy?> savedActiveGroup();
+}
+
 /// The exact reading of CelesTrak's CSV answers. The owned cache uses [gp]
 /// again on the stored bytes.
 abstract final class CelestrakParser {
@@ -277,6 +288,41 @@ abstract final class CelestrakParser {
         continue;
       }
     }
+  }
+
+  /// The identity of every row of the saved active group, for the Objects search:
+  /// the same header and the same rules about repeats as [active] (a header that
+  /// lacks a column, or a number that repeats, excludes what the map excludes),
+  /// without reading the elements. A row with the wrong number of columns, a
+  /// number that is not a catalogue number or a name or designator past its bound
+  /// is skipped. A structurally unreadable body is a [FormatException].
+  static List<CelestrakCatalogueRecord> activeIdentities(Uint8List body) {
+    final List<List<String>> rows = _rows(utf8.decode(body));
+    if (rows.isEmpty) return const <CelestrakCatalogueRecord>[];
+    final List<String> header = rows.first;
+    if (header.toSet().length != header.length || !_fields.every(header.contains)) throw const FormatException();
+    final int nameAt = header.indexOf('OBJECT_NAME');
+    final int designatorAt = header.indexOf('OBJECT_ID');
+    final int numberAt = header.indexOf('NORAD_CAT_ID');
+    final Set<String> seen = <String>{};
+    final Set<String> repeated = <String>{};
+    for (final List<String> row in rows.skip(1)) {
+      if (row.length == header.length && !seen.add(row[numberAt])) repeated.add(row[numberAt]);
+    }
+    final List<CelestrakCatalogueRecord> records = <CelestrakCatalogueRecord>[];
+    for (final List<String> row in rows.skip(1)) {
+      if (row.length != header.length || repeated.contains(row[numberAt])) continue;
+      final NoradCatalogNumber? number = NoradCatalogNumber.tryParse(row[numberAt]);
+      final String name = row[nameAt].trim();
+      final String designator = row[designatorAt].trim();
+      if (number == null || utf8.encode(name).length > _nameBytes || designator.length > 16) continue;
+      records.add(CelestrakCatalogueRecord(
+        number: number,
+        name: name.isEmpty ? 'NORAD ${number.value}' : name,
+        designator: designator.isEmpty ? null : designator,
+      ));
+    }
+    return List<CelestrakCatalogueRecord>.unmodifiable(records);
   }
 
   static OrbitFetchResult gp(Uint8List body, NoradCatalogNumber number, {required DateTime fetchedAt}) {
@@ -565,7 +611,7 @@ typedef CelestrakResponse = ({Uint8List? body, OrbitNotFetched? failure});
 /// the 12-hour catalogue interval hold across a restart for both. Discovery
 /// never takes the recovery attempt of [CelestrakRecoveryPolicy.automatic]: a
 /// stop is a stop to it.
-final class CelestrakOrbitClient implements ICatalogueServicePolicy {
+final class CelestrakOrbitClient implements ICatalogueServicePolicy, ISavedActiveGroup {
   CelestrakOrbitClient({
     required IOrbitProviderTransport transport,
     required OrbitProviderAccess access,
@@ -688,7 +734,17 @@ final class CelestrakOrbitClient implements ICatalogueServicePolicy {
   /// record or box. It sends no request, writes nothing, takes no turn in the
   /// queue, leaves the map's in-memory copy, cadence and history as they were,
   /// and does not look at a stop: a copy already on the device is not a request.
+  @override
   Future<CelestrakActiveCopy?> savedActiveGroup() async {
+    final DateTime? sent = await savedActiveGroupRequestedAt();
+    if (sent == null) return null;
+    final Uint8List? bytes = _active ?? await groupCache?.read(sent);
+    if (bytes == null || bytes.isEmpty || bytes.length > _groupBytes) return null;
+    return CelestrakActiveCopy(requestedAt: sent, body: bytes);
+  }
+
+  @override
+  Future<DateTime?> savedActiveGroupRequestedAt() async {
     final _Policy policy;
     try {
       policy = await _load();
@@ -696,10 +752,7 @@ final class CelestrakOrbitClient implements ICatalogueServicePolicy {
       return null;
     }
     final DateTime? sent = policy.sent[_activeKey];
-    if (sent == null || !_within(sent, _now().toUtc(), CelestrakDataset.gp.cadence)) return null;
-    final Uint8List? bytes = _active ?? await groupCache?.read(sent);
-    if (bytes == null || bytes.isEmpty || bytes.length > _groupBytes) return null;
-    return CelestrakActiveCopy(requestedAt: sent, body: bytes);
+    return sent == null || !_within(sent, _now().toUtc(), CelestrakDataset.gp.cadence) ? null : sent;
   }
 
   @override

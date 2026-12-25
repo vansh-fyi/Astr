@@ -20,10 +20,12 @@
 // nothing.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:astr/core/data/data_envelope.dart' show FailureReason;
 import 'package:astr/features/catalog/data/repositories/catalog_repository_impl.dart' show kIssObjectId;
+import 'package:astr/features/catalog/data/repositories/catalogue_active_satellites.dart';
 import 'package:astr/features/catalog/data/repositories/catalogue_search_provider_registry.dart';
 import 'package:astr/features/catalog/data/repositories/catalogue_search_repository.dart';
 import 'package:astr/features/catalog/data/repositories/celestrak_orbit_client.dart';
@@ -33,6 +35,7 @@ import 'package:astr/features/catalog/domain/identity/catalog_object.dart' show 
 import 'package:astr/features/catalog/domain/identity/catalogue_search.dart';
 import 'package:astr/features/catalog/domain/identity/namespaced_alias.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
 
 const String _agent = 'Astr/1.0.0 (https://github.com/vansh-fyi/Astr)';
 final OrbitProviderAccess _cleared = OrbitProviderAccess.from(sourceApproved: true, userAgent: _agent);
@@ -93,6 +96,42 @@ String _many(int count, {int from = 99990001, String prefix = 'TESTSAT'}) =>
     _csv(<List<String>>[for (int i = 0; i < count; i++) _row('${from + i}', name: '$prefix ${i + 1}')]);
 
 const String _emptyText = 'No SATCAT records found';
+
+/// One made-up element set row in CelesTrak's GP CSV shape, as the active group holds.
+List<String> _gpRow(String number, {String name = 'ACTIVESAT', String designator = '2099-010A'}) => <String>[
+      name,
+      designator,
+      '2026-12-25T06:00:00.123456',
+      '14.20000000',
+      '.00100000',
+      '51.6000',
+      '100.0000',
+      '90.0000',
+      '270.0000',
+      '.10000000E-3',
+      '0',
+      number,
+    ];
+
+const List<String> _gpColumns = <String>[
+  'OBJECT_NAME',
+  'OBJECT_ID',
+  'EPOCH',
+  'MEAN_MOTION',
+  'ECCENTRICITY',
+  'INCLINATION',
+  'RA_OF_ASC_NODE',
+  'ARG_OF_PERICENTER',
+  'MEAN_ANOMALY',
+  'BSTAR',
+  'EPHEMERIS_TYPE',
+  'NORAD_CAT_ID',
+];
+
+String _activeGroup(List<(String, String)> satellites) =>
+    <String>[_gpColumns.join(','), for (final (String number, String name) in satellites) _gpRow(number, name: name).join(',')]
+        .map((String line) => '$line\r\n')
+        .join();
 
 // ---------------------------------------------------------------------------
 // Fakes
@@ -231,6 +270,47 @@ final class _Local extends CatalogueLocalSource {
         complete: true,
       );
 }
+
+/// The saved active group as a test holds it: one request time and its bytes,
+/// counting how often each is read.
+final class _Saved implements ISavedActiveGroup {
+  DateTime? at;
+  DateTime? copyAt;
+  Uint8List? body;
+  bool throwing = false;
+  int timeReads = 0;
+  int byteReads = 0;
+
+  void set(DateTime requestedAt, String text) {
+    at = requestedAt;
+    copyAt = requestedAt;
+    body = _bytes(text);
+  }
+
+  void clear() {
+    at = null;
+    copyAt = null;
+    body = null;
+  }
+
+  @override
+  Future<DateTime?> savedActiveGroupRequestedAt() async {
+    if (throwing) throw StateError('unreadable');
+    timeReads++;
+    return at;
+  }
+
+  @override
+  Future<CelestrakActiveCopy?> savedActiveGroup() async {
+    byteReads++;
+    final Uint8List? bytes = body;
+    final DateTime? when = copyAt;
+    return bytes == null || when == null ? null : CelestrakActiveCopy(requestedAt: when, body: bytes);
+  }
+}
+
+/// Builds the index in place, so a test needs no isolate.
+Future<ActiveSatelliteIndex?> _direct(({Uint8List body, DateTime requestedAt}) copy) async => buildActiveSatelliteIndex(copy);
 
 const Set<String> _bothSatcat = <String>{'celestrak_satcat_exact', 'celestrak_satcat_name'};
 
@@ -861,6 +941,457 @@ void main() {
       final CatalogueSearchSnapshot snapshot = await _search(repository, _named('testsat'));
       expect(snapshot.rows, hasLength(2));
       expect(world.discovery.asked, hasLength(1));
+    });
+  });
+
+  group('the saved active group, read by the client without a request', () {
+    late Directory directory;
+    late _Probe probe;
+    late _Orbit orbit;
+    late _Clock clock;
+
+    setUp(() {
+      directory = Directory.systemTemp.createTempSync('astr_active_objects');
+      Hive.init(directory.path);
+      probe = _Probe();
+      orbit = _Orbit(probe);
+      clock = _Clock();
+    });
+
+    tearDown(() async {
+      await Hive.close();
+      directory.deleteSync(recursive: true);
+    });
+
+    Future<CelestrakOrbitClient> open() async => CelestrakOrbitClient(
+        transport: orbit,
+        access: _cleared,
+        store: HiveProviderPolicyStore(await Hive.openBox<String>('provider_policy')),
+        groupCache: const HiveActiveGroupCache(),
+        now: clock.call);
+
+    Future<String?> record() async => (await Hive.openBox<String>('provider_policy')).get(HiveProviderPolicyStore.key);
+
+    void groupBody(String body) => orbit.answers.add(OrbitHttpResponse(200, body: _bytes(body)));
+
+    final String group = _activeGroup(<(String, String)>[('25544', 'ISS (ZARYA)'), ('43013', 'STARLINK-1007')]);
+
+    test('gives the copy the map saved, under its own request time, and sends and writes nothing', () async {
+      final CelestrakOrbitClient client = await open();
+      groupBody(group);
+      final Uint8List fetched = (await client.activeGroup()).body!;
+      final String? before = await record();
+      final CelestrakActiveCopy copy = (await client.savedActiveGroup())!;
+      expect(copy.requestedAt, _start);
+      expect(copy.body, same(fetched));
+      expect(await client.savedActiveGroupRequestedAt(), _start);
+      expect(orbit.asked, hasLength(1), reason: 'only the map asked');
+      expect(await record(), before, reason: 'no request time, stop or history was written');
+      // The map's own answer, cadence and copy are as they were.
+      expect((await client.activeGroup()).body, same(fetched));
+      expect(orbit.asked, hasLength(1));
+    });
+
+    test('a copy survives a restart inside the interval, and is read without the map being open', () async {
+      groupBody(group);
+      final Uint8List fetched = (await (await open()).activeGroup()).body!;
+      await Hive.close();
+      clock.advance(const Duration(minutes: 119));
+      final CelestrakOrbitClient restarted = await open();
+      expect((await restarted.savedActiveGroup())!.body, orderedEquals(fetched));
+      expect(orbit.asked, hasLength(1));
+    });
+
+    test('no record, no copy, an expired one or an empty one is nothing, and nothing is downloaded', () async {
+      CelestrakOrbitClient client = await open();
+      expect(await client.savedActiveGroup(), isNull);
+      expect(await client.savedActiveGroupRequestedAt(), isNull);
+
+      groupBody(group);
+      await client.activeGroup();
+      // Expired: two hours after the request.
+      clock.advance(const Duration(hours: 2));
+      expect(await client.savedActiveGroup(), isNull);
+      expect(await client.savedActiveGroupRequestedAt(), isNull);
+      expect(orbit.asked, hasLength(1));
+      // The map's cadence is untouched: it asks now, once, as it would have without Objects.
+      groupBody(group);
+      expect((await client.activeGroup()).body, isNotNull);
+      expect(orbit.asked, hasLength(2));
+
+      // A record whose copy is gone, or empty, is nothing; the map would wait, and so does Objects.
+      final LazyBox<Uint8List> box = await Hive.openLazyBox<Uint8List>('skyMapActiveGpV1');
+      await box.clear();
+      client = await open();
+      expect(await client.savedActiveGroup(), isNull);
+      expect(await client.savedActiveGroupRequestedAt(), clock.time, reason: 'the record is eligible, the copy is not');
+      await box.put(clock.time.toIso8601String(), Uint8List(0));
+      expect(await client.savedActiveGroup(), isNull);
+      expect(orbit.asked, hasLength(2));
+    });
+
+    test('a copy over 8 MiB is not served', () async {
+      final CelestrakOrbitClient client = await open();
+      groupBody(group);
+      await client.activeGroup();
+      final LazyBox<Uint8List> box = await Hive.openLazyBox<Uint8List>('skyMapActiveGpV1');
+      await box.put(_start.toIso8601String(), Uint8List(8 * 1024 * 1024 + 1));
+      final CelestrakOrbitClient restarted = await open();
+      expect(await restarted.savedActiveGroup(), isNull);
+      expect(orbit.asked, hasLength(1));
+    });
+
+    test('a stop does not hide a copy already on the device, and sends nothing', () async {
+      final CelestrakOrbitClient client = await open();
+      groupBody(group);
+      await client.activeGroup();
+      clock.advance(const Duration(hours: 1));
+      orbit.answers.add(const OrbitHttpResponse(503));
+      await client.fetch(NoradCatalogNumber.tryParse('99990001')!);
+      expect((await client.activeGroup()).failure!.failure, OrbitFetchFailure.providerStopped);
+      expect(await client.savedActiveGroup(), isNotNull, reason: 'a copy that is saved is not a request');
+      expect(orbit.asked, hasLength(2));
+    });
+
+    test('an unreadable record or box is nothing, not a failure', () async {
+      final CelestrakOrbitClient client = CelestrakOrbitClient(
+          transport: orbit, access: _cleared, store: _MemoryStore()..readFails = true, groupCache: const HiveActiveGroupCache(), now: clock.call);
+      expect(await client.savedActiveGroup(), isNull);
+      expect(await client.savedActiveGroupRequestedAt(), isNull);
+    });
+  });
+
+  group('the active satellites of the saved group', () {
+    final List<(String, String)> satellites = <(String, String)>[
+      ('25544', 'ISS (ZARYA)'),
+      ('48274', 'CSS (TIANHE)'),
+      ('43013', 'STARLINK-1007'),
+      ('43014', 'STARLINK-1008'),
+      ('99990001', 'ORBITAL STARLINK PROBE'),
+      ('99990002', 'TESTSAT A'),
+    ];
+    late _Saved saved;
+    late _Clock clock;
+
+    setUp(() {
+      clock = _Clock();
+      saved = _Saved()..set(_start, _activeGroup(satellites));
+    });
+
+    ActiveSatellitesLocalSource source({ActiveSatelliteIndexer? indexer, int rowCap = CatalogueSearchLimits.maxResults}) =>
+        ActiveSatellitesLocalSource(saved: saved, now: clock.call, indexer: indexer ?? _direct, rowCap: rowCap);
+
+    Future<CatalogueSearchSourceResult> run(ActiveSatellitesLocalSource sut, String text) =>
+        sut.enrich(CatalogueSearchQuery.parse(text), isCurrent: () => true);
+
+    List<String> names(CatalogueSearchSourceResult result) => <String>[for (final CatalogueSearchCandidate c in result.candidates) c.displayName];
+
+    test('says pending until the copy has been looked at, and never decides or waits for an exact identity', () async {
+      final ActiveSatellitesLocalSource sut = source();
+      final CatalogueSearchQuery query = CatalogueSearchQuery.parse('starlink');
+      expect(sut.project(query).state, CatalogueSourceState.pending);
+      expect(sut.requiredFor(query), isFalse);
+      expect(sut.decidesExact(CatalogueSearchQuery.parse('NORAD 43013')), isFalse);
+      await sut.warm();
+      expect(sut.project(query).state, CatalogueSourceState.match);
+      expect(saved.byteReads, 1);
+    });
+
+    test('a name matches exactly, by start and by word, best first and then by name', () async {
+      final ActiveSatellitesLocalSource sut = source();
+      CatalogueSearchSourceResult result = await run(sut, 'starlink');
+      expect(names(result), <String>['STARLINK-1007', 'STARLINK-1008', 'ORBITAL STARLINK PROBE']);
+      expect(result.candidates.map((CatalogueSearchCandidate c) => c.kind), everyElement(CatalogueMatchKind.prefix));
+      result = await run(sut, 'starlink-1007');
+      expect(names(result), <String>['STARLINK-1007'], reason: 'punctuation folds like a space');
+      expect(result.candidates.single.kind, CatalogueMatchKind.exact);
+      expect(names(await run(sut, 'iss')), <String>['ISS (ZARYA)']);
+      expect(names(await run(sut, 'zarya')), <String>['ISS (ZARYA)'], reason: 'a word of the name');
+      expect(names(await run(sut, 'tarlink')), isEmpty, reason: 'not the middle of a word');
+      final CatalogueSearchCandidate row = (await run(sut, 'testsat')).candidates.single;
+      expect(row.identityKey, 'norad:99990002');
+      expect(row.family, ObjectFamily.artificialSatellite);
+      expect(row.matchedText, 'NORAD 99990002');
+      expect(row.provenance, 'Active satellites on this device');
+      expect(row.namespace, AliasNamespace.norad);
+    });
+
+    test('keeps the station on its own Astr ID so it merges with the known identity', () async {
+      final CatalogueSearchCandidate row = (await run(source(), 'iss')).candidates.single;
+      expect(row.identityKey, kIssObjectId);
+      expect(row.id!.value, kIssObjectId);
+    });
+
+    test('an explicit number is an exact row when the copy holds it, and no miss when it does not', () async {
+      final ActiveSatellitesLocalSource sut = source();
+      final CatalogueSearchSourceResult hit = await run(sut, 'NORAD 43013');
+      expect(hit.candidates.single.kind, CatalogueMatchKind.exact);
+      expect(hit.candidates.single.displayName, 'STARLINK-1007');
+      expect(hit.namespace, AliasNamespace.norad);
+      expect((await run(sut, 'SATCAT 43013')).namespace, AliasNamespace.satcat);
+      final CatalogueSearchQuery missing = CatalogueSearchQuery.parse('NORAD 43999');
+      final CatalogueSearchSourceResult miss = await sut.enrich(missing, isCurrent: () => true);
+      expect((miss.state, miss.complete, miss.release), (CatalogueSourceState.noMatch, false, null));
+      expect(miss.isConfirmedMissFor(missing), isFalse, reason: 'a saved group is not the catalogue');
+    });
+
+    test('claims no scope: no release, never complete, even for a hit', () async {
+      final CatalogueSearchSourceResult result = await run(source(), 'starlink');
+      expect((result.release, result.complete, result.truncated), (null, false, false));
+      expect(result.bytes, 0, reason: 'nothing crossed the network');
+    });
+
+    test('at most 50 rows, marked truncated, and never fewer than the bound allows', () async {
+      saved.set(_start, _activeGroup(<(String, String)>[for (int i = 0; i < 120; i++) ('${99991000 + i}', 'MEGA-$i')]));
+      final CatalogueSearchSourceResult result = await run(source(), 'mega');
+      expect(result.candidates, hasLength(CatalogueSearchLimits.maxResults));
+      expect(result.truncated, isTrue);
+      saved.set(_start, _activeGroup(<(String, String)>[for (int i = 0; i < 50; i++) ('${99991000 + i}', 'MEGA-$i')]));
+      final ActiveSatellitesLocalSource fresh = source();
+      expect((await run(fresh, 'mega')).truncated, isFalse, reason: 'exactly the bound is not more than the bound');
+    });
+
+    test('a text under two characters, a bare number and an empty text are not asked of the copy', () async {
+      final ActiveSatellitesLocalSource sut = source();
+      await sut.warm();
+      saved.timeReads = 0;
+      for (final String text in <String>['s', '43013', '']) {
+        final CatalogueSearchSourceResult result = await run(sut, text);
+        expect(result.state, CatalogueSourceState.noMatch, reason: text);
+        expect(result.candidates, isEmpty, reason: text);
+      }
+      expect(saved.timeReads, 0, reason: 'not even the record was read');
+    });
+
+    test('no copy, or one that is not eligible, is no scope: unsupported, never a miss', () async {
+      saved.clear();
+      CatalogueSearchSourceResult result = await run(source(), 'starlink');
+      expect((result.state, result.reason), (CatalogueSourceState.unsupported, FailureReason.unsupportedRequest));
+      expect(result.candidates, isEmpty);
+
+      // Absent copy for the bytes of an eligible record.
+      saved
+        ..set(_start, _activeGroup(satellites))
+        ..body = null;
+      expect((await run(source(), 'starlink')).state, CatalogueSourceState.unsupported);
+
+      // The bytes of another request are not used.
+      saved
+        ..set(_start, _activeGroup(satellites))
+        ..copyAt = _start.subtract(const Duration(minutes: 5));
+      expect((await run(source(), 'starlink')).state, CatalogueSourceState.unsupported);
+
+      // A body that cannot be read, a group with no rows, a failing index and a loader that throws.
+      for (final String body in <String>['OBJECT_NAME,OBJECT_ID\r\n"unterminated', _activeGroup(const <(String, String)>[]), '']) {
+        saved.set(_start, body);
+        result = await run(source(), 'starlink');
+        expect(result.state, CatalogueSourceState.unsupported, reason: body);
+      }
+      saved.set(_start, _activeGroup(satellites));
+      expect((await run(source(indexer: (_) async => throw StateError('no isolate')), 'starlink')).state, CatalogueSourceState.unsupported);
+      saved.throwing = true;
+      expect((await run(source(), 'starlink')).state, CatalogueSourceState.unsupported);
+    });
+
+    test('the copy is eligible for two hours after its request and not a second longer', () async {
+      final ActiveSatellitesLocalSource sut = source();
+      await sut.warm();
+      final CatalogueSearchQuery query = CatalogueSearchQuery.parse('starlink');
+      clock.advance(const Duration(hours: 1, minutes: 59, seconds: 59));
+      expect(sut.project(query).state, CatalogueSourceState.match);
+      clock.advance(const Duration(seconds: 1));
+      expect(sut.project(query).state, CatalogueSourceState.unsupported);
+      // A time far ahead of the clock does not count either.
+      saved.set(_start.add(const Duration(days: 1)), _activeGroup(satellites));
+      expect((await run(source(), 'starlink')).state, CatalogueSourceState.unsupported);
+    });
+
+    test('is built once for a request time and again only for a new one', () async {
+      final ActiveSatellitesLocalSource sut = source();
+      await run(sut, 'starlink');
+      await run(sut, 'iss');
+      expect((saved.timeReads, saved.byteReads), (2, 1), reason: 'the bytes are not read for the copy already indexed');
+      clock.advance(const Duration(minutes: 90));
+      saved.set(clock.time, _activeGroup(<(String, String)>[('99990003', 'NEWSAT')]));
+      expect(names(await run(sut, 'newsat')), <String>['NEWSAT']);
+      expect(saved.byteReads, 2);
+      expect(sut.indexedRequestTime, clock.time);
+      expect(names(await run(sut, 'starlink')), isEmpty, reason: 'the old copy is gone');
+      // The record disappears: so does the scope.
+      saved.clear();
+      expect((await run(sut, 'newsat')).state, CatalogueSourceState.unsupported);
+      expect(sut.indexedRequestTime, isNull);
+    });
+
+    test('a superseded query is dropped, and a cursor is never ours', () async {
+      final ActiveSatellitesLocalSource sut = source();
+      expect((await sut.enrich(CatalogueSearchQuery.parse('starlink'), isCurrent: () => false)).state, CatalogueSourceState.pending);
+      expect((await sut.enrich(CatalogueSearchQuery.parse('starlink'), cursorToken: 'x', isCurrent: () => true)).state,
+          CatalogueSourceState.unsupported);
+    });
+
+    test('is built in an isolate by default and gives the same answer', () async {
+      final ActiveSatellitesLocalSource sut = ActiveSatellitesLocalSource(saved: saved, now: clock.call);
+      expect(names(await run(sut, 'starlink')), <String>['STARLINK-1007', 'STARLINK-1008', 'ORBITAL STARLINK PROBE']);
+    });
+
+    test('the index is a pure function of the copy, bounded at 8 MiB and refusing what it cannot read', () {
+      expect(buildActiveSatelliteIndex((body: Uint8List(8 * 1024 * 1024 + 1), requestedAt: _start)), isNull);
+      expect(buildActiveSatelliteIndex((body: Uint8List(0), requestedAt: _start)), isNull);
+      expect(buildActiveSatelliteIndex((body: _bytes(_activeGroup(satellites)), requestedAt: _start))!.entries, hasLength(satellites.length));
+      expect(foldActiveSatelliteName('  ISS (ZARYA)  '), 'iss zarya');
+      expect(foldActiveSatelliteName('STARLINK-1007'), 'starlink 1007');
+    });
+
+    test('reads rows as the map does: a repeated number leaves, a short row and a bad number are skipped', () {
+      final String body = <String>[
+        _gpColumns.join(','),
+        _gpRow('1001', name: 'ONE').join(','),
+        _gpRow('1002', name: 'TWO').join(','),
+        _gpRow('1002', name: 'TWO AGAIN').join(','),
+        'short,row',
+        _gpRow('0', name: 'ZERO').join(','),
+        _gpRow('1003', name: '').join(','),
+      ].map((String line) => '$line\r\n').join();
+      final List<CelestrakCatalogueRecord> records = CelestrakParser.activeIdentities(_bytes(body));
+      expect(records.map((CelestrakCatalogueRecord r) => (r.number.value, r.name)), <(String, String)>[('1001', 'ONE'), ('1003', 'NORAD 1003')]);
+      // The map reads the same numbers.
+      expect(
+          CelestrakParser.active(_bytes(body), fetchedAt: _start).map((CelestrakSolution o) => o.identity.providerId),
+          <String>['1001', '1003']);
+      // A header the map cannot read is not read here either.
+      expect(() => CelestrakParser.activeIdentities(_bytes('OBJECT_NAME,NORAD_CAT_ID\r\nA,1\r\n')), throwsFormatException);
+      expect(CelestrakParser.activeIdentities(_bytes('')), isEmpty);
+    });
+  });
+
+  group('Objects search with the saved group and the explicit SATCAT path together', () {
+    late Directory directory;
+    late _Probe probe;
+    late _Orbit orbit;
+    late _Discovery discovery;
+    late _Clock clock;
+    late CelestrakOrbitClient client;
+    late CatalogueSearchProviderRegistry registry;
+
+    setUp(() async {
+      directory = Directory.systemTemp.createTempSync('astr_active_search');
+      Hive.init(directory.path);
+      probe = _Probe();
+      orbit = _Orbit(probe);
+      discovery = _Discovery(probe);
+      clock = _Clock();
+      registry = CatalogueSearchProviderRegistry(
+        transport: discovery,
+        clearance: CatalogueSearchClearance.of(_bothSatcat),
+        userAgent: _agent,
+        now: clock.call,
+        policies: <String, ICatalogueServicePolicy>{kSatcatSourceId: DeferredCatalogueServicePolicy(() async => client)},
+      );
+      client = CelestrakOrbitClient(
+        transport: orbit,
+        access: _cleared,
+        store: HiveProviderPolicyStore(await Hive.openBox<String>('provider_policy')),
+        groupCache: const HiveActiveGroupCache(),
+        now: clock.call,
+        sharedWith: registry,
+      );
+    });
+
+    tearDown(() async {
+      await Hive.close();
+      directory.deleteSync(recursive: true);
+    });
+
+    CatalogueSearchRepository repository() => CatalogueSearchRepository(
+          locals: <CatalogueLocalSource>[_Local(), ActiveSatellitesLocalSource(saved: client, now: clock.call, indexer: _direct)],
+          remotes: satelliteDiscoverySources(registry),
+          remoteTimeout: const Duration(seconds: 25),
+        );
+
+    Future<void> mapSavesGroup() async {
+      orbit.answers.add(OrbitHttpResponse(
+          200, body: _bytes(_activeGroup(<(String, String)>[('43013', 'STARLINK-1007'), ('43014', 'STARLINK-1008')]))));
+      expect((await client.activeGroup()).body, isNotNull);
+    }
+
+    List<String> gpRequests() => <String>[
+          for (final Uri u in orbit.asked)
+            if (u.path.contains('gp.php')) u.toString(),
+        ];
+
+    test('an eligible copy answers names at once and starts no download of any kind', () async {
+      await mapSavesGroup();
+      final CatalogueSearchRepository sut = repository();
+      final CatalogueSearchSnapshot snapshot = await _search(sut, CatalogueSearchQuery.parse('starlink'));
+      expect(snapshot.rows.map((CatalogueSearchRow r) => r.displayName), <String>['STARLINK-1007', 'STARLINK-1008']);
+      expect(_source(snapshot, kActiveSatellitesSourceId).state, CatalogueSourceState.match);
+      expect(orbit.asked, hasLength(1), reason: 'only the map asked');
+      expect(discovery.asked, isEmpty);
+    });
+
+    test('an absent, expired or damaged copy leaves only the explicit live path, and still downloads nothing', () async {
+      final CatalogueSearchRepository sut = repository();
+      CatalogueSearchSnapshot snapshot = await _search(sut, CatalogueSearchQuery.parse('starlink'));
+      expect(_source(snapshot, kActiveSatellitesSourceId).state, CatalogueSourceState.unsupported);
+      expect(snapshot.rows, isEmpty);
+
+      await mapSavesGroup();
+      clock.advance(const Duration(hours: 2));
+      snapshot = await _search(repository(), CatalogueSearchQuery.parse('starlink'));
+      expect(_source(snapshot, kActiveSatellitesSourceId).state, CatalogueSourceState.unsupported);
+      expect(snapshot.rows, isEmpty);
+
+      // The person chose Satellites: one SATCAT request, never the group and never GP.
+      discovery.handler = (Uri uri) async => OrbitHttpResponse(200, body: _bytes(_csv(<List<String>>[_row('43013', name: 'STARLINK-1007')])));
+      snapshot = await _search(sut, CatalogueSearchQuery.parse('starlink').withFamily(ObjectFamily.artificialSatellite));
+      expect(snapshot.rows.single.displayName, 'STARLINK-1007');
+      expect(discovery.asked, hasLength(1));
+      expect(gpRequests(), hasLength(1), reason: 'the one request the map made');
+      expect(orbit.asked, hasLength(1));
+    });
+
+    test('an explicit number the copy holds is not sent; one it does not hold is asked of SATCAT', () async {
+      await mapSavesGroup();
+      final CatalogueSearchRepository sut = repository();
+      CatalogueSearchSnapshot snapshot = await _search(sut, CatalogueSearchQuery.parse('NORAD 43013'));
+      expect(snapshot.exactState, CatalogueExactState.resolved);
+      expect(snapshot.rows.single.sourceIds, <String>['active_satellites']);
+      expect(discovery.asked, isEmpty, reason: 'a local exact answer has priority over the network');
+
+      discovery.handler = (Uri uri) async => OrbitHttpResponse(200, body: _bytes(_csv(<List<String>>[_row('43999', name: 'OTHERSAT')])));
+      snapshot = await _search(sut, CatalogueSearchQuery.parse('NORAD 43999'));
+      expect(snapshot.rows.single.displayName, 'OTHERSAT');
+      expect(snapshot.rows.single.sourceIds, <String>['celestrak_satcat']);
+      expect(discovery.asked, hasLength(1));
+      expect(orbit.asked, hasLength(1));
+    });
+
+    test('one object named by the copy and by SATCAT is one row', () async {
+      await mapSavesGroup();
+      discovery.handler = (Uri uri) async => OrbitHttpResponse(200, body: _bytes(_csv(<List<String>>[
+            _row('43013', name: 'STARLINK-1007'),
+            _row('43999', name: 'STARLINK-ELSEWHERE'),
+          ])));
+      final CatalogueSearchSnapshot snapshot =
+          await _search(repository(), CatalogueSearchQuery.parse('starlink').withFamily(ObjectFamily.artificialSatellite));
+      expect(snapshot.rows.map((CatalogueSearchRow r) => r.identityKey), containsAll(<String>['norad:43013', 'norad:43999']));
+      final CatalogueSearchRow shared = snapshot.rows.firstWhere((CatalogueSearchRow r) => r.identityKey == 'norad:43013');
+      expect(shared.sourceIds, <String>['active_satellites', 'celestrak_satcat']);
+      expect(snapshot.rows, hasLength(3), reason: '1007 once, 1008 from the copy, and the one only SATCAT has');
+      expect(snapshot.isConfirmedMiss, isFalse);
+    });
+
+    test('the copy never confirms a miss, and a stopped CelesTrak leaves the copy searchable', () async {
+      await mapSavesGroup();
+      discovery.handler = (Uri uri) async => const OrbitHttpResponse(503);
+      final CatalogueSearchRepository sut = repository();
+      await _search(sut, CatalogueSearchQuery.parse('NORAD 43999'));
+      final CatalogueSearchSnapshot snapshot = await _search(sut, CatalogueSearchQuery.parse('starlink'));
+      expect(snapshot.rows, hasLength(2));
+      expect(snapshot.isConfirmedMiss, isFalse);
+      expect(discovery.asked, hasLength(1));
+      expect(orbit.asked, hasLength(1));
     });
   });
 }
