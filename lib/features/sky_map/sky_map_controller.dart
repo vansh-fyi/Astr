@@ -9,7 +9,9 @@ import 'package:flutter/services.dart';
 
 import '../../core/design/astr_time.dart';
 import '../astronomy/domain/entities/celestial_body.dart';
+import '../catalog/presentation/providers/iss_tracking_provider.dart';
 import 'gaia_sky_tiles.dart';
+import 'iss_sky_track.dart';
 import 'sky_catalogue.dart';
 import 'sky_geometry.dart';
 
@@ -78,8 +80,36 @@ class SkyMapController extends ChangeNotifier {
   ui.Image? milkyWayTexture;
   SkyVector? _fixedTarget;
   String? guidedTargetName;
-  SkyVector? get targetDirection =>
-      bodies[selectedBody] ?? selected?.direction ?? _fixedTarget;
+  IssPositionReading? station;
+  IssSkyTrack? passTrack;
+  Map<int, String> passLabels = const <int, String>{};
+  bool stationSelected = false;
+  SkyVector? get stationDirection {
+    final IssPositionReading? p = station;
+    return p == null
+        ? null
+        : frame?.horizontalDirection(p.altitudeDegrees, p.azimuthDegrees);
+  }
+
+  SkyVector? get targetDirection => stationSelected
+      ? stationDirection
+      : bodies[selectedBody] ?? selected?.direction ?? _fixedTarget;
+
+  /// Phone guidance keeps the user's camera. A centred preview follows the
+  /// moving position until a pan releases the lock.
+  void selectStation({required bool guide}) {
+    clearSelection();
+    stationSelected = true;
+    if (guide) {
+      guidedTargetName = 'ISS';
+      follow();
+    } else {
+      centerSelection();
+    }
+    controls();
+    invalidate();
+  }
+
   String? selectedPattern;
   bool _lock = false;
   bool _disposed = false;
@@ -281,6 +311,7 @@ class SkyMapController extends ChangeNotifier {
     guidedTargetName = null;
     _fixedTarget = null;
     _lock = false;
+    stationSelected = false;
     selected = target is SkyStar ? target : null;
     selectedBody = target is CelestialBody ? target : null;
     selectedPattern = target is SkyPattern ? target.code : null;
@@ -297,6 +328,7 @@ class SkyMapController extends ChangeNotifier {
     SkyVector? direction,
   }) {
     _lock = false;
+    stationSelected = false;
     guidedTargetName = name;
     selectedBody = body;
     selected = star;
@@ -308,6 +340,7 @@ class SkyMapController extends ChangeNotifier {
   }
 
   void clearSelection() {
+    stationSelected = false;
     guidedTargetName = null;
     _fixedTarget = null;
     selected = null;

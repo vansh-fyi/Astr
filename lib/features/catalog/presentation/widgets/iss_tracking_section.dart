@@ -7,6 +7,8 @@
 // `--:--` with one plain statement of why.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../../core/design/astr_glass.dart';
@@ -156,6 +158,12 @@ final class IssLocalTime {
   String clock(DateTime utc) {
     final tz.TZDateTime t = _wall(utc);
     return '${IssWords._hm(t.hour, t.minute)}${_suffix(utc)}';
+  }
+
+  /// Local time with seconds for a position along a pass.
+  String preciseClock(DateTime utc) {
+    final tz.TZDateTime t = _wall(utc);
+    return '${IssWords._hm(t.hour, t.minute)}:${t.second.toString().padLeft(2, '0')}${_suffix(utc)}';
   }
 
   /// `Tue 22 Dec, 19:41`.
@@ -318,6 +326,13 @@ class _IssTrackingSectionState extends ConsumerState<IssTrackingSection> {
       children: <Widget>[
         _nextPass(build),
         _position(build),
+        if (tracking.position is IssAvailable<IssPositionReading>)
+          AstrGlassButton(
+            icon: TablerIcons.mapStar,
+            label: 'Track on Sky Map',
+            wrapLabel: true,
+            onPressed: () => context.push<void>('/sky-map?iss=1'),
+          ),
         _passes(build),
         if (tracking.orbit != null) _orbit(build),
       ],
@@ -650,7 +665,19 @@ class _IssTrackingSectionState extends ConsumerState<IssTrackingSection> {
       detailsName: 'pass details for $named1',
       expanded: open,
       onExpandedChanged: (bool value) => setState(() => value ? _open.add(tracked.id) : _open.remove(tracked.id)),
-      details: _details(tracked, time),
+      details: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AstrSpace.f13,
+        children: <Widget>[
+          _details(tracked, time),
+          AstrGlassButton(
+            label: 'Preview on Sky Map',
+            wrapLabel: true,
+            variant: AstrButtonVariant.outline,
+            onPressed: () => context.push<void>('/sky-map?iss=1&pass=${tracked.id}'),
+          ),
+        ],
+      ),
       note: notes.isEmpty
           ? null
           : Semantics(

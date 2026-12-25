@@ -1,5 +1,9 @@
 # Session handoff — 2026-10-11
 
+## ISS pass preview on Sky Map — 2026-12-25
+
+Open Objects → International Space Station → expand a pass → **Preview on Sky Map**. Tap the path or scrub the altitude curve, choose **Aim phone**, then **Now**. Sky Map also has an opt-in satellite tile and ISS search. See [the runtime contract](runtime-contracts.md#sky-map-runtime). The preview covers one predicted pass. Longer paths for the Moon, planets and stars remain a UX proposal. Check phone pointing and motion on real devices before release. The existing phase acceptance and provisional orbit limits below still apply.
+
 ## Phase 17 ISS tracking acceptance — 2026-12-21 (plan 17-10)
 
 **Update, 2026-12-25 (quick task 261225-dq5).** On the owner's waiver ("option 2, turn it on now with a 1 day limit") the app now computes the station's position and passes inside a **provisional** element age of 1 day either side of the epoch, for NORAD 25544 only, and the route says Provisional orbit accuracy and Times are approximate. It is a decision, not a measurement: nothing is qualified, no class limit exists, the preregistered rule of [orbit qualification, section 8](iss-orbit-qualification.md#8-amended-iss-only-criterion-preregistered-2026-12-25) is still pending, the third capture (earliest 2026-12-28T03:41:02Z) is still due, and what happens if that evidence fails is in [section 9](iss-orbit-qualification.md#9-the-owners-provisional-iss-only-limit-2026-12-25). The route now sends the one CelesTrak request when the station is opened. The audit below (2026-12-21) describes the state before this change; where it says the route shows only `--:--`, that is no longer so for the station.

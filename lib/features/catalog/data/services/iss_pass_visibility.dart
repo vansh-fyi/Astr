@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'package:equatable/equatable.dart';
 
 import '../../../../core/data/data_envelope.dart';
+import '../../../../core/engine/ephemeris/sgp4_propagator.dart' show Sgp4Exception;
 import '../../../astronomy/domain/entities/astronomy_observer_site.dart';
 import '../../../astronomy/domain/entities/astronomy_outcome.dart';
 import '../../../astronomy/domain/services/i_observing_ephemeris.dart';
@@ -115,7 +116,10 @@ final class IssPass extends Equatable {
 /// The passes of one window, and what ended it (D-08). No pass is an answer,
 /// not a refusal.
 final class IssPredictions extends Equatable {
-  const IssPredictions({required this.fromUtc, required this.untilUtc, required this.horizon, required this.passes});
+  const IssPredictions({required this.fromUtc, required this.untilUtc, required this.horizon, required this.passes, this.sample});
+
+  /// The very same checked orbit and site. No extrapolation beyond the window.
+  final SatelliteLook? Function(DateTime)? sample;
 
   final DateTime fromUtc;
   final DateTime untilUtc;
@@ -234,6 +238,16 @@ final class IssPassVisibility {
             fromUtc: track.fromUtc,
             untilUtc: track.untilUtc,
             horizon: track.horizon,
+            sample: (DateTime at) {
+              if (at.isBefore(track.fromUtc) || at.isAfter(track.untilUtc)) return null;
+              try {
+                final SatelliteLook look = track.look(at);
+                if (look.altitude.isFinite && look.azimuth.isFinite && look.rangeKm.isFinite) return look;
+              } on Sgp4Exception {
+                return null;
+              }
+              return null;
+            },
             passes: List<IssPass>.unmodifiable(passes),
           ),
           identity: identity,

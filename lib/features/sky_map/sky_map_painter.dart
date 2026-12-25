@@ -10,6 +10,10 @@ import '../../core/design/astr_roles.dart';
 import '../../core/design/astr_spacing.dart';
 import '../../core/design/astr_time.dart';
 import '../astronomy/domain/entities/celestial_body.dart';
+import '../catalog/data/repositories/catalog_repository_impl.dart'
+    show kIssObjectId;
+import '../catalog/presentation/providers/iss_tracking_provider.dart';
+import 'iss_sky_track.dart';
 import 'sky_catalogue.dart';
 import 'sky_geometry.dart';
 import 'sky_map_controller.dart';
@@ -37,6 +41,8 @@ class SkyMapPainter extends CustomPainter {
   final SkyMapController map;
   final EdgeInsets labelInsets;
   bool showGuidance = true;
+  double controlsInset = 0;
+  double get _bottomInset => math.max(labelInsets.bottom, controlsInset);
   final List<Float32List> _pointBatches =
       List<Float32List>.generate(30, (int _) => Float32List(1024));
   final List<int> _length = List<int>.filled(30, 0);
@@ -48,6 +54,21 @@ class SkyMapPainter extends CustomPainter {
   final List<({Offset center, double radius, Object target})> _markerHits =
       <({Offset center, double radius, Object target})>[];
   Rect? _guidanceHit;
+  Rect? _stationHit;
+  final Map<int, Offset> _passPoints = <int, Offset>{};
+  int? passIndexAt(Offset point) {
+    int? index;
+    double best = AstrSpace.f21 * AstrSpace.f21;
+    for (final MapEntry<int, Offset> hit in _passPoints.entries) {
+      final double distance = (hit.value - point).distanceSquared;
+      if (distance < best) {
+        index = hit.key;
+        best = distance;
+      }
+    }
+    return index;
+  }
+
   final Map<SkyStar, double> _constellationStars = <SkyStar, double>{};
   final Float32List _skyPoints = Float32List(_skyVertexCount * 2);
   final Float32List _skyTexels = Float32List(_skyVertexCount * 2);
@@ -57,7 +78,11 @@ class SkyMapPainter extends CustomPainter {
   final Int32List _skyTintGrid = Int32List((_skyColumns + 1) * (_skyRows + 1));
   Size? _skyMeshSize;
 
-  Rect _labelBounds(Size size) => labelInsets.deflateRect(Offset.zero & size);
+  Rect _labelBounds(Size size) => labelInsets
+      .copyWith(bottom: _bottomInset)
+      .deflateRect(Offset.zero & size);
+
+  bool hitsStation(Offset point) => _stationHit?.contains(point) ?? false;
 
   bool hitsGuidance(Offset point) => _guidanceHit?.contains(point) ?? false;
 
@@ -84,6 +109,8 @@ class SkyMapPainter extends CustomPainter {
     _labelHits.clear();
     _markerHits.clear();
     _guidanceHit = null;
+    _stationHit = null;
+    _passPoints.clear();
     _constellationStars.clear();
     final Rect bounds = Offset.zero & size;
     final Paint paint = Paint();
@@ -98,6 +125,7 @@ class SkyMapPainter extends CustomPainter {
     _skyGlow(canvas, view, frame, bounds);
     _milkyWay(canvas, view, frame, bounds);
     _horizon(canvas, view, frame);
+    _station(canvas, view, frame, bounds);
     if (map.showArt) {
       for (final MapEntry<String, double> entry in map.reveal.entries) {
         final double alpha = entry.value;
@@ -743,6 +771,68 @@ class SkyMapPainter extends CustomPainter {
           ]));
   }
 
+  void _station(
+      Canvas canvas, SkyProjection view, SkyFrame frame, Rect bounds) {
+    final SkyVector? direction = map.stationDirection;
+    if (direction == null) return;
+    final Offset? point = view.project(direction);
+    if (point != null && bounds.contains(point)) {
+      _text(canvas, 'ISS', point + const Offset(0, -AstrSpace.f21),
+          AstrRoles.accentInk, _labelBounds(view.size),
+          target: kIssObjectId);
+    }
+    final IssSkyTrack? track = map.passTrack;
+    if (track != null) {
+      final Paint line = Paint()
+        ..strokeWidth = AstrSpace.f2
+        ..strokeCap = StrokeCap.round
+        ..color = AstrRoles.accent;
+      final Rect clip = bounds.inflate(AstrSpace.f34);
+      Offset? prior;
+      for (int i = 0; i < track.samples.length; i++) {
+        final IssPositionReading step = track.samples[i];
+        final Offset? next = view.project(frame.horizontalDirection(
+            step.altitudeDegrees, step.azimuthDegrees));
+        if (next != null && bounds.contains(next)) {
+          _passPoints[i] = next;
+          final String? label = map.passLabels[i];
+          if (label != null &&
+              (point == null || (point - next).distance > AstrSpace.f34)) {
+            canvas.drawCircle(
+                next, AstrSpace.f3, Paint()..color = AstrRoles.accentInk);
+            _text(canvas, label, next + const Offset(0, -AstrSpace.f13),
+                AstrRoles.accentInk, _labelBounds(view.size));
+          }
+        }
+        if (next != null &&
+            prior != null &&
+            (clip.contains(prior) || clip.contains(next))) {
+          final bool earlier =
+              step.instantUtc.isBefore(map.station!.instantUtc);
+          if (!earlier || (i ~/ 5).isEven) canvas.drawLine(prior, next, line);
+        }
+        prior = next;
+      }
+    }
+    if (point == null || !bounds.contains(point)) return;
+    _stationHit = Rect.fromCenter(
+        center: point, width: AstrSpace.f55, height: AstrSpace.f55);
+    final Path diamond = Path()
+      ..moveTo(point.dx, point.dy - AstrSpace.f8)
+      ..relativeLineTo(AstrSpace.f8, AstrSpace.f8)
+      ..relativeLineTo(-AstrSpace.f8, AstrSpace.f8)
+      ..relativeLineTo(-AstrSpace.f8, -AstrSpace.f8)
+      ..close();
+    canvas
+      ..drawPath(diamond, Paint()..color = AstrRoles.ink)
+      ..drawPath(
+          diamond,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = AstrSpace.f2
+            ..color = AstrRoles.accentInk);
+  }
+
   void _target(Canvas canvas, SkyProjection view, Rect bounds) {
     final SkyVector? target = map.targetDirection;
     if (target == null) return;
@@ -762,9 +852,10 @@ class SkyMapPainter extends CustomPainter {
       AstrSpace.f34,
       labelInsets.top + AstrSpace.f13,
       bounds.right - AstrSpace.f34,
-      bounds.bottom - labelInsets.bottom,
+      bounds.bottom - _bottomInset,
     );
     if (point != null && guide.contains(point)) {
+      if (map.stationSelected) return;
       canvas.drawCircle(point, AstrSpace.f8, paint);
       _guidanceHit = Rect.fromCircle(center: point, radius: AstrSpace.f8);
       return;

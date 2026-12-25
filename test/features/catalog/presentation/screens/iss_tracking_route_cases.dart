@@ -24,6 +24,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/core/design/astr_graph.dart';
 import 'package:astr/core/design/astr_list.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
@@ -55,12 +56,17 @@ import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:astr/features/dashboard/domain/entities/weather_forecast.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
+import 'package:astr/features/sky_map/iss_sky_track.dart';
+import 'package:astr/features/sky_map/sky_geometry.dart';
+import 'package:astr/features/sky_map/sky_map_painter.dart';
+import 'package:astr/features/sky_map/sky_map_screen.dart';
 import 'package:astr/hive/hive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 
@@ -303,6 +309,7 @@ void defineIssTrackingRouteTests() {
     _Satellite satellite = _Satellite.testWindow,
     AstrContext? context,
     CurrentInput<IssObserverSite>? site,
+    bool withMap = false,
     Size size = const Size(500, 4200),
     TextScaler scaler = TextScaler.noScaling,
     List<Override> extra = const <Override>[],
@@ -369,13 +376,28 @@ void defineIssTrackingRouteTests() {
         await directory.delete(recursive: true);
       });
     });
+    final GoRouter? router = withMap
+        ? GoRouter(routes: <RouteBase>[
+            GoRoute(path: '/', builder: (_, __) => const ObjectDetailScreen(objectId: kIssObjectId)),
+            GoRoute(
+              path: '/sky-map',
+              builder: (_, GoRouterState state) => SkyMapScreen(
+                showIss: state.uri.queryParameters['iss'] == '1',
+                passId: int.tryParse(state.uri.queryParameters['pass'] ?? ''),
+              ),
+            ),
+          ])
+        : null;
+    if (router != null) addTearDown(router.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
-      child: MaterialApp(
-        builder: (BuildContext context, Widget? child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(disableAnimations: true, textScaler: scaler), child: child!),
-        home: const ObjectDetailScreen(objectId: kIssObjectId),
-      ),
+      child: router != null
+          ? MaterialApp.router(routerConfig: router)
+          : MaterialApp(
+              builder: (BuildContext context, Widget? child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(disableAnimations: true, textScaler: scaler), child: child!),
+              home: const ObjectDetailScreen(objectId: kIssObjectId),
+            ),
     ));
   }
 
@@ -676,6 +698,104 @@ void defineIssTrackingRouteTests() {
       expect(find.textContaining('until the app is updated'), findsNothing);
       expect(find.textContaining('paused until'), findsNothing);
     }
+
+    testWidgets('pass preview follows the held solution, scrubs locally and returns to the live ISS',
+        (WidgetTester tester) async {
+      await mount(tester, satellite: _Satellite.shipped, withMap: true);
+      transport.body(_gp());
+      await ready(tester);
+      final IssTracking state = read();
+      final IssPredictionWindow window = (state.predictions! as IssAvailable<IssPredictionWindow>).value;
+      final IssTrackedPass pass = window.passes.first;
+      expect(window.sample!(window.fromUtc.subtract(const Duration(seconds: 1))), isNull);
+      expect(window.sample!(window.untilUtc.add(const Duration(seconds: 1))), isNull);
+      final IssSkySession session = IssSkySession(passId: pass.id)..update(state);
+      expect(session.previewing, isTrue);
+      expect(session.position!.altitudeDegrees, closeTo(pass.pass.geometric.peakAltitudeDegrees, 0.05));
+      expect(session.position!.solutionId, window.solutionId);
+      final DateTime peak = session.position!.instantUtc;
+      final IssTracking midPass = IssTracking(
+        key: state.key,
+        isLoading: false,
+        isLive: true,
+        instantUtc: peak,
+        position: IssAvailable<IssPositionReading>(session.position!),
+        predictions: state.predictions,
+      );
+      final IssSkySession live = IssSkySession()..update(midPass);
+      expect(live.previewing, isFalse);
+      expect(live.track!.id, pass.id);
+      live.scrub(0);
+      expect(live.previewing, isTrue);
+      expect(live.position!.instantUtc, live.track!.samples.first.instantUtc);
+      live.exitPreview();
+      expect(live.position!.instantUtc, peak);
+      final IssSkySession stale = IssSkySession(passId: -1)..update(state);
+      expect(stale.previewUnavailable, isTrue);
+      expect(stale.previewing, isFalse);
+      session.update(const IssTracking.pending());
+      expect(session.position, isNull);
+      expect(session.track, isNull);
+      expect(session.previewing, isFalse);
+      final Finder row = find.byType(AstrDisclosureRow).first;
+      await tester.tap(rowOf(row));
+      await tester.pump();
+      expect(find.text('Preview on Sky Map'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.ensureVisible(find.text('Preview on Sky Map'));
+      await tester.tap(find.text('Preview on Sky Map'));
+      tester.view.physicalSize = const Size(390, 844);
+      const MethodChannel channel = MethodChannel('astr/sky_orientation');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (MethodCall _) async => null);
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await settle(tester, () => find.byType(AstrPassGraph).evaluate().isNotEmpty, reason: 'ISS preview');
+      await tester.pump();
+      final SkyMapPainter painter = tester.widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((CustomPaint p) => p.painter).whereType<SkyMapPainter>().single;
+      expect(painter.map.stationSelected, isTrue);
+      expect(painter.map.station!.instantUtc, peak);
+      expect(painter.hitsStation(tester.getCenter(find.byType(SkyMapScreen))), isTrue);
+      final SkyProjection view = painter.map.projection!;
+      final IssSkyTrack track = painter.map.passTrack!;
+      Offset? pointAt(int i) {
+        final IssPositionReading step = track.samples[i];
+        return view.project(painter.map.frame!.horizontalDirection(step.altitudeDegrees, step.azimuthDegrees));
+      }
+
+      final int label = painter.map.passLabels.keys.firstWhere((int i) {
+        final Offset? point = pointAt(i);
+        return point != null && (point - view.center).distance > 40 && (Offset.zero & view.size).contains(point);
+      });
+      await tester.tapAt(pointAt(label)!);
+      await tester.pump();
+      expect(painter.map.station!.instantUtc, track.samples[label].instantUtc);
+      final SkyCamera phone = SkyCamera.level(SkyVector.north);
+      painter.map.updatePose(phone, accurate: true);
+      await tester.pump();
+      await tester.tap(find.text('Aim phone'));
+      await tester.pump();
+      expect(painter.map.following, isTrue);
+      final Rect graph = tester.getRect(find.byType(AstrPassGraph));
+      await tester.tapAt(Offset(graph.left + 2, graph.center.dy));
+      await tester.pump();
+      expect(painter.map.station!.instantUtc, pass.pass.geometric.riseUtc ?? window.fromUtc);
+      expect(painter.map.camera, same(phone));
+      expect(read().instantUtc, state.instantUtc);
+      await tester.tap(find.text('Now'));
+      await tester.pump();
+      expect(find.byType(AstrPassGraph), findsNothing);
+      expect(painter.map.station!.instantUtc, state.instantUtc);
+      await tester.tap(find.bySemanticsLabel('Show ISS').first);
+      await tester.pump();
+      expect(painter.map.station, isNull);
+      expect(painter.map.passTrack, isNull);
+      expect(transport.asked, hasLength(1));
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.bySemanticsLabel('Back to previous screen').first);
+      await tester.pump(const Duration(seconds: 1));
+    });
 
     testWidgets('one quiet pill under the next pass, with the orbit date, fetch time and manoeuvre note',
         (WidgetTester tester) async {

@@ -10,6 +10,8 @@ import '../../core/design/astr_list.dart';
 import '../../core/design/astr_roles.dart';
 import '../../core/design/astr_time.dart';
 import '../astronomy/domain/entities/celestial_body.dart';
+import '../catalog/data/repositories/catalog_repository_impl.dart'
+    show kIssName, kIssNoradNumber, kIssObjectId;
 import '../catalog/domain/entities/celestial_object.dart';
 import '../catalog/domain/entities/celestial_type.dart';
 import 'sky_catalogue.dart';
@@ -43,6 +45,13 @@ class SkySearchIndex {
   SkySearchIndex(SkyCatalogue catalogue,
       {List<CelestialObject> deepSky = const <CelestialObject>[]})
       : _targets = <String, SkySearchTarget>{
+          kIssObjectId: const SkySearchTarget(
+            id: kIssObjectId,
+            name: kIssName,
+            subtitle: 'ISS · NORAD $kIssNoradNumber',
+            alias: 'ISS',
+            icon: TablerIcons.satellite,
+          ),
           for (final CelestialBody body in CelestialBody.values)
             if (body != CelestialBody.pluto)
               body.name: SkySearchTarget(
@@ -159,7 +168,10 @@ class SkySearchIndex {
           name: String name,
           alias: String alias
         ) in _keys) {
-      if (name == key || alias == key) {
+      if (name == key ||
+          alias == key ||
+          (target.id == kIssObjectId &&
+              (key == kIssNoradNumber || key == 'norad$kIssNoradNumber'))) {
         exact.add(target);
       } else if (name.startsWith(key) || alias.startsWith(key)) {
         prefix.add(target);

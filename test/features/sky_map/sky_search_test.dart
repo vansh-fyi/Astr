@@ -29,6 +29,16 @@ void main() {
         (_) => throw StateError('Bundled catalogue unavailable'),
       ),
     );
+    for (final String name in <String>[
+      'ISS',
+      'International Space Station',
+      'norad 25544',
+      '25544'
+    ]) {
+      expect(index.search(name).first.id, kIssObjectId);
+    }
+    await index.remember(index.search('ISS').first);
+    expect(SkySearchIndex(catalogue).recents.first.id, kIssObjectId);
     expect(index.search('M31').first.name, 'Andromeda Galaxy (M31)');
     expect(index.search('M31').first.direction, isNotNull);
     expect(index.search('hip-32349').first.name, 'Sirius');

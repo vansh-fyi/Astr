@@ -36,7 +36,7 @@ import '../../data/repositories/celestrak_orbit_client.dart' show CelestrakDatas
 import '../../data/repositories/orbit_provider_transport.dart' show OrbitFetchFailure;
 import '../../data/repositories/orbit_solution_repository.dart';
 import '../../data/services/iss_pass_visibility.dart';
-import '../../data/services/satellite_observing.dart' show SatelliteHorizon, SatelliteOrbitClass;
+import '../../data/services/satellite_observing.dart' show SatelliteHorizon, SatelliteLook, SatelliteOrbitClass;
 import '../../domain/identity/namespaced_alias.dart';
 import '../../domain/identity/object_id.dart';
 import '../../domain/services/i_catalogue_observing.dart';
@@ -239,7 +239,10 @@ final class IssPredictionWindow extends Equatable {
     required this.horizon,
     required this.passes,
     required this.solutionId,
+    this.sample,
   });
+
+  final SatelliteLook? Function(DateTime)? sample;
 
   final DateTime fromUtc;
   final DateTime untilUtc;
@@ -863,6 +866,7 @@ class IssTrackingController extends StateNotifier<IssTracking> {
           fromUtc: value.fromUtc,
           untilUtc: value.untilUtc,
           horizon: value.horizon,
+          sample: value.sample,
           solutionId: projection.inputs.solutionId,
           passes: List<IssTrackedPass>.unmodifiable(<IssTrackedPass>[
             for (final IssPass pass in value.passes)
