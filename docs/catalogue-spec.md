@@ -172,7 +172,23 @@ An edit never reads disk: the keystroke projection answers from rows already rea
 
 The digit probes run only after the snapshot says `confirmed_miss`, at most 24 variants, nearest first, and every hit is a labelled suggestion the person taps. Spelling candidates for a name come from the bundled names: four letters or more, one change (two from eight letters). A name typo is distinct from the numeric gate. Names inside the installed index are not spell-checked yet; that needs the prefix shards of plan 18-08.
 
-Not built here: the live adapters (18-04 to 18-07), the prefix index portions (18-08) and the screen wiring (18-09). The repository, its sources and the cursor binding are exercised by fake bounded readers and scripted services only.
+**Provider gate and search controller as built (Phase 18, plan 04).** The live services are reached only through `lib/features/catalog/data/repositories/catalogue_search_provider_registry.dart`. An adapter names one of eight registered operations (Sesame name and designation, VizieR and ESA Gaia DR3, JPL exact and name, SATCAT exact and name); the registry holds each operation's fixed host, port 443, path and allowed query parameters, so no adapter builds an address. The owner clears operations one at a time and the app clears none: an uncleared operation is visibly unavailable (`unavailable`, reason `denied`), opens no connection, and is never a miss. One request is open per service. A superseded search removes its queued exchanges, which are never sent, and aborts its active one, which closes only its own connection. A status that was seen counts for the service's stop and wait even if the exchange is then cancelled, and any status but 200 stops every CelesTrak discovery request. The operations, limits and wait numbers are in [Live orbit providers](orbit-provider-contracts.md#catalogue-discovery-operations-phase-18-plan-04).
+
+`CatalogueSearchController` (`lib/features/catalog/presentation/providers/catalogue_search_provider.dart`) drives one search for the text in the field:
+
+| Rule | Behaviour |
+| --- | --- |
+| Local first | Every edit shows a synchronous projection, then the local sources answer for the same generation. Nothing waits for the network. |
+| Pause | A query that may reach a service or a portion waits 600 ms (proposal) after the last edit. A submit skips the wait. A submit and the timer that arrive together start one run. Choosing a namespace for a bare number, or a family for a name, is an explicit action and also starts at once. A bare number or a name with neither choice reaches no service. |
+| Supersession | A newer text, a clear and a disposal cancel the older search. Queued work never starts, active work is aborted, and a late state or a late cache write is dropped. |
+| Retry | One group that timed out or was offline can be asked again; every other answer stands. A rate limit, a pause, an uncleared or unsupported source and a malformed answer are never retried. |
+| Bounds | At most 50 rows and 100 KB of network transfer across sources, a fallback and every continuation. A page that would pass either is not added: the earlier rows stay, the answer reads as truncated and no cursor remains, so the person refines the search. A cursor resumes only the source that issued it. |
+| Absence | A validated complete untruncated miss is remembered for 15 minutes (proposal), keyed by the normalised query, namespace, mode, chosen family, grammar and normaliser versions and the open local release, so a release change invalidates it. Outages, timeouts, rate limits, unsupported, malformed or truncated answers, a source still pending, a failed source and a spelling guess are never stored. |
+| Digit changes | A digit-changed designation is probed and shown only after every required local source and every declared exact remote source gave a validated complete scoped miss for the same namespace and key. A local hit, a late remote hit, a pending, timed-out, offline or unsupported source and a truncated answer leave the exact identity unresolved and show none; a complete local scope never covers for an unresolved required remote source. The suggestion is labelled and tap-only. A name typo is a separate path. |
+
+These rules are exercised with a fake clock, fake sources and a fake discovery transport only. Not measured: the 600 ms pause, the 15-minute memory, the wait lengths and the 50-row and 100 KB ceilings on a phone, and any live service answer. No Sesame, VizieR, ESA Gaia, JPL or CelesTrak request was made.
+
+Not built here: the live adapters (18-05 to 18-07), the prefix index portions (18-08) and the screen wiring (18-09). The repository, its sources, the controller and the cursor binding are exercised by fake bounded readers and scripted services only.
 
 ## 6. Architecture: no catalogue server
 

@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/data/data_envelope.dart' show FailureReason;
@@ -7,7 +11,9 @@ import '../../data/legacy/legacy_id_table.dart';
 import '../../data/owned_cache/catalogue_recents_store.dart';
 import '../../data/repositories/catalog_repository_impl.dart'
     show exactIssMatch, kIssName, kIssNoradNumber, kIssObject, kIssObjectId;
+import '../../data/repositories/catalogue_search_provider_registry.dart';
 import '../../data/repositories/catalogue_search_repository.dart';
+import '../../data/repositories/orbit_provider_transport.dart' show createDiscoveryProviderTransport;
 import '../../domain/entities/celestial_object.dart';
 import '../../domain/entities/celestial_type.dart';
 import '../../domain/identity/catalog_object.dart' show ObjectFamily;
@@ -612,4 +618,397 @@ final AutoDisposeFutureProviderFamily<CatalogueSearchSnapshot?, String> catalogu
   ref.onDispose(() => current = false);
   final CatalogueSearchRepository repository = ref.watch(catalogueSearchRepositoryProvider);
   return repository.search(repository.parse(text), isCurrent: () => current);
+});
+
+
+// ---------------------------------------------------------------------------
+// The search controller: what runs when the text changes
+// ---------------------------------------------------------------------------
+
+/// How long the text must rest before the services are asked (docs/catalogue-spec.md
+/// section 5, owner decision D-04; a proposal, about 600 ms). Local results do
+/// not wait for it.
+const Duration kCatalogueSearchDebounce = Duration(milliseconds: 600);
+
+/// A timer the controller can cancel. A test supplies a clock it advances by hand.
+final class CatalogueSearchTimer {
+  const CatalogueSearchTimer(this.cancel);
+
+  /// Stops the timer. Cancelling a timer that has run or was cancelled does nothing.
+  final void Function() cancel;
+}
+
+/// The controller's only source of time, so debounce, coalescing and the
+/// absence cache can be proved with a fake clock.
+abstract interface class CatalogueSearchClock {
+  DateTime now();
+
+  CatalogueSearchTimer schedule(Duration after, void Function() run);
+}
+
+/// The device clock.
+final class SystemCatalogueSearchClock implements CatalogueSearchClock {
+  const SystemCatalogueSearchClock();
+
+  @override
+  DateTime now() => DateTime.now();
+
+  @override
+  CatalogueSearchTimer schedule(Duration after, void Function() run) => CatalogueSearchTimer(Timer(after, run).cancel);
+}
+
+/// Where the work for the current text stands.
+enum CatalogueSearchPhase {
+  /// No text.
+  idle,
+
+  /// The local answer is shown and only the pause before the services are
+  /// asked remains. A submit skips it.
+  waiting,
+
+  /// Something is still being read or asked.
+  searching,
+
+  /// Every source of this search has answered or failed.
+  settled,
+}
+
+/// What the Objects search shows for the text in the field.
+final class CatalogueSearchState extends Equatable {
+  const CatalogueSearchState({
+    this.text = '',
+    this.query,
+    this.snapshot,
+    this.phase = CatalogueSearchPhase.idle,
+    this.fromAbsenceCache = false,
+    this.retryable = const <String>{},
+    this.canLoadMore = false,
+  });
+
+  /// The text as typed. It is never rewritten.
+  final String text;
+  final CatalogueSearchQuery? query;
+
+  /// The merged answer so far, or null while there is no text.
+  final CatalogueSearchSnapshot? snapshot;
+  final CatalogueSearchPhase phase;
+
+  /// The answer is a validated complete miss remembered from an earlier search
+  /// of the same scope, and no source was asked.
+  final bool fromAbsenceCache;
+
+  /// The sources whose failure the person may ask again: a timeout or an outage,
+  /// never a rate limit, a pause, a source that is not cleared or an unsupported search.
+  final Set<String> retryable;
+
+  /// Another page exists and the search is inside its 50 rows and 100 KB.
+  final bool canLoadMore;
+
+  @override
+  List<Object?> get props => <Object?>[text, query, snapshot, phase, fromAbsenceCache, retryable, canLoadMore];
+}
+
+/// Runs the Objects search for the text in the field.
+///
+/// Every edit is answered at once from what is already local. The services, and
+/// any other eligible portion work, wait for the text to rest (the debounce, 600 ms) or for
+/// an explicit submit, and a timer and a submit that arrive together start one
+/// run. A newer text, a clear and a disposal cancel everything of the older
+/// text: queued work never starts, active work is aborted, and nothing it
+/// finishes later is shown or remembered. Only the current search can be retried
+/// or continued.
+final class CatalogueSearchController extends StateNotifier<CatalogueSearchState> {
+  CatalogueSearchController({
+    required CatalogueSearchRepository repository,
+    CatalogueSearchClock clock = const SystemCatalogueSearchClock(),
+    CatalogueAbsenceCache? absence,
+    Duration debounce = kCatalogueSearchDebounce,
+    bool Function(CatalogueSearchQuery query)? eligibleForDelayedWork,
+  })  : _repository = repository,
+        _clock = clock,
+        _absence = absence ?? CatalogueAbsenceCache(now: clock.now),
+        _debounce = debounce,
+        _eligible = eligibleForDelayedWork ?? _providerEligible,
+        super(const CatalogueSearchState());
+
+  /// A bare number or a name needs the person's namespace or family first, so
+  /// only a query that may reach a provider is eligible for delayed work.
+  static bool _providerEligible(CatalogueSearchQuery query) => query.allowsProviderRequest;
+
+  final CatalogueSearchRepository _repository;
+  final CatalogueSearchClock _clock;
+  final CatalogueAbsenceCache _absence;
+  final Duration _debounce;
+  final bool Function(CatalogueSearchQuery query) _eligible;
+
+  int _generation = 0;
+  CatalogueCancelToken _token = CatalogueCancelToken();
+  CatalogueSearchTimer? _timer;
+  int? _delayedFor;
+  Future<CatalogueSearchSnapshot?>? _local;
+  CatalogueSearchQuery? _query;
+  final Set<String> _retrying = <String>{};
+  bool _loadingMore = false;
+
+  /// Runs the search for [text]. Call it on every edit.
+  void setText(String text) {
+    if (!mounted) return;
+    _supersede();
+    if (text.trim().isEmpty) {
+      state = CatalogueSearchState(text: text);
+      return;
+    }
+    _begin(text, _repository.parse(text), asked: false);
+  }
+
+  /// The person chose the namespace of a bare number (`25544` as NORAD). The
+  /// choice is an explicit action, so the services are asked at once. A
+  /// namespace the number cannot belong to changes nothing.
+  void chooseNamespace(AliasNamespace namespace) {
+    final CatalogueSearchQuery? chosen = _query?.choose(namespace);
+    if (!mounted || chosen == null) return;
+    final String text = state.text;
+    _supersede();
+    _begin(text, chosen, asked: true);
+  }
+
+  /// The person chose a family for a name ("Search online" under Small bodies).
+  /// The name goes to that family's service only, at once.
+  void chooseFamily(ObjectFamily family) {
+    final CatalogueSearchQuery? current = _query;
+    if (!mounted || current == null || current.route != CatalogueSearchRoute.nameCandidates) return;
+    final String text = state.text;
+    _supersede();
+    _begin(text, current.withFamily(family), asked: true);
+  }
+
+  void _begin(String text, CatalogueSearchQuery query, {required bool asked}) {
+    final int generation = _generation;
+    _query = query;
+    final CatalogueSearchSnapshot? remembered = _absence.lookup(query, localRelease: _repository.localReleaseKey());
+    if (remembered != null) {
+      state = CatalogueSearchState(
+        text: text,
+        query: query,
+        snapshot: remembered,
+        phase: CatalogueSearchPhase.settled,
+        fromAbsenceCache: true,
+      );
+      return;
+    }
+    final bool delayed = _eligible(query);
+    final CatalogueCancelToken token = _token;
+    state = CatalogueSearchState(
+      text: text,
+      query: query,
+      snapshot: _repository.project(query),
+      phase: CatalogueSearchPhase.searching,
+    );
+    _local = _guard(
+      generation,
+      _repository.search(
+        query,
+        isCurrent: () => generation == _generation,
+        cancel: token,
+        remote: false,
+        onUpdate: (CatalogueSearchSnapshot partial) => _show(generation, text, query, partial, CatalogueSearchPhase.searching),
+      ),
+    ).then((CatalogueSearchSnapshot? local) {
+      if (local != null && generation == _generation) {
+        _show(generation, text, query, local, delayed ? CatalogueSearchPhase.waiting : CatalogueSearchPhase.settled);
+        if (!delayed) _remember(generation, local);
+      }
+      return local;
+    });
+    if (!delayed) return;
+    if (asked) {
+      unawaited(_runDelayed(generation, text, query, token));
+    } else {
+      _timer = _clock.schedule(_debounce, () => unawaited(_runDelayed(generation, text, query, token)));
+    }
+  }
+
+  /// The person submitted the text: ask the services now instead of after the
+  /// pause. A submit that arrives with the timer starts one run, not two.
+  void submit() {
+    if (!mounted) return;
+    final CatalogueSearchQuery? query = _query;
+    if (query == null || !_eligible(query)) return;
+    _timer?.cancel();
+    _timer = null;
+    unawaited(_runDelayed(_generation, state.text, query, _token));
+  }
+
+  /// Clears the field's search: cancels everything and shows nothing.
+  void clear() {
+    if (!mounted) return;
+    _supersede();
+    state = const CatalogueSearchState();
+  }
+
+  /// Asks again for one group that failed in a way that may pass: a timeout or an
+  /// outage. A rate-limited, paused, uncleared or unsupported source is never
+  /// asked again, and nothing is asked for a text that has been replaced.
+  Future<void> retry(String sourceId) async {
+    final CatalogueSearchSnapshot? snapshot = state.snapshot;
+    final CatalogueSearchQuery? query = _query;
+    if (!mounted || snapshot == null || query == null) return;
+    if (!state.retryable.contains(sourceId) || !_retrying.add(sourceId)) return;
+    final int generation = _generation;
+    final String text = state.text;
+    _show(generation, text, query, snapshot, CatalogueSearchPhase.searching);
+    try {
+      final CatalogueSearchSnapshot? next = await _guard(
+        generation,
+        _repository.search(
+          query,
+          isCurrent: () => generation == _generation,
+          cancel: _token,
+          resumeFrom: snapshot,
+          only: <String>{sourceId},
+          onUpdate: (CatalogueSearchSnapshot partial) => _show(generation, text, query, partial, CatalogueSearchPhase.searching),
+        ),
+      );
+      if (next != null && generation == _generation) {
+        _show(generation, text, query, next, CatalogueSearchPhase.settled);
+        _remember(generation, next);
+      }
+    } finally {
+      _retrying.remove(sourceId);
+    }
+  }
+
+  /// Loads the next page of the source that left a cursor, while the whole
+  /// search stays inside 50 rows and 100 KB.
+  Future<void> loadMore() async {
+    final CatalogueSearchSnapshot? snapshot = state.snapshot;
+    final CatalogueSearchQuery? query = _query;
+    final CatalogueSearchCursor? cursor = snapshot?.nextCursor;
+    if (!mounted || snapshot == null || query == null || cursor == null || !state.canLoadMore || _loadingMore) return;
+    _loadingMore = true;
+    final int generation = _generation;
+    final String text = state.text;
+    try {
+      final CatalogueSearchSnapshot? next = await _guard(
+        generation,
+        _repository.search(
+          query,
+          cursorToken: cursor.toToken(),
+          isCurrent: () => generation == _generation,
+          cancel: _token,
+          resumeFrom: snapshot,
+        ),
+      );
+      if (next != null && generation == _generation) _show(generation, text, query, next, CatalogueSearchPhase.settled);
+    } finally {
+      _loadingMore = false;
+    }
+  }
+
+  Future<void> _runDelayed(int generation, String text, CatalogueSearchQuery query, CatalogueCancelToken token) async {
+    if (!mounted || generation != _generation || _delayedFor == generation) return;
+    _delayedFor = generation;
+    _timer?.cancel();
+    _timer = null;
+    final CatalogueSearchSnapshot? local = await _local;
+    if (!mounted || generation != _generation || local == null) return;
+    _show(generation, text, query, local, CatalogueSearchPhase.searching);
+    final CatalogueSearchSnapshot? answer = await _guard(
+      generation,
+      _repository.search(
+        query,
+        isCurrent: () => generation == _generation,
+        cancel: token,
+        resumeFrom: local,
+        onUpdate: (CatalogueSearchSnapshot partial) => _show(generation, text, query, partial, CatalogueSearchPhase.searching),
+      ),
+    );
+    if (answer == null || generation != _generation) return;
+    _show(generation, text, query, answer, CatalogueSearchPhase.settled);
+    _remember(generation, answer);
+  }
+
+  /// A failure while searching leaves the last snapshot standing and never
+  /// becomes a miss: an exception is treated as no answer.
+  Future<CatalogueSearchSnapshot?> _guard(int generation, Future<CatalogueSearchSnapshot?> work) async {
+    try {
+      return await work;
+    } on Object catch (error) {
+      if (kDebugMode) debugPrint('[CatalogueSearchController] search failed: ${error.runtimeType}');
+      if (mounted && generation == _generation && state.snapshot != null) {
+        _show(generation, state.text, _query!, state.snapshot!, CatalogueSearchPhase.settled);
+      }
+      return null;
+    }
+  }
+
+  void _show(int generation, String text, CatalogueSearchQuery query, CatalogueSearchSnapshot snapshot, CatalogueSearchPhase phase) {
+    // A late answer for an older text is dropped here, whatever finished it.
+    if (!mounted || generation != _generation) return;
+    state = CatalogueSearchState(
+      text: text,
+      query: query,
+      snapshot: snapshot,
+      phase: phase,
+      retryable: <String>{
+        for (final CatalogueSearchSourceResult r in snapshot.sources)
+          if (catalogueSourceRetryable(r)) r.sourceId,
+      },
+      canLoadMore: snapshot.nextCursor != null &&
+          snapshot.rows.length < CatalogueSearchLimits.maxResults &&
+          snapshot.transferredBytes < CatalogueSearchLimits.maxTransferBytes,
+    );
+  }
+
+  /// Remembers a validated complete miss, for the current search only.
+  void _remember(int generation, CatalogueSearchSnapshot snapshot) {
+    if (!mounted || generation != _generation) return;
+    _absence.remember(snapshot, localRelease: _repository.localReleaseKey());
+  }
+
+  void _supersede() {
+    _generation++;
+    _token.cancel();
+    _token = CatalogueCancelToken();
+    _timer?.cancel();
+    _timer = null;
+    _delayedFor = null;
+    _local = null;
+    _query = null;
+    _retrying.clear();
+    _loadingMore = false;
+  }
+
+  @override
+  void dispose() {
+    _supersede();
+    super.dispose();
+  }
+}
+
+/// The time source of the Objects search. A test replaces it with a fake clock.
+final Provider<CatalogueSearchClock> catalogueSearchClockProvider =
+    Provider<CatalogueSearchClock>((Ref ref) => const SystemCatalogueSearchClock());
+
+/// Validated complete misses, kept for 15 minutes across screens of one run.
+final Provider<CatalogueAbsenceCache> catalogueAbsenceCacheProvider = Provider<CatalogueAbsenceCache>(
+    (Ref ref) => CatalogueAbsenceCache(now: ref.watch(catalogueSearchClockProvider).now));
+
+/// The discovery operations and their one gate. The app clears none and sets no
+/// contact string, so every operation is visibly unavailable and opens no
+/// connection until the owner clears it by name and an adapter plan registers
+/// its source (docs/orbit-provider-contracts.md, "Catalogue discovery operations").
+final Provider<CatalogueSearchProviderRegistry> catalogueSearchProviderRegistryProvider =
+    Provider<CatalogueSearchProviderRegistry>(
+        (Ref ref) => CatalogueSearchProviderRegistry(transport: createDiscoveryProviderTransport()));
+
+/// The controller for the Objects search field. A newer text cancels the older
+/// one, and leaving the screen cancels everything.
+final AutoDisposeStateNotifierProvider<CatalogueSearchController, CatalogueSearchState> catalogueSearchControllerProvider =
+    StateNotifierProvider.autoDispose<CatalogueSearchController, CatalogueSearchState>((Ref ref) {
+  return CatalogueSearchController(
+    repository: ref.watch(catalogueSearchRepositoryProvider),
+    clock: ref.watch(catalogueSearchClockProvider),
+    absence: ref.watch(catalogueAbsenceCacheProvider),
+  );
 });
