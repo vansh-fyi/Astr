@@ -8,10 +8,7 @@ import '../../../../core/design/astr_list.dart';
 import '../../../../core/design/astr_screen.dart';
 import '../../../../core/design/astr_spacing.dart';
 import '../../../../core/design/astr_widgets.dart';
-import '../../domain/entities/celestial_type.dart';
-import '../providers/catalog_notifier.dart';
 import '../providers/catalogue_search_provider.dart';
-import '../widgets/object_list_item.dart';
 
 class CatalogScreen extends ConsumerStatefulWidget {
   const CatalogScreen({super.key});
@@ -20,6 +17,9 @@ class CatalogScreen extends ConsumerStatefulWidget {
   ConsumerState<CatalogScreen> createState() => _CatalogScreenState();
 }
 
+/// The Objects screen: one search field, and under it the answer for what is
+/// typed. With nothing typed the answer is the Recents ledger, newest first,
+/// then every Popular family; the category browse is folded into that.
 class _CatalogScreenState extends ConsumerState<CatalogScreen> {
   final TextEditingController _controller = TextEditingController();
   String _query = '';
@@ -40,46 +40,26 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final CatalogState state = ref.watch(catalogNotifierProvider);
     final CatalogueSearch search = ref.watch(catalogueSearchProvider);
-    final bool searching = _query.trim().isNotEmpty;
     return AstrScreen(
-        header: const AstrScreenHeader(
-            title: 'Celestial Objects', subtitle: 'Explore the cosmos'),
-        // The header scrolls away; the field and the category chips stay at the top.
+        header: const AstrScreenHeader(title: 'Objects', subtitle: 'Search the catalogue'),
+        // The header scrolls away; the field stays at the top.
         scrollHeader: true,
         pinned: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f21),
-            child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AstrSpace.f8,
-                children: <Widget>[
-                  AstrGlassTextField(
-                      label: 'Search the catalogue',
-                      hintText: 'Name, ID or designation',
-                      helperText: 'Searches Popular objects',
-                      icon: TablerIcons.search,
-                      controller: _controller,
-                      clearable: true,
-                      clearIcon: TablerIcons.x,
-                      onChanged: (String text) => setState(() => _query = text)),
-                  if (!searching)
-                    AstrChoiceGroup<CelestialType>(
-                        scroll: true,
-                        choices: CelestialType.values
-                            .map((CelestialType t) => AstrChoice<CelestialType>(
-                                value: t, label: t.displayName))
-                            .toList(),
-                        selected: state.selectedType,
-                        onSelected: (CelestialType t) => ref
-                            .read(catalogNotifierProvider.notifier)
-                            .switchCategory(t)),
-                ])),
-        body: searching ? _results(context, search) : _browse(context, state));
+            child: AstrGlassTextField(
+                label: 'Search the catalogue',
+                hintText: 'Name, ID or designation',
+                helperText: 'Searches Popular objects',
+                icon: TablerIcons.search,
+                controller: _controller,
+                clearable: true,
+                clearIcon: TablerIcons.x,
+                onChanged: (String text) => setState(() => _query = text))),
+        body: _body(context, search));
   }
 
-  Widget _results(BuildContext context, CatalogueSearch search) {
+  Widget _body(BuildContext context, CatalogueSearch search) {
     switch (search.state) {
       case CataloguePopularState.loading:
         return const AstrStatus(kind: AstrStatusKind.loading, title: 'Loading objects');
@@ -88,6 +68,13 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
       case CataloguePopularState.ready:
         break;
     }
+    if (_query.trim().isEmpty) {
+      return _list(context, <Widget>[
+        if (search.recents.isNotEmpty) ..._section('Recents', search.recents),
+        const AstrSectionHeader('Popular'),
+        for (final CatalogueSearchGroup group in search.popular) ..._section(group.label, group.hits),
+      ]);
+    }
     final List<CatalogueSearchGroup> groups = search.search(_query);
     if (groups.isEmpty) {
       return const AstrStatus(
@@ -95,38 +82,30 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
           title: 'No match',
           detail: 'Nothing matched in Popular objects. Try a designation such as M31 or NGC 224.');
     }
-    return ListView(
-        padding: AstrScreen.scrollPadding(context).copyWith(top: AstrSpace.f8),
-        children: <Widget>[
-          for (int i = 0; i < groups.length; i++) ...<Widget>[
-            if (i > 0) const SizedBox(height: AstrSpace.f21),
-            AstrSectionHeader(groups[i].label),
-            const SizedBox(height: AstrSpace.f8),
-            for (int j = 0; j < groups[i].hits.length; j++) ...<Widget>[
-              if (j > 0) const SizedBox(height: AstrSpace.f8),
-              _HitRow(hit: groups[i].hits[j], onOpen: _open),
-            ],
-          ],
-        ]);
+    return _list(context, <Widget>[
+      for (final CatalogueSearchGroup group in groups) ..._section(group.label, group.hits),
+    ]);
   }
 
-  Widget _browse(BuildContext context, CatalogState state) {
-    if (state.isLoading) {
-      return const AstrStatus(kind: AstrStatusKind.loading, title: 'Loading objects');
-    }
-    if (state.error != null) {
-      return AstrStatus(kind: AstrStatusKind.error, title: 'Objects unavailable', detail: state.error);
-    }
-    if (state.objects.isEmpty) {
-      return const AstrStatus(kind: AstrStatusKind.empty, title: 'No objects found');
-    }
-    return ListView.separated(
+  /// One heading and its rows, then the gap before the next section.
+  List<Widget> _section(String label, List<CatalogueSearchHit> hits) => <Widget>[
+        AstrSectionHeader(label),
+        for (final CatalogueSearchHit hit in hits) _HitRow(hit: hit, onOpen: _open),
+      ];
+
+  Widget _list(BuildContext context, List<Widget> children) {
+    // A heading takes f21 above it, a row f8: the sections stay apart and the
+    // rows stay together.
+    return ListView.builder(
         padding: AstrScreen.scrollPadding(context).copyWith(top: AstrSpace.f8),
-        itemCount: state.objects.length,
-        separatorBuilder: (_, __) => const SizedBox(height: AstrSpace.f8),
-        itemBuilder: (BuildContext context, int i) => ObjectListItem(
-            object: state.objects[i],
-            onTap: () => context.push('/catalog/${state.objects[i].id}')));
+        itemCount: children.length,
+        itemBuilder: (BuildContext context, int i) {
+          final Widget child = children[i];
+          if (i == 0) return child;
+          return Padding(
+              padding: EdgeInsets.only(top: child is AstrSectionHeader ? AstrSpace.f21 : AstrSpace.f8),
+              child: child);
+        });
   }
 }
 

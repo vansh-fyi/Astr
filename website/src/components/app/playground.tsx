@@ -585,24 +585,41 @@ function searchObjects(query: string) {
   return FAMILY_ORDER.map((family) => ({ family, rows: found.filter((f) => f.row.family === family) })).filter((g) => g.rows.length > 0);
 }
 
+/** The Popular rows in their families, in the fixed group order, the web twin of the app's `CatalogueSearch.popular`. */
+const popularGroups = () => FAMILY_ORDER.map((family) => ({ family, rows: OBJECTS_FIXTURE.filter((row) => row.family === family).map((row) => ({ row, alias: undefined as string | undefined })) })).filter((g) => g.rows.length > 0);
+
 /** The Objects search, composed from the Text field, the Section header and the List row. Results follow every edit at once and
- * read no network; a match is only a row, and the page opens when a row is pressed. */
-export function ObjectsSearchExample({ initial = "" }: { initial?: string }) {
+ * read no network; a match is only a row, and the page opens when a row is pressed. With nothing typed the field lists the Recents
+ * (newest first, left out when there are none) and then Popular under its families. */
+export function ObjectsSearchExample({ initial = "", recents = [] }: { initial?: string; recents?: string[] }) {
   const [query, setQuery] = useState(initial);
   const [opened, setOpened] = useState<string | null>(null);
-  const groups = searchObjects(query);
+  const typed = query.trim() !== "";
+  const groups = typed ? searchObjects(query) : popularGroups();
+  const recentRows = recents.flatMap((id) => [...OBJECTS_FIXTURE, ISS_ROW].filter((row) => row.id === id));
+  const rowFor = (row: ObjectRow, alias?: string) => {
+    const lead = alias ?? row.aliases[0]?.display;
+    return (
+      <AppListRow key={row.id} title={row.name} subtitle={lead ? `${lead} \u00b7 ${row.kind}` : row.kind}
+        trailing={<>{row.mag !== undefined && <AppPill text={`Mag ${row.mag.toFixed(1)}`} />}<Glyph name="chevron-right" /></>} onClick={() => setOpened(row.id)} />
+    );
+  };
   return (
     <div className="flex w-full max-w-f377 flex-col gap-f8">
       <AppTextField label="Search the catalogue" glyph="search" placeholder="Name, ID or designation" clearable value={query}
         onChange={(text) => { setQuery(text); setOpened(null); }} help="Searches Popular objects" />
-      {query.trim() !== "" && groups.length === 0 && <AppPill info quiet text="No match in Popular objects" />}
+      {typed && groups.length === 0 && <AppPill info quiet text="No match in Popular objects" />}
+      {!typed && recentRows.length > 0 && (
+        <div className="flex flex-col gap-f8">
+          <AppSectionHeader label="Recents" />
+          {recentRows.map((row) => rowFor(row))}
+        </div>
+      )}
+      {!typed && <AppSectionHeader label="Popular" />}
       {groups.map(({ family, rows }) => (
         <div key={family} className="flex flex-col gap-f8">
           <AppSectionHeader label={family} />
-          {rows.map(({ row, alias }) => (
-            <AppListRow key={row.id} title={row.name} subtitle={(alias ?? row.aliases[0]?.display) ? `${alias ?? row.aliases[0]?.display} \u00b7 ${row.kind}` : row.kind}
-              trailing={<>{row.mag !== undefined && <AppPill text={`Mag ${row.mag.toFixed(1)}`} />}<Glyph name="chevron-right" /></>} onClick={() => setOpened(row.id)} />
-          ))}
+          {rows.map(({ row, alias }) => rowFor(row, alias))}
         </div>
       ))}
       {opened && <AppPill quiet text={`Opens /catalog/${opened}`} />}
@@ -610,8 +627,11 @@ export function ObjectsSearchExample({ initial = "" }: { initial?: string }) {
   );
 }
 
+/** Two Recents, newest first: the Andromeda Galaxy, then the station. */
+const RECENT_IDS = ["35K179RH9EJ13", "3HMYRPXSJMQGP"];
+
 /** The query each state of the search example starts with. */
-const SEARCH_QUERY: Record<string, string> = { empty: "", alias: "M31", ngc: "NGC 224", name: "Andromeda", iss: "ISS", norad: "NORAD 25544", "no-match": "25544" };
+const SEARCH_QUERY: Record<string, string> = { empty: "", recents: "", alias: "M31", ngc: "NGC 224", name: "Andromeda", iss: "ISS", norad: "NORAD 25544", "no-match": "25544" };
 
 const CONFIGS: Record<string, Config> = {
   "icon-tile": {
@@ -659,12 +679,12 @@ const CONFIGS: Record<string, Config> = {
       { kind: "toggle", key: "icon", label: "Icon" },
       { kind: "toggle", key: "help", label: "Help text" },
       { kind: "toggle", key: "clearable", label: "Clear button" },
-      { kind: "segment", key: "lookup", label: "Objects search", options: [{ value: "off", label: "Off" }, { value: "empty", label: "Empty" }, { value: "alias", label: "M31" }, { value: "ngc", label: "NGC 224" }, { value: "name", label: "Name prefix" }, { value: "iss", label: "ISS" }, { value: "norad", label: "NORAD number" }, { value: "no-match", label: "No match" }] },
+      { kind: "segment", key: "lookup", label: "Objects search", options: [{ value: "off", label: "Off" }, { value: "empty", label: "Empty" }, { value: "recents", label: "Empty with Recents" }, { value: "alias", label: "M31" }, { value: "ngc", label: "NGC 224" }, { value: "name", label: "Name prefix" }, { value: "iss", label: "ISS" }, { value: "norad", label: "NORAD number" }, { value: "no-match", label: "No match" }] },
     ],
     initial: { kind: "text", size: "md", state: "default", tone: "deep-space", icon: true, help: true, clearable: true, lookup: "off" },
-    preview: (v) => v.lookup === "off" ? <AppTextField key={`${v.kind}-${textFieldClears(v)}`} {...textFieldProps(v)} /> : <ObjectsSearchExample key={String(v.lookup)} initial={SEARCH_QUERY[String(v.lookup)]} />,
-    react: (v) => v.lookup !== "off" ? `<ObjectsSearchExample${v.lookup === "empty" ? "" : ` initial="${SEARCH_QUERY[String(v.lookup)]}"`} />` : `<AppTextField${textFieldAttrs(v)} />`,
-    flutter: (v) => v.lookup !== "off" ? `final CatalogueSearch search = ref.watch(catalogueSearchProvider);\n// Every edit: the answer is in the same frame, from the device alone, and nothing is opened.\nfinal List<CatalogueSearchGroup> groups = search.search(query);\n// A row opens its page only when it is pressed.\nhelperText: ${v.lookup === "no-match" ? "'No match in Popular objects'" : "'Searches Popular objects'"},\nAstrListRow(title: hit.name, subtitle: hit.subtitle, semanticLabel: hit.spoken, trailingIcon: TablerIcons.chevronRight, onPressed: () => context.push('/catalog/\${hit.routeKey}')),` :
+    preview: (v) => v.lookup === "off" ? <AppTextField key={`${v.kind}-${textFieldClears(v)}`} {...textFieldProps(v)} /> : <ObjectsSearchExample key={String(v.lookup)} initial={SEARCH_QUERY[String(v.lookup)]} recents={v.lookup === "recents" ? RECENT_IDS : undefined} />,
+    react: (v) => v.lookup !== "off" ? `<ObjectsSearchExample${v.lookup === "recents" ? " recents={[\"35K179RH9EJ13\", \"3HMYRPXSJMQGP\"]}" : v.lookup === "empty" ? "" : ` initial="${SEARCH_QUERY[String(v.lookup)]}"`} />` : `<AppTextField${textFieldAttrs(v)} />`,
+    flutter: (v) => v.lookup !== "off" ? `final CatalogueSearch search = ref.watch(catalogueSearchProvider);\n// Nothing typed: Recents, newest first, then Popular. Every edit: the answer is in the same frame, from the device alone, and nothing is opened.\nfinal List<CatalogueSearchGroup> groups = search.search(query);\n// A row opens its page only when it is pressed.\nhelperText: ${v.lookup === "no-match" ? "'No match in Popular objects'" : "'Searches Popular objects'"},\nAstrListRow(title: hit.name, subtitle: hit.subtitle, semanticLabel: hit.spoken, trailingIcon: TablerIcons.chevronRight, onPressed: () => context.push('/catalog/\${hit.routeKey}')),` :
       `AstrGlassTextField(\n  label: '${textFieldLabel(v)}',\n${textFieldClears(v) ? `  controller: TextEditingController(text: '${textFieldSample(v)}'),\n` : ""}  hintText: '${textFieldHint(v)}',\n${v.help && v.state !== "error" ? "  helperText: 'Shown under the field',\n" : ""}${v.state === "error" ? "  errorText: 'This value is not valid',\n" : ""}${v.icon && v.kind !== "multiline" ? `  icon: ${v.kind === "search" ? "TablerIcons.search" : "TablerIcons.mapPin"},\n` : ""}${v.tone !== "deep-space" ? `  tone: AstrTone.${dartTone(v.tone as Tone)},\n` : ""}${v.size === "sm" ? "  compact: true,\n" : ""}${v.kind === "multiline" ? "  maxLines: 3,\n" : ""}${v.state === "disabled" ? "  enabled: false,\n" : ""}${textFieldClears(v) ? "  clearable: true,\n  clearIcon: TablerIcons.x,\n" : ""})`,
   },
   "nav-bar": {

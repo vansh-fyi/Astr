@@ -39,11 +39,14 @@ export const meta = {
 
 **Matching.** Capital letters, spaces around a name and repeated spaces between its words are ignored. The whole name or a whole designation ranks first (`M31`, `m 31` and `NGC 224` all find the Andromeda Galaxy), then the start of a name or designation, then the start of any word in a name; ties keep the bundled order. A designation matches only text that starts with its letters. `ISS`, `International Space Station` and `NORAD 25544` are each an exact match for the station and nothing shorter or longer is: `IS`, `Space Station` and `25544` find no station row.
 
+**Empty field.** With nothing typed the list is the Recents, newest first and at most 40, then Popular under its families, each in the same row form. The Recents heading is left out while the ledger is empty and Popular still shows; nothing in this state touches the network, and there are no category chips any more. The Recents are the app's own visit ledger: ISS, International Space Station and NORAD 25544 are one object and keep one slot, and the ledger is the same after a restart.
+
 **Results.** Rows sit under a heading for their family, in a fixed order that does not follow relevance: Stars, Deep sky, Solar system, Small bodies, Satellites, then Constellations. Each row is a [list row](/components/list-row): the name, a second line with the designation that matched and the kind (`NGC 224 · Galaxy`), and the magnitude in a pill when it is known. Typing, clearing and ranking write nothing. Pressing a row opens the object's page at its canonical Astr ID, `/catalog/` and the ID, and entering that page is the one visit that is recorded; going back keeps the text and the rows.
 
-The examples below are the empty field, a designation, the other designation of the same object, a name prefix, the station and a bare number, which finds nothing. The [playground](#variants) has these under `Objects search`.
+The examples below are the empty field with Recents, the empty field without, a designation, the other designation of the same object, a name prefix, the station and a bare number, which finds nothing. The [playground](#variants) has these under `Objects search`.
 
 <Gallery column>
+  <ObjectsSearchExample recents={["35K179RH9EJ13", "3HMYRPXSJMQGP"]} />
   <ObjectsSearchExample />
   <ObjectsSearchExample initial="M31" />
   <ObjectsSearchExample initial="NGC 224" />
