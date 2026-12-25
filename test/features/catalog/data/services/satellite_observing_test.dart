@@ -8,8 +8,9 @@
 // dataset; that group is skipped where
 // scripts/ephemeris/generate_satellite_reference.py has not built it.
 //
-// No element-age limit is measured, so every computed case here runs inside a
-// test-only age window.
+// No class element-age limit is measured, so every computed case here runs
+// inside a test-only age window, except the group that checks the one
+// provisional station limit (the owner's decision of 2026-12-25).
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -21,6 +22,7 @@ import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
 import 'package:astr/features/astronomy/domain/repositories/i_astro_engine.dart';
 import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
+import 'package:astr/features/catalog/data/repositories/catalog_repository_impl.dart' show kIssNoradNumber, kIssObjectId;
 import 'package:astr/features/catalog/data/services/catalogue_observing_impl.dart';
 import 'package:astr/features/catalog/data/services/satellite_observing.dart';
 import 'package:astr/features/catalog/domain/identity/capability.dart';
@@ -65,11 +67,13 @@ SatelliteOrbitInput _orbit(
   String source = 'celestrak-gp',
   int schemaVersion = 1,
   double? eccentricity,
+  ObjectId? objectId,
+  String solutionId = 'case',
 }) =>
     SatelliteOrbitInput(
-      objectId: _id,
+      objectId: objectId ?? _id,
       source: source,
-      solutionId: 'case',
+      solutionId: solutionId,
       schemaVersion: schemaVersion,
       epoch: DateTime.parse(el['epochUtc'] as String),
       fetchedAt: DateTime.utc(2026, 12, 19),
@@ -588,12 +592,173 @@ void main() {
       }
     });
 
-    test('the product has no element-age limit, so it computes nothing', () async {
+    test('no class has an element-age limit, so another object computes nothing', () async {
       expect(SatelliteObserving.qualifiedElementAge, isEmpty);
       final CatalogueObservingImpl sut = _contract(SatelliteObserving());
       final CatalogueObservationRequest request = _request(site, from, until: to, orbit: orbit);
       expect(await sut.position(request), _refused(CatalogueUnsupportedCause.orbitAgeUnqualified));
       expect(await sut.geometricPasses(request), _refused(CatalogueUnsupportedCause.orbitAgeUnqualified));
+    });
+  });
+
+  group('the provisional station limit (owner waiver, 2026-12-25)', () {
+    final Map<String, dynamic> near = named('near-earth-06251');
+    final AstronomyObserverSite site = _site(near['site'] as Map<String, dynamic>);
+    final Map<String, dynamic> el = near['elements'] as Map<String, dynamic>;
+    final ObjectId station = ObjectId.parse(kIssObjectId);
+    const Duration day = Duration(days: 1);
+    const Duration tick = Duration(microseconds: 1);
+
+    SatelliteOrbitInput issOrbit({
+      ObjectId? objectId,
+      String? solutionId,
+      String source = 'celestrak-gp',
+      int schemaVersion = 1,
+      Map<String, dynamic>? elements,
+    }) {
+      final Map<String, dynamic> use = elements ?? el;
+      return _orbit(use,
+          objectId: objectId ?? station,
+          solutionId: solutionId ?? '$kIssNoradNumber@${use['epochUtc']}',
+          source: source,
+          schemaVersion: schemaVersion);
+    }
+
+    final SatelliteOrbitInput orbit = issOrbit();
+    final DateTime epoch = orbit.epoch;
+
+    Future<CatalogueObservation<CelestialPosition>> look(SatelliteObserving sut, SatelliteOrbitInput input,
+            DateTime instant) =>
+        sut.position(
+            CatalogueObservationRequest(objectId: input.objectId, site: site, instant: instant, orbit: input), input,
+            name: 'x', identity: _identity);
+
+    Future<CatalogueObservation<List<GeometricPass>>> search(
+            SatelliteObserving sut, SatelliteOrbitInput input, DateTime start, DateTime end) =>
+        sut.geometricPasses(
+            CatalogueObservationRequest(
+                objectId: input.objectId, site: site, instant: start, until: end, orbit: input),
+            input,
+            identity: _identity);
+
+    Future<CatalogueObservation<SatelliteTrack>> track(
+            SatelliteObserving sut, SatelliteOrbitInput input, DateTime from, {DateTime? until}) =>
+        sut.track(
+            CatalogueObservationRequest(
+                objectId: input.objectId, site: site, instant: from, until: until, orbit: input),
+            input,
+            identity: _identity);
+
+    test('the station computes at its epoch and at exactly one day either side, inclusive', () async {
+      final SatelliteObserving sut = SatelliteObserving();
+      for (final DateTime at in <DateTime>[epoch, epoch.add(day), epoch.subtract(day)]) {
+        expect((await look(sut, orbit, at)).computation, isNotNull, reason: '$at');
+      }
+      expect((await search(sut, orbit, epoch, epoch.add(day))).computation, isNotNull);
+    });
+
+    test('one microsecond beyond either side, or a search ending beyond, is refused', () async {
+      final SatelliteObserving sut = SatelliteObserving();
+      expect(await look(sut, orbit, epoch.add(day + tick)), _refused(CatalogueUnsupportedCause.orbitOutsideValidity));
+      expect(await look(sut, orbit, epoch.subtract(day + tick)),
+          _refused(CatalogueUnsupportedCause.orbitOutsideValidity));
+      expect(await search(sut, orbit, epoch, epoch.add(day + tick)),
+          _refused(CatalogueUnsupportedCause.orbitOutsideValidity));
+      expect(await search(sut, orbit, epoch.subtract(day + tick), epoch),
+          _refused(CatalogueUnsupportedCause.orbitOutsideValidity));
+    });
+
+    test('a track ends at the limit and names the earliest of the limits it met (D-08)', () async {
+      final SatelliteObserving sut = SatelliteObserving();
+      final CatalogueObservation<SatelliteTrack> open = await track(sut, orbit, epoch);
+      expect(open.computation!.untilUtc, epoch.add(day));
+      expect(open.computation!.horizon, SatelliteHorizon.elementAge);
+      final CatalogueObservation<SatelliteTrack> late = await track(sut, orbit, epoch.add(const Duration(hours: 20)));
+      expect(late.computation!.untilUtc, epoch.add(day));
+      expect(late.computation!.horizon, SatelliteHorizon.elementAge);
+      final DateTime earlier = epoch.add(const Duration(hours: 6));
+      final CatalogueObservation<SatelliteTrack> asked = await track(sut, orbit, epoch, until: earlier);
+      expect(asked.computation!.untilUtc, earlier);
+      expect(asked.computation!.horizon, SatelliteHorizon.requested);
+      // Beyond the day the start itself is refused, with no track.
+      expect(await track(sut, orbit, epoch.add(day + tick)),
+          _refused(CatalogueUnsupportedCause.orbitOutsideValidity));
+    });
+
+    test('another object with the same elements is refused', () async {
+      final SatelliteObserving sut = SatelliteObserving();
+      final SatelliteOrbitInput other = issOrbit(objectId: _id);
+      expect(await look(sut, other, epoch), _refused(CatalogueUnsupportedCause.orbitAgeUnqualified));
+      expect(await search(sut, other, epoch, epoch.add(const Duration(hours: 1))),
+          _refused(CatalogueUnsupportedCause.orbitAgeUnqualified));
+    });
+
+    test('the station with another NORAD number in its solution is refused', () async {
+      final SatelliteObserving sut = SatelliteObserving();
+      for (final String solution in <String>['25545@${el['epochUtc']}', '255440@${el['epochUtc']}', 'case', '25544']) {
+        expect(await look(sut, issOrbit(solutionId: solution), epoch),
+            _refused(CatalogueUnsupportedCause.orbitAgeUnqualified),
+            reason: solution);
+      }
+    });
+
+    test('another source or schema keeps its own refusal', () async {
+      final SatelliteObserving sut = SatelliteObserving();
+      expect(await look(sut, issOrbit(source: 'elsewhere'), epoch),
+          _refused(CatalogueUnsupportedCause.orbitSolutionRejected));
+      expect(await look(sut, issOrbit(schemaVersion: 2), epoch),
+          _refused(CatalogueUnsupportedCause.orbitSolutionRejected));
+    });
+
+    test('a deep-space or resonance element set for the station is refused', () async {
+      final SatelliteObserving sut = SatelliteObserving();
+      for (final String name in <String>['gps-28129', 'half-day-08195', 'synchronous-24208-always-above']) {
+        final Map<String, dynamic> deep = named(name);
+        final SatelliteOrbitInput input = issOrbit(elements: deep['elements'] as Map<String, dynamic>);
+        final CatalogueObservation<CelestialPosition> answer = await sut.position(
+            CatalogueObservationRequest(
+                objectId: station,
+                site: _site(deep['site'] as Map<String, dynamic>),
+                instant: input.epoch,
+                orbit: input),
+            input,
+            name: 'x',
+            identity: _identity);
+        expect(answer, _refused(CatalogueUnsupportedCause.orbitAgeUnqualified), reason: name);
+      }
+    });
+
+    test('the class map stays empty and the provisional map holds the station alone', () {
+      expect(SatelliteObserving.qualifiedElementAge, isEmpty);
+      expect(SatelliteObserving.provisionalElementAge.keys, <String>[kIssObjectId]);
+      expect(SatelliteObserving.provisionalElementAge[kIssObjectId], day);
+      final SatelliteObserving sut = SatelliteObserving();
+      for (final SatelliteOrbitClass c in SatelliteOrbitClass.values) {
+        expect(sut.hasQualifiedElementAge(c), isFalse, reason: c.name);
+      }
+    });
+
+    test('the identity-aware queries say true for the station in a near-Earth orbit only', () {
+      final SatelliteObserving sut = SatelliteObserving();
+      for (final SatelliteOrbitClass c in SatelliteOrbitClass.values) {
+        final bool expected = c == SatelliteOrbitClass.nearEarth;
+        expect(sut.hasElementAgeFor(station, c), expected, reason: c.name);
+        expect(sut.isProvisionalFor(station, c), expected, reason: c.name);
+        expect(sut.hasElementAgeFor(_id, c), isFalse, reason: 'other object ${c.name}');
+        expect(sut.isProvisionalFor(_id, c), isFalse, reason: 'other object ${c.name}');
+      }
+    });
+
+    test('the test-only injection carries no waiver, and a class entry wins over it', () async {
+      final SatelliteObserving none = SatelliteObserving.withElementAge(const <SatelliteOrbitClass, Duration>{});
+      expect(await look(none, orbit, epoch), _refused(CatalogueUnsupportedCause.orbitAgeUnqualified));
+      expect(none.hasElementAgeFor(station, SatelliteOrbitClass.nearEarth), isFalse);
+      expect(none.isProvisionalFor(station, SatelliteOrbitClass.nearEarth), isFalse);
+      final SatelliteObserving wide = SatelliteObserving.withElementAge(
+          const <SatelliteOrbitClass, Duration>{SatelliteOrbitClass.nearEarth: Duration(days: 5)});
+      expect((await look(wide, orbit, epoch.add(const Duration(days: 3)))).computation, isNotNull);
+      expect(wide.hasElementAgeFor(station, SatelliteOrbitClass.nearEarth), isTrue);
+      expect(wide.isProvisionalFor(station, SatelliteOrbitClass.nearEarth), isFalse);
     });
   });
 }

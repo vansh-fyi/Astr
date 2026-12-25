@@ -11,7 +11,9 @@ import '../../../astronomy/domain/entities/astronomy_observer_site.dart';
 import '../../../astronomy/domain/entities/astronomy_outcome.dart';
 import '../../../astronomy/domain/entities/celestial_position.dart';
 import '../../domain/identity/capability.dart';
+import '../../domain/identity/object_id.dart';
 import '../../domain/services/i_catalogue_observing.dart';
+import '../repositories/catalog_repository_impl.dart' show kIssNoradNumber, kIssObjectId;
 
 /// The orbit regimes whose element age is measured separately
 /// (docs/satellite-qualification.md).
@@ -73,23 +75,31 @@ final class _Refused implements Exception {
 /// element sets. It classifies no illumination, darkness or visibility.
 ///
 /// An element set is only good for a limited time, and that limit is not yet
-/// measured for any orbit class. Until it is, every request is refused.
+/// measured for any orbit class, so no class has one. The single exception is
+/// the International Space Station's provisional limit
+/// ([provisionalElementAge]), enabled by the owner's decision of 2026-12-25 and
+/// not qualified. Every other request is refused.
 final class SatelliteObserving {
   SatelliteObserving({JplOperationCoverage coverage = const JplOperationCoverage()})
       : _coverage = coverage,
-        _elementAge = qualifiedElementAge;
+        _elementAge = qualifiedElementAge,
+        _provisional = provisionalElementAge;
 
   /// Computes inside [elementAge] limits that are not qualified. It exists to
-  /// check the calculation against references; no product code may use it.
+  /// check the calculation against references; no product code may use it. It
+  /// carries no provisional limit, so the waiver is never part of a test setup
+  /// by accident.
   @visibleForTesting
   SatelliteObserving.withElementAge(
     Map<SatelliteOrbitClass, Duration> elementAge, {
     JplOperationCoverage coverage = const JplOperationCoverage(),
   })  : _coverage = coverage,
-        _elementAge = elementAge;
+        _elementAge = elementAge,
+        _provisional = const <String, Duration>{};
 
   final JplOperationCoverage _coverage;
   final Map<SatelliteOrbitClass, Duration> _elementAge;
+  final Map<String, Duration> _provisional;
 
   /// The only solution provider and element schema the model accepts.
   static const String source = 'celestrak-gp';
@@ -99,9 +109,38 @@ final class SatelliteObserving {
   /// class that is absent has none.
   static const Map<SatelliteOrbitClass, Duration> qualifiedElementAge = <SatelliteOrbitClass, Duration>{};
 
+  /// The one provisional element-age limit, by Astr object ID, either side of
+  /// the element epoch and inclusive. It is the International Space Station's,
+  /// for a near-Earth set whose solution ID begins with its NORAD number.
+  ///
+  /// PROVISIONAL, by the owner's decision of 2026-12-25 ("option 2, turn it on
+  /// now with a 1 day limit"). It is not qualified and not a class window: the
+  /// evidence is anecdotal and not independent, and the preregistered rule of
+  /// docs/iss-orbit-qualification.md section 8 is still pending. If that
+  /// evidence fails, this limit must be narrowed or removed (section 9 of that
+  /// document).
+  static const Map<String, Duration> provisionalElementAge = <String, Duration>{
+    kIssObjectId: Duration(days: 1),
+  };
+
   /// Whether [orbitClass] has a measured element-age limit, so that anything can
   /// be computed for it. Asking costs nothing and reads no element set.
   bool hasQualifiedElementAge(SatelliteOrbitClass orbitClass) => _elementAge[orbitClass] != null;
+
+  /// Whether anything can be computed for [objectId] in [orbitClass]: a class
+  /// limit, or the provisional one. Asking costs nothing and reads no element
+  /// set, so it is only the early-out for a caller deciding whether to ask for
+  /// one; `_prepare` stays the boundary that enforces the limit.
+  bool hasElementAgeFor(ObjectId objectId, SatelliteOrbitClass orbitClass) =>
+      hasQualifiedElementAge(orbitClass) || _provisionalFor(objectId.value, orbitClass) != null;
+
+  /// Whether the limit that applies to [objectId] in [orbitClass] is the
+  /// provisional one, not a class limit.
+  bool isProvisionalFor(ObjectId objectId, SatelliteOrbitClass orbitClass) =>
+      !hasQualifiedElementAge(orbitClass) && _provisionalFor(objectId.value, orbitClass) != null;
+
+  Duration? _provisionalFor(String objectId, SatelliteOrbitClass orbitClass) =>
+      orbitClass == SatelliteOrbitClass.nearEarth ? _provisional[objectId] : null;
 
   /// The longest interval one pass request may cover.
   static const Duration maximumSearch = Duration(days: 10);
@@ -269,7 +308,13 @@ final class SatelliteObserving {
       if (error.failure == Sgp4Failure.invalidElements) throw rejected;
       rethrow;
     }
-    final Duration? age = _elementAge[classOf(propagator)];
+    final SatelliteOrbitClass orbitClass = classOf(propagator);
+    // A class limit comes first. The provisional limit needs the station's own
+    // object and a solution that is for the station's NORAD number; the source
+    // and schema were pinned above (celestrak-gp, schema 1, which fixes the GP
+    // CSV columns and the SGP4 ephemeris type), so they are not asked again.
+    final Duration? age = _elementAge[orbitClass] ??
+        (orbit.solutionId.startsWith('$kIssNoradNumber@') ? _provisionalFor(orbit.objectId.value, orbitClass) : null);
     if (age == null) {
       throw const _Refused.unsupported(CatalogueUnsupportedCause.orbitAgeUnqualified,
           'How long these orbit elements stay good is not yet measured.', CapabilityAbsenceReason.notModelledYet);

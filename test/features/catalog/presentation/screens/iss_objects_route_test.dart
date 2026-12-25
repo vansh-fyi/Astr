@@ -32,6 +32,7 @@ import 'package:astr/features/catalog/presentation/providers/catalog_repository_
 import 'package:astr/features/catalog/presentation/providers/catalogue_artifacts_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/catalogue_observing_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/catalogue_recents_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/iss_tracking_provider.dart';
 import 'package:astr/features/catalog/presentation/screens/catalog_screen.dart';
 import 'package:astr/features/catalog/presentation/screens/object_detail_screen.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
@@ -68,6 +69,16 @@ import 'iss_tracking_route_cases.dart';
 class _IntroDone extends StartupIntroNotifier {
   @override
   bool build() => true;
+}
+
+/// A fixed projection for the station. The shipped station now asks for its
+/// element set when its route opens, and this test is about the exact local
+/// lookup, which asks no provider, so the projection is not the real one.
+class _FixedIssTracking extends StateNotifier<IssTracking> implements IssTrackingController {
+  // ignore: use_super_parameters
+  _FixedIssTracking() : super(const IssTracking.pending());
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// The bundled repository, remembering every id a detail asked for.
@@ -237,6 +248,7 @@ void main() {
           orbitClients++;
           throw StateError('The exact local lookup asks no provider');
         }),
+        issTrackingProvider(_issId).overrideWith((Ref ref) => _FixedIssTracking()),
       ]);
       addTearDown(scope.dispose);
       scope.read(goRouterProvider).go('/catalog');

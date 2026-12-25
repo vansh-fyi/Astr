@@ -15,9 +15,10 @@
 //
 // Part two gives the same route fixed projections, to reach states that need a
 // pass of a certain shape (clipped, unchecked, zero passes, local midnight, a
-// clock change). No element-age limit is measured, so every computed case runs
-// under the test-only age window and the app as shipped is checked to refuse. No
-// provider or Astr endpoint is contacted.
+// clock change). No class element-age limit is measured, so most computed cases
+// run under the test-only age window; the shipped service (its provisional
+// station limit, the owner's decision of 2026-12-25) and an explicit empty
+// injection are checked beside them. No provider or Astr endpoint is contacted.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -78,6 +79,10 @@ DateTime _time(Object? value) => DateTime.parse(value! as String);
 
 final DateTime _start = _time((_control['window'] as Map<String, dynamic>)['fromUtc']);
 const Duration _testAge = Duration(days: 3);
+
+/// The observing service the route is mounted over: the test-only age window or
+/// the explicit empty injection (nothing can be computed).
+enum _Satellite { testWindow, emptyInjection }
 
 /// `HH:mm` of an ISO UTC instant, which is the Greenwich clock in December.
 String _clockOf(Object? iso) => (iso! as String).substring(11, 16);
@@ -290,11 +295,11 @@ void defineIssTrackingRouteTests() {
   late ProviderContainer container;
   late bool visitKnownWhenStarted;
 
-  /// Mounts the real route over the production graph. [qualified] is the
-  /// test-only age window; without it the app is as shipped.
+  /// Mounts the real route over the production graph. [satellite] says which
+  /// observing service reads the orbit.
   Future<void> mount(
     WidgetTester tester, {
-    bool qualified = true,
+    _Satellite satellite = _Satellite.testWindow,
     AstrContext? context,
     CurrentInput<IssObserverSite>? site,
     Size size = const Size(500, 4200),
@@ -323,9 +328,12 @@ void defineIssTrackingRouteTests() {
       orbitClockProvider.overrideWithValue(orbitClock.call),
       orbitAppVersionProvider.overrideWithValue(() async => '1.0.0'),
       observerClockProvider.overrideWithValue(observerClock.call),
-      if (qualified)
+      if (satellite == _Satellite.testWindow)
         satelliteObservingProvider.overrideWithValue(SatelliteObserving.withElementAge(
             <SatelliteOrbitClass, Duration>{SatelliteOrbitClass.nearEarth: _testAge})),
+      if (satellite == _Satellite.emptyInjection)
+        satelliteObservingProvider.overrideWithValue(
+            SatelliteObserving.withElementAge(const <SatelliteOrbitClass, Duration>{})),
       jplObservingEphemerisProvider.overrideWithValue(sun),
       astrContextProvider.overrideWith(() => _Context(context ?? _context())),
       _siteHolder.overrideWith((Ref ref) => site ?? CurrentInput<IssObserverSite>.ready(null, _qualified())),
@@ -475,8 +483,9 @@ void defineIssTrackingRouteTests() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the app as shipped shows --:-- slots and one plain pill and asks for no orbit', (WidgetTester tester) async {
-      await mount(tester, qualified: false);
+    testWidgets('with no limit injected the route shows --:-- slots and one plain pill and asks for no orbit',
+        (WidgetTester tester) async {
+      await mount(tester, satellite: _Satellite.emptyInjection);
       await ready(tester);
 
       expect(transport.asked, isEmpty, reason: 'nothing can be computed, so the provider is not asked');

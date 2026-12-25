@@ -62,8 +62,9 @@ enum IssRefusal {
   /// The element set, or the provider's answer, cannot be used.
   orbitInvalid,
 
-  /// How long an element set stays good is not measured. This is the answer of
-  /// the app as shipped.
+  /// No element-age limit applies to the station here, so nothing can be
+  /// computed from any element set. The shipped station has a provisional one;
+  /// this is the answer for a service with none.
   orbitUnqualified,
 
   /// The held element set is too old for the selected time.
@@ -260,6 +261,7 @@ final class IssOrbitDetails extends Equatable {
     required this.reopened,
     this.refreshFailure,
     this.retryAt,
+    this.provisionalLimit = false,
   });
 
   final String solutionId;
@@ -277,6 +279,10 @@ final class IssOrbitDetails extends Equatable {
   final OrbitFetchFailure? refreshFailure;
   final DateTime? retryAt;
 
+  /// The element-age limit behind what is computed is the provisional one (the
+  /// owner's decision of 2026-12-25), not a qualified one. The route says so.
+  final bool provisionalLimit;
+
   IssOrbitNotice get notice => issOrbitNoticeFor(refreshFailure);
 
   IssOrbitDetails withRefresh(OrbitFetchFailure? failure, DateTime? retryAt) => IssOrbitDetails(
@@ -286,10 +292,12 @@ final class IssOrbitDetails extends Equatable {
         reopened: reopened,
         refreshFailure: failure,
         retryAt: retryAt,
+        provisionalLimit: provisionalLimit,
       );
 
   @override
-  List<Object?> get props => <Object?>[solutionId, epochUtc, fetchedAt, reopened, refreshFailure, retryAt];
+  List<Object?> get props =>
+      <Object?>[solutionId, epochUtc, fetchedAt, reopened, refreshFailure, retryAt, provisionalLimit];
 }
 
 /// The projection a screen reads. While [isLoading] nothing depends on the
@@ -459,9 +467,9 @@ final AutoDisposeStateNotifierProviderFamily<IssTrackingController, IssTracking,
     ..listen<AsyncValue<AstrContext>>(astrContextProvider, (_, __) => controller.inputsChanged())
     ..listen<CurrentInput<IssObserverSite>>(issObserverSiteProvider, (_, __) => controller.inputsChanged())
     ..listen<AsyncValue<void>>(weatherRevisionProvider, (_, __) => controller.weatherChanged());
-  // While no age limit is measured nothing is computed, so nothing moves and no
-  // clock needs to wake the app every second.
-  final bool computes = ref.read(satelliteObservingProvider).hasQualifiedElementAge(SatelliteOrbitClass.nearEarth);
+  // While no age limit applies to the station nothing is computed, so nothing
+  // moves and no clock needs to wake the app every second.
+  final bool computes = ref.read(satelliteObservingProvider).hasElementAgeFor(objectId, SatelliteOrbitClass.nearEarth);
   controller.start(computes ? ref.read(issTickerProvider)() : const Stream<void>.empty());
   return controller;
 });
@@ -577,10 +585,11 @@ class IssTrackingController extends StateNotifier<IssTracking> {
   /// for an object that is no longer the one that asked.
   Future<void> _resolveOrbit() async {
     if (!mounted || _orbitBusy) return;
-    // The station is a near-Earth orbit. While no age limit is measured for
-    // that class nothing can be computed from any element set, so none is asked
-    // for: opening the route sends no request to the element provider.
-    if (!_ref.read(satelliteObservingProvider).hasQualifiedElementAge(SatelliteOrbitClass.nearEarth)) {
+    // The station is a near-Earth orbit. While no age limit applies to it
+    // nothing can be computed from any element set, so none is asked for:
+    // opening the route sends no request to the element provider. The shipped
+    // station has the provisional limit, so it asks.
+    if (!_ref.read(satelliteObservingProvider).hasElementAgeFor(_id, SatelliteOrbitClass.nearEarth)) {
       _orbitAsked = true;
       _orbitRefusal = IssRefusal.orbitUnqualified;
       _reconcile();
@@ -649,6 +658,7 @@ class IssTrackingController extends StateNotifier<IssTracking> {
       reopened: found.reopened,
       refreshFailure: found.refreshFailure,
       retryAt: found.retryAt,
+      provisionalLimit: _ref.read(satelliteObservingProvider).isProvisionalFor(_id, SatelliteOrbitClass.nearEarth),
     );
   }
 

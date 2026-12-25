@@ -7,9 +7,11 @@
 // test/fixtures/ephemeris/iss_visibility.json, whose passes and viewing
 // intervals were computed by scripts/ephemeris/generate_iss_visibility_reference.py
 // with CSPICE and ERFA. It shares no code with the app, so it is an independent
-// control of the provider's output. No element-age limit is measured; every
-// computed case runs inside a test-only age window, and the app as shipped is
-// checked to refuse. Nothing here opens a connection.
+// control of the provider's output. No class element-age limit is measured;
+// most computed cases run inside a test-only age window. The group "the shipped
+// graph" runs with no override of the satellite service and checks the one
+// provisional station limit (owner waiver, 2026-12-25); an explicit empty
+// injection checks the unavailable state. Nothing here opens a connection.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -90,6 +92,9 @@ String _gp({String epoch = '2026-12-19T00:00:00.000000', String meanAnomaly = '0
 final Uri _gpUri = Uri.https('celestrak.org', '/NORAD/elements/gp.php', <String, String>{'CATNR': '25544', 'FORMAT': 'CSV'});
 
 // --- Doubles ---------------------------------------------------------------
+
+/// The observing service under test.
+enum _Satellite { testWindow, emptyInjection, shipped }
 
 class _Clock {
   _Clock(this.time);
@@ -213,8 +218,15 @@ DataEnvelope<WeatherForecast> _forecast(double Function(DateTime hour) cloud, {d
 
 // --- The control, compared -------------------------------------------------
 
-void _expectControl(List<IssTrackedPass> passes) {
-  expect(passes, hasLength(_expected.length));
+/// [prefix]: [passes] are only the leading ones, the rest ending beyond a
+/// shorter window.
+void _expectControl(List<IssTrackedPass> passes, {bool prefix = false}) {
+  if (prefix) {
+    expect(passes, isNotEmpty);
+    expect(passes.length, lessThan(_expected.length));
+  } else {
+    expect(passes, hasLength(_expected.length));
+  }
   final double seconds = _number(_tolerance['referenceSeconds']);
   for (int i = 0; i < passes.length; i++) {
     final Map<String, dynamic> want = _expected[i];
@@ -271,10 +283,11 @@ void main() {
   late ProviderSubscription<IssTracking> subscription;
 
   /// Opens the boxes and builds the production providers with only the sources
-  /// replaced. [qualified] is the test-only age window; without it the app is
-  /// as shipped.
+  /// replaced. [satellite] says which observing service reads the orbit: the
+  /// test-only age window, the explicit empty injection, or none (the app as
+  /// shipped, with its provisional station limit).
   Future<void> start({
-    bool qualified = true,
+    _Satellite satellite = _Satellite.testWindow,
     AstrContext? context,
     CurrentInput<IssObserverSite>? site,
     ObjectId? visit,
@@ -289,9 +302,12 @@ void main() {
       orbitClockProvider.overrideWithValue(orbitClock.call),
       orbitAppVersionProvider.overrideWithValue(() async => '1.0.0'),
       observerClockProvider.overrideWithValue(observerClock.call),
-      if (qualified)
+      if (satellite == _Satellite.testWindow)
         satelliteObservingProvider.overrideWithValue(SatelliteObserving.withElementAge(
             <SatelliteOrbitClass, Duration>{SatelliteOrbitClass.nearEarth: _testAge})),
+      if (satellite == _Satellite.emptyInjection)
+        satelliteObservingProvider.overrideWithValue(
+            SatelliteObserving.withElementAge(const <SatelliteOrbitClass, Duration>{})),
       jplObservingEphemerisProvider.overrideWithValue(sun),
       astrContextProvider.overrideWith(() => _Context(context ?? _context())),
       _siteHolder.overrideWith((Ref ref) => site ?? _ready(_qualified())),
@@ -508,9 +524,9 @@ void main() {
       expect(box('catalogueRecentPayloads').keys, hasLength(1));
     });
 
-    test('the app as shipped refuses and asks the element provider for nothing: no age limit is measured', () async {
+    test('with no limit injected the station refuses and asks the element provider for nothing', () async {
       transport.body(_gp());
-      await start(qualified: false, visit: iss);
+      await start(satellite: _Satellite.emptyInjection, visit: iss);
       final IssTracking state = await ready();
 
       expect(state.position, const IssUnavailable<IssPositionReading>(IssRefusal.orbitUnqualified));
@@ -544,6 +560,101 @@ void main() {
       expect(state.predictions, const IssUnavailable<IssPredictionWindow>(IssRefusal.notTheStation));
       expect(transport.asked, isEmpty);
       expect(forecastAsks, isEmpty);
+    });
+  });
+
+  group('the shipped graph: the provisional station limit (owner waiver, 2026-12-25)', () {
+    const Duration day = Duration(days: 1);
+
+    test('opening the station asks CelesTrak once for 25544 in CSV, and computes inside one day', () async {
+      transport.body(_gp());
+      await start(satellite: _Satellite.shipped, visit: iss);
+      final IssTracking state = await ready();
+
+      expect(transport.asked, <Uri>[_gpUri]);
+      expect(transport.asked.single.queryParameters, <String, String>{'CATNR': '25544', 'FORMAT': 'CSV'},
+          reason: 'nothing but the catalogue number and the format');
+      expect(tickerStarted, isTrue, reason: 'the station can be computed, so its clock runs');
+      expect(state.position, isA<IssAvailable<IssPositionReading>>());
+      expect(state.predictions, isA<IssAvailable<IssPredictionWindow>>());
+
+      final IssOrbitDetails orbit = state.orbit!;
+      expect(orbit.provisionalLimit, isTrue);
+      expect(orbit.epochUtc, _epoch);
+      expect(orbit.fetchedAt, orbitClock.time, reason: 'epoch and retrieval time stay apart');
+
+      final IssPredictionWindow window = windowOf(state);
+      expect(window.untilUtc, _epoch.add(day));
+      expect(window.horizon, SatelliteHorizon.elementAge);
+      expect(positionOf(state).solutionId, orbit.solutionId);
+      expect(window.solutionId, orbit.solutionId);
+
+      // The control's passes that end inside the first day, none clipped by it.
+      final List<IssTrackedPass> whole = window.passes
+          .where((IssTrackedPass p) => p.pass.geometric.setUtc != null && p.pass.geometric.setUtc!.isBefore(window.untilUtc))
+          .toList();
+      expect(window.passes.length - whole.length, lessThanOrEqualTo(1), reason: 'at most the last pass is clipped');
+      _expectControl(whole, prefix: true);
+      expect(whole.length, greaterThanOrEqualTo(4));
+    });
+
+    test('a change of instant inside the day keeps working, and one beyond it is out of window', () async {
+      transport.body(_gp());
+      final DateTime inside = _epoch.add(const Duration(hours: 5));
+      await start(satellite: _Satellite.shipped, visit: iss, context: _context(live: false, at: inside));
+      final IssTracking first = await ready();
+      expect(positionOf(first).instantUtc, inside);
+      expect(windowOf(first).untilUtc, _epoch.add(day));
+
+      states.clear();
+      final DateTime beyond = _epoch.add(day + const Duration(seconds: 1));
+      contextOf().select(_context(live: false, at: beyond));
+      await pumpEventQueue();
+      final IssTracking out = await ready();
+      expect(out.position, const IssUnavailable<IssPositionReading>(IssRefusal.orbitTooOld));
+      expect(out.predictions, const IssUnavailable<IssPredictionWindow>(IssRefusal.orbitTooOld));
+      expect(out.orbit, isNotNull, reason: 'the orbit details are still shown');
+      expect(transport.asked, hasLength(1));
+    });
+
+    test('a saved set read offline more than a day after its epoch answers out of window, with no pass', () async {
+      transport.body(_gp());
+      await start(satellite: _Satellite.shipped, visit: iss);
+      await ready();
+      await stop();
+
+      transport.answers.add(OrbitTransportFault.offline);
+      orbitClock.advance(const Duration(hours: 25));
+      observerClock.advance(const Duration(hours: 25));
+      states.clear();
+      await start(
+          satellite: _Satellite.shipped, visit: iss, context: _context(at: observerClock.time));
+      final IssTracking late = await ready();
+      expect(late.position, const IssUnavailable<IssPositionReading>(IssRefusal.orbitTooOld));
+      expect(late.predictions, const IssUnavailable<IssPredictionWindow>(IssRefusal.orbitTooOld));
+      expect(late.predictions is IssAvailable, isFalse);
+    });
+
+    test('a 503 stops the requests for the device, and 25 hours later none is made: the retry stays off', () async {
+      transport.status(503);
+      await start(satellite: _Satellite.shipped, visit: iss);
+      final IssTracking state = await ready();
+      expect(transport.asked, hasLength(1));
+      expect(state.position, const IssUnavailable<IssPositionReading>(IssRefusal.providerPaused));
+      expect(state.predictions, const IssUnavailable<IssPredictionWindow>(IssRefusal.providerPaused));
+
+      orbitClock.advance(const Duration(hours: 25));
+      observerClock.advance(const Duration(hours: 25));
+      await tick(3);
+      expect(transport.asked, hasLength(1), reason: 'no automatic retry after a server error');
+      expect(read().position, const IssUnavailable<IssPositionReading>(IssRefusal.providerPaused));
+    });
+
+    test('any other object still asks nothing', () async {
+      await start(satellite: _Satellite.shipped, route: other);
+      expect(read(other).position, const IssUnavailable<IssPositionReading>(IssRefusal.notTheStation));
+      expect(transport.asked, isEmpty);
+      expect(tickerStarted, isFalse);
     });
   });
 

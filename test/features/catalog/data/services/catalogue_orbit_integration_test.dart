@@ -418,7 +418,7 @@ void main() {
           refused(CatalogueUnsupportedCause.orbitOutsideValidity));
     });
 
-    test('the product computes nothing from elements whose age is unmeasured', () async {
+    test('the product computes nothing for a satellite that is not the station: no class age is measured', () async {
       await restart();
       transport.body(_gp());
       final OrbitSolutionFound fetched = await app.found(_satellite);

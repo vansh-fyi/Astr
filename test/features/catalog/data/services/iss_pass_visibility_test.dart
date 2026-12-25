@@ -357,7 +357,7 @@ void main() {
       });
     }
 
-    test('the app as shipped still refuses: no element age is measured', () async {
+    test('an object that is not the station is still refused as shipped: no class has an element age', () async {
       final Map<String, dynamic> reference = _list(_fixture['reference']).first;
       final CatalogueObservation<IssPredictions> answer =
           await IssPassVisibility(geometry: SatelliteObserving(), sun: _sun).predictions(

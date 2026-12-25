@@ -84,7 +84,9 @@ final class _NoPolicyStore implements IProviderPolicyStore {
   Future<void> write(String value) async => throw StateError('No provider policy record');
 }
 
-/// Element ages are unmeasured, so this computes no satellite answer yet.
+/// Class element ages are unmeasured, so no class computes a satellite answer.
+/// The one exception is the station's provisional limit (the owner's decision
+/// of 2026-12-25), which is not qualified.
 final Provider<SatelliteObserving> satelliteObservingProvider =
     Provider<SatelliteObserving>((Ref ref) => SatelliteObserving());
 
