@@ -62,8 +62,9 @@ abstract class CatalogueLocalSource implements CatalogueSearchSource {
       const <CatalogueSearchCandidate>[];
 }
 
-/// A source that asks another service. Later plans add Sesame, VizieR, ESA
-/// Gaia, JPL and SATCAT behind this; none is registered by this plan.
+/// A source that asks another service. The fixed-sky adapters (Sesame, VizieR
+/// and the ESA Gaia backup) are registered behind this by
+/// `fixed_sky_discovery.dart`; JPL and SATCAT come in later plans.
 abstract class CatalogueRemoteSource implements CatalogueSearchSource {
   /// Whether [query] is one this source answers.
   bool handles(CatalogueSearchQuery query);
@@ -76,6 +77,30 @@ abstract class CatalogueRemoteSource implements CatalogueSearchSource {
     String? cursorToken,
   });
 }
+
+/// What an adapter that holds more than one service, or that gives way to a
+/// local answer, tells the repository. A plain [CatalogueRemoteSource] need not
+/// implement it: it answers under its own id and never yields.
+abstract interface class CatalogueRemoteSourcePolicy {
+  /// Every source id the adapter may answer under. One adapter that holds a
+  /// primary and a backup answers under either id, so a retry of the backup's
+  /// id reaches the adapter and no stale placeholder is left for the id that
+  /// did not answer.
+  Set<String> get memberIds;
+
+  /// Whether a local source's exact hit for [query] makes this source
+  /// unnecessary. A source that yields is not asked, and a declared group made
+  /// only of such sources is not needed for completeness: local or approved
+  /// published exact answers have priority over the network. A name search the
+  /// person asked to run online never yields.
+  bool yieldsToLocalExact(CatalogueSearchQuery query);
+}
+
+Set<String> _memberIdsOf(CatalogueRemoteSource source) =>
+    source is CatalogueRemoteSourcePolicy ? (source as CatalogueRemoteSourcePolicy).memberIds : <String>{source.id};
+
+bool _yieldsTo(CatalogueRemoteSource source, CatalogueSearchQuery query) =>
+    source is CatalogueRemoteSourcePolicy && (source as CatalogueRemoteSourcePolicy).yieldsToLocalExact(query);
 
 /// The exact sources a namespace declares, as groups: a group is satisfied by
 /// any one member, so a validated fallback stands in for a failed primary.
@@ -769,9 +794,12 @@ final class CatalogueSearchRepository {
 
   /// What is available right now, synchronously: no disk, no network.
   CatalogueSearchSnapshot project(CatalogueSearchQuery query) {
-    final List<CatalogueSearchSourceResult> results = <CatalogueSearchSourceResult>[
+    final List<CatalogueSearchSourceResult> local = <CatalogueSearchSourceResult>[
       for (final CatalogueLocalSource source in _locals) source.project(query),
-      ..._placeholders(query, const <CatalogueSearchSourceResult>[], pending: query.allowsProviderRequest),
+    ];
+    final List<CatalogueSearchSourceResult> results = <CatalogueSearchSourceResult>[
+      ...local,
+      ..._placeholders(query, local, pending: query.allowsProviderRequest),
     ];
     return _build(query, results);
   }
@@ -825,7 +853,7 @@ final class CatalogueSearchRepository {
     };
     List<CatalogueSearchSourceResult> current() => <CatalogueSearchSourceResult>[
           ...answers.values,
-          ..._placeholders(query, answers.values.toList(), pending: query.allowsProviderRequest),
+          ..._placeholders(query, answers.values.toList(), pending: query.allowsProviderRequest, answeredKeys: answers.keys),
         ];
     void publish() {
       if (live()) onUpdate?.call(_build(query, current()));
@@ -869,11 +897,14 @@ final class CatalogueSearchRepository {
     if (!live()) return null;
 
     if (remote && query.allowsProviderRequest) {
+      // A local or approved published exact answer has priority over the network.
+      final bool localExact = _localExact(answers.values);
       await Future.wait(<Future<void>>[
         for (final CatalogueRemoteSource source in _remotes)
           if (source.handles(query) &&
+              !(localExact && _yieldsTo(source, query)) &&
               (cursorToken == null || resumeSource == source.id) &&
-              (only == null || only.contains(source.id)))
+              (only == null || only.any(_memberIdsOf(source).contains)))
             _askRemote(source, query, cancel ?? CatalogueCancelToken(), cursorToken)
                 .then((CatalogueSearchSourceResult r) {
               if (!live()) return;
@@ -926,17 +957,38 @@ final class CatalogueSearchRepository {
     }
   }
 
+  /// Whether a local source already found the exact identity of the search.
+  bool _localExact(Iterable<CatalogueSearchSourceResult> results) {
+    final Set<String> localIds = <String>{for (final CatalogueLocalSource s in _locals) s.id};
+    return results.any((CatalogueSearchSourceResult r) =>
+        localIds.contains(r.sourceId) && r.candidates.any((CatalogueSearchCandidate c) => c.kind == CatalogueMatchKind.exact));
+  }
+
+  /// Whether every member of [group] belongs to an adapter that yields to a
+  /// local exact answer, so the group is not needed once one exists.
+  bool _groupYields(Set<String> group, CatalogueSearchQuery query) => group.every((String member) =>
+      _remotes.any((CatalogueRemoteSource s) => _memberIdsOf(s).contains(member) && _yieldsTo(s, query)));
+
   /// A declared remote source with no answer yet: `pending` while a request may
-  /// still come, `unsupported` when no adapter is registered for it.
+  /// still come, `unsupported` when no adapter is registered for it. An adapter
+  /// that already answered (under any of its ids, [answeredKeys] being the
+  /// adapters' own ids) leaves no placeholder for the id that did not answer.
   List<CatalogueSearchSourceResult> _placeholders(
     CatalogueSearchQuery query,
     List<CatalogueSearchSourceResult> answered, {
     required bool pending,
+    Iterable<String> answeredKeys = const <String>[],
   }) {
-    final Set<String> have = <String>{for (final CatalogueSearchSourceResult r in answered) r.sourceId};
+    final Set<String> have = <String>{
+      for (final CatalogueSearchSourceResult r in answered) r.sourceId,
+      for (final CatalogueRemoteSource s in _remotes)
+        if (answeredKeys.contains(s.id)) ..._memberIdsOf(s),
+    };
     final Set<String> registered = <String>{for (final CatalogueRemoteSource s in _remotes) s.id};
+    final bool localExact = _localExact(answered);
     final List<CatalogueSearchSourceResult> out = <CatalogueSearchSourceResult>[];
     for (final Set<String> group in _remoteGroups(query)) {
+      if (localExact && _groupYields(group, query)) continue;
       for (final String member in group) {
         if (have.contains(member)) continue;
         if (registered.contains(member)) {
@@ -962,8 +1014,10 @@ final class CatalogueSearchRepository {
     for (final CatalogueLocalSource s in _locals) {
       if (s.decidesExact(query)) exactGroups.add(<String>{s.id});
     }
+    final bool localExact = _localExact(results);
     for (final Set<String> group in _remoteGroups(query)) {
       exactGroups.add(group);
+      if (localExact && _groupYields(group, query)) continue;
       // A group needs one validated member: the first that answered usably, else the first listed.
       final String? usable = group.cast<String?>().firstWhere(
             (String? id) => byId[id]?.isUsable ?? false,

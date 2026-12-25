@@ -159,7 +159,7 @@ An exact identity is `resolved` when any source finds it, `confirmed_miss` only 
 
 A cursor is bound to the query key, release, mode, namespace and normaliser version, and is refused anywhere else (`wrong_release`, `wrong_normaliser`, `wrong_mode`, `wrong_namespace`, `wrong_query`, or `malformed`).
 
-**Search repository as built (Phase 18).** `lib/features/catalog/data/repositories/catalogue_search_repository.dart` answers one typed query from independent sources and merges them with the snapshot rules above. Nothing in it calls the network, and no live adapter is registered yet.
+**Search repository as built (Phase 18).** `lib/features/catalog/data/repositories/catalogue_search_repository.dart` answers one typed query from independent sources and merges them with the snapshot rules above. Nothing in it calls the network by itself; the live adapters ask only through the provider gate described below.
 
 | Source | Role | Needed for completeness | Decides the exact identity |
 | --- | --- | --- | --- |
@@ -168,7 +168,7 @@ A cursor is bound to the query key, release, mode, namespace and normaliser vers
 | `installed` | One bounded prefix range of the installed alias index per query (`findAliasPrefix`): the exact key first, then longer keys, at most 50 rows and one response of block bytes | for a name or an explicit designation | no |
 | declared remote groups | Gaia DR3 (VizieR, ESA backup), NORAD and SATCAT (SATCAT), small bodies (JPL), PGC and HIP (Sesame). Messier, NGC and IC are answered by the installed release alone | per group, by one validated member | yes |
 
-An edit never reads disk: the keystroke projection answers from rows already read and says `pending` and incomplete for what is not, and the disk read that follows is run for the same query generation only. A release change drops every cached range. A source that is declared but has no adapter reports `unsupported`, which keeps the exact identity unresolved, so until an adapter exists no digit change is suggested for that namespace. A source that fails, times out, is rate limited, is offline or returns an unreadable payload keeps that status and reason; none of them is a miss. A release that declares itself incomplete (a fixture, a partial install) can never confirm one.
+An edit never reads disk: the keystroke projection answers from rows already read and says `pending` and incomplete for what is not, and the disk read that follows is run for the same query generation only. A release change drops every cached range. A source that is declared but has no adapter reports `unsupported`, which keeps the exact identity unresolved, so until an adapter exists (JPL and SATCAT, plans 18-06 and 18-07) no digit change is suggested for that namespace. A source that fails, times out, is rate limited, is offline or returns an unreadable payload keeps that status and reason; none of them is a miss. A release that declares itself incomplete (a fixture, a partial install) can never confirm one.
 
 The digit probes run only after the snapshot says `confirmed_miss`, at most 24 variants, nearest first, and every hit is a labelled suggestion the person taps. Spelling candidates for a name come from the bundled names: four letters or more, one change (two from eight letters). A name typo is distinct from the numeric gate. Names inside the installed index are not spell-checked yet; that needs the prefix shards of plan 18-08.
 
@@ -188,7 +188,22 @@ The digit probes run only after the snapshot says `confirmed_miss`, at most 24 v
 
 These rules are exercised with a fake clock, fake sources and a fake discovery transport only. Not measured: the 600 ms pause, the 15-minute memory, the wait lengths and the 50-row and 100 KB ceilings on a phone, and any live service answer. No Sesame, VizieR, ESA Gaia, JPL or CelesTrak request was made.
 
-Not built here: the live adapters (18-05 to 18-07), the prefix index portions (18-08) and the screen wiring (18-09). The repository, its sources, the controller and the cursor binding are exercised by fake bounded readers and scripted services only.
+**Sesame discovery as built (Phase 18, plan 05).** `lib/features/catalog/data/repositories/fixed_sky_discovery.dart` adds the first live adapter, `SesameDiscovery`, behind the gate above. It has two registered operations, cleared by the owner one at a time (the app clears neither): `sesame_name` and `sesame_designation`.
+
+| Input | What is sent | What the answer is |
+| --- | --- | --- |
+| A name, after the person chose Stars or Deep sky | the typed text, as the whole query of `sesame_name` | the objects the resolvers name for it. A resolver, not a candidate search: it is never a complete scope, and an empty answer is not a miss |
+| `M 31`, `NGC 224`, `IC 1805`, `PGC 2557`, `HIP 32349`, valid and in range | the designation, as the whole query of `sesame_designation` | an exact record only when one of its identifiers is the typed designation; otherwise a labelled possible match |
+| A wildcard (`*`, `%`, `?`, `~`), a one-letter name, a page cursor | nothing | `unsupported` (reason `unsupportedRequest`) |
+| A bare number, a name with no family, any other family | nothing | the adapter is not asked |
+
+The answer is the plain-text form (`-oI`, resolvers Simbad, NED and VizieR). It is trusted only when it ends with the `#====Done` line and every object carries a position inside the sky. A resolver that says "Nothing found" proves nothing for a resolver that failed; HTTP 200 carrying a resolver error is `unavailable`, never an empty answer; a cut, unreadable or oversized answer is `invalidResponse`. Two resolvers naming one object (a shared identifier and a position within 0.1 degrees) give one row that remembers both; two different objects stay two rows, each with its own provenance (`Sesame (Simbad)`), so the ambiguity is kept. A row is labelled possible, never an identity, when none of its identifiers is the typed text.
+
+An empty designation answer is a scoped miss only when a release with proof is declared for the designation operation (`designationRelease`); the app declares none, so a Sesame miss never confirms absence and a digit change is never suggested from it. A local or approved published exact answer has priority over the network: when a local source already found the exact designation, the designation operation is not asked, and a declared group made only of such sources is not needed for completeness. A name search the person chose to run online is never skipped.
+
+These rules are exercised with synthetic answers written from the documented format, a fake transport and the real gate. No answer is a recorded Sesame capture, and no Sesame request was made.
+
+Not built here: the JPL and SATCAT adapters (18-06, 18-07), the prefix index portions (18-08) and the screen wiring (18-09). The repository, its sources, the controller and the cursor binding are exercised by fake bounded readers and scripted services only.
 
 ## 6. Architecture: no catalogue server
 
