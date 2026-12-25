@@ -77,6 +77,9 @@ final FutureProvider<OrbitProviderClients> orbitProviderClientsProvider =
       groupCache: const HiveActiveGroupCache(),
       store: policy == null ? const _NoPolicyStore() : HiveProviderPolicyStore(policy),
       now: now,
+      // The search's SATCAT requests, element refreshes and the map's group take turns in one
+      // queue and answer to this client's one durable stop.
+      sharedWith: ref.watch(catalogueSearchProviderRegistryProvider),
     ),
   );
 });

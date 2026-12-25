@@ -15,6 +15,7 @@ import '../../domain/identity/namespaced_alias.dart';
 import '../../domain/identity/object_id.dart';
 import '../../domain/services/i_catalogue_observing.dart';
 import '../services/satellite_observing.dart';
+import 'catalogue_search_provider_registry.dart';
 import 'orbit_provider_transport.dart';
 
 /// One NORAD catalogue number, kept as text. Numbers run to nine digits.
@@ -60,6 +61,28 @@ final class CelestrakSolution extends ProviderOrbit {
         fetchedAt: fetchedAt,
         elements: elements,
       );
+}
+
+/// One SATCAT record as CelesTrak states it: the identity of a tracked object,
+/// whether or not it has a current element set. Catalogue discovery reads only
+/// this; it never asks for the object's elements.
+final class CelestrakCatalogueRecord extends Equatable {
+  const CelestrakCatalogueRecord({required this.number, required this.name, this.designator, this.decayedOn});
+
+  final NoradCatalogNumber number;
+
+  /// The catalogue name, or `NORAD <number>` for an object that has none.
+  final String name;
+
+  /// The international designator (`1998-067A`), when the catalogue gives one.
+  final String? designator;
+
+  /// The date the catalogue says the object decayed, in UTC, or null for an
+  /// object it lists without one.
+  final DateTime? decayedOn;
+
+  @override
+  List<Object?> get props => <Object?>[number, name, designator, decayedOn];
 }
 
 /// The two queries used, each with the shortest time between two requests for
@@ -178,6 +201,15 @@ final class HiveActiveGroupCache {
       // The in-memory response is still usable for this process.
     }
   }
+}
+
+/// The map's saved active group together with the request time it belongs to.
+final class CelestrakActiveCopy {
+  const CelestrakActiveCopy({required this.requestedAt, required this.body});
+
+  /// When the request that fetched [body] was made, by the device's clock.
+  final DateTime requestedAt;
+  final Uint8List body;
 }
 
 /// The exact reading of CelesTrak's CSV answers. The owned cache uses [gp]
@@ -315,6 +347,44 @@ abstract final class CelestrakParser {
     } on FormatException {
       return const OrbitNotFetched(OrbitFetchFailure.malformed);
     }
+  }
+
+  /// The records of a SATCAT answer to a discovery request: none for the
+  /// documented empty text or a header without rows, one record per data row
+  /// otherwise. Rows with a repeated number, a number that is not a catalogue
+  /// number, a name or designator past its bound, a decay date that is not a
+  /// calendar date or the wrong number of columns refuse the whole answer
+  /// ([FormatException]): it is unreadable, never an empty one.
+  static List<CelestrakCatalogueRecord> satcatRecords(Uint8List body) {
+    final String text = utf8.decode(body);
+    if (text.trim() == noSatcatData) return const <CelestrakCatalogueRecord>[];
+    final List<List<String>> rows = _rows(text);
+    if (rows.isEmpty) throw const FormatException();
+    final List<String> header = rows.first;
+    const List<String> required = <String>['OBJECT_NAME', 'OBJECT_ID', 'NORAD_CAT_ID', 'DECAY_DATE'];
+    if (header.toSet().length != header.length || !required.every(header.contains)) throw const FormatException();
+    final int nameAt = header.indexOf('OBJECT_NAME');
+    final int designatorAt = header.indexOf('OBJECT_ID');
+    final int numberAt = header.indexOf('NORAD_CAT_ID');
+    final int decayAt = header.indexOf('DECAY_DATE');
+    final Set<String> seen = <String>{};
+    final List<CelestrakCatalogueRecord> records = <CelestrakCatalogueRecord>[];
+    for (final List<String> row in rows.skip(1)) {
+      if (row.length != header.length) throw const FormatException();
+      final NoradCatalogNumber? number = NoradCatalogNumber.tryParse(row[numberAt]);
+      if (number == null || !seen.add(number.value)) throw const FormatException();
+      final String name = row[nameAt].trim();
+      final String designator = row[designatorAt].trim();
+      if (utf8.encode(name).length > _nameBytes || designator.length > 16) throw const FormatException();
+      final String decay = row[decayAt];
+      records.add(CelestrakCatalogueRecord(
+        number: number,
+        name: name.isEmpty ? 'NORAD ${number.value}' : name,
+        designator: designator.isEmpty ? null : designator,
+        decayedOn: decay.isEmpty ? null : _utc(_date, decay),
+      ));
+    }
+    return List<CelestrakCatalogueRecord>.unmodifiable(records);
   }
 
   static ProviderIdentity _identity(Map<String, String> row, NoradCatalogNumber number) {
@@ -486,7 +556,16 @@ typedef CelestrakResponse = ({Uint8List? body, OrbitNotFetched? failure});
 ///
 /// The app holds one instance per store. Recents owns individual object
 /// retention. The active map group has one separate response cache.
-final class CelestrakOrbitClient {
+///
+/// With `sharedWith`, the catalogue discovery of SATCAT records and this client
+/// are one client of CelesTrak (plan 18-07): their requests take turns in the
+/// registry's `celestrak_satcat` queue, a stop or wait that either one meets
+/// holds the other back, and the registry asks this client's own durable record
+/// ([ICatalogueServicePolicy]) before every discovery request, so the stop and
+/// the 12-hour catalogue interval hold across a restart for both. Discovery
+/// never takes the recovery attempt of [CelestrakRecoveryPolicy.automatic]: a
+/// stop is a stop to it.
+final class CelestrakOrbitClient implements ICatalogueServicePolicy {
   CelestrakOrbitClient({
     required IOrbitProviderTransport transport,
     required OrbitProviderAccess access,
@@ -494,11 +573,13 @@ final class CelestrakOrbitClient {
     this.groupCache,
     DateTime Function()? now,
     CelestrakRecoveryPolicy recovery = CelestrakRecoveryPolicy.investigationOnly,
+    CatalogueSearchProviderRegistry? sharedWith,
   })  : _transport = transport,
         _access = access,
         _store = store,
         _now = now ?? DateTime.now,
-        _recovery = recovery;
+        _recovery = recovery,
+        _shared = sharedWith;
 
   static const Duration timeout = Duration(seconds: 20);
 
@@ -526,6 +607,11 @@ final class CelestrakOrbitClient {
   final HiveActiveGroupCache? groupCache;
   final DateTime Function() _now;
   final CelestrakRecoveryPolicy _recovery;
+  final CatalogueSearchProviderRegistry? _shared;
+
+  /// The operation this client reports to the registry under: any CelesTrak one
+  /// names the same service queue, stop and wait.
+  static const CatalogueSearchOperation _operation = CatalogueSearchProviderRegistry.celestrakSatcatExact;
 
   final Map<NoradCatalogNumber, Future<OrbitFetchResult>> _inFlight = <NoradCatalogNumber, Future<OrbitFetchResult>>{};
   final Map<NoradCatalogNumber, _Memo> _elements = <NoradCatalogNumber, _Memo>{};
@@ -543,7 +629,7 @@ final class CelestrakOrbitClient {
 
   /// A map request uses the same durable cadence and stop as the catalogue.
   /// Only the response corresponding to the recorded request can be reused.
-  Future<CelestrakResponse> activeGroup() => _serial(() async {
+  Future<CelestrakResponse> activeGroup() => _turn(() async {
         CelestrakResponse refused(OrbitFetchFailure cause, {DateTime? retryAt}) =>
             (body: null, failure: OrbitNotFetched(cause, retryAt: retryAt));
 
@@ -583,7 +669,7 @@ final class CelestrakOrbitClient {
     if (userAgent == null) return _refuse(OrbitFetchFailure.notApproved);
     final Future<OrbitFetchResult>? running = _inFlight[number];
     if (running != null) return running;
-    final Future<OrbitFetchResult> request = _serial(() => _exchange(number, userAgent));
+    final Future<OrbitFetchResult> request = _turn(() => _exchange(number, userAgent));
     _inFlight[number] = request;
     unawaited(request.whenComplete(() {
       if (identical(_inFlight[number], request)) unawaited(_inFlight.remove(number));
@@ -593,6 +679,109 @@ final class CelestrakOrbitClient {
 
   /// The stop in force, or null. Throws when the record cannot be read.
   Future<CelestrakStop?> currentStop() async => _stop ?? (await _load()).stop;
+
+  /// The map's saved active group, for a reader that must never cause a
+  /// download (Objects search, D-08). It reads the one lazy-box copy under the
+  /// request time the policy record holds, only inside the two-hour interval
+  /// of that request and the 8 MiB bound, and returns null for anything else: no
+  /// record, an expired or missing copy, an empty or oversize one, an unreadable
+  /// record or box. It sends no request, writes nothing, takes no turn in the
+  /// queue, leaves the map's in-memory copy, cadence and history as they were,
+  /// and does not look at a stop: a copy already on the device is not a request.
+  Future<CelestrakActiveCopy?> savedActiveGroup() async {
+    final _Policy policy;
+    try {
+      policy = await _load();
+    } on Object {
+      return null;
+    }
+    final DateTime? sent = policy.sent[_activeKey];
+    if (sent == null || !_within(sent, _now().toUtc(), CelestrakDataset.gp.cadence)) return null;
+    final Uint8List? bytes = _active ?? await groupCache?.read(sent);
+    if (bytes == null || bytes.isEmpty || bytes.length > _groupBytes) return null;
+    return CelestrakActiveCopy(requestedAt: sent, body: bytes);
+  }
+
+  @override
+  Future<CatalogueServiceAdmission> admit(CatalogueSearchOperation operation, Map<String, String> parameters) =>
+      _serial(() async {
+        final _Policy policy;
+        try {
+          policy = await _load();
+        } on Object {
+          return CatalogueServiceAdmission.policyUnavailable;
+        }
+        final CelestrakStop? stop = _stop ?? policy.stop;
+        if (stop != null) {
+          if (policy.stop != stop) {
+            // Its write failed; without one a restart would forget it.
+            policy.stop = stop;
+            await _trySave(policy);
+          }
+          // Discovery never takes the recovery attempt: a stop is a stop.
+          return CatalogueServiceAdmission.stopped(stop.status);
+        }
+        final DateTime now = _now().toUtc();
+        final DateTime? wait = _offlineUntil;
+        if (wait != null && now.isBefore(wait)) return CatalogueServiceAdmission.backingOff;
+        final String? text = parameters['CATNR'];
+        if (text == null) return CatalogueServiceAdmission.proceed;
+        final NoradCatalogNumber? number = NoradCatalogNumber.tryParse(text);
+        if (number == null) return CatalogueServiceAdmission.policyUnavailable;
+        final String key = _key(CelestrakDataset.satcat, number);
+        final DateTime? sent = policy.sent[key];
+        if (sent != null && _within(sent, now, CelestrakDataset.satcat.cadence)) return CatalogueServiceAdmission.cadenceWait;
+        // Counted before it leaves, as for every other request.
+        policy.sent[key] = now;
+        try {
+          await _save(policy);
+        } on Object {
+          return CatalogueServiceAdmission.policyUnavailable;
+        }
+        return CatalogueServiceAdmission.proceed;
+      });
+
+  @override
+  Future<void> reportStatus(CatalogueSearchOperation operation, Map<String, String> parameters, int status) =>
+      _serial(() async {
+        _transportFailures = 0;
+        _offlineUntil = null;
+        if (status == 200 || operation.answerStatuses.contains(status)) return;
+        final String? agent = _access.userAgent;
+        final _Policy policy;
+        try {
+          policy = await _load();
+        } on Object {
+          // An unreadable record may hold a stop already; this one is kept in memory.
+          _stop ??= _stopFor(status, CelestrakDataset.satcat, _now().toUtc(), agent ?? '');
+          return;
+        }
+        // A stop that is already there stays as it is: its first status is the finding.
+        final CelestrakStop stop = _stop ?? policy.stop ?? _stopFor(status, CelestrakDataset.satcat, _now().toUtc(), agent ?? '');
+        _stop = stop;
+        policy.stop = stop;
+        // [_stop] holds it in memory if this write fails.
+        await _trySave(policy);
+      });
+
+  @override
+  Future<void> reportNoAnswer(
+          CatalogueSearchOperation operation, Map<String, String> parameters, OrbitTransportFault fault) =>
+      _serial(() async {
+        final bool neverReached = fault == OrbitTransportFault.offline || fault == OrbitTransportFault.unsupported;
+        if (fault == OrbitTransportFault.offline || fault == OrbitTransportFault.interrupted || fault == OrbitTransportFault.timeout) {
+          _backOff();
+        }
+        final NoradCatalogNumber? number = NoradCatalogNumber.tryParse(parameters['CATNR'] ?? '');
+        if (!neverReached || number == null) return;
+        try {
+          final _Policy policy = await _load();
+          policy.sent.remove(_key(CelestrakDataset.satcat, number));
+          await _save(policy);
+        } on Object {
+          // If this write fails the request stays counted, which only delays the next one.
+        }
+      });
 
   /// Lifts a stop once someone has found out why it happened; [investigation]
   /// says what was found. False when there is nothing to lift, no finding, or
@@ -621,6 +810,7 @@ final class CelestrakOrbitClient {
           };
         await _save(policy);
         _stop = null;
+        _shared?.liftStop(_operation.sourceId);
         return true;
       });
 
@@ -631,6 +821,13 @@ final class CelestrakOrbitClient {
     final Future<T> next = _tail.then((_) => action());
     _tail = next.then<void>((_) {}, onError: (Object _) {});
     return next;
+  }
+
+  /// A request of this client: a turn in the shared CelesTrak queue when there
+  /// is one, so a discovery request and a GP request are never open together.
+  Future<T> _turn<T>(Future<T> Function() action) {
+    final CatalogueSearchProviderRegistry? shared = _shared;
+    return shared == null ? _serial(action) : shared.runExclusive<T>(_operation, () => _serial(action));
   }
 
   Future<_Policy> _load() async {
@@ -745,6 +942,24 @@ final class CelestrakOrbitClient {
     return result;
   }
 
+  /// The next wait after a request that got no answer: 5 seconds, doubling to 15 minutes.
+  DateTime _backOff() {
+    _transportFailures++;
+    Duration delay = _firstTransportWait * math.pow(2, math.min(_transportFailures - 1, 16)).toInt();
+    if (delay > _longestTransportWait) delay = _longestTransportWait;
+    return _offlineUntil = _now().toUtc().add(delay);
+  }
+
+  /// The stop a refused request makes. Under the app's policy it carries no
+  /// retry and no version, so nothing lifts it but a written finding.
+  CelestrakStop _stopFor(int status, CelestrakDataset dataset, DateTime at, String userAgent) => CelestrakStop(
+        status: status,
+        dataset: dataset,
+        at: at,
+        retryFrom: _recovery == CelestrakRecoveryPolicy.automatic && CelestrakStop._isServerError(status) ? at : null,
+        app: _recovery == CelestrakRecoveryPolicy.automatic ? userAgent : null,
+      );
+
   /// The one place a request leaves. Its time is stored first, so that a
   /// request the app does not live to see answered is still counted. A stop
   /// left in [policy] here is one [_mayResume] allowed.
@@ -753,6 +968,7 @@ final class CelestrakOrbitClient {
     CelestrakResponse failed(OrbitFetchFailure failure, {DateTime? retryAt}) =>
         (body: null, failure: OrbitNotFetched(failure, retryAt: retryAt));
 
+    // A wait a discovery request met was recorded here too ([reportNoAnswer]).
     final DateTime? wait = _offlineUntil;
     if (wait != null && _now().toUtc().isBefore(wait)) return failed(OrbitFetchFailure.backingOff, retryAt: wait);
     final String key = number == null ? _activeKey : _key(dataset, number);
@@ -778,10 +994,9 @@ final class CelestrakOrbitClient {
     }
 
     DateTime backOff() {
-      _transportFailures++;
-      Duration delay = _firstTransportWait * math.pow(2, math.min(_transportFailures - 1, 16)).toInt();
-      if (delay > _longestTransportWait) delay = _longestTransportWait;
-      return _offlineUntil = _now().toUtc().add(delay);
+      final DateTime until = _backOff();
+      _shared?.recordTransportFailure(_operation, at: _now().toUtc());
+      return until;
     }
 
     final OrbitHttpResponse response;
@@ -814,16 +1029,9 @@ final class CelestrakOrbitClient {
     }
     _transportFailures = 0;
     _offlineUntil = null;
+    _shared?.recordStatus(_operation, response.status, at: _now().toUtc());
     if (response.status != 200) {
-      final DateTime at = _now().toUtc();
-      final CelestrakStop stop = CelestrakStop(
-        status: response.status,
-        dataset: dataset,
-        at: at,
-        retryFrom:
-            _recovery == CelestrakRecoveryPolicy.automatic && CelestrakStop._isServerError(response.status) ? at : null,
-        app: _recovery == CelestrakRecoveryPolicy.automatic ? userAgent : null,
-      );
+      final CelestrakStop stop = _stopFor(response.status, dataset, _now().toUtc(), userAgent);
       _stop = stop;
       policy.stop = stop;
       // [_stop] holds it in memory if this write fails.

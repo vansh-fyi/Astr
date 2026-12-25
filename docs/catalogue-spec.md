@@ -168,7 +168,7 @@ A cursor is bound to the query key, release, mode, namespace and normaliser vers
 | `installed` | One bounded prefix range of the installed alias index per query (`findAliasPrefix`): the exact key first, then longer keys, at most 50 rows and one response of block bytes | for a name or an explicit designation | no |
 | declared remote groups | Gaia DR3 (VizieR, ESA backup), NORAD and SATCAT (SATCAT), small bodies (JPL), PGC and HIP (Sesame). Messier, NGC and IC are answered by the installed release alone | per group, by one validated member | yes |
 
-An edit never reads disk: the keystroke projection answers from rows already read and says `pending` and incomplete for what is not, and the disk read that follows is run for the same query generation only. A release change drops every cached range. A source that is declared but has no adapter reports `unsupported`, which keeps the exact identity unresolved, so until an adapter exists (SATCAT, plan 18-07) no digit change is suggested for that namespace. A source that fails, times out, is rate limited, is offline or returns an unreadable payload keeps that status and reason; none of them is a miss. A release that declares itself incomplete (a fixture, a partial install) can never confirm one.
+An edit never reads disk: the keystroke projection answers from rows already read and says `pending` and incomplete for what is not, and the disk read that follows is run for the same query generation only. A release change drops every cached range. A source that is declared but has no adapter reports `unsupported`, which keeps the exact identity unresolved, so no digit change is suggested for that namespace until an adapter answers; every declared group now has one, and an adapter the owner has not cleared reads as not available. A source that fails, times out, is rate limited, is offline or returns an unreadable payload keeps that status and reason; none of them is a miss. A release that declares itself incomplete (a fixture, a partial install) can never confirm one.
 
 The digit probes run only after the snapshot says `confirmed_miss`, at most 24 variants, nearest first, and every hit is a labelled suggestion the person taps. Spelling candidates for a name come from the bundled names: four letters or more, one change (two from eight letters). A name typo is distinct from the numeric gate. Names inside the installed index are not spell-checked yet; that needs the prefix shards of plan 18-08.
 
@@ -232,7 +232,21 @@ A list is the answer to a search that matched several objects: HTTP 300, or 200 
 
 These rules are exercised with synthetic answers written from the documented JSON of SBDB API 1.3, a fake transport and the real gate. **Not established:** that `C/2025 R3` exists at JPL, what a real PANSTARRS search returns (the representative production proof), and the exact text of a live list. Each needs the owner's clearance of the operation first, and none was attempted; no JPL request was made.
 
-Not built here: the SATCAT adapter (18-07), the prefix index portions (18-08) and the screen wiring (18-09). The repository, its sources, the controller and the cursor binding are exercised by fake bounded readers and scripted services only.
+**SATCAT discovery as built (Phase 18, plan 07).** `lib/features/catalog/data/repositories/satcat_discovery.dart` adds `SatcatDiscovery` behind the same gate, with two registered operations the owner clears one at a time (the app clears neither): `celestrak_satcat_exact` and `celestrak_satcat_name`. Both belong to the `celestrak_satcat` service, which is the orbit client's own durable CelesTrak record (see "CelesTrak SATCAT discovery" in [the provider contracts](orbit-provider-contracts.md)).
+
+| Input | What is sent | What the answer is |
+| --- | --- | --- |
+| `NORAD 25544`, `SATCAT 100001` (1 to 9 digits) | one `celestrak_satcat_exact` request with `CATNR` and `FORMAT=CSV`; a number the device already holds is not sent | one record for the number sent is an exact row, whether or not the object has elements; a decayed object is labelled decayed |
+| A name, after the person chose Satellites | one `celestrak_satcat_name` request with `NAME`, `FORMAT=CSV` and `MAX=50` | separate candidates, never exact, cut at 50 whatever the provider returned and truncated at the cut; nothing pages |
+| A bare number, a name nobody chose a family for, a name under two or over 64 characters, a cursor | nothing | `unsupported`, or the adapter is not asked |
+| The empty text, or any unreadable answer | one request | an empty answer with no release (so never a confirmed miss), or `invalidResponse` |
+| Any status but 200 | nothing more, for every CelesTrak request of the app, also after a restart | a pause (`rateLimited`), shown with no Retry |
+
+A SATCAT record is an identity; it says nothing about whether current elements exist, so no GP request is made for a candidate, a list or a selection. The stop, the wait after a failure, the 12-hour interval per catalogue number and the one-request-at-a-time rule are the orbit client's, shared with the Sky Map's active group and the element refresh; a status a request got counts even when the exchange is then cancelled. The station keeps its own Astr ID, so its SATCAT record merges with the identity the installed release and the legacy table already give it.
+
+These rules are exercised with synthetic answers written from the documented SATCAT columns, a fake transport, an in-memory policy record and the real gate. **Not established:** that a live answer has these columns, the text CelesTrak answers for an empty query, and what `NAME` matches beyond a substring. Each needs the owner's clearance of the operation first, and none was attempted; no CelesTrak request was made.
+
+Not built here: the prefix index portions (18-08) and the screen wiring (18-09). The repository, its sources, the controller and the cursor binding are exercised by fake bounded readers and scripted services only.
 
 ## 6. Architecture: no catalogue server
 

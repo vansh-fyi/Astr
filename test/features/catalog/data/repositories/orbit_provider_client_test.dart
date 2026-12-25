@@ -268,6 +268,35 @@ Future<OrbitHttpResponse> _waitOrAbort(Completer<OrbitHttpResponse> gate, Future
       abort.then<OrbitHttpResponse>((_) => throw DiscoveryCancelled(observedStatus: seen)),
     ]);
 
+/// A service policy record that decides what it is told to and remembers what it was asked.
+class _FakePolicy implements ICatalogueServicePolicy {
+  CatalogueServiceAdmission admission = CatalogueServiceAdmission.proceed;
+  bool throwing = false;
+  void Function()? onAdmit;
+  final List<Map<String, String>> admitted = <Map<String, String>>[];
+  final List<int> statuses = <int>[];
+  final List<OrbitTransportFault> noAnswer = <OrbitTransportFault>[];
+
+  @override
+  Future<CatalogueServiceAdmission> admit(CatalogueSearchOperation operation, Map<String, String> parameters) async {
+    if (throwing) throw StateError('unreadable');
+    admitted.add(parameters);
+    onAdmit?.call();
+    return admission;
+  }
+
+  @override
+  Future<void> reportStatus(CatalogueSearchOperation operation, Map<String, String> parameters, int status) async {
+    // A slow write: the exchange must still wait for it.
+    await Future<void>.delayed(Duration.zero);
+    statuses.add(status);
+  }
+
+  @override
+  Future<void> reportNoAnswer(CatalogueSearchOperation operation, Map<String, String> parameters, OrbitTransportFault fault) async =>
+      noAnswer.add(fault);
+}
+
 /// A client that records its requests and whether it was closed.
 class _RecordingClient extends http.BaseClient {
   _RecordingClient(this.handler);
@@ -1087,6 +1116,111 @@ void main() {
         expect('$answer', isNot(contains('ssd-api')));
         expect('$answer', isNot(contains('secret')));
       }
+    });
+
+    group('a service policy record', () {
+      final CatalogueSearchOperation op = CatalogueSearchProviderRegistry.celestrakSatcatExact;
+      final Map<String, String> params = <String, String>{'CATNR': '999999001', 'FORMAT': 'CSV'};
+
+      CatalogueSearchProviderRegistry withPolicy(_FakePolicy policy) => CatalogueSearchProviderRegistry(
+            transport: transport,
+            clearance: CatalogueSearchClearance.of(every),
+            userAgent: _agent,
+            now: () => clock,
+            policies: <String, ICatalogueServicePolicy>{'celestrak_satcat': policy},
+          );
+
+      test('decides before any connection opens: each refusal is its own outcome and opens none', () async {
+        for (final (CatalogueServiceAdmission, CatalogueSearchExchangeOutcome, CatalogueSourceState) row in <(
+          CatalogueServiceAdmission,
+          CatalogueSearchExchangeOutcome,
+          CatalogueSourceState
+        )>[
+          (const CatalogueServiceAdmission.stopped(503), CatalogueSearchExchangeOutcome.stopped, CatalogueSourceState.rateLimited),
+          (CatalogueServiceAdmission.backingOff, CatalogueSearchExchangeOutcome.backingOff, CatalogueSourceState.rateLimited),
+          (CatalogueServiceAdmission.cadenceWait, CatalogueSearchExchangeOutcome.cadenceWait, CatalogueSourceState.rateLimited),
+          (CatalogueServiceAdmission.policyUnavailable, CatalogueSearchExchangeOutcome.policyUnavailable, CatalogueSourceState.unavailable),
+        ]) {
+          transport.asked.clear();
+          final CatalogueSearchProviderRegistry sut = withPolicy(_FakePolicy()..admission = row.$1);
+          final CatalogueSearchExchange answer = await sut.exchange(op, params, cancellation: fresh());
+          expect(answer.outcome, row.$2);
+          expect(answer.dispatched, isFalse);
+          expect(answer.statusResult('celestrak_satcat', satQuery)!.state, row.$3);
+          expect(transport.asked, isEmpty);
+          if (row.$2 == CatalogueSearchExchangeOutcome.stopped) {
+            // A stop made before this run holds for the rest of it.
+            expect(sut.stoppedStatusOf('celestrak_satcat'), 503);
+          }
+        }
+      });
+
+      test('a policy that throws is an unreadable record, so nothing is sent', () async {
+        final CatalogueSearchProviderRegistry sut = withPolicy(_FakePolicy()..throwing = true);
+        expect((await sut.exchange(op, params, cancellation: fresh())).outcome, CatalogueSearchExchangeOutcome.policyUnavailable);
+        expect(transport.asked, isEmpty);
+      });
+
+      test('a service with no record keeps its waits in memory and is asked nothing', () async {
+        final _FakePolicy policy = _FakePolicy();
+        final CatalogueSearchProviderRegistry sut = withPolicy(policy);
+        expect((await sut.exchange(CatalogueSearchProviderRegistry.jplSbdbName, <String, String>{'sstr': 'halley'}, cancellation: fresh())).outcome,
+            CatalogueSearchExchangeOutcome.answered);
+        expect(policy.admitted, isEmpty);
+      });
+
+      test('is told the status that was seen, even when the exchange is then cancelled, before the exchange settles', () async {
+        final _FakePolicy policy = _FakePolicy();
+        final CatalogueSearchProviderRegistry sut = withPolicy(policy);
+        transport.handler = (Uri uri, void Function(int) onStatus, Future<void> abort) async {
+          onStatus(503);
+          throw const DiscoveryCancelled(observedStatus: 503);
+        };
+        final CatalogueSearchExchange answer = await sut.exchange(op, params, cancellation: fresh());
+        expect((answer.outcome, answer.status), (CatalogueSearchExchangeOutcome.cancelled, 503));
+        expect(policy.statuses, <int>[503], reason: 'told once, and done before the exchange returned');
+        expect(policy.admitted.single, params);
+      });
+
+      test('is told a request that got no answer, and never one that did', () async {
+        final _FakePolicy policy = _FakePolicy();
+        final CatalogueSearchProviderRegistry sut = withPolicy(policy);
+        transport.handler = (Uri uri, void Function(int) onStatus, Future<void> abort) => throw const OrbitTransportException(OrbitTransportFault.timeout);
+        await sut.exchange(op, params, cancellation: fresh());
+        expect(policy.noAnswer, <OrbitTransportFault>[OrbitTransportFault.timeout]);
+        expect(policy.statuses, isEmpty);
+        // A status that arrived before the break is a status, not a missing answer.
+        policy.noAnswer.clear();
+        clock = clock.add(const Duration(hours: 1));
+        transport.handler = (Uri uri, void Function(int) onStatus, Future<void> abort) {
+          onStatus(200);
+          throw const OrbitTransportException(OrbitTransportFault.interrupted);
+        };
+        await sut.exchange(op, params, cancellation: fresh());
+        expect(policy.noAnswer, isEmpty);
+        expect(policy.statuses, <int>[200]);
+      });
+
+      test('forgets a request that was counted and then cancelled before it left', () async {
+        final _FakePolicy policy = _FakePolicy();
+        final CatalogueSearchProviderRegistry sut = withPolicy(policy);
+        final CatalogueSearchCancellation cancel = fresh();
+        policy.onAdmit = cancel.cancel;
+        final CatalogueSearchExchange answer = await sut.exchange(op, params, cancellation: cancel);
+        expect((answer.outcome, answer.dispatched), (CatalogueSearchExchangeOutcome.cancelled, false));
+        expect(transport.asked, isEmpty);
+        expect(policy.noAnswer, <OrbitTransportFault>[OrbitTransportFault.offline]);
+      });
+
+      test('a stop is lifted only by liftStop', () async {
+        final CatalogueSearchProviderRegistry sut = withPolicy(_FakePolicy());
+        transport.handler = (Uri uri, void Function(int) onStatus, Future<void> abort) async => const OrbitHttpResponse(503);
+        await sut.exchange(op, params, cancellation: fresh());
+        expect(sut.stoppedStatusOf('celestrak_satcat'), 503);
+        sut.liftStop('celestrak_satcat');
+        expect(sut.stoppedStatusOf('celestrak_satcat'), isNull);
+        expect(sut.availabilityOf(op), CatalogueSearchAvailability.available);
+      });
     });
   });
 

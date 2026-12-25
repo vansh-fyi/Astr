@@ -812,6 +812,9 @@ final class GaiaDr3Discovery implements CatalogueRemoteSource, CatalogueRemoteSo
       case CatalogueSearchExchangeOutcome.unsupportedPlatform:
       case CatalogueSearchExchangeOutcome.offline:
       case CatalogueSearchExchangeOutcome.cancelled:
+      // Only a service with a durable policy record says these; the Gaia services have none.
+      case CatalogueSearchExchangeOutcome.cadenceWait:
+      case CatalogueSearchExchangeOutcome.policyUnavailable:
         return null;
     }
   }
