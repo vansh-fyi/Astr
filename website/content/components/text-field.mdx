@@ -6,7 +6,7 @@ export const meta = {
   sections: [
     { id: "preview", title: "Preview" },
     { id: "variants", title: "Variants" },
-    { id: "objects-lookup", title: "Objects lookup" },
+    { id: "objects-search", title: "Objects search" },
     { id: "implementation", title: "Implementation" },
     { id: "api", title: "API reference" },
     { id: "tokens", title: "Design tokens" },
@@ -33,17 +33,23 @@ export const meta = {
 
 </DocSection>
 
-<DocSection id="objects-lookup" title="Objects lookup" description="How the Objects screen uses the field: one exact local lookup for the International Space Station. It is not a search of the catalogue.">
+<DocSection id="objects-search" title="Objects search" description="How the Objects screen uses the field: a search over the objects on the device. A match is a row, and a row opens its page only when it is pressed.">
 
-The field takes three exact names: `ISS`, `International Space Station` and `NORAD 25544`. Each opens the International Space Station's page as soon as it is typed, the same page and the same Recents slot, and keeps a [list row](/components/list-row) under the field to open it again after coming back. The help line says beforehand that an exact name opens its page. Capital letters, spaces around a name and repeated spaces between its words are ignored; a longer text, a part of a name, a bare number or another number is not a match, and the help line says `No exact match`. Nothing is searched, no service is asked and the category list stays as it was.
+**Scope today, exactly.** The field searches the bundled Popular objects by name and by the Messier, NGC, IC and PGC designations the owner-approved ID ledger binds to them, and the International Space Station by its three exact names. It asks no service and reads no network, so each edit shows its answer in the same frame. Nothing is fuzzy: a misspelling finds nothing yet, a bare number names nothing, and the installed index, the live JPL, CelesTrak and Sesame searches and the typo suggestions arrive in later plans of Phase 18. A search that finds nothing says `No match in Popular objects`, which is a miss inside that scope only; it is not a statement that the catalogue lacks the object.
 
-The examples below are the empty field, the long name, the NORAD number and a bare number, which is not a name; they open nothing here. The [playground](#variants) has these and `ISS` under `Objects ISS lookup`.
+**Matching.** Capital letters, spaces around a name and repeated spaces between its words are ignored. The whole name or a whole designation ranks first (`M31`, `m 31` and `NGC 224` all find the Andromeda Galaxy), then the start of a name or designation, then the start of any word in a name; ties keep the bundled order. A designation matches only text that starts with its letters. `ISS`, `International Space Station` and `NORAD 25544` are each an exact match for the station and nothing shorter or longer is: `IS`, `Space Station` and `25544` find no station row.
+
+**Results.** Rows sit under a heading for their family, in a fixed order that does not follow relevance: Stars, Deep sky, Solar system, Small bodies, Satellites, then Constellations. Each row is a [list row](/components/list-row): the name, a second line with the designation that matched and the kind (`NGC 224 · Galaxy`), and the magnitude in a pill when it is known. Typing, clearing and ranking write nothing. Pressing a row opens the object's page at its canonical Astr ID, `/catalog/` and the ID, and entering that page is the one visit that is recorded; going back keeps the text and the rows.
+
+The examples below are the empty field, a designation, the other designation of the same object, a name prefix, the station and a bare number, which finds nothing. The [playground](#variants) has these under `Objects search`.
 
 <Gallery column>
-  <IssLookupExample />
-  <IssLookupExample initial="international space station" />
-  <IssLookupExample initial="NORAD 25544" />
-  <IssLookupExample initial="25544" />
+  <ObjectsSearchExample />
+  <ObjectsSearchExample initial="M31" />
+  <ObjectsSearchExample initial="NGC 224" />
+  <ObjectsSearchExample initial="Andromeda" />
+  <ObjectsSearchExample initial="ISS" />
+  <ObjectsSearchExample initial="25544" />
 </Gallery>
 
 </DocSection>
@@ -69,9 +75,11 @@ AstrGlassTextField(
 
 <DartExcerpt file="content/flutter/astr_glass.dart" symbols={["AstrGlassTextField", "_AstrGlassTextFieldState"]} />
 
-The Objects lookup, from the app's own screen and catalogue repository:
+The Objects search, from the app's own screen and its search provider:
 
-<SourceExcerpt file="lib/features/catalog/presentation/screens/catalog_screen.dart" symbols={["_IssLookup", "_IssLookupState"]} />
+<SourceExcerpt file="lib/features/catalog/presentation/screens/catalog_screen.dart" symbols={["_CatalogScreenState", "_HitRow"]} />
+
+<SourceExcerpt file="lib/features/catalog/presentation/providers/catalogue_search_provider.dart" symbols={["CatalogueSearch", "catalogueSearchProvider"]} />
 
 <SourceExcerpt file="lib/features/catalog/data/repositories/catalog_repository_impl.dart" symbols={["_issNameKeys", "exactIssMatch"]} />
 
@@ -83,12 +91,12 @@ The Objects lookup, from the app's own screen and catalogue repository:
 
 <ReactExcerpt file="src/components/app/app-text-field.tsx" symbols={["AppTextField", "AppTextFieldClear", "escapeClears"]} />
 
-<ReactExcerpt file="src/components/app/playground.tsx" symbols={["IssLookupExample"]} />
+<ReactExcerpt file="src/components/app/playground.tsx" symbols={["searchObjects", "ObjectsSearchExample"]} />
 
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-field", ".app-field-control", ".app-field.is-sm .app-field-control", ".app-field-control:focus-within", ".app-field.is-error .app-field-control", ".app-field-control > svg", ".app-field-clear", ".app-field.is-clearable input::-webkit-search-cancel-button", ".app-field-help"]} />
 </CodeTabs>
 
-<DocNote>AstrGlassTextField is used by the add and edit location screen, for its place search and manual entry, and by the Objects screen for the exact ISS lookup above. Text takes a complete type step, including leading and tracking; the label, helper and error use AstrText roles. Compact web inputs may trigger iOS focus zoom; use the default size for mobile forms. The Objects lookup is the one app field that turns clearable on; the docs search on this site uses the clear button too.</DocNote>
+<DocNote>AstrGlassTextField is used by the add and edit location screen, for its place search and manual entry, and by the Objects screen for its search above. Text takes a complete type step, including leading and tracking; the label, helper and error use AstrText roles. Compact web inputs may trigger iOS focus zoom; use the default size for mobile forms. The Objects search is the one app field that turns clearable on; the docs search on this site uses the clear button too.</DocNote>
 
 </DocSection>
 
@@ -249,13 +257,13 @@ The Objects lookup, from the app's own screen and catalogue repository:
     "Clear tile",
     "the icon tile small (--spacing-f34), space grey (--color-space-grey-300), close glyph",
     "AstrGlassTile, AstrTileSize.sm, AstrTone.spaceGrey",
-    "AstrGlassTextField(clearable): AstrGlassTile sm in spaceGrey; the Objects ISS lookup sets clearable"
+    "AstrGlassTextField(clearable): AstrGlassTile sm in spaceGrey; the Objects search sets clearable"
   ],
   [
     "Clear hit area",
     "--spacing-f55 through .app-hit-target, set into the control by .app-field-clear's margins so the control stays --spacing-f55",
     "AstrHitTarget, AstrSize.touchTarget",
-    "AstrGlassTextField(clearable): AstrHitTarget; the Objects ISS lookup sets clearable"
+    "AstrGlassTextField(clearable): AstrHitTarget; the Objects search sets clearable"
   ]
 ]}
 />

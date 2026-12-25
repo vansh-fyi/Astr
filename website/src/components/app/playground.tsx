@@ -11,7 +11,7 @@ import { TIME, TONE_LABEL, dartTone, type Tone } from "./tokens";
 import { AppCloudCoverGraph, AppConditionsGraph, AppGraphEmpty, AppLegend } from "./app-graphs";
 import { AppGraphFrame } from "./app-graph-chrome";
 import { AppBusyAction } from "./app-feedback";
-import { AppListRow, AppPill } from "./app-foundations";
+import { AppListRow, AppPill, AppSectionHeader } from "./app-foundations";
 import { MOON_RISE_MINUTES } from "@/lib/viz-data";
 import { AppObjectGraph, PassGraphExample, SkyPathExample, isPlotted, objectGraphNotes, objectGraphStatuses, type ObjectGraphState } from "./app-object-graph";
 import { AppStage, AppCloudBar, type AppCloudAqi, AppConditionsCard, AppEventTimes, AppFrame, AppHeroRegion, AppHighlights, type AppHighlightItem, type AppHighlightsState, AppMoonCard, AppSkyHero, type AppHeroState, AppSkyState, AppVisibilityCard, type AppDataState, type AppTimeValue, type SkyStateKey, moonPhase } from "./app-widgets";
@@ -542,28 +542,76 @@ const cloudBarCode = (v: Values, dart: boolean): string => {
 const heroRegion = (code: string, region: unknown, dart: boolean): string =>
   region ? (dart ? `AstrHeroRegion(\n  viewportHeight: viewport, // the scrolling viewport, measured\n  child: ${code.replace(/\n/g, "\n  ")},\n)` : `<AppHeroRegion>\n  ${code}\n</AppHeroRegion>`) : code;
 
-/** The exact names Objects opens the International Space Station by, the web twin of the app's `exactIssMatch`. */
+/** One object the example searches: a few rows of the bundled Popular metadata the app's Objects search reads, with the Astr ID the ledger binds to each. */
+type ObjectRow = { id: string; name: string; kind: string; family: string; mag?: number; aliases: { key: string; display: string }[] };
+const OBJECTS_FIXTURE: ObjectRow[] = [
+  { id: "1GMVV6V4PFJQB", name: "Sirius", kind: "Star", family: "Stars", mag: -1.46, aliases: [] },
+  { id: "35K179RH9EJ13", name: "Andromeda Galaxy (M31)", kind: "Galaxy", family: "Deep sky", mag: 3.44, aliases: [{ key: "M31", display: "M31" }, { key: "NGC224", display: "NGC 224" }] },
+  { id: "1Z1Z4AEDC0BPT", name: "Orion Nebula (M42)", kind: "Nebula", family: "Deep sky", mag: 4, aliases: [{ key: "M42", display: "M42" }, { key: "NGC1976", display: "NGC 1976" }] },
+];
+
+/** The station is in no group of Popular; only its three exact names find it. */
+const ISS_ROW: ObjectRow = { id: "3HMYRPXSJMQGP", name: "International Space Station", kind: "Satellite", family: "Satellites", aliases: [{ key: "NORAD25544", display: "NORAD 25544" }] };
+
+/** ASCII case and ASCII spacing are ignored; nothing else is. The web twin of the app's `normaliseAliasKey` for a name. */
+const nameKey = (text: string): string => text.replace(/[A-Z]/g, (c) => c.toLowerCase()).split(/[\t\n\v\f\r ]+/).filter(Boolean).join(" ");
+
+/** The same text as a designation key: upper case, no spacing (`NGC 224` is `NGC224`). */
+const designationKey = (text: string): string => text.replace(/[a-z]/g, (c) => c.toUpperCase()).replace(/[\t\n\v\f\r ]+/g, "");
+
 const ISS_NAMES = ["iss", "international space station", "norad 25544"];
+const FAMILY_ORDER = ["Stars", "Deep sky", "Solar system", "Small bodies", "Satellites"];
 
-/** ASCII case and ASCII spacing are ignored; nothing else is. */
-const exactNameKey = (query: string): string => query.replace(/[A-Z]/g, (c) => c.toLowerCase()).split(/[\t\n\v\f\r ]+/).filter(Boolean).join(" ");
+/** Local matching, the web twin of the app's `CatalogueSearch.search`: the whole name or a letter-led designation first, then the start of either, then the start of one word. Nothing is fuzzy and no bare number names anything. */
+function searchObjects(query: string) {
+  const typed = nameKey(query);
+  if (!typed) return [];
+  const letterLed = /^[A-Za-z]/.test(query.trim());
+  const typedDesignation = designationKey(query);
+  const found: { row: ObjectRow; rank: number; alias?: string }[] = [];
+  for (const row of OBJECTS_FIXTURE) {
+    const name = nameKey(row.name);
+    const words = name.split(" ").map((w) => w.replace(/^[([]+/, "")).filter(Boolean);
+    const exactAlias = letterLed ? row.aliases.find((a) => a.key === typedDesignation) : undefined;
+    const prefixAlias = letterLed ? row.aliases.find((a) => a.key.startsWith(typedDesignation)) : undefined;
+    if (name === typed) found.push({ row, rank: 0 });
+    else if (exactAlias) found.push({ row, rank: 0, alias: exactAlias.display });
+    else if (name.startsWith(typed)) found.push({ row, rank: 1 });
+    else if (prefixAlias) found.push({ row, rank: 1, alias: prefixAlias.display });
+    else if (words.some((w) => w.startsWith(typed))) found.push({ row, rank: 2 });
+  }
+  if (ISS_NAMES.includes(typed)) found.push({ row: ISS_ROW, rank: 0 });
+  found.sort((a, b) => a.rank - b.rank);
+  return FAMILY_ORDER.map((family) => ({ family, rows: found.filter((f) => f.row.family === family) })).filter((g) => g.rows.length > 0);
+}
 
-/** The exact local ISS lookup on Objects, composed from the Text field and the List row. Nothing is searched: a name it
- * knows shows the object's row, which opens its page. The app also opens the page at once; this example only shows the row. */
-export function IssLookupExample({ initial = "" }: { initial?: string }) {
+/** The Objects search, composed from the Text field, the Section header and the List row. Results follow every edit at once and
+ * read no network; a match is only a row, and the page opens when a row is pressed. */
+export function ObjectsSearchExample({ initial = "" }: { initial?: string }) {
   const [query, setQuery] = useState(initial);
-  const match = ISS_NAMES.includes(exactNameKey(query));
+  const [opened, setOpened] = useState<string | null>(null);
+  const groups = searchObjects(query);
   return (
     <div className="flex w-full max-w-f377 flex-col gap-f8">
-      <AppTextField label="Find the ISS" glyph="search" placeholder="ISS or NORAD 25544" clearable value={query} onChange={setQuery}
-        help={!match && query.trim() !== "" ? "No exact match" : "An exact name opens its page"} />
-      {match && <AppListRow title="International Space Station" subtitle="NORAD 25544" trailing={<Glyph name="chevron-right" />} onClick={() => undefined} />}
+      <AppTextField label="Search the catalogue" glyph="search" placeholder="Name, ID or designation" clearable value={query}
+        onChange={(text) => { setQuery(text); setOpened(null); }} help="Searches Popular objects" />
+      {query.trim() !== "" && groups.length === 0 && <AppPill info quiet text="No match in Popular objects" />}
+      {groups.map(({ family, rows }) => (
+        <div key={family} className="flex flex-col gap-f8">
+          <AppSectionHeader label={family} />
+          {rows.map(({ row, alias }) => (
+            <AppListRow key={row.id} title={row.name} subtitle={(alias ?? row.aliases[0]?.display) ? `${alias ?? row.aliases[0]?.display} \u00b7 ${row.kind}` : row.kind}
+              trailing={<>{row.mag !== undefined && <AppPill text={`Mag ${row.mag.toFixed(1)}`} />}<Glyph name="chevron-right" /></>} onClick={() => setOpened(row.id)} />
+          ))}
+        </div>
+      ))}
+      {opened && <AppPill quiet text={`Opens /catalog/${opened}`} />}
     </div>
   );
 }
 
-/** The query each state of the lookup example starts with. */
-const ISS_QUERY: Record<string, string> = { empty: "", match: "ISS", "long-name": "International Space Station", norad: "NORAD 25544", "no-match": "25544" };
+/** The query each state of the search example starts with. */
+const SEARCH_QUERY: Record<string, string> = { empty: "", alias: "M31", ngc: "NGC 224", name: "Andromeda", iss: "ISS", norad: "NORAD 25544", "no-match": "25544" };
 
 const CONFIGS: Record<string, Config> = {
   "icon-tile": {
@@ -611,12 +659,12 @@ const CONFIGS: Record<string, Config> = {
       { kind: "toggle", key: "icon", label: "Icon" },
       { kind: "toggle", key: "help", label: "Help text" },
       { kind: "toggle", key: "clearable", label: "Clear button" },
-      { kind: "segment", key: "lookup", label: "Objects ISS lookup", options: [{ value: "off", label: "Off" }, { value: "empty", label: "Empty" }, { value: "match", label: "ISS" }, { value: "long-name", label: "Full name" }, { value: "norad", label: "NORAD number" }, { value: "no-match", label: "No exact match" }] },
+      { kind: "segment", key: "lookup", label: "Objects search", options: [{ value: "off", label: "Off" }, { value: "empty", label: "Empty" }, { value: "alias", label: "M31" }, { value: "ngc", label: "NGC 224" }, { value: "name", label: "Name prefix" }, { value: "iss", label: "ISS" }, { value: "norad", label: "NORAD number" }, { value: "no-match", label: "No match" }] },
     ],
     initial: { kind: "text", size: "md", state: "default", tone: "deep-space", icon: true, help: true, clearable: true, lookup: "off" },
-    preview: (v) => v.lookup === "off" ? <AppTextField key={`${v.kind}-${textFieldClears(v)}`} {...textFieldProps(v)} /> : <IssLookupExample key={String(v.lookup)} initial={ISS_QUERY[String(v.lookup)]} />,
-    react: (v) => v.lookup !== "off" ? `<IssLookupExample${v.lookup === "empty" ? "" : ` initial="${ISS_QUERY[String(v.lookup)]}"`} />` : `<AppTextField${textFieldAttrs(v)} />`,
-    flutter: (v) => v.lookup !== "off" ? `final ExactObjectMatch? match = ref.watch(exactObjectLookupProvider)(query);\n// The field's help line, then the row while the query is an exact name.\nhelperText: ${v.lookup === "no-match" ? "'No exact match'" : "'An exact name opens its page'"},${v.lookup !== "no-match" && v.lookup !== "empty" ? "\nif (match != null)\n  AstrListRow(title: match.name, subtitle: match.designation, trailingIcon: TablerIcons.chevronRight, onPressed: () => open(match.id)),": ""}` :
+    preview: (v) => v.lookup === "off" ? <AppTextField key={`${v.kind}-${textFieldClears(v)}`} {...textFieldProps(v)} /> : <ObjectsSearchExample key={String(v.lookup)} initial={SEARCH_QUERY[String(v.lookup)]} />,
+    react: (v) => v.lookup !== "off" ? `<ObjectsSearchExample${v.lookup === "empty" ? "" : ` initial="${SEARCH_QUERY[String(v.lookup)]}"`} />` : `<AppTextField${textFieldAttrs(v)} />`,
+    flutter: (v) => v.lookup !== "off" ? `final CatalogueSearch search = ref.watch(catalogueSearchProvider);\n// Every edit: the answer is in the same frame, from the device alone, and nothing is opened.\nfinal List<CatalogueSearchGroup> groups = search.search(query);\n// A row opens its page only when it is pressed.\nhelperText: ${v.lookup === "no-match" ? "'No match in Popular objects'" : "'Searches Popular objects'"},\nAstrListRow(title: hit.name, subtitle: hit.subtitle, semanticLabel: hit.spoken, trailingIcon: TablerIcons.chevronRight, onPressed: () => context.push('/catalog/\${hit.routeKey}')),` :
       `AstrGlassTextField(\n  label: '${textFieldLabel(v)}',\n${textFieldClears(v) ? `  controller: TextEditingController(text: '${textFieldSample(v)}'),\n` : ""}  hintText: '${textFieldHint(v)}',\n${v.help && v.state !== "error" ? "  helperText: 'Shown under the field',\n" : ""}${v.state === "error" ? "  errorText: 'This value is not valid',\n" : ""}${v.icon && v.kind !== "multiline" ? `  icon: ${v.kind === "search" ? "TablerIcons.search" : "TablerIcons.mapPin"},\n` : ""}${v.tone !== "deep-space" ? `  tone: AstrTone.${dartTone(v.tone as Tone)},\n` : ""}${v.size === "sm" ? "  compact: true,\n" : ""}${v.kind === "multiline" ? "  maxLines: 3,\n" : ""}${v.state === "disabled" ? "  enabled: false,\n" : ""}${textFieldClears(v) ? "  clearable: true,\n  clearIcon: TablerIcons.x,\n" : ""})`,
   },
   "nav-bar": {
