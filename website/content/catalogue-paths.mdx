@@ -12,6 +12,7 @@ export const meta = {
     { id: "blocks", title: "Path 2: static blocks" },
     { id: "live", title: "Path 3: live lookups" },
     { id: "routing", title: "How the app chooses" },
+    { id: "search", title: "Search grammar and scoped results" },
     { id: "recovery", title: "Offline and recovery states" },
     { id: "measured", title: "What was measured" },
     { id: "limits", title: "Limits and unverified claims" },
@@ -273,12 +274,51 @@ The rules each service sets are the design constraints:
 <Flow steps={[
   { title: "Normalise", text: <>The typed text becomes a key. Nothing is sent anywhere yet.</> },
   { title: "Search the local index", text: <>Exact first, then prefix. Results show immediately. This never waits for the network.</> },
-  { title: "Choose the query scope", text: <>Explicit Gaia DR3 IDs go to VizieR with ESA as backup; NORAD or SATCAT IDs go to satellite identity lookup, then GP if available. Recognised small-body designations go to JPL. Bare numbers require a namespace choice. Names show local candidates and offer a family refinement before remote lookup.</> },
+  { title: "Choose the query scope", text: <>Explicit Gaia DR3 IDs go to VizieR with ESA as backup; NORAD or SATCAT IDs go to satellite identity lookup, then GP if available. Recognised small-body designations go to JPL. Bare numbers require a namespace choice and send nothing until it is made. Names show local candidates and offer a family refinement before remote lookup. The [search grammar](#search) below is the one code path that decides this.</> },
   { title: "Merge by established identity", text: <>Preserve ambiguous candidates. A name or nearby position alone is not a crossmatch. Drop replies for superseded queries.</> },
   { title: "Report scope and state", text: <>Record connectivity, source coverage and completeness separately. A successful response does not make an unsupported or truncated search complete.</>, outcome: true },
 ]} />
 
 The shared vectors verify routing classification, not provider adapters. PANSTARRS candidate retrieval, satellite identity without GP, upstream-error parsing and pagination remain launch acceptance cases. Fuzzy and typo matching runs only on the local index. A remote service is asked for an exact designation, never for every keystroke.
+
+</DocSection>
+
+<DocSection id="search" title="Search grammar and scoped results">
+
+Free-text search is one Dart grammar that the app and the fixture runner both run, with a paired Python port. Both pass the same vector file, so a change to either fails both. A typed query is classified once into three separate things: the text the person typed (never rewritten), the key a lookup compares, and the validated designation a provider may be sent. Only a non-empty designation can be sent.
+
+<DocTable
+  head={["Route", "Typed", "Sent to a provider"]}
+  rows={[
+    ["`canonical_id`", "an Astr ID, 13 Crockford Base32 characters with at least one letter", "never; answered locally"],
+    ["`legacy_route`", "a seed key the ledger binds, such as `andromeda-galaxy`", "never; answered locally"],
+    ["`gaia_dr3`", "`Gaia DR3 242301477657992064`, kept as text so no digit is lost", "VizieR, ESA backup, once valid (10 to 19 digits, at most 63 bits)"],
+    ["`satcat`", "`NORAD 25544`, `SATCAT 100001`", "SATCAT, once valid (1 to 9 digits)"],
+    ["`small_body`", "`C/2025 R3`, `C/2025 R3-B`, `73P-B`, `1P/Halley`, `2024 YR4`, `MPC 1`, `(433) Eros`, `3I/ATLAS`, `3I ATLAS`", "JPL, in its own designation syntax (a proposal, not tried against JPL)"],
+    ["`fixed_catalogue`", "`M31`, `NGC 224`, `IC 1`, `PGC 2557`, `HIP 32349`", "the declared fixed-catalogue resolver, after the local aliases"],
+    ["`choose_namespace`", "`25544`", "nothing until the person picks a namespace"],
+    ["`name_candidates`", "`PANSTARRS`, `Halley`, `ISS`, `433 Eros`, `61 Cygni`", "nothing until the person picks a family"],
+  ]}
+/>
+
+A number never picks its own namespace. `25544` offers PGC, HIP, NORAD and SATCAT; the namespaces it cannot belong to (NGC and IC stop at 7840 and 5386, Messier at 110, Gaia needs ten digits) are hidden. Those extents are proposals that hide an impossible choice. They never decide that an object exists. `3I/ATLAS`, the interstellar form the earlier prototype sent to name candidates, now routes as a small body, and the comet fragments `-A` and `-B` stay two keys.
+
+Each search ends in one snapshot whose fields stay independent: rows, "Did you mean" rows, every source's own status, connectivity, completeness, the releases searched, truncation with the next cursor, and the exact-identity state.
+
+<DocTable
+  head={["Exact identity", "When"]}
+  rows={[
+    ["`resolved`", "any source found it; every suggestion is then hidden"],
+    ["`confirmed_miss`", "every required source answered for the same namespace and normalised key, complete, untruncated, not a typo search, with a named release"],
+    ["`unresolved`", "anything else: pending, timed out, offline, rate limited, unsupported, not cleared, truncated or missing. A complete local scope cannot cover for a required remote source"],
+  ]}
+/>
+
+A digit-changed designation is a labelled suggestion that is offered only when the exact identity is a confirmed miss, and the person has to tap it. Spelling candidates for a name are separate and need no such gate. Rows merge only by stable identity, never by name or position, so two objects called Eagle Nebula stay two rows. A search shows at most 50 rows and transfers at most 100 KB over the network in total; both are provisional ceilings, not measurements. A cursor is bound to its query, release, mode, namespace and normaliser, and a replay anywhere else is refused.
+
+This is logic and has no visible component, so there is no React and TypeScript port and no screenshot: the grammar is checked by the shared vectors, and the screens that show it are documented on the [text field](/components/text-field#objects-lookup) page. No provider was contacted; every check ran against fixtures and fake sources.
+
+<SourceExcerpt file="lib/features/catalog/domain/identity/catalogue_search.dart" symbols={["catalogueNormalise", "CatalogueSearchRoute", "CatalogueSearchQuery", "CatalogueSearchSourceResult", "CatalogueExactState"]} />
 
 </DocSection>
 
@@ -308,7 +348,7 @@ The raw numbers are in `docs/data/catalogue-paths-measurements.json`, copied int
 - **Unverified: the ESA quotes.** The ESA licence and financial-gain wording was taken through a summarising fetch tool, not read from the pages, and should be spot-checked by the owner (assumption A12).
 - **Unread: the constellation licence.** The licence text of the constellation boundary source (CDS VI/49) was not read, so constellations have no selected source (assumption A11).
 - **Unresolved: the AT-HYG licence chain.** AT-HYG relicenses a merge that includes Gaia DR3 and Hipparcos (CC BY-NC 3.0 IGO) as CC BY-SA 4.0. It is a candidate only and does not clear the upstream terms (assumption A8).
-- **Observed, not asserted: `3I/ATLAS`.** On 2026-12-06 the prototype normaliser and router returned the key `3I/ATLAS` routed to name candidates, because the comet pattern does not match this interstellar designation. It was observed once and is tracked for Phase 18.
+- **Resolved in Phase 18: `3I/ATLAS`.** On 2026-12-06 the prototype normaliser and router returned the key `3I/ATLAS` routed to name candidates, because the comet pattern did not match this interstellar designation. The grammar now routes `3I/ATLAS`, `3I ATLAS` and `1I/ʻOumuamua` as small bodies, in the shared vectors for both implementations. The provider designation for them was not tried against JPL.
 - **Measured on a desktop: the OpenNGC core.** The prototype core was built from OpenNGC v20260501: 14,033 rows, less 652 `Dup` rows and 10 `NonEx` rows, leaves 13,371 objects. It holds 65,089 distinct alias strings and 65,100 alias and object pairs, which are two different quantities. Over 2,000 queries each, the median exact lookup was 0.0039 ms and the median 50-row prefix lookup 0.0164 ms. Every timing here is labelled desktop-not-phone, and the core holds no bright stars (none were included, and nothing was substituted).
 - **Device measurements: not-measured.** The validator reports no physical-device run recorded, so the on-device budgets are not set. No emulator, simulator or desktop figure stands in for one.
 - **Cloudflare bucket gate: partial.** The owner recorded public access, 30-day usage and the budget alert. The range and cache test on a production domain and the kill-switch rehearsal were not done, so both are unproved.
@@ -369,11 +409,11 @@ These three cases run the app's own lookup over made-up provider answers. The ca
 
 <DocSection id="implementation" title="Implementation">
 
-The prototype is a Python script, with a Dart port of its pure logic. The Phase 12 contract is separate Dart code, and it is the contract the three paths will implement.
+The prototype is a Python script. Its designation grammar is shared with the app: the Dart runner runs the app's own `catalogue_search.dart` rather than a copy, and the remaining logic (availability, static blocks) keeps a Dart port. The Phase 12 contract is separate Dart code, and it is the contract the three paths will implement.
 
 The contract files, by path:
 
-- `lib/features/catalog/domain/identity/`: `object_id.dart`, `namespaced_alias.dart`, `catalog_lookup.dart`, `identity_redirects.dart`, `identity_record.dart`, `saved_object_reference.dart`, `capability.dart`, `source_record.dart`, `catalog_object.dart` and `catalogue_limits.dart`.
+- `lib/features/catalog/domain/identity/`: `object_id.dart`, `namespaced_alias.dart`, `catalog_lookup.dart`, `catalogue_search.dart` (the free-text grammar and result contract), `identity_redirects.dart`, `identity_record.dart`, `saved_object_reference.dart`, `capability.dart`, `source_record.dart`, `catalog_object.dart` and `catalogue_limits.dart`.
 - `lib/features/catalog/domain/repositories/i_catalog_lookup.dart`: the lookup interface, beside the unchanged `i_catalog_repository.dart`.
 - `lib/features/catalog/data/legacy/`: the seed adapter, the legacy identity table (generated from the ledger, never hand-edited) and the saved-reference migration.
 
@@ -393,9 +433,9 @@ The app's object detail lookup, cut out of the real file:
 
 The prototype's pure logic follows.
 
-<CodeTabs labels={["Python and React", "Dart and Flutter"]} second={<><SourceExcerpt file="scripts/astr_catalogue_paths.dart" symbols={["normalise", "routeQuery", "availability", "lookupId"]} /><DartExcerpt file="content/flutter/catalogue_status_example.dart" symbols={["CatalogueNote", "catalogueNote", "CatalogueStatusExample"]} /></>}>
+<CodeTabs labels={["Python and React", "Dart and Flutter"]} second={<><SourceExcerpt file="lib/features/catalog/domain/identity/catalogue_search.dart" symbols={["catalogueNormalise", "CatalogueSearchQuery"]} /><SourceExcerpt file="scripts/astr_catalogue_paths.dart" symbols={["availability", "lookupId"]} /><DartExcerpt file="content/flutter/catalogue_status_example.dart" symbols={["CatalogueNote", "catalogueNote", "CatalogueStatusExample"]} /></>}>
 
-<SourceExcerpt file="scripts/astr_catalogue_paths.py" symbols={["normalise", "route_query", "availability", "local_search", "lookup_id", "manifest_size", "live_probe"]} />
+<SourceExcerpt file="scripts/astr_catalogue_paths.py" symbols={["normalise", "route_query", "classify_query", "availability", "local_search", "lookup_id", "manifest_size", "live_probe"]} />
 
 <ReactExcerpt file="src/components/app/catalogue-status-example.tsx" symbols={["CATALOGUE_CASES", "catalogueNote", "AppCatalogueStatusExample", "AppCatalogueStatusPlayground"]} />
 
