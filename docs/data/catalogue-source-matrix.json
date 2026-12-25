@@ -1926,6 +1926,16 @@
         "needs": "Locating the region and fixing it."
       },
       {
+        "id": "satellite-two-pills",
+        "item": "A non-ISS satellite detail page shows two pills at 320 wide in the fixture capture: Brightness unknown under the identity readouts and Orbit accuracy not yet verified under Position. D-09 asks for one pill for the whole page, and the existing test counts only the orbit pill.",
+        "needs": "A decision whether Brightness unknown is dropped for satellites, fixed in the verify-work session with its test."
+      },
+      {
+        "id": "graph-title-wrap",
+        "item": "The Visibility graph title on the detail page breaks inside the word at 320 wide and 200 percent text, in a region this phase did not change.",
+        "needs": "A design-system fix for the graph header, website first."
+      },
+      {
         "id": "no-verdict-families",
         "item": "Deep-sky and comet families get no naked-eye verdict by design: extended sources and non-visual magnitudes are not compared with the sky limit.",
         "needs": "Nothing, unless the owner wants a different rule."
