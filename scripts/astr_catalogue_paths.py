@@ -40,35 +40,145 @@ USER_AGENT = "Astr-D0-prototype/0.1 (research prototype; set a contact before pr
 
 # ----------------------------------------------------------------------------- identity
 
+_ASCII_SPACE = " \t\n\r\f\v"
+_NAME_CHARS = "A-Z0-9'\u02bb-"  # an interstellar name may start with the letter-like U+02BB
+# Proposed bounds, not measured: the catalogues' published extents, used only to hide a namespace
+# a bare number cannot belong to. A bound never decides that an object exists.
+NUMBER_BOUNDS = {"messier": (1, 110), "ngc": (1, 7840), "ic": (1, 5386), "pgc": (1, 999_999_999),
+                 "hip": (1, 120_404), "norad": (1, 999_999_999), "satcat": (1, 999_999_999)}
+GAIA_DR3_DIGITS = (10, 19)  # the smallest DR3 source id has ten digits
+GAIA_MAX = 2 ** 63 - 1
+CHOICE_ORDER = ("messier", "ngc", "ic", "pgc", "hip", "gaia_dr3", "norad", "satcat")
+_PREFIX_NAMESPACE = {"M": "messier", "NGC": "ngc", "IC": "ic", "PGC": "pgc", "HIP": "hip"}
+
+
+def _ascii_upper(text):
+    return re.sub("[a-z]", lambda m: m[0].upper(), text)
+
+
+def _ascii_lower(text):
+    return re.sub("[A-Z]", lambda m: m[0].lower(), text)
+
+
+def _strip_space(text):
+    return "".join(c for c in text if c not in _ASCII_SPACE)
+
+
 def normalise(value):
-    """Designation grammar: case and spacing fold, fragments stay distinct."""
-    value = re.sub(r"\s+", "", value.upper())
-    comet = re.fullmatch(r"([CPDXAI])/?(\d{4})([A-Z])(\d+)(-[A-Z0-9]+)?", value)
+    """Designation grammar: ASCII case and spacing fold, comet fragments stay distinct.
+
+    Only ASCII letters and whitespace fold, as in the `alias-1` normaliser; every other code
+    point is kept, so no Unicode folding is claimed.
+    """
+    spaced = re.fullmatch(r"[ \t\n\r\f\v]*([0-9]+)[ \t\n\r\f\v]*[Ii](?:[ \t\n\r\f\v]*/[ \t\n\r\f\v]*|[ \t\n\r\f\v]+)([A-Za-z\u02bb].*?)[ \t\n\r\f\v]*", value)
+    if spaced:  # "3I ATLAS" is the interstellar designation "3I/ATLAS"
+        value = f"{int(spaced[1])}I/{spaced[2]}"
+    value = _ascii_upper(_strip_space(value))
+    comet = re.fullmatch(r"([CPDXAI])/?([0-9]{4})([A-Z])([0-9]+)(-[A-Z0-9]+)?", value)
     if comet:
         kind, year, halfmonth, number, fragment = comet.groups()
         return f"{kind}/{year}{halfmonth}{int(number)}{fragment or ''}"
-    numbered = re.fullmatch(r"(M|NGC|IC|PGC)0*(\d+)([A-Z]*)", value)
+    numbered = re.fullmatch(r"(M|NGC|IC|PGC|HIP|GAIADR3|NORAD|SATCAT)0*([0-9]+)([A-Z]*)", value)
     if numbered:
         return f"{numbered[1]}{int(numbered[2])}{numbered[3]}"
+    interstellar = re.fullmatch(r"0*([0-9]+)I/(.+)", value)
+    if interstellar:
+        return f"{int(interstellar[1])}I/{interstellar[2]}"
     return value
 
 
-def route_query(value):
+_SMALL_BODY = (r"(?:[CPDXAI]/[0-9]{4}[A-Z][0-9]+(?:-[A-Z0-9]+)?"
+               r"|[0-9]+[PD](?:-[A-Z0-9]+)?(?:/[" + _NAME_CHARS + r"]+)?"
+               r"|[0-9]+I(?:/[A-Z\u02bb][" + _NAME_CHARS + r"]*)?"
+               r"|[0-9]{4}[A-Z]{2}[0-9]*|(?:ASTEROID|MPC)[0-9]+|\([0-9]+\)(?:[A-Z][A-Z0-9-]*)?)")
+
+
+def route_query(value, legacy_slugs=()):
     """Classify explicit namespaces; never infer a namespace from a bare number."""
+    return classify_query(value, legacy_slugs)["route"]
+
+
+def _bare_number_choices(digits):
+    number = int(digits)
+    out = []
+    for wire in CHOICE_ORDER:
+        if wire == "gaia_dr3":
+            width = len(str(number))
+            if GAIA_DR3_DIGITS[0] <= width <= GAIA_DR3_DIGITS[1] and number <= GAIA_MAX:
+                out.append(wire)
+        else:
+            low, high = NUMBER_BOUNDS[wire]
+            if low <= number <= high:
+                out.append(wire)
+    return out
+
+
+def _small_body_designation(key):
+    comet = re.fullmatch(r"([CPDXAI])/([0-9]{4})([A-Z])([0-9]+)(-[A-Z0-9]+)?", key)
+    if comet:
+        return f"{comet[1]}/{comet[2]} {comet[3]}{comet[4]}{comet[5] or ''}"
+    provisional = re.fullmatch(r"([0-9]{4})([A-Z]{2})([0-9]*)", key)
+    if provisional:
+        return f"{provisional[1]} {provisional[2]}{provisional[3]}"
+    numbered = re.fullmatch(r"(?:ASTEROID|MPC)([0-9]+)|\(([0-9]+)\).*", key)
+    if numbered:
+        return str(int(numbered[1] or numbered[2]))
+    periodic = re.fullmatch(r"([0-9]+[PD])(-[A-Z0-9]+)?(?:/.*)?", key)
+    if periodic:
+        return f"{periodic[1]}{periodic[2] or ''}"
+    return key  # an interstellar designation such as 3I/ATLAS is already in provider form
+
+
+def classify_query(value, legacy_slugs=()):
+    """The shared search grammar: route, namespace, keys and the validated provider designation.
+
+    `designation` is set only for a fully validated explicit designation; it is what an adapter may
+    send. A bare number, a name and any out-of-range number leave it empty, so no request follows.
+    `key` is the searchable form, `alias_key` the key the namespace's alias index stores.
+    """
+    text = value.strip(_ASCII_SPACE)
     key = normalise(value)
-    if re.fullmatch(r"GAIADR3[0-9]+", key):
-        return "gaia_dr3"
-    if re.fullmatch(r"(?:NORAD|SATCAT)[0-9]+", key):
-        return "satcat"
-    if re.fullmatch(r"(?:[CPDXAI]/[0-9]{4}[A-Z][0-9]+(?:-[A-Z0-9]+)?|[0-9]+[PDI](?:-[A-Z0-9]+)?|[0-9]{4}[A-Z]{2}[0-9]*|(?:ASTEROID|MPC)[0-9]+)", key):
-        return "small_body"
-    if re.fullmatch(r"(?:M|NGC|IC|PGC)[0-9]+[A-Z]*", key):
-        return "fixed_catalogue"
-    if re.fullmatch(r"[0-9]+", key):
-        return "choose_namespace"
+    out = {"route": "name_candidates", "namespace": None, "key": key, "alias_key": key,
+           "designation": None, "valid": True, "reason": None, "choices": []}
     if not key:
-        return "empty"
-    return "name_candidates"
+        out.update(route="empty", alias_key="")
+        return out
+    if re.fullmatch(r"[0-7][0-9A-HJKMNP-TV-Z]{12}", text) and re.search("[A-Z]", text):
+        out.update(route="canonical_id", key=text, alias_key=text, designation=text)
+        return out
+    if text in legacy_slugs:
+        out.update(route="legacy_route", key=text, alias_key=text, designation=text)
+        return out
+    explicit = re.fullmatch(r"(GAIADR3|NORAD|SATCAT)([0-9]+)", key)
+    if explicit:
+        digits = explicit[2].lstrip("0") or "0"
+        wire = {"GAIADR3": "gaia_dr3", "NORAD": "norad", "SATCAT": "satcat"}[explicit[1]]
+        if wire == "gaia_dr3":
+            ok = GAIA_DR3_DIGITS[0] <= len(digits) <= GAIA_DR3_DIGITS[1] and int(digits) <= GAIA_MAX
+        else:
+            ok = NUMBER_BOUNDS[wire][0] <= int(digits) <= NUMBER_BOUNDS[wire][1]
+        out.update(route="gaia_dr3" if wire == "gaia_dr3" else "satcat", namespace=wire, alias_key=digits,
+                   designation=digits if ok else None, valid=ok, reason=None if ok else "out_of_range")
+        return out
+    if re.fullmatch(_SMALL_BODY, key):
+        out.update(route="small_body", namespace="sbdb", designation=_small_body_designation(key))
+        return out
+    fixed = re.fullmatch(r"(M|NGC|IC|PGC|HIP)([0-9]+)([A-Z]*)", key)
+    if fixed:
+        wire = _PREFIX_NAMESPACE[fixed[1]]
+        low, high = NUMBER_BOUNDS[wire]
+        ok = low <= int(fixed[2]) <= high
+        shown = f"M{fixed[2]}{fixed[3]}" if fixed[1] == "M" else f"{fixed[1]} {fixed[2]}{fixed[3]}"
+        out.update(route="fixed_catalogue", namespace=wire, alias_key=fixed[2] if wire == "hip" else key,
+                   designation=shown if ok else None, valid=ok, reason=None if ok else "out_of_range")
+        return out
+    if re.fullmatch(r"[0-9]+", key):
+        choices = _bare_number_choices(key)
+        out.update(route="choose_namespace", alias_key=str(int(key)), choices=choices,
+                   valid=bool(choices), reason=None if choices else "out_of_range")
+        return out
+    out.update(namespace="name", alias_key=_ascii_lower(" ".join(re.split("[ \t\n\r\f\v]+", value.strip(_ASCII_SPACE)))))
+    return out
 
 
 def availability(online, pending, covered, truncated, local_hits):
@@ -301,8 +411,16 @@ def memory_fetch(data, pages):
 def check_vectors(vectors):
     for case in vectors["normalise"]:
         assert normalise(case["input"]) == case["key"], case
+    slugs = set(vectors["legacy_slugs"])
+    ledger = Path(__file__).resolve().parent.parent / "docs/data/catalogue-id-ledger.jsonl"
+    seeded = {r["key"] for r in map(json.loads, ledger.read_text().splitlines()) if r["ns"] == "legacy_seed"}
+    assert slugs <= seeded, f"legacy slugs the ledger does not bind: {sorted(slugs - seeded)}"
     for case in vectors["queries"]:
-        assert route_query(case["input"]) == case["route"], case
+        assert route_query(case["input"], slugs) == case["route"], case
+    for case in vectors["search"]:
+        got = classify_query(case["input"], slugs)
+        assert got == {k: v for k, v in case.items() if k != "input"}, (case, got)
+    assert any(c["route"] == "choose_namespace" and not c["designation"] for c in vectors["search"])
     for case in vectors["availability"]:
         assert availability(**case["input"]) == case["state"], case
     routing = vectors["routing"]

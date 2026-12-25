@@ -1,40 +1,30 @@
-// Dart port of the pure logic in scripts/astr_catalogue_paths.py: designation keys,
-// availability states and the two-read static block lookup. A prototype, not app code.
+// Dart runner for the shared catalogue path vectors. The designation keys and the
+// query routing are the app's own code (lib/features/catalog/domain/identity/
+// catalogue_search.dart), not a copy; the availability states and the two-read
+// static block lookup are prototype logic ported from scripts/astr_catalogue_paths.py.
 // Run from the repository root: dart run scripts/astr_catalogue_paths.dart
 // It passes the shared vectors in docs/data/catalogue-paths-vectors.json.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:astr/features/catalog/data/legacy/legacy_id_table.dart';
+import 'package:astr/features/catalog/domain/identity/catalogue_search.dart';
+import 'package:astr/features/catalog/domain/identity/namespaced_alias.dart';
+
 const int recordBytes = 36; // id, ra, dec, mag, pmra, pmdec
 const int blockBytes = 65520; // 1,820 records
 const int blockRows = blockBytes ~/ recordBytes;
 const int pageFences = 512; // 4,096 bytes of 64-bit first ids per second-level page
 
-/// Designation grammar: case and spacing fold, comet fragments stay distinct.
-String normalise(String value) {
-  final String text = value.replaceAll(RegExp(r'\s+'), '').toUpperCase();
-  final RegExpMatch? comet =
-      RegExp(r'^([CPDXAI])/?(\d{4})([A-Z])(\d+)(-[A-Z0-9]+)?$').firstMatch(text);
-  if (comet != null) {
-    return '${comet[1]}/${comet[2]}${comet[3]}${int.parse(comet[4]!)}${comet[5] ?? ''}';
-  }
-  final RegExpMatch? numbered =
-      RegExp(r'^(M|NGC|IC|PGC)0*(\d+)([A-Z]*)$').firstMatch(text);
-  if (numbered != null) return '${numbered[1]}${int.parse(numbered[2]!)}${numbered[3]}';
-  return text;
-}
+/// Designation grammar: ASCII case and spacing fold, comet fragments stay distinct.
+/// This is the production normaliser, not a port.
+String normalise(String value) => catalogueNormalise(value);
 
 /// Explicit namespaces route automatically; bare numbers require a choice.
-String routeQuery(String value) {
-  final String key = normalise(value);
-  if (RegExp(r'^GAIADR3[0-9]+$').hasMatch(key)) return 'gaia_dr3';
-  if (RegExp(r'^(NORAD|SATCAT)[0-9]+$').hasMatch(key)) return 'satcat';
-  if (RegExp(r'^([CPDXAI]/[0-9]{4}[A-Z][0-9]+(-[A-Z0-9]+)?|[0-9]+[PDI](-[A-Z0-9]+)?|[0-9]{4}[A-Z]{2}[0-9]*|(ASTEROID|MPC)[0-9]+)$').hasMatch(key)) return 'small_body';
-  if (RegExp(r'^(M|NGC|IC|PGC)[0-9]+[A-Z]*$').hasMatch(key)) return 'fixed_catalogue';
-  if (RegExp(r'^[0-9]+$').hasMatch(key)) return 'choose_namespace';
-  return key.isEmpty ? 'empty' : 'name_candidates';
-}
+/// This is the production classifier, not a port.
+String routeQuery(String value, {Set<String> legacySlugs = const <String>{}}) =>
+    CatalogueSearchQuery.parse(value, legacySlugs: legacySlugs).route.wire;
 
 /// Connectivity is carried separately; success alone does not prove coverage.
 String availability({required bool online, required bool pending, required bool covered,
@@ -117,8 +107,22 @@ void main() {
     final Map<String, dynamic> m = c as Map<String, dynamic>;
     _expect(normalise(m['input'] as String) == m['key'], 'normalise ${m['input']}');
   }
+  final Set<String> slugs = <String>{for (final dynamic s in vectors['legacy_slugs'] as List<dynamic>) s as String};
+  final LegacyIdTable ledger = LegacyIdTable.genesis;
+  for (final String slug in slugs) {
+    _expect(ledger.canonicalFor(AliasNamespace.legacySeed, slug) != null, 'legacy slug $slug is in the ledger');
+  }
   for (final dynamic c in vectors['queries'] as List<dynamic>) {
-    _expect(routeQuery(c['input'] as String) == c['route'], 'route $c');
+    _expect(routeQuery(c['input'] as String, legacySlugs: slugs) == c['route'], 'route $c');
+  }
+  for (final dynamic c in vectors['search'] as List<dynamic>) {
+    final Map<String, dynamic> m = c as Map<String, dynamic>;
+    final Map<String, Object?> got = CatalogueSearchQuery.parse(m['input'] as String, legacySlugs: slugs).toVector();
+    final Map<String, Object?> want = <String, Object?>{
+      for (final MapEntry<String, dynamic> e in m.entries)
+        if (e.key != 'input') e.key: e.value,
+    };
+    _expect(jsonEncode(got) == jsonEncode(want), 'search $m got $got');
   }
   for (final dynamic c in vectors['availability'] as List<dynamic>) {
     final Map<String, dynamic> m = c as Map<String, dynamic>;

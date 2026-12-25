@@ -43,6 +43,38 @@
     {
       "input": "Pan-STARRS",
       "key": "PAN-STARRS"
+    },
+    {
+      "input": "HIP 0032349",
+      "key": "HIP32349"
+    },
+    {
+      "input": "3I/ATLAS",
+      "key": "3I/ATLAS"
+    },
+    {
+      "input": "3i atlas",
+      "key": "3I/ATLAS"
+    },
+    {
+      "input": "03I / Atlas",
+      "key": "3I/ATLAS"
+    },
+    {
+      "input": "1I/ʻOumuamua",
+      "key": "1I/ʻOUMUAMUA"
+    },
+    {
+      "input": "73p-b",
+      "key": "73P-B"
+    },
+    {
+      "input": "Andromeda  Galaxy",
+      "key": "ANDROMEDAGALAXY"
+    },
+    {
+      "input": "Gaia DR3 0242301477657992064",
+      "key": "GAIADR3242301477657992064"
     }
   ],
   "availability": [
@@ -204,6 +236,649 @@
     {
       "input": "",
       "route": "empty"
+    },
+    {
+      "input": "Gaia DR3 0242301477657992064",
+      "route": "gaia_dr3"
+    },
+    {
+      "input": "gaiadr3 9223372036854775807",
+      "route": "gaia_dr3"
+    },
+    {
+      "input": "3I/ATLAS",
+      "route": "small_body"
+    },
+    {
+      "input": "3I ATLAS",
+      "route": "small_body"
+    },
+    {
+      "input": "1I/ʻOumuamua",
+      "route": "small_body"
+    },
+    {
+      "input": "C/2025 R3-A",
+      "route": "small_body"
+    },
+    {
+      "input": "C/2025 R3-B",
+      "route": "small_body"
+    },
+    {
+      "input": "1P/Halley",
+      "route": "small_body"
+    },
+    {
+      "input": "(433) Eros",
+      "route": "small_body"
+    },
+    {
+      "input": "ASTEROID 433",
+      "route": "small_body"
+    },
+    {
+      "input": "NGC 224",
+      "route": "fixed_catalogue"
+    },
+    {
+      "input": "IC 1",
+      "route": "fixed_catalogue"
+    },
+    {
+      "input": "PGC 2557",
+      "route": "fixed_catalogue"
+    },
+    {
+      "input": "HIP 32349",
+      "route": "fixed_catalogue"
+    },
+    {
+      "input": "433 Eros",
+      "route": "name_candidates"
+    },
+    {
+      "input": "61 Cygni",
+      "route": "name_candidates"
+    },
+    {
+      "input": "andromeda-galaxy",
+      "route": "legacy_route"
+    },
+    {
+      "input": "ursa-major",
+      "route": "legacy_route"
+    },
+    {
+      "input": "Andromeda-Galaxy",
+      "route": "name_candidates"
+    },
+    {
+      "input": "35K179RH9EJ13",
+      "route": "canonical_id"
+    },
+    {
+      "input": "35k179rh9ej13",
+      "route": "name_candidates"
+    },
+    {
+      "input": "0123456789012",
+      "route": "choose_namespace"
+    }
+  ],
+  "legacy_slugs": [
+    "andromeda-galaxy",
+    "ursa-major",
+    "sirius"
+  ],
+  "search": [
+    {
+      "input": "Gaia DR3 242301477657992064",
+      "route": "gaia_dr3",
+      "namespace": "gaia_dr3",
+      "key": "GAIADR3242301477657992064",
+      "alias_key": "242301477657992064",
+      "designation": "242301477657992064",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "Gaia DR3 0242301477657992064",
+      "route": "gaia_dr3",
+      "namespace": "gaia_dr3",
+      "key": "GAIADR3242301477657992064",
+      "alias_key": "242301477657992064",
+      "designation": "242301477657992064",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "Gaia DR3 9223372036854775808",
+      "route": "gaia_dr3",
+      "namespace": "gaia_dr3",
+      "key": "GAIADR39223372036854775808",
+      "alias_key": "9223372036854775808",
+      "designation": null,
+      "valid": false,
+      "reason": "out_of_range",
+      "choices": []
+    },
+    {
+      "input": "Gaia DR3 5",
+      "route": "gaia_dr3",
+      "namespace": "gaia_dr3",
+      "key": "GAIADR35",
+      "alias_key": "5",
+      "designation": null,
+      "valid": false,
+      "reason": "out_of_range",
+      "choices": []
+    },
+    {
+      "input": "NORAD 25544",
+      "route": "satcat",
+      "namespace": "norad",
+      "key": "NORAD25544",
+      "alias_key": "25544",
+      "designation": "25544",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "SATCAT 100001",
+      "route": "satcat",
+      "namespace": "satcat",
+      "key": "SATCAT100001",
+      "alias_key": "100001",
+      "designation": "100001",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "NORAD 1000000000",
+      "route": "satcat",
+      "namespace": "norad",
+      "key": "NORAD1000000000",
+      "alias_key": "1000000000",
+      "designation": null,
+      "valid": false,
+      "reason": "out_of_range",
+      "choices": []
+    },
+    {
+      "input": "NORAD 0",
+      "route": "satcat",
+      "namespace": "norad",
+      "key": "NORAD0",
+      "alias_key": "0",
+      "designation": null,
+      "valid": false,
+      "reason": "out_of_range",
+      "choices": []
+    },
+    {
+      "input": "C/2025 R3",
+      "route": "small_body",
+      "namespace": "sbdb",
+      "key": "C/2025R3",
+      "alias_key": "C/2025R3",
+      "designation": "C/2025 R3",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "c2025 r03",
+      "route": "small_body",
+      "namespace": "sbdb",
+      "key": "C/2025R3",
+      "alias_key": "C/2025R3",
+      "designation": "C/2025 R3",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "C/2025 R3-B",
+      "route": "small_body",
+      "namespace": "sbdb",
+      "key": "C/2025R3-B",
+      "alias_key": "C/2025R3-B",
+      "designation": "C/2025 R3-B",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "73P-B",
+      "route": "small_body",
+      "namespace": "sbdb",
+      "key": "73P-B",
+      "alias_key": "73P-B",
+      "designation": "73P-B",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "1P/Halley",
+      "route": "small_body",
+      "namespace": "sbdb",
+      "key": "1P/HALLEY",
+      "alias_key": "1P/HALLEY",
+      "designation": "1P",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "2024 YR4",
+      "route": "small_body",
+      "namespace": "sbdb",
+      "key": "2024YR4",
+      "alias_key": "2024YR4",
+      "designation": "2024 YR4",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "MPC 1",
+      "route": "small_body",
+      "namespace": "sbdb",
+      "key": "MPC1",
+      "alias_key": "MPC1",
+      "designation": "1",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "(433) Eros",
+      "route": "small_body",
+      "namespace": "sbdb",
+      "key": "(433)EROS",
+      "alias_key": "(433)EROS",
+      "designation": "433",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "3I/ATLAS",
+      "route": "small_body",
+      "namespace": "sbdb",
+      "key": "3I/ATLAS",
+      "alias_key": "3I/ATLAS",
+      "designation": "3I/ATLAS",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "3I ATLAS",
+      "route": "small_body",
+      "namespace": "sbdb",
+      "key": "3I/ATLAS",
+      "alias_key": "3I/ATLAS",
+      "designation": "3I/ATLAS",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "1I/ʻOumuamua",
+      "route": "small_body",
+      "namespace": "sbdb",
+      "key": "1I/ʻOUMUAMUA",
+      "alias_key": "1I/ʻOUMUAMUA",
+      "designation": "1I/ʻOUMUAMUA",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "M31",
+      "route": "fixed_catalogue",
+      "namespace": "messier",
+      "key": "M31",
+      "alias_key": "M31",
+      "designation": "M31",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "m 031",
+      "route": "fixed_catalogue",
+      "namespace": "messier",
+      "key": "M31",
+      "alias_key": "M31",
+      "designation": "M31",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "M200",
+      "route": "fixed_catalogue",
+      "namespace": "messier",
+      "key": "M200",
+      "alias_key": "M200",
+      "designation": null,
+      "valid": false,
+      "reason": "out_of_range",
+      "choices": []
+    },
+    {
+      "input": "NGC 224",
+      "route": "fixed_catalogue",
+      "namespace": "ngc",
+      "key": "NGC224",
+      "alias_key": "NGC224",
+      "designation": "NGC 224",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "NGC 7841",
+      "route": "fixed_catalogue",
+      "namespace": "ngc",
+      "key": "NGC7841",
+      "alias_key": "NGC7841",
+      "designation": null,
+      "valid": false,
+      "reason": "out_of_range",
+      "choices": []
+    },
+    {
+      "input": "NGC 7000A",
+      "route": "fixed_catalogue",
+      "namespace": "ngc",
+      "key": "NGC7000A",
+      "alias_key": "NGC7000A",
+      "designation": "NGC 7000A",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "IC 5386",
+      "route": "fixed_catalogue",
+      "namespace": "ic",
+      "key": "IC5386",
+      "alias_key": "IC5386",
+      "designation": "IC 5386",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "IC 5387",
+      "route": "fixed_catalogue",
+      "namespace": "ic",
+      "key": "IC5387",
+      "alias_key": "IC5387",
+      "designation": null,
+      "valid": false,
+      "reason": "out_of_range",
+      "choices": []
+    },
+    {
+      "input": "PGC 2557",
+      "route": "fixed_catalogue",
+      "namespace": "pgc",
+      "key": "PGC2557",
+      "alias_key": "PGC2557",
+      "designation": "PGC 2557",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "HIP 32349",
+      "route": "fixed_catalogue",
+      "namespace": "hip",
+      "key": "HIP32349",
+      "alias_key": "32349",
+      "designation": "HIP 32349",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "HIP 120405",
+      "route": "fixed_catalogue",
+      "namespace": "hip",
+      "key": "HIP120405",
+      "alias_key": "120405",
+      "designation": null,
+      "valid": false,
+      "reason": "out_of_range",
+      "choices": []
+    },
+    {
+      "input": "25544",
+      "route": "choose_namespace",
+      "namespace": null,
+      "key": "25544",
+      "alias_key": "25544",
+      "designation": null,
+      "valid": true,
+      "reason": null,
+      "choices": [
+        "pgc",
+        "hip",
+        "norad",
+        "satcat"
+      ]
+    },
+    {
+      "input": "31",
+      "route": "choose_namespace",
+      "namespace": null,
+      "key": "31",
+      "alias_key": "31",
+      "designation": null,
+      "valid": true,
+      "reason": null,
+      "choices": [
+        "messier",
+        "ngc",
+        "ic",
+        "pgc",
+        "hip",
+        "norad",
+        "satcat"
+      ]
+    },
+    {
+      "input": "224",
+      "route": "choose_namespace",
+      "namespace": null,
+      "key": "224",
+      "alias_key": "224",
+      "designation": null,
+      "valid": true,
+      "reason": null,
+      "choices": [
+        "ngc",
+        "ic",
+        "pgc",
+        "hip",
+        "norad",
+        "satcat"
+      ]
+    },
+    {
+      "input": "7841",
+      "route": "choose_namespace",
+      "namespace": null,
+      "key": "7841",
+      "alias_key": "7841",
+      "designation": null,
+      "valid": true,
+      "reason": null,
+      "choices": [
+        "pgc",
+        "hip",
+        "norad",
+        "satcat"
+      ]
+    },
+    {
+      "input": "120405",
+      "route": "choose_namespace",
+      "namespace": null,
+      "key": "120405",
+      "alias_key": "120405",
+      "designation": null,
+      "valid": true,
+      "reason": null,
+      "choices": [
+        "pgc",
+        "norad",
+        "satcat"
+      ]
+    },
+    {
+      "input": "242301477657992064",
+      "route": "choose_namespace",
+      "namespace": null,
+      "key": "242301477657992064",
+      "alias_key": "242301477657992064",
+      "designation": null,
+      "valid": true,
+      "reason": null,
+      "choices": [
+        "gaia_dr3"
+      ]
+    },
+    {
+      "input": "0",
+      "route": "choose_namespace",
+      "namespace": null,
+      "key": "0",
+      "alias_key": "0",
+      "designation": null,
+      "valid": false,
+      "reason": "out_of_range",
+      "choices": []
+    },
+    {
+      "input": "PANSTARRS",
+      "route": "name_candidates",
+      "namespace": "name",
+      "key": "PANSTARRS",
+      "alias_key": "panstarrs",
+      "designation": null,
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "Andromeda  Galaxy",
+      "route": "name_candidates",
+      "namespace": "name",
+      "key": "ANDROMEDAGALAXY",
+      "alias_key": "andromeda galaxy",
+      "designation": null,
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "andromda",
+      "route": "name_candidates",
+      "namespace": "name",
+      "key": "ANDROMDA",
+      "alias_key": "andromda",
+      "designation": null,
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "ISS",
+      "route": "name_candidates",
+      "namespace": "name",
+      "key": "ISS",
+      "alias_key": "iss",
+      "designation": null,
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "Halley",
+      "route": "name_candidates",
+      "namespace": "name",
+      "key": "HALLEY",
+      "alias_key": "halley",
+      "designation": null,
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "andromeda-galaxy",
+      "route": "legacy_route",
+      "namespace": null,
+      "key": "andromeda-galaxy",
+      "alias_key": "andromeda-galaxy",
+      "designation": "andromeda-galaxy",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "sirius",
+      "route": "legacy_route",
+      "namespace": null,
+      "key": "sirius",
+      "alias_key": "sirius",
+      "designation": "sirius",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "Sirius",
+      "route": "name_candidates",
+      "namespace": "name",
+      "key": "SIRIUS",
+      "alias_key": "sirius",
+      "designation": null,
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "35K179RH9EJ13",
+      "route": "canonical_id",
+      "namespace": null,
+      "key": "35K179RH9EJ13",
+      "alias_key": "35K179RH9EJ13",
+      "designation": "35K179RH9EJ13",
+      "valid": true,
+      "reason": null,
+      "choices": []
+    },
+    {
+      "input": "",
+      "route": "empty",
+      "namespace": null,
+      "key": "",
+      "alias_key": "",
+      "designation": null,
+      "valid": true,
+      "reason": null,
+      "choices": []
     }
   ]
 }
