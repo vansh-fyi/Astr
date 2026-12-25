@@ -35,7 +35,7 @@ The launch catalogue has to be broad and cost nothing to run. So the app has no 
 
 All three return the same thing to the screen: a list of stable object identifiers, plus a state that says how complete the answer is. Local results show at once. Remote results merge in when they arrive.
 
-This page is a prototype of the logic and a record of measurements taken on a laptop. **Of the three paths, only an installable release of the local index exists in the app, and it has been built and tested on a host with a synthetic fixture release only: no real catalogue is installed, and nothing was measured on a phone.** Path 2 is not built. Of path 3, the app has an exact orbit lookup at JPL SBDB and CelesTrak, tested with made-up answers: no screen calls it and no live data request has been made from it. The search's own discovery operations for the same services and Sesame, VizieR and ESA Gaia are registered behind a per-operation gate that clears none of them, so none can send a request yet. The state vocabulary on object detail is described under [Identity and states](#identity), and what the person sees when the device is offline or an update fails is under [Offline and recovery states](#recovery).
+This page is a prototype of the logic and a record of measurements taken on a laptop. **Of the three paths, only an installable release of the local index exists in the app, and it has been built and tested on a host with a synthetic fixture release only: no real catalogue is installed, and nothing was measured on a phone.** Path 2 is not built. Of path 3, the app has an exact orbit lookup at JPL SBDB and CelesTrak, tested with made-up answers: no screen calls it and no live data request has been made from it. The search's own discovery operations for the same services and Sesame, VizieR and ESA Gaia are registered behind a per-operation gate that clears none of them, so none can send a request yet. A Sesame adapter reads its answers from fixtures only. The state vocabulary on object detail is described under [Identity and states](#identity), and what the person sees when the device is offline or an update fails is under [Offline and recovery states](#recovery).
 
 </DocSection>
 
@@ -338,6 +338,25 @@ The pause, the 15-minute memory, the retry rule and the bounds are proposals che
 <SourceExcerpt file="lib/features/catalog/data/repositories/catalogue_search_repository.dart" symbols={["catalogueSourceRetryable", "catalogueAccumulateSourcePage", "kCatalogueAbsenceTtl", "CatalogueAbsenceCache"]} />
 
 <SourceExcerpt file="lib/features/catalog/presentation/providers/catalogue_search_provider.dart" symbols={["kCatalogueSearchDebounce", "CatalogueSearchPhase", "CatalogueSearchState"]} />
+
+**Sesame, the first adapter.** The fixed-sky family reaches Sesame through two registered operations that the owner clears one at a time: `sesame_name` for a name after the person chose Stars or Deep sky, and `sesame_designation` for an explicit M, NGC, IC, PGC or HIP designation. Neither is cleared in the app, so with nothing cleared a query shows Sesame as not available, sends nothing and never reads as a miss.
+
+<DocTable
+  head={["Input", "What happens", "What the answer is"]}
+  rows={[
+    ["`Sirius`, after choosing Stars", "one `sesame_name` request with the typed text", "the objects the resolvers name; never a complete scope, and an empty answer is not a miss"],
+    ["`PGC 2557`, `NGC 224`, `HIP 32349`", "one `sesame_designation` request, unless a local source already found it", "an exact row only if one of its identifiers is the typed designation; otherwise a labelled possible match"],
+    ["`Siri*`, `M?31`, a one-letter name", "nothing is sent", "`unsupported`: a resolver does not search by prefix or by spelling"],
+    ["Two resolvers, two different objects", "one request", "two rows, each with its own provenance, such as `Sesame (Simbad)`"],
+    ["HTTP 200 carrying a resolver error", "one request", "`unavailable`, never an empty answer"],
+    ["A cut or unreadable answer", "one request", "`invalidResponse`"],
+    ["An empty designation answer", "one request", "a scoped miss only when a release with proof is declared; the app declares none"],
+  ]}
+/>
+
+A local or approved published exact answer has priority over the network, so a designation the installed release already holds is not sent, while a name search the person chose to run online always is. The answers on this page are written from the documented plain-text format and read through a fake transport and the real gate; none is a recorded Sesame capture, and until one is made a real answer that differs from the documented form reads as `invalidResponse`, never as a miss.
+
+<SourceExcerpt file="lib/features/catalog/data/repositories/fixed_sky_discovery.dart" symbols={["SesameEnvelopeKind", "parseSesameResponse", "SesameDiscovery", "fixedSkyDiscoverySources"]} />
 
 This is logic and has no visible component, so there is no React and TypeScript port and no screenshot: the grammar is checked by the shared vectors, and the screens that show it are documented on the [text field](/components/text-field#objects-lookup) page. No provider was contacted; every check ran against fixtures and fake sources.
 

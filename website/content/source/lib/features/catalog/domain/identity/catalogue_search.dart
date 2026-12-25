@@ -566,6 +566,7 @@ final class CatalogueSearchCandidate extends Equatable {
     this.namespace,
     this.popularity,
     this.digitChange = false,
+    this.provenance,
   });
 
   /// The stable identity rows merge on: a canonical Astr ID, or a
@@ -588,6 +589,11 @@ final class CatalogueSearchCandidate extends Equatable {
   /// A digit-changed designation, which is shown only after a confirmed exact miss.
   final bool digitChange;
 
+  /// Which service or resolver named this candidate, in plain words (for
+  /// example `Sesame (Simbad)` or `VizieR I/355/gaiadr3`), so that two
+  /// different answers for one query stay attributable. Null for local rows.
+  final String? provenance;
+
   CatalogueSearchCandidate copyWith({String? identityKey, ObjectId? id}) => CatalogueSearchCandidate(
         identityKey: identityKey ?? this.identityKey,
         id: id ?? this.id,
@@ -599,11 +605,12 @@ final class CatalogueSearchCandidate extends Equatable {
         namespace: namespace,
         popularity: popularity,
         digitChange: digitChange,
+        provenance: provenance,
       );
 
   @override
   List<Object?> get props =>
-      <Object?>[identityKey, id, displayName, family, kind, sourceId, matchedText, namespace, popularity, digitChange];
+      <Object?>[identityKey, id, displayName, family, kind, sourceId, matchedText, namespace, popularity, digitChange, provenance];
 }
 
 /// One source's answer to one query, with the scope it covers.

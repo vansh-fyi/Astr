@@ -13,6 +13,7 @@ import '../../data/repositories/catalog_repository_impl.dart'
     show exactIssMatch, kIssName, kIssNoradNumber, kIssObject, kIssObjectId;
 import '../../data/repositories/catalogue_search_provider_registry.dart';
 import '../../data/repositories/catalogue_search_repository.dart';
+import '../../data/repositories/fixed_sky_discovery.dart';
 import '../../data/repositories/orbit_provider_transport.dart' show createDiscoveryProviderTransport;
 import '../../domain/entities/celestial_object.dart';
 import '../../domain/entities/celestial_type.dart';
@@ -590,11 +591,16 @@ final Provider<InstalledLocalSource> catalogueInstalledSourceProvider = Provider
 /// The Objects search repository: Popular, the exact lookup (installed first,
 /// legacy fallback) and the installed index, merged by stable identity.
 ///
-/// No live provider is registered here, so a route that needs one reports it
-/// unsupported and its exact identity stays unresolved; nothing is a miss.
+/// The fixed-sky adapters (Sesame, VizieR and the ESA backup) are registered
+/// behind the one provider gate, which clears nothing: a route that needs one
+/// reads as visibly unavailable (reason denied), opens no connection and leaves
+/// its exact identity unresolved; nothing is a miss. JPL and SATCAT have no
+/// adapter yet and report unsupported.
 final Provider<CatalogueSearchRepository> catalogueSearchRepositoryProvider = Provider<CatalogueSearchRepository>((Ref ref) {
   final LegacyIdTable table = LegacyIdTable.genesis;
   return CatalogueSearchRepository(
+    remotes: fixedSkyDiscoverySources(ref.watch(catalogueSearchProviderRegistryProvider)),
+    remoteTimeout: kFixedSkyRemoteTimeout,
     locals: <CatalogueLocalSource>[
       PopularLocalSource(ref.watch(catalogueSearchProvider), table: table),
       ExactLookupSource(ref.watch(catalogLookupProvider), table: table),
