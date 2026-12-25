@@ -80,9 +80,10 @@ DateTime _time(Object? value) => DateTime.parse(value! as String);
 final DateTime _start = _time((_control['window'] as Map<String, dynamic>)['fromUtc']);
 const Duration _testAge = Duration(days: 3);
 
-/// The observing service the route is mounted over: the test-only age window or
-/// the explicit empty injection (nothing can be computed).
-enum _Satellite { testWindow, emptyInjection }
+/// The observing service the route is mounted over: the test-only age window,
+/// the explicit empty injection (nothing can be computed), or none, which is
+/// the app as shipped with its provisional station limit.
+enum _Satellite { testWindow, emptyInjection, shipped }
 
 /// `HH:mm` of an ISO UTC instant, which is the Greenwich clock in December.
 String _clockOf(Object? iso) => (iso! as String).substring(11, 16);
@@ -501,6 +502,7 @@ void defineIssTrackingRouteTests() {
       expect(find.text('Orbit updates are paused until the app is updated'), findsNothing);
       expect(find.text('Retry'), findsNothing);
       expect(find.text('International Space Station'), findsOneWidget);
+      expect(find.textContaining('Provisional'), findsNothing, reason: 'no limit, so nothing is said to be provisional');
     });
 
     testWidgets('no verified elevation is --:-- with one pill and its spoken detail', (WidgetTester tester) async {
@@ -660,6 +662,113 @@ void defineIssTrackingRouteTests() {
       expect(find.text('Pass starts'), findsOneWidget);
       expect(find.text('Show all passes'), findsOneWidget);
     });
+  });
+
+  group('the provisional limit on the route as shipped (owner waiver, 2026-12-25)', () {
+    const String words = 'Provisional orbit accuracy \u00b7 Times are approximate';
+    const String spoken =
+        'Provisional orbit accuracy. Pass times are approximate. The orbit date is under Orbit details.';
+
+    Finder provisional() => find.textContaining('Provisional');
+
+    void expectNoUpdatePromise() {
+      expect(find.text('Retry'), findsNothing);
+      expect(find.textContaining('until the app is updated'), findsNothing);
+      expect(find.textContaining('paused until'), findsNothing);
+    }
+
+    testWidgets('one quiet pill under the next pass, with the orbit date, fetch time and manoeuvre note',
+        (WidgetTester tester) async {
+      await mount(tester, satellite: _Satellite.shipped);
+      transport.body(_gp());
+      expect(provisional(), findsNothing, reason: 'nothing is said while loading');
+      await ready(tester);
+
+      expect(read().orbit!.provisionalLimit, isTrue);
+      expect(pill(words), findsOneWidget);
+      expect(provisional(), findsOneWidget, reason: 'told once, never repeated under the position or the pass list');
+      expect(find.bySemanticsLabel(spoken), findsOneWidget);
+      // Under the next pass, above the live position.
+      expect(tester.getTopLeft(pill(words)).dy, lessThan(tester.getTopLeft(find.text('Live position')).dy));
+      expect(tester.getTopLeft(pill(words)).dy, greaterThan(tester.getTopLeft(find.text('Next likely visible pass')).dy));
+
+      expect(find.text('Next likely visible pass'), findsOneWidget);
+      expect(find.text('--:--'), findsNothing);
+      expect(inCell('Orbit epoch', '19 Dec 2026, 00:00 UTC'), findsOneWidget);
+      expect(inCell('Fetched', '19 Dec 2026, 00:20 UTC'), findsOneWidget);
+      expect(find.text('Station manoeuvres can shift pass times.'), findsOneWidget);
+      expect(find.text('Orbit accuracy not yet verified'), findsNothing);
+      expectNoUpdatePromise();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the injected class limit shows the same values and no provisional pill', (WidgetTester tester) async {
+      await mount(tester);
+      transport.body(_gp());
+      await ready(tester);
+
+      expect(read().orbit!.provisionalLimit, isFalse);
+      expect(find.text('Next likely visible pass'), findsOneWidget);
+      expect(find.text('--:--'), findsNothing);
+      expect(provisional(), findsNothing, reason: 'the pill follows the kind of limit, not the date');
+      expect(find.text('Station manoeuvres can shift pass times.'), findsOneWidget);
+    });
+
+    testWidgets('a time beyond the day is out of window, with --:-- and no provisional pill', (WidgetTester tester) async {
+      await mount(tester,
+          satellite: _Satellite.shipped,
+          context: _context(live: false, at: DateTime.utc(2026, 12, 20, 0, 0, 1)));
+      transport.body(_gp());
+      await ready(tester);
+
+      expect(find.text('--:--'), findsNWidgets(7));
+      expect(pill('Orbit data too old'), findsOneWidget);
+      expect(provisional(), findsNothing);
+      expect(find.byType(AstrDisclosureRow), findsNothing);
+      expect(find.text('Station manoeuvres can shift pass times.'), findsOneWidget, reason: 'the orbit is still described');
+      expectNoUpdatePromise();
+    });
+
+    testWidgets('a refused state says nothing is provisional', (WidgetTester tester) async {
+      await mount(tester,
+          satellite: _Satellite.shipped,
+          site: const CurrentInput<IssObserverSite>.ready(null, IssSiteUnavailable(IssSiteRefusal.elevationUnavailable)));
+      transport.body(_gp());
+      await ready(tester);
+
+      expect(pill('Verified elevation needed'), findsOneWidget);
+      expect(provisional(), findsNothing);
+    });
+
+    testWidgets('a provider stop keeps the plain notice, with no promise of an update', (WidgetTester tester) async {
+      await mount(tester, satellite: _Satellite.shipped);
+      transport.answers.add(const OrbitHttpResponse(503));
+      await ready(tester);
+
+      expect(pill('Orbit updates paused'), findsOneWidget);
+      expect(provisional(), findsNothing);
+      expect(find.text('--:--'), findsNWidgets(7));
+      expectNoUpdatePromise();
+    });
+
+    for (final ({String name, Size size, TextScaler scaler}) one in <({String name, Size size, TextScaler scaler})>[
+      (name: '390 wide', size: const Size(390, 5200), scaler: TextScaler.noScaling),
+      (name: '1200 wide', size: const Size(1200, 4200), scaler: TextScaler.noScaling),
+      (name: '390 wide at 150 percent text', size: const Size(390, 7600), scaler: const TextScaler.linear(1.5)),
+    ]) {
+      testWidgets('the provisional state at ${one.name} overflows nothing', (WidgetTester tester) async {
+        await mount(tester, satellite: _Satellite.shipped, size: one.size, scaler: one.scaler);
+        transport.body(_gp());
+        await ready(tester);
+        await tester.tap(rowOf(find.byType(AstrDisclosureRow).first));
+        await tester.pump();
+
+        expect(tester.takeException(), isNull, reason: 'no overflow or exception');
+        expect(pill(words), findsOneWidget);
+        expect(provisional(), findsOneWidget);
+        expect(find.text('Station manoeuvres can shift pass times.'), findsOneWidget);
+      });
+    }
   });
 
   group('the screen of another object', () {

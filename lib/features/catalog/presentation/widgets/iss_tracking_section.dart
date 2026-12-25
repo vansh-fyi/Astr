@@ -345,6 +345,22 @@ class _IssTrackingSectionState extends ConsumerState<IssTrackingSection> {
   /// The pill, centred, as a list so that no pill leaves no gap.
   List<Widget> _said(Widget? pill) => pill == null ? const <Widget>[] : <Widget>[Center(child: pill)];
 
+  /// The one statement that the orbit limit behind these values is provisional
+  /// (the owner's decision of 2026-12-25), not a measured one. It follows the
+  /// kind of limit, not the date, and is told once per build: under the next
+  /// pass, or under the position when no pass can be drawn. The words are those
+  /// of the Readout and List row pages. Nothing is said while loading, or when
+  /// nothing could be computed.
+  Widget? _provisionalPill(_Build b) {
+    final IssTracking t = b.tracking;
+    if (t.isLoading || t.orbit?.provisionalLimit != true) return null;
+    final bool anyValue =
+        t.position is IssAvailable<IssPositionReading> || t.predictions is IssAvailable<IssPredictionWindow>;
+    if (!anyValue) return null;
+    return _pill(b, 'provisional', 'Provisional orbit accuracy \u00b7 Times are approximate',
+        spoken: 'Provisional orbit accuracy. Pass times are approximate. The orbit date is under Orbit details.');
+  }
+
   AstrReadout _cell(String label,
       {String? value, String? detail, String? spokenValue, String? spokenDetail, required AstrDataState state}) {
     return AstrReadout(
@@ -402,12 +418,14 @@ class _IssTrackingSectionState extends ConsumerState<IssTrackingSection> {
         return _region(<Widget>[
           header,
           ..._said(_pill(b, 'none', remaining == 0 ? 'No passes in this prediction window' : 'No likely visible pass in this prediction window')),
+          ..._said(_provisionalPill(b)),
         ]);
       case IssNextPassUnchecked():
         return _region(<Widget>[
           header,
           AstrReadoutGrid(children: _blank(labels, loading: false)),
           ..._said(_pill(b, 'unchecked', 'Visibility could not be checked')),
+          ..._said(_provisionalPill(b)),
         ]);
       case IssNextPassFound(:final IssTrackedPass pass, :final IssViewingInterval interval, :final bool active):
         final DateTime? start = interval.startUtc;
@@ -447,6 +465,7 @@ class _IssTrackingSectionState extends ConsumerState<IssTrackingSection> {
           header,
           AstrReadoutGrid(children: cells),
           if (start == null) ..._said(_pill(b, 'clip-start', 'Viewing already in progress at window start')),
+          ..._said(_provisionalPill(b)),
         ]);
     }
   }
@@ -501,6 +520,8 @@ class _IssTrackingSectionState extends ConsumerState<IssTrackingSection> {
             spokenValue: IssWords.kilometresSpoken(p.rangeKm),
             state: AstrDataState.data),
       ]),
+      // Already told under the next pass when passes can be drawn.
+      ..._said(_provisionalPill(b)),
     ]);
   }
 
