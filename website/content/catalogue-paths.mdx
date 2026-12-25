@@ -399,6 +399,43 @@ The list is JPL's HTTP 300 answer (or 200 in the NEO form) with `pdes` and `name
 
 <SourceExcerpt file="lib/features/catalog/data/repositories/sbdb_orbit_client.dart" symbols={["SbdbOrbitClient"]} />
 
+**CelesTrak satellites, on the same record as the orbit.** An explicit `NORAD n` or `SATCAT n`, or a name the person chose to search among Satellites, reaches CelesTrak's SATCAT through two registered operations that the owner clears one at a time: `celestrak_satcat_exact` sends `CATNR=<n>&FORMAT=CSV` and `celestrak_satcat_name` sends `NAME=<text>&FORMAT=CSV&MAX=50`. Neither is cleared in the app, so with nothing cleared Satellites read as not available, nothing is sent and nothing reads as a miss. A SATCAT record is an identity: it says the object is catalogued, with its name, designator and decay date, and nothing about whether current elements exist. No GP request is made for a candidate, a list or a selection.
+
+<DocTable
+  head={["Input", "What is sent", "What the answer is"]}
+  rows={[
+    ["`NORAD 43013`, `SATCAT 43013`", "one `CATNR` request, unless the device already holds the number", "one record for the number sent is an exact row, whether or not the object has elements; a decayed object says so; the station keeps its own Astr ID"],
+    ["`starlink`, after choosing Satellites", "one `NAME` request with `MAX=50`", "separate candidates in CelesTrak's order, never exact; cut at 50 whatever the provider returned, and truncated at the cut; nothing pages"],
+    ["Another number, several rows, a repeated number, other text", "one request", "`invalidResponse`, never a candidate and never a miss"],
+    ["\"No SATCAT records found\"", "one request", "an empty answer with no release, so it never confirms that an object does not exist"],
+    ["Any status but 200", "nothing more, for every CelesTrak request of the app, also after a restart", "a pause with no Retry"],
+    ["The same number again inside 12 hours", "nothing: the last answer is repeated, and after a restart the record says wait", "the same row, or a pause"],
+    ["A bare number, a name nobody chose a family for, under two or over 64 characters", "nothing", "`unsupported`, or the adapter is not asked"],
+  ]}
+/>
+
+The orbit client is the gate's own record for CelesTrak. Its element refreshes, the catalogue detail, the map's active group and these searches take turns in one queue, count their requests in one durable record and answer to one investigation-only stop, so a status that any of them got stops all of them, queued work included, and the stop is still there after a restart. A status already seen counts even when the exchange is then cancelled, and a request that never reached the server is not counted. The answers on this page are written from the documented SATCAT columns and read through a fake transport, an in-memory record and the real gate. Not established: that a live answer has these columns, the text CelesTrak answers for an empty query, and what `NAME` matches beyond a substring. Each needs the owner's clearance first, and no request was made.
+
+<SourceExcerpt file="lib/features/catalog/data/repositories/satcat_discovery.dart" symbols={["satcatIdentityKey", "SatcatDiscovery", "DeferredCatalogueServicePolicy", "satelliteDiscoverySources"]} />
+
+<SourceExcerpt file="lib/features/catalog/data/repositories/catalogue_search_provider_registry.dart" symbols={["CatalogueServiceAdmission", "ICatalogueServicePolicy"]} />
+
+**Active satellites, from the map's saved copy.** The Sky Map keeps one copy of CelesTrak's active group on the device for two hours after the request that fetched it. Objects searches that copy in place: it never starts the download, never calls the map's refreshing accessor, takes no turn in the CelesTrak queue and writes nothing, so the map's cadence, history and copy are as they were. The index is built off the UI isolate for one request time. A copy that is absent, past two hours, empty, over 8 MiB or unreadable is no scope: only the explicit SATCAT search remains.
+
+<DocTable
+  head={["Input", "What the saved copy gives", "What it claims"]}
+  rows={[
+    ["`starlink`, `starlink-1007`, `zarya`", "candidates whose name is the text (exact), starts with it or has a word that does (prefix), best first, at most 50, truncated at the cut; case and `-`, `/`, brackets fold to a space", "no release and not complete: a copy of the active group is not the catalogue, so a miss in it is never a confirmed miss"],
+    ["`NORAD 43013`", "an exact row when the copy holds the number, which a SATCAT request then yields to", "the same: a number it does not hold is still asked of SATCAT"],
+    ["The station", "its own Astr ID, so the row merges with the installed and legacy identity", "one row, however many sources name it"],
+    ["No eligible copy", "nothing", "`unsupported`: no scope, never a miss"],
+  ]}
+/>
+
+<SourceExcerpt file="lib/features/catalog/data/repositories/catalogue_active_satellites.dart" symbols={["ActiveSatelliteIndex", "foldActiveSatelliteName", "buildActiveSatelliteIndex", "ActiveSatellitesLocalSource"]} />
+
+<SourceExcerpt file="lib/features/catalog/data/repositories/celestrak_orbit_client.dart" symbols={["CelestrakCatalogueRecord", "CelestrakActiveCopy", "ISavedActiveGroup"]} />
+
 This is logic and has no visible component, so there is no React and TypeScript port and no screenshot: the grammar is checked by the shared vectors, and the screens that show it are documented on the [text field](/components/text-field#objects-lookup) page. No provider was contacted; every check ran against fixtures and fake sources.
 
 <SourceExcerpt file="lib/features/catalog/domain/identity/catalogue_search.dart" symbols={["catalogueNormalise", "CatalogueSearchRoute", "CatalogueSearchQuery", "CatalogueSearchSourceResult", "CatalogueExactState"]} />

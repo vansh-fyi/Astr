@@ -17,9 +17,10 @@ import '../legacy/legacy_id_table.dart';
 // fake that counts its reads and a later plan can add the live adapters without
 // touching the merge, the ranking or the gate on digit-changed suggestions.
 //
-// Nothing here calls the network. No remote source is registered yet, so a
-// route that needs one reports it `unsupported` and the exact identity of that
-// route stays unresolved rather than turning into a miss.
+// Nothing here calls the network. A remote source is asked only by its adapter,
+// through the provider gate; a declared source with no adapter reports
+// `unsupported` and one the owner has not cleared reads as not available, so the
+// exact identity of that route stays unresolved rather than turning into a miss.
 
 /// Something that can answer a catalogue search.
 abstract interface class CatalogueSearchSource {
@@ -64,7 +65,11 @@ abstract class CatalogueLocalSource implements CatalogueSearchSource {
 
 /// A source that asks another service. The fixed-sky adapters (Sesame, VizieR
 /// and the ESA Gaia backup) are registered behind this by
-/// `fixed_sky_discovery.dart`; JPL and SATCAT come in later plans.
+/// `fixed_sky_discovery.dart`, the JPL small-body adapter by `sbdb_discovery.dart`
+/// and the CelesTrak SATCAT adapter by `satcat_discovery.dart`. The active
+/// satellites the Sky Map saved are not asked of a service: they are a local source
+/// (`catalogue_active_satellites.dart`) that reads the saved copy and never causes
+/// a request.
 abstract class CatalogueRemoteSource implements CatalogueSearchSource {
   /// Whether [query] is one this source answers.
   bool handles(CatalogueSearchQuery query);

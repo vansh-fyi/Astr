@@ -227,6 +227,14 @@ enum CatalogueSearchExchangeOutcome {
   /// The service is waiting after a failure: no connection was opened.
   backingOff,
 
+  /// The service's own record says this object was asked for inside its update
+  /// interval (CelesTrak SATCAT, once in 12 hours): no connection was opened.
+  cadenceWait,
+
+  /// The service's own record of earlier requests cannot be read or written, so
+  /// no request may leave: no connection was opened.
+  policyUnavailable,
+
   /// The owner cancelled it, in the queue or on the wire.
   cancelled,
 
@@ -292,7 +300,10 @@ final class CatalogueSearchExchange {
         return status(CatalogueSourceState.unsupported, FailureReason.unsupportedRequest);
       case CatalogueSearchExchangeOutcome.stopped:
       case CatalogueSearchExchangeOutcome.backingOff:
+      case CatalogueSearchExchangeOutcome.cadenceWait:
         return status(CatalogueSourceState.rateLimited, FailureReason.rateLimited);
+      case CatalogueSearchExchangeOutcome.policyUnavailable:
+        return status(CatalogueSourceState.unavailable, FailureReason.providerUnavailable);
       case CatalogueSearchExchangeOutcome.cancelled:
         return status(CatalogueSourceState.pending, null);
       case CatalogueSearchExchangeOutcome.timeout:
@@ -310,8 +321,54 @@ final class CatalogueSearchExchange {
   String toString() => 'CatalogueSearchExchange(${outcome.name}${status == null ? '' : ', HTTP $status'})';
 }
 
+/// What a service's own durable record decides before one exchange leaves.
+final class CatalogueServiceAdmission {
+  const CatalogueServiceAdmission._(this._kind, [this.status = 0]);
+
+  /// The service is stopped by a status it sent earlier, possibly before this
+  /// run of the app ([status] is 0 when the record cannot say which).
+  const CatalogueServiceAdmission.stopped(int status) : this._(_Kind.stopped, status);
+
+  /// A request may leave. The record has already counted it.
+  static const CatalogueServiceAdmission proceed = CatalogueServiceAdmission._(_Kind.proceed);
+
+  /// The service is waiting after a failure that gave no answer.
+  static const CatalogueServiceAdmission backingOff = CatalogueServiceAdmission._(_Kind.backingOff);
+
+  /// This object was asked for inside the service's update interval.
+  static const CatalogueServiceAdmission cadenceWait = CatalogueServiceAdmission._(_Kind.cadenceWait);
+
+  /// The record cannot be read or written, so nothing may be sent.
+  static const CatalogueServiceAdmission policyUnavailable = CatalogueServiceAdmission._(_Kind.policyUnavailable);
+
+  final _Kind _kind;
+
+  /// The status a stop was made on; 0 when none applies or it is unknown.
+  final int status;
+}
+
+enum _Kind { proceed, stopped, backingOff, cadenceWait, policyUnavailable }
+
+/// A service's own durable policy record, consulted by the gate for every
+/// exchange of that service. For CelesTrak it is the record the orbit client
+/// keeps (the stop, and when each catalogue number was last asked for), so a
+/// search, an element refresh and the Sky Map are one client of one policy.
+abstract interface class ICatalogueServicePolicy {
+  /// Decides at the exchange's turn, before any connection opens, and counts the
+  /// request it allows. [parameters] are the exchange's own.
+  Future<CatalogueServiceAdmission> admit(CatalogueSearchOperation operation, Map<String, String> parameters);
+
+  /// Records a status the service sent, whatever happened to the exchange after
+  /// it (finished, failed or cancelled). Durable before it completes.
+  Future<void> reportStatus(CatalogueSearchOperation operation, Map<String, String> parameters, int status);
+
+  /// Records a request that got no status: offline before any answer is not
+  /// counted, a timeout or a broken answer is.
+  Future<void> reportNoAnswer(CatalogueSearchOperation operation, Map<String, String> parameters, OrbitTransportFault fault);
+}
+
 final class _Job {
-  _Job(this.operation, this.uri, this.cancellation, this.maxBytes, this.timeout) : external = null;
+  _Job(this.operation, this.uri, this.cancellation, this.maxBytes, this.timeout, this.parameters) : external = null;
 
   /// A turn in the service's queue for a client that makes its own request,
   /// such as the orbit client: it waits for the open request to finish and holds
@@ -320,13 +377,15 @@ final class _Job {
       : uri = Uri(),
         cancellation = CatalogueSearchCancellation(),
         maxBytes = 0,
-        timeout = Duration.zero;
+        timeout = Duration.zero,
+        parameters = const <String, String>{};
 
   final CatalogueSearchOperation operation;
   final Uri uri;
   final CatalogueSearchCancellation cancellation;
   final int maxBytes;
   final Duration timeout;
+  final Map<String, String> parameters;
   final Future<void> Function()? external;
   final Completer<CatalogueSearchExchange> completer = Completer<CatalogueSearchExchange>();
 }
@@ -354,12 +413,14 @@ final class CatalogueSearchProviderRegistry {
     DateTime Function()? now,
     Duration timeout = kCatalogueDiscoveryTimeout,
     void Function(String sourceId, int status)? onStatus,
+    Map<String, ICatalogueServicePolicy> policies = const <String, ICatalogueServicePolicy>{},
   })  : _transport = transport,
         _clearance = clearance,
         _userAgent = OrbitProviderAccess.from(sourceApproved: true, userAgent: userAgent ?? '').userAgent,
         _now = now ?? DateTime.now,
         _timeout = timeout,
-        _onStatus = onStatus;
+        _onStatus = onStatus,
+        _policies = Map<String, ICatalogueServicePolicy>.unmodifiable(policies);
 
   /// Sesame name resolution for stars and deep-sky objects (CDS).
   static const CatalogueSearchOperation sesameName = CatalogueSearchOperation(
@@ -482,6 +543,10 @@ final class CatalogueSearchProviderRegistry {
   final DateTime Function() _now;
   final Duration _timeout;
   final void Function(String sourceId, int status)? _onStatus;
+
+  /// A service's durable policy record by source id; absent for a service that
+  /// keeps its waits in memory.
+  final Map<String, ICatalogueServicePolicy> _policies;
   final Map<String, _Service> _services = <String, _Service>{};
 
   _Service _service(String sourceId) => _services.putIfAbsent(sourceId, _Service.new);
@@ -524,6 +589,10 @@ final class CatalogueSearchProviderRegistry {
   /// The HTTP status a service has stopped on, or null.
   int? stoppedStatusOf(String sourceId) => _services[sourceId]?.stoppedStatus;
 
+  /// Lifts the stop this process holds for [sourceId], after the service's own
+  /// record has been cleared by a written finding. Nothing else lifts it.
+  void liftStop(String sourceId) => _services[sourceId]?.stoppedStatus = null;
+
   CatalogueSearchExchange? _refusal(CatalogueSearchOperation operation) {
     switch (availabilityOf(operation)) {
       case CatalogueSearchAvailability.available:
@@ -564,7 +633,7 @@ final class CatalogueSearchProviderRegistry {
     final int limit = maxBytes == null || maxBytes > kCatalogueDiscoveryResponseMaxBytes
         ? kCatalogueDiscoveryResponseMaxBytes
         : maxBytes;
-    final _Job job = _Job(operation, uri, cancellation, limit, _timeout);
+    final _Job job = _Job(operation, uri, cancellation, limit, _timeout, Map<String, String>.unmodifiable(parameters));
     final _Service service = _service(operation.sourceId);
     service.queue.add(job);
     cancellation.onCancel(() {
@@ -624,6 +693,16 @@ final class CatalogueSearchProviderRegistry {
     }));
   }
 
+  /// Runs a policy call whose failure must not decide the exchange: the policy
+  /// keeps what it could not write in memory.
+  static Future<void> _quietly(Future<void> Function() call) async {
+    try {
+      await call();
+    } on Object {
+      // The exchange's own outcome stands.
+    }
+  }
+
   Future<CatalogueSearchExchange> _run(_Job job) async {
     // Re-checked at its turn: it may have been cancelled, or the service may
     // have stopped, while it waited.
@@ -632,11 +711,49 @@ final class CatalogueSearchProviderRegistry {
     }
     final CatalogueSearchExchange? refused = _refusal(job.operation);
     if (refused != null) return refused;
+    final ICatalogueServicePolicy? policy = _policies[job.operation.sourceId];
+    if (policy != null) {
+      // The service's own durable record decides first, and counts the request it allows.
+      CatalogueServiceAdmission admission;
+      try {
+        admission = await policy.admit(job.operation, job.parameters);
+      } on Object {
+        admission = CatalogueServiceAdmission.policyUnavailable;
+      }
+      switch (admission._kind) {
+        case _Kind.proceed:
+          break;
+        case _Kind.stopped:
+          // A stop made before this run holds here too, queued exchanges included.
+          _service(job.operation.sourceId).stoppedStatus ??= admission.status;
+          return const CatalogueSearchExchange._(CatalogueSearchExchangeOutcome.stopped);
+        case _Kind.backingOff:
+          return const CatalogueSearchExchange._(CatalogueSearchExchangeOutcome.backingOff);
+        case _Kind.cadenceWait:
+          return const CatalogueSearchExchange._(CatalogueSearchExchangeOutcome.cadenceWait);
+        case _Kind.policyUnavailable:
+          return const CatalogueSearchExchange._(CatalogueSearchExchangeOutcome.policyUnavailable);
+      }
+      if (job.cancellation.isCancelled) {
+        // Counted but never sent: the record forgets it, as for a request that never left.
+        await _quietly(() => policy.reportNoAnswer(job.operation, job.parameters, OrbitTransportFault.offline));
+        return const CatalogueSearchExchange._(CatalogueSearchExchangeOutcome.cancelled);
+      }
+    }
     int? settled;
+    // Records the policy writes made while the exchange runs, so none is lost to a cancellation.
+    final List<Future<void>> accounting = <Future<void>>[];
     void settle(int status, Duration? retryAfter) {
       if (settled != null) return;
       settled = status;
       _recordStatus(job.operation, status, retryAfter: retryAfter);
+      if (policy != null) accounting.add(_quietly(() => policy.reportStatus(job.operation, job.parameters, status)));
+    }
+
+    void noAnswer(OrbitTransportFault fault) {
+      if (policy != null && settled == null) {
+        accounting.add(_quietly(() => policy.reportNoAnswer(job.operation, job.parameters, fault)));
+      }
     }
 
     try {
@@ -673,11 +790,15 @@ final class CatalogueSearchProviderRegistry {
       if (error.fault != OrbitTransportFault.unsupported && error.fault != OrbitTransportFault.tooLarge) {
         _recordTransportFailure(job.operation);
       }
+      if (seen == null) noAnswer(error.fault);
       return CatalogueSearchExchange._(outcome, status: seen, dispatched: error.fault != OrbitTransportFault.unsupported);
     } on Object {
       // The error may carry the address; only its kind survives.
       _recordTransportFailure(job.operation);
+      noAnswer(OrbitTransportFault.interrupted);
       return CatalogueSearchExchange._(CatalogueSearchExchangeOutcome.interrupted, status: settled, dispatched: true);
+    } finally {
+      if (accounting.isNotEmpty) await Future.wait(accounting);
     }
   }
 

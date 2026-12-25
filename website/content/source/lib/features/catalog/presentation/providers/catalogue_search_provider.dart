@@ -11,10 +11,12 @@ import '../../data/legacy/legacy_id_table.dart';
 import '../../data/owned_cache/catalogue_recents_store.dart';
 import '../../data/repositories/catalog_repository_impl.dart'
     show exactIssMatch, kIssName, kIssNoradNumber, kIssObject, kIssObjectId;
+import '../../data/repositories/catalogue_active_satellites.dart';
 import '../../data/repositories/catalogue_search_provider_registry.dart';
 import '../../data/repositories/catalogue_search_repository.dart';
 import '../../data/repositories/fixed_sky_discovery.dart';
 import '../../data/repositories/orbit_provider_transport.dart' show createDiscoveryProviderTransport;
+import '../../data/repositories/satcat_discovery.dart';
 import '../../data/repositories/sbdb_discovery.dart';
 import '../../domain/entities/celestial_object.dart';
 import '../../domain/entities/celestial_type.dart';
@@ -25,6 +27,7 @@ import '../../domain/identity/namespaced_alias.dart';
 import '../../domain/identity/object_id.dart';
 import 'catalog_lookup_provider.dart';
 import 'catalogue_artifacts_provider.dart';
+import 'catalogue_observing_provider.dart' show orbitClockProvider, orbitProviderClientsProvider;
 import 'catalogue_recents_provider.dart';
 
 /// The most rows one group of results holds (the 50-result budget of the
@@ -589,6 +592,16 @@ final Provider<InstalledLocalSource> catalogueInstalledSourceProvider = Provider
   );
 });
 
+/// The active satellites the Sky Map has already saved, searched in place (D-08).
+/// It reads the saved copy through the orbit client's read-only accessor, so it
+/// never starts a download and leaves the map's cadence and history alone; with no
+/// eligible copy it says `unsupported` and only the explicit SATCAT search remains.
+final Provider<ActiveSatellitesLocalSource> catalogueActiveSatellitesSourceProvider = Provider<ActiveSatellitesLocalSource>(
+    (Ref ref) => ActiveSatellitesLocalSource(
+          saved: DeferredSavedActiveGroup(() async => (await ref.read(orbitProviderClientsProvider.future)).celestrak),
+          now: ref.watch(orbitClockProvider),
+        ));
+
 /// The Objects search repository: Popular, the exact lookup (installed first,
 /// legacy fallback) and the installed index, merged by stable identity.
 ///
@@ -596,19 +609,23 @@ final Provider<InstalledLocalSource> catalogueInstalledSourceProvider = Provider
 /// small-body adapter are registered behind the one provider gate, which clears
 /// nothing: a route that needs one reads as visibly unavailable (reason denied),
 /// opens no connection and leaves its exact identity unresolved; nothing is a
-/// miss. SATCAT has no adapter yet and reports unsupported.
+/// miss. The SATCAT adapter is registered the same way: Satellites read as not
+/// available until the owner clears `celestrak_satcat_exact` and
+/// `celestrak_satcat_name`.
 final Provider<CatalogueSearchRepository> catalogueSearchRepositoryProvider = Provider<CatalogueSearchRepository>((Ref ref) {
   final LegacyIdTable table = LegacyIdTable.genesis;
   return CatalogueSearchRepository(
     remotes: <CatalogueRemoteSource>[
       ...fixedSkyDiscoverySources(ref.watch(catalogueSearchProviderRegistryProvider)),
       ...smallBodyDiscoverySources(ref.watch(catalogueSearchProviderRegistryProvider)),
+      ...satelliteDiscoverySources(ref.watch(catalogueSearchProviderRegistryProvider)),
     ],
     remoteTimeout: kFixedSkyRemoteTimeout,
     locals: <CatalogueLocalSource>[
       PopularLocalSource(ref.watch(catalogueSearchProvider), table: table),
       ExactLookupSource(ref.watch(catalogLookupProvider), table: table),
       ref.watch(catalogueInstalledSourceProvider),
+      ref.watch(catalogueActiveSatellitesSourceProvider),
     ],
     legacySlugs: <String>{
       for (final LegacyIdEntry entry in table.entries)
@@ -1008,9 +1025,21 @@ final Provider<CatalogueAbsenceCache> catalogueAbsenceCacheProvider = Provider<C
 /// contact string, so every operation is visibly unavailable and opens no
 /// connection until the owner clears it by name and an adapter plan registers
 /// its source (docs/orbit-provider-contracts.md, "Catalogue discovery operations").
+///
+/// CelesTrak's record is the orbit client's own (the stop, and when each number
+/// was last asked for), which the gate asks before every SATCAT request, so the
+/// search, an element refresh and the Sky Map are one client of one policy.
 final Provider<CatalogueSearchProviderRegistry> catalogueSearchProviderRegistryProvider =
     Provider<CatalogueSearchProviderRegistry>(
-        (Ref ref) => CatalogueSearchProviderRegistry(transport: createDiscoveryProviderTransport()));
+        (Ref ref) => CatalogueSearchProviderRegistry(
+              transport: createDiscoveryProviderTransport(),
+              policies: <String, ICatalogueServicePolicy>{
+                // Read when a request is about to leave, not when this provider is built: the
+                // orbit clients are built from this registry.
+                kSatcatSourceId: DeferredCatalogueServicePolicy(
+                    () async => (await ref.read(orbitProviderClientsProvider.future)).celestrak),
+              },
+            ));
 
 /// The controller for the Objects search field. A newer text cancels the older
 /// one, and leaving the screen cancels everything.
