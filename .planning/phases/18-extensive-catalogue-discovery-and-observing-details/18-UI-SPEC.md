@@ -1,7 +1,8 @@
 ---
 phase: "18"
 slug: "extensive-catalogue-discovery-and-observing-details"
-status: draft
+status: approved
+reviewed_at: "2026-12-25"
 shadcn_initialized: false
 preset: none
 created: "2026-12-25"
