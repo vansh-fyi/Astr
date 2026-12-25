@@ -1068,4 +1068,182 @@ void main() {
       expect(result.value!.airglowEstimated, isTrue);
     });
   });
+
+  group('keyed sky samples for the catalogue (18-16, D-15)', () {
+    Future<CurrentInput<SkySampleSet>> samples({
+      AstronomyOutcome<ObservingNight>? night,
+      VisibilityState? zone,
+      DataEnvelope<WeatherForecast>? forecast,
+      bool elevationKnown = true,
+      (DateTime, DateTime)? supported,
+      TypedSky? sky,
+      PhaseEngine? engine,
+      List<Override> extra = const <Override>[],
+    }) async {
+      final TypedSky typed = (sky ?? TypedSky())..night = night ?? sky?.night;
+      final ProviderContainer container = containerFor(
+          sky: typed,
+          engine: engine ?? PhaseEngine(),
+          zone: zone,
+          forecast: forecast,
+          elevationKnown: elevationKnown,
+          supported: supported,
+          extra: extra);
+      await container.read(astrContextProvider.future);
+      await container.read(observerElevationProvider.future);
+      await pump();
+      return container.read(skySamplesResultProvider.future);
+    }
+
+    test('the same selected night the verdict reads gives hourly numbers, a baseline and the verdict state back', () async {
+      final TypedSky sky = TypedSky();
+      final ProviderContainer container = containerFor(sky: sky, engine: PhaseEngine());
+      await container.read(astrContextProvider.future);
+      await container.read(observerElevationProvider.future);
+      await pump();
+      final CurrentInput<SkyVerdict> verdict = await container.read(skyVerdictResultProvider.future);
+      final CurrentInput<SkySampleSet> result = await container.read(skySamplesResultProvider.future);
+      expect(result.limits, isEmpty);
+      expect(result.availability, Availability.available);
+      final SkySampleSet set = result.value!;
+      expect(set.samples, hasLength(12));
+      expect(set.samples.first.time, DateTime.utc(2026, 10, 11, 18));
+      expect(set.cloudComplete, isTrue);
+      expect(AstrSkyModel.nightState(set.forecastHours!)!.state, verdict.value!.state);
+      expect(set.samples.where((SkySample s) => s.dark).length, verdict.value!.darkHours);
+      expect(set.verdictModel, verdict.key!.model, reason: 'the verdict model the samples reproduce is the verdict key model');
+      expect(result.key!.model, 'sky-samples-1');
+      expect(result.key!.latitude, verdict.key!.latitude);
+      expect(result.key!.longitude, verdict.key!.longitude);
+      expect(result.key!.instant, verdict.key!.instant, reason: 'one selected observing night');
+      expect(result.key!.identity, verdict.key!.identity);
+      expect(result.key!.astronomyHeight, verdict.key!.astronomyHeight, reason: 'one effective height and source');
+      expect(set.nightStart, DateTime.utc(2026, 10, 11, 18));
+      expect(set.nightEnd, DateTime.utc(2026, 10, 12, 6));
+      expect(set.elevationM, 30);
+      expect(set.samples[4].sunAltitude, -30, reason: 'the real Sun altitude of the hour, not a category');
+      expect(set.samples[4].limitingMagnitude.isFinite, isTrue);
+      expect(sky.nightCalls, 1, reason: 'one night read for both providers');
+    });
+
+    test('a forecast that covers only part of the night keeps the baseline everywhere and omits only the rest', () async {
+      final CurrentInput<SkySampleSet> result = await samples(forecast: weather(count: 6));
+      expect(result.limits, isEmpty, reason: 'weather never withholds the samples');
+      expect(result.availability, Availability.partial);
+      final SkySampleSet set = result.value!;
+      // The forecast starts at 17:00 and runs six hours: the 18:00 to 22:00 hours are covered.
+      expect(set.samples.where((SkySample s) => s.cloud.isForecast).map((SkySample s) => s.time.hour), <int>[18, 19, 20, 21, 22]);
+      expect(set.cloudOmittedHours, 7);
+      for (final SkySample s in set.samples.where((SkySample s) => !s.cloud.isForecast)) {
+        expect(s.cloud.omission, SkyCloudOmission.notCovered);
+        expect(s.forecast, isNull);
+        expect(s.clear.nelm.isFinite, isTrue);
+      }
+    });
+
+    test('a failed forecast leaves the whole night on the baseline, labelled unavailable, never clear', () async {
+      final CurrentInput<SkySampleSet> result =
+          await samples(forecast: const DataEnvelope<WeatherForecast>.failed(FailureReason.offline));
+      expect(result.limits, isEmpty);
+      expect(result.availability, Availability.partial);
+      expect(result.reason, FailureReason.offline);
+      expect(result.value!.cloudOmittedHours, 12);
+      expect(result.value!.samples.every((SkySample s) => s.cloud.omission == SkyCloudOmission.unavailable), isTrue);
+    });
+
+    test('hours outside the retained weather window are labelled unsupported, not retried', () async {
+      final CurrentInput<SkySampleSet> result =
+          await samples(supported: (DateTime.utc(2026, 10, 13), DateTime.utc(2026, 10, 18)));
+      expect(result.value!.cloudOmittedHours, 12);
+      expect(result.value!.samples.every((SkySample s) => s.cloud.omission == SkyCloudOmission.unsupported), isTrue);
+    });
+
+    test('invalid forecast values are omitted for their hour and never read as a clear sky', () async {
+      final CurrentInput<SkySampleSet> result = await samples(forecast: weather(cloud: double.nan));
+      expect(result.value!.cloudOmittedHours, 12);
+      expect(result.value!.samples.every((SkySample s) => s.cloud.omission == SkyCloudOmission.invalidValues), isTrue);
+    });
+
+    test('partial and stale weather carries each hour\'s own saved time and the stale availability', () async {
+      final DateTime saved = DateTime.utc(2026, 10, 11, 14, 5);
+      final DataEnvelope<WeatherForecast> base = weather(availability: Availability.stale, reason: FailureReason.offline);
+      final DataEnvelope<WeatherForecast> stamped = DataEnvelope<WeatherForecast>(
+        availability: base.availability,
+        reason: base.reason,
+        provenance: base.provenance,
+        payload: WeatherForecast(
+          grid: base.payload!.grid,
+          hours: <HourlyForecast>[for (final HourlyForecast h in base.payload!.hours) h.copyWith(lastUpdated: saved)],
+        ),
+      );
+      final CurrentInput<SkySampleSet> result = await samples(forecast: stamped);
+      expect(result.availability, Availability.stale);
+      expect(result.value!.cloudComplete, isTrue);
+      expect(result.value!.samples.every((SkySample s) => s.cloud.updatedAt == saved), isTrue);
+    });
+
+    test('a missing, failed or unsupported zone withholds the samples with the verdict\'s own limit, never a Zone 1 sky', () async {
+      final CurrentInput<SkySampleSet> failed = await samples(
+          zone: zoneAt(tPlace, value: LightPollution.unknown(), availability: Availability.unavailable, reason: FailureReason.offline));
+      expect(failed.value, isNull);
+      expect(failed.limits, const <InputLimit>[InputLimit(GuidanceInput.lightPollution, InputLimitation.retrievalFailed, retryable: true)]);
+      final CurrentInput<SkySampleSet> unsupported = await samples(
+          zone: zoneAt(tPlace,
+              value: LightPollution.unknown(), availability: Availability.unavailable, reason: FailureReason.unsupportedRequest));
+      expect(unsupported.limits.single.limitation, InputLimitation.unsupported);
+      expect(unsupported.retryable, isFalse);
+      final CurrentInput<SkySampleSet> other = await samples(zone: zoneAt(tOther));
+      expect(other.isLoading, isTrue, reason: 'a zone settled for another place is never this place\'s sky');
+    });
+
+    test('an unsupported night, a failed Moon phase and a short curve withhold with their own limits', () async {
+      final CurrentInput<SkySampleSet> unsupportedDate = await samples(
+          night: const AstronomyDateUnsupported<ObservingNight>(AstronomyCoverageLimit.earthRotation));
+      expect(unsupportedDate.value, isNull);
+      expect(unsupportedDate.limits.single.limitation, InputLimitation.unsupported);
+      final PhaseEngine broken = PhaseEngine()..phase = const Left<Failure, MoonPhaseInfo>(CalculationFailure('no phase'));
+      final CurrentInput<SkySampleSet> noPhase = await samples(engine: broken);
+      expect(noPhase.value, isNull);
+      expect(noPhase.limits.single.input, GuidanceInput.moonPhase);
+      final TypedSky sky = TypedSky();
+      sky.curves[CelestialBody.sun] = AstronomyComputed<AstronomyTrajectory>(
+          AstronomyTrajectory(
+              startUtc: DateTime.utc(2026, 10, 11, 18, 30),
+              endUtc: DateTime.utc(2026, 10, 11, 19, 30),
+              step: const Duration(minutes: 15),
+              samples: <AstronomyAltitudeSample>[(utc: DateTime.utc(2026, 10, 11, 18, 30), altitudeDegrees: -10)]),
+          tProvenance);
+      final CurrentInput<SkySampleSet> shortCurve = await samples(sky: sky);
+      expect(shortCurve.value, isNull, reason: 'a curve missing an hour is never clamped to its last point');
+      expect(shortCurve.limits.single.input, GuidanceInput.astronomy);
+    });
+
+    test('unknown height is partial, and the same-height set records no height', () async {
+      final CurrentInput<SkySampleSet> result = await samples(elevationKnown: false);
+      expect(result.availability, Availability.partial);
+      expect(result.value!.elevationM, isNull);
+    });
+
+    test('polar day is a computed answer with no samples and nothing else to wait for', () async {
+      final CurrentInput<SkySampleSet> result = await samples(
+          night: AstronomyComputed<ObservingNight>(
+              NoNight(civilDate: DateTime(2026, 6, 21), frameStart: DateTime.utc(2026, 6, 21, 11), frameEnd: DateTime.utc(2026, 6, 22, 11)),
+              tProvenance));
+      expect(result.availability, Availability.available);
+      expect(result.value!.samples, isEmpty);
+      expect(result.value!.zoneRatio, isNull);
+    });
+
+    test('the key follows the verdict\'s: a minute tick keeps it and another place is a new key', () async {
+      final FixedContext context = FixedContext(tObserver);
+      final ProviderContainer container = ProviderContainer(overrides: <Override>[astrContextProvider.overrideWith(() => context)]);
+      addTearDown(container.dispose);
+      await container.read(astrContextProvider.future);
+      final ObserverInputKey? before = container.read(skySamplesInputKeyProvider);
+      context.select(AstrContext(selectedDate: tObserver.selectedDate.add(const Duration(minutes: 1)), location: tPlace));
+      expect(container.read(skySamplesInputKeyProvider), before);
+      context.select(AstrContext(selectedDate: tObserver.selectedDate, location: tOther));
+      expect(container.read(skySamplesInputKeyProvider), isNot(before));
+    });
+  });
 }

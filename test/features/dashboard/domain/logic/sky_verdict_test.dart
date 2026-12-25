@@ -523,4 +523,289 @@ void main() {
       expect(v.airglowEstimated, isFalse);
     });
   });
+
+  group('keyed sky samples (D-15)', () {
+    final DateTime nightStart = t0;
+    final DateTime nightEnd = t0.add(const Duration(hours: 12));
+    final double rDark = AstrZoneScale.legacyRatioFromRadiance(0);
+
+    (SkySampleSet?, SkySampleGap?) sample(
+      List<SkyHourInput> hours, {
+      double? rArt,
+      double illumination = 0,
+      double? elevationM = 30,
+      DateTime? start,
+      DateTime? end,
+      SolarFluxInput? flux,
+    }) =>
+        SkyVerdictCalculator.samples(
+          hours: hours,
+          rArt: rArt ?? rDark,
+          moonIllumination: illumination,
+          elevationM: elevationM,
+          nightStart: start ?? nightStart,
+          nightEnd: end ?? nightEnd,
+          model: 'sky-samples-1',
+          verdictModel: 'sky-verdict-6',
+          latitude: 51.5,
+          longitude: -0.1,
+          solarFlux: flux,
+        );
+
+    SkySampleSet built(List<SkyHourInput> hours, {double? rArt, double illumination = 0, SolarFluxInput? flux}) {
+      final (SkySampleSet? set, SkySampleGap? gap) = sample(hours, rArt: rArt, illumination: illumination, flux: flux);
+      expect(gap, isNull);
+      return set!;
+    }
+
+    group('parity with the verdict: the same hours give the same sky model hour for hour', () {
+      final Map<String, (List<SkyHourInput>, double, double)> cases = <String, (List<SkyHourInput>, double, double)>{
+        'clear dark night': (night(), 0, 0),
+        'clouded night': (night(cloud: 95), 0, 0),
+        'bright high moon': (night(moonAltitude: 60), 0, 1),
+        'hazy night with a default hour': (night(aod: 0.4, aodAt: (int i) => i == 5 ? null : 0.4), 0, 0),
+        'city radiance': (night(), 90, 0),
+        'moon rising mid-night': (night(moonAt: (int i) => i < 6 ? -20 : 25), 0, 0.5),
+      };
+      cases.forEach((String name, (List<SkyHourInput>, double, double) c) {
+        test(name, () {
+          final (List<SkyHourInput> hours, double radiance, double illumination) = c;
+          final double rArt = AstrZoneScale.legacyRatioFromRadiance(radiance);
+          final SkyVerdict v = SkyVerdictCalculator.compute(
+              hours: hours, rArt: rArt, moonIllumination: illumination, elevationM: 30, now: midnight).$1!;
+          final SkySampleSet set = built(hours, rArt: rArt, illumination: illumination);
+          final NightSky? nightSky = AstrSkyModel.nightState(set.forecastHours!);
+          expect(nightSky?.state, v.state);
+          expect(set.aerosolDefaultedHours, v.aerosolDefaultedHours);
+          expect(set.samples.where((SkySample s) => s.dark).length, v.darkHours);
+          expect(set.naturalMean, v.naturalMean);
+          expect(set.naturalProvenance, v.naturalProvenance);
+          final SkyWindow? w = nightSky?.window;
+          expect(w == null ? null : set.samples[w.start].time, v.windowStart);
+          expect(w == null ? null : set.samples[w.end - 1].end, v.windowEnd);
+          for (int i = 0; i < hours.length; i++) {
+            // The verdict's own hour, field for field: the model is shared, not re-derived.
+            final SkyHour f = set.samples[i].forecast!;
+            expect(f.nelm, set.samples[i].clear.nelm, reason: 'cloud never enters the limiting magnitude');
+            expect(f.sqm, set.samples[i].clear.sqm);
+            expect(f.rEq, set.samples[i].clear.rEq);
+            expect(f.cloud, hours[i].cloudPercent! / 100);
+          }
+        });
+      });
+    });
+
+    test('the clear baseline is the forecast hour with no cloud and shares every other input', () {
+      final SkySampleSet set = built(night(cloud: 80, aod: 0.3));
+      for (final SkySample s in set.samples) {
+        final SkyHour f = s.forecast!;
+        expect(s.clear.cloud, 0);
+        expect(f.cloud, 0.8);
+        expect(s.clear.sqm, f.sqm, reason: 'zone radiance, moon, aerosol, height and natural term are shared');
+        expect(s.clear.nelm, f.nelm);
+        expect(s.clear.aerosolLoss, f.aerosolLoss);
+        expect(s.clear.bMoon, f.bMoon);
+        expect(s.clear.natural, f.natural);
+        expect(s.aod550, 0.3);
+        if (s.dark) {
+          expect(s.clear.usable, isTrue, reason: 'the baseline ignores cloud');
+          expect(f.usable, isFalse, reason: '80 percent cloud is past the usable limit');
+        }
+      }
+    });
+
+    test('each sample carries real numbers for its hour: Sun and Moon altitude, limiting magnitude, brightness', () {
+      final SkySampleSet set = built(night(moonAt: (int i) => i < 6 ? -20 : 40), illumination: 1);
+      final SkySample dark = set.samples[3];
+      expect(dark.dark, isTrue);
+      expect(dark.sunAltitude, -30);
+      expect(dark.moonAltitude, -20);
+      expect(dark.limitingMagnitude.isFinite, isTrue);
+      expect(dark.skyBrightness.isFinite, isTrue);
+      final SkySample moonlit = set.samples[8];
+      expect(moonlit.moonAltitude, 40);
+      expect(moonlit.limitingMagnitude, lessThan(dark.limitingMagnitude), reason: 'a high full Moon brightens the sky');
+      expect(set.samples[0].dark, isFalse, reason: 'the Sun is at -10 degrees at the start');
+    });
+
+    test('without any forecast the baseline is still computed and every hour is labelled omitted', () {
+      final List<SkyHourInput> hours = <SkyHourInput>[
+        for (final SkyHourInput h in night())
+          SkyHourInput(
+              time: h.time,
+              sunAltitude: h.sunAltitude,
+              moonAltitude: h.moonAltitude,
+              cloudPercent: null,
+              cloudOmission: SkyCloudOmission.unavailable),
+      ];
+      expect(SkyVerdictCalculator.compute(hours: hours, rArt: rDark, moonIllumination: 0, elevationM: 30, now: midnight).$2,
+          SkyVerdictGap.weatherHours,
+          reason: 'the verdict still refuses a night with no cloud');
+      final SkySampleSet set = built(hours);
+      expect(set.samples, hasLength(12));
+      expect(set.cloudOmittedHours, 12);
+      expect(set.cloudComplete, isFalse);
+      expect(set.forecastHours, isNull);
+      expect(set.clearHours.where((SkyHour h) => h.dark).length, 8);
+      for (final SkySample s in set.samples) {
+        expect(s.forecast, isNull, reason: 'a forecast hour is never filled from the baseline');
+        expect(s.cloud.omission, SkyCloudOmission.unavailable);
+        expect(s.cloud.fraction, isNull);
+      }
+    });
+
+    test('a partly covered night omits only the missing hours and infers nothing from neighbours', () {
+      final List<SkyHourInput> hours = <SkyHourInput>[
+        for (final SkyHourInput h in night(cloud: 20))
+          if (h.time == t0.add(const Duration(hours: 5)) || h.time == t0.add(const Duration(hours: 6)))
+            SkyHourInput(time: h.time, sunAltitude: h.sunAltitude, moonAltitude: h.moonAltitude, cloudPercent: null)
+          else
+            h,
+      ];
+      final SkySampleSet set = built(hours);
+      expect(set.cloudOmittedHours, 2);
+      expect(set.samples[4].cloud.percent, 20);
+      expect(set.samples[5].cloud.omission, SkyCloudOmission.notCovered, reason: 'no stated reason is not covered');
+      expect(set.samples[5].forecast, isNull);
+      expect(set.samples[5].clear.dark, isTrue);
+      expect(set.samples[7].cloud.percent, 20);
+    });
+
+    test('cloud freshness is carried per hour, in UTC, and never invented', () {
+      final DateTime saved = DateTime.utc(2026, 10, 11, 12, 15);
+      final List<SkyHourInput> hours = <SkyHourInput>[
+        for (final SkyHourInput h in night())
+          SkyHourInput(
+              time: h.time,
+              sunAltitude: h.sunAltitude,
+              moonAltitude: h.moonAltitude,
+              cloudPercent: 10,
+              cloudUpdatedAt: h.time == t0 ? saved : null),
+      ];
+      final SkySampleSet set = built(hours);
+      expect(set.samples.first.cloud.updatedAt, saved);
+      expect(set.samples.first.cloud.updatedAt!.isUtc, isTrue);
+      expect(set.samples[1].cloud.updatedAt, isNull, reason: 'an unknown time stays unknown');
+    });
+
+    test('a non finite cloud is omitted, never read as clear, and an out of range one is clamped like the verdict', () {
+      final List<SkyHourInput> hours = <SkyHourInput>[
+        SkyHourInput(time: t0, sunAltitude: -30, moonAltitude: -30, cloudPercent: double.nan),
+        SkyHourInput(time: t0.add(const Duration(hours: 1)), sunAltitude: -30, moonAltitude: -30, cloudPercent: 140),
+        SkyHourInput(time: t0.add(const Duration(hours: 2)), sunAltitude: -30, moonAltitude: -30, cloudPercent: -5),
+      ];
+      final SkySampleSet set = built(hours);
+      expect(set.samples[0].cloud.omission, SkyCloudOmission.notCovered);
+      expect(set.samples[0].forecast, isNull);
+      expect(set.samples[1].cloud.percent, 100);
+      expect(set.samples[2].cloud.percent, 0);
+    });
+
+    test('an aerosol hour with no value shares one default between baseline and forecast and is counted when dark', () {
+      final SkySampleSet set = built(night(aodAt: (int i) => i == 5 || i == 0 ? null : 0.2));
+      expect(set.samples[5].aerosolDefaulted, isTrue);
+      expect(set.samples[5].aod550, AstrSkyModel.aodReference);
+      expect(set.samples[4].aod550, 0.2);
+      expect(set.samples[5].clear.aerosolLoss, set.samples[5].forecast!.aerosolLoss);
+      expect(set.aerosolDefaultedHours, 1, reason: 'the twilight hour 0 is not counted');
+    });
+
+    test('a missing or invalid zone is a zone gap, never a Zone 1 sky', () {
+      for (final double bad in <double>[double.nan, double.infinity, -0.1]) {
+        final (SkySampleSet? set, SkySampleGap? gap) = sample(night(), rArt: bad);
+        expect(set, isNull, reason: '$bad');
+        expect(gap, SkySampleGap.zone);
+      }
+      expect(sample(night(), rArt: 0).$1, isNotNull, reason: 'an explicit Zone 1 ratio of 0 is a value');
+    });
+
+    test('wrong inputs are refused with a typed gap and no samples', () {
+      expect(sample(night(), illumination: double.nan).$2, SkySampleGap.moon);
+      expect(
+          sample(<SkyHourInput>[SkyHourInput(time: t0, sunAltitude: double.nan, moonAltitude: 0, cloudPercent: 0)]).$2,
+          SkySampleGap.geometry,
+          reason: 'a non finite Sun altitude');
+      expect(
+          sample(<SkyHourInput>[SkyHourInput(time: t0, sunAltitude: -30, moonAltitude: double.infinity, cloudPercent: 0)]).$2,
+          SkySampleGap.geometry,
+          reason: 'a non finite Moon altitude');
+      expect(
+          sample(<SkyHourInput>[SkyHourInput(time: DateTime(2026, 10, 11, 18), sunAltitude: -30, moonAltitude: 0, cloudPercent: 0)]).$2,
+          SkySampleGap.geometry,
+          reason: 'a local time is not an instant');
+      expect(
+          sample(<SkyHourInput>[
+            SkyHourInput(time: t0, sunAltitude: -30, moonAltitude: 0, cloudPercent: 0),
+            SkyHourInput(time: t0.add(const Duration(minutes: 30)), sunAltitude: -30, moonAltitude: 0, cloudPercent: 0),
+          ]).$2,
+          SkySampleGap.geometry,
+          reason: 'overlapping hours');
+      expect(
+          sample(<SkyHourInput>[
+            SkyHourInput(time: t0.add(const Duration(hours: 1)), sunAltitude: -30, moonAltitude: 0, cloudPercent: 0),
+            SkyHourInput(time: t0, sunAltitude: -30, moonAltitude: 0, cloudPercent: 0),
+          ]).$2,
+          SkySampleGap.geometry,
+          reason: 'out of order hours');
+      expect(sample(night(), start: nightEnd.add(const Duration(days: 1)), end: nightEnd.add(const Duration(days: 2))).$2,
+          SkySampleGap.geometry,
+          reason: 'hours of another night');
+      expect(sample(night(), start: nightEnd, end: nightStart).$2, SkySampleGap.geometry, reason: 'an empty or reversed night');
+    });
+
+    test('a half-hour phase (India) is one sample per forecast hour and the hour before the night is kept', () {
+      final DateTime first = t0.subtract(const Duration(minutes: 30));
+      final List<SkyHourInput> hours = <SkyHourInput>[
+        for (int i = 0; i < 13; i++)
+          SkyHourInput(time: first.add(Duration(hours: i)), sunAltitude: i >= 2 && i < 11 ? -30 : -10, moonAltitude: -30, cloudPercent: 5),
+      ];
+      final SkySampleSet set = built(hours);
+      expect(set.samples.first.time, first);
+      expect(set.samples.first.covers(t0), isTrue);
+      expect(set.at(t0.add(const Duration(minutes: 40)))!.time, first.add(const Duration(hours: 1)));
+      expect(set.at(t0.add(const Duration(minutes: 20)))!.time, first);
+    });
+
+    test('lookup is half open and never reads a neighbour or extrapolates', () {
+      final SkySampleSet set = built(night());
+      expect(set.at(t0)!.time, t0);
+      expect(set.at(t0.add(const Duration(hours: 1)))!.time, t0.add(const Duration(hours: 1)));
+      expect(set.at(t0.add(const Duration(minutes: 59, seconds: 59)))!.time, t0);
+      expect(set.at(t0.subtract(const Duration(seconds: 1))), isNull);
+      expect(set.at(nightEnd), isNull);
+    });
+
+    test('a night with no dark hour has samples but no flux provenance and no dark sample', () {
+      final List<SkyHourInput> summer = <SkyHourInput>[
+        for (int i = 0; i < 6; i++)
+          SkyHourInput(time: t0.add(Duration(hours: i)), sunAltitude: -12, moonAltitude: -30, cloudPercent: 0),
+      ];
+      final SkySampleSet set = built(summer, flux: const SolarFluxInput(f30: 200, provenance: SolarFluxProvenance.live));
+      expect(set.samples.any((SkySample s) => s.dark), isFalse);
+      expect(set.naturalProvenance, SolarFluxProvenance.reference);
+      expect(set.naturalMean, 1);
+    });
+
+    test('the same inputs give the same samples whatever the time of asking: there is no clock input', () {
+      final SkySampleSet a = built(night(cloud: 30, moonAltitude: 20), illumination: 0.6);
+      final SkySampleSet b = built(night(cloud: 30, moonAltitude: 20), illumination: 0.6);
+      for (int i = 0; i < a.samples.length; i++) {
+        expect(a.samples[i].limitingMagnitude, b.samples[i].limitingMagnitude);
+        expect(a.samples[i].forecast!.utility, b.samples[i].forecast!.utility);
+      }
+    });
+
+    test('the set names its model, the verdict model it reproduces, the place and the night', () {
+      final SkySampleSet set = built(night(), illumination: 0.25);
+      expect(set.model, 'sky-samples-1');
+      expect(set.verdictModel, 'sky-verdict-6');
+      expect(set.latitude, 51.5);
+      expect(set.longitude, -0.1);
+      expect(set.elevationM, 30);
+      expect(set.nightStart, nightStart);
+      expect(set.nightEnd, nightEnd);
+      expect(set.moonIllumination, 0.25);
+      expect(set.zoneRatio, rDark);
+    });
+  });
 }

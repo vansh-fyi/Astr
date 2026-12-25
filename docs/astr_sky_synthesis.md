@@ -556,6 +556,44 @@ The "total moon time" ingredient is two numbers over the dark hours: how many ha
 have it **down**. The moon's cost is `ΔSQM = SQM(r) - SQM_eff`, in magnitudes, at the zenith or at an object. The
 night state already includes it through `r_eff`.
 
+### Keyed hourly samples for the catalogue (Phase 18, D-15)
+
+An object's visibility needs the sky's numbers for each hour of the selected night, not the night's one state.
+The Dart app therefore projects the same hours the verdict is computed from into a `SkySampleSet`
+(`SkyVerdictCalculator.samples`, `lib/features/dashboard/domain/logic/sky_verdict.dart`). Nothing in the science
+changes: the projection runs the model of §3 to §8 on the verdict's own inputs and keeps what the verdict discards.
+
+- **Two hours per hour, one difference.** Every hour is computed with the forecast cloud (`forecast`) and with no
+  cloud (`clear`, the clear-sky baseline). Both share the zone's radiance `r`, the Moon (its altitude from the
+  qualified trajectory and the geocentric phase), the aerosol optical depth of that hour, the height used for the
+  extinction and the natural term `n`; they differ in the cloud alone. The reported limiting magnitude (`nelm`) and
+  the sky brightness (`sqm`) are therefore the same in both, because cloud never enters them (§7), and the
+  `usable` flag differs only through the cloud limit `c <= 0.70`.
+- **Real numbers per hour.** A sample carries the Sun's and the Moon's altitude at the middle of the hour, the
+  aerosol depth it used and whether that was the clear-air default, the limiting magnitude, the sky brightness
+  and the cloud with the time the forecast hour was last saved. It carries no category: a state, a band or a
+  rating is never read back as a number.
+- **Half-open support.** A sample describes `[time, time + 1 h)` and is used only inside it. Hour marks are the
+  forecast's own (`:30` or `:45` UTC in some zones), so the first sample can start before the night does. There is
+  no extrapolation and no neighbour: an instant with no sample has none.
+- **Cloud is the one input that does not withhold.** The verdict needs a cloud value for every hour. The samples
+  keep the baseline for an hour with no usable forecast and label why: `notCovered` (the forecast has no such hour),
+  `unsupported` (outside the retained weather window, today plus or minus two local days), `invalidValues` or
+  `unavailable` (no usable forecast). A cloud is never assumed clear and never inferred from a categorical state.
+  The zone, the night, the Moon's phase and the Sun's and Moon's curves withhold exactly as they do for the
+  verdict, with the same typed limit.
+- **Parity.** When every hour has a forecast cloud, the `forecast` hours are the verdict's hours field for field,
+  so `nightState` over them gives the verdict's state and window and the dark-hour and defaulted-aerosol counts
+  equal the verdict's. `test/features/dashboard/domain/logic/sky_verdict_test.dart` checks this for six nights
+  (clear, clouded, a bright high Moon, haze with a default hour, a city radiance and a Moon rising mid-night).
+- **Keys.** The sample set records its own model string (`sky-samples-1`) and the verdict model it reproduces
+  (`sky-verdict-6`); its provider key is the verdict's site night (the place, its time zone, the effective WGS84
+  height and its source, and the observing frame) under the sample model. A set for another place, night, height
+  or verdict model is never joined to a verdict.
+
+This is a projection of the existing model. It adds no physical claim, no limiting-magnitude threshold for any
+object and no state; scoring an object against these hours is a separate step with its own limits.
+
 ## 10. Worked examples
 
 Computed by the reference code with `c = 0.1` and `k = 0.15`, with the calibration on (§2). Each cell shows the
@@ -727,6 +765,13 @@ Seeing and transparency are separate (the weather spec). This layer uses only cl
 - **Not done:** a check of `γ`, `F_REF` or the 0.13 mag resolution against an independent measurement.
 
 ## 15. Changelog
+
+- **1.3.1 (Phase 18, plan 18-16):** Keyed hourly sky samples (§9). The verdict's hours are also exposed as a
+  `SkySampleSet`: per hour, a forecast and a clear-sky baseline that share every input but the cloud, the real Sun
+  and Moon altitude, the limiting magnitude and the cloud's saved time, with a labelled omission when the forecast
+  has no usable cloud. No constant, formula, threshold or vector changed; the verdict key model string stays
+  `sky-verdict-6` and the projection's own is `sky-samples-1`.
+
 
 - **1.3 (2026-12-13):** Calibration (§2, §7, §8). The two confirmed offsets are applied behind one switch,
   `CALIBRATION_ENABLED`, shipped on in the Python reference, the Dart model and the website's TypeScript port, pinned

@@ -31,6 +31,13 @@ import 'weather_provider.dart';
 
 export 'night_window_provider.dart' show nightHours, observingFrameDate;
 
+/// The verdict's model string (part of its key). The sample projection reproduces this model and
+/// records the string, so a catalogue sample set is never joined to a verdict of another model.
+const String skyVerdictModel = 'sky-verdict-6';
+
+/// The sample projection's own model string (part of its key).
+const String skySamplesModel = 'sky-samples-1';
+
 /// Identity of the night's guidance: the shared site night (the place, its
 /// IANA zone, the effective WGS84 height and its source, and the observing
 /// frame). The display name, generation and minute are excluded: none changes
@@ -40,7 +47,7 @@ final Provider<ObserverInputKey?> skyVerdictInputKeyProvider = Provider<Observer
   final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
   final AstronomyObserverSite? site = ref.watch(astronomyObserverSiteProvider);
   if (observer == null || site == null) return null;
-  return siteNightKey(observer, site, model: 'sky-verdict-6');
+  return siteNightKey(observer, site, model: skyVerdictModel);
 });
 
 /// The night's sky verdict for the shared observer (docs/next-steps.md B1),
@@ -71,144 +78,47 @@ final FutureProvider<CurrentInput<SkyVerdict>> skyVerdictResultProvider =
   final ObserverInputKey? nightKey = ref.watch(nightPlotInputKeyProvider);
   final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
   if (key == null || nightKey == null || site == null) return CurrentInput<SkyVerdict>.pending(key);
-  CurrentInput<SkyVerdict> withheld(Object? error, InputLimit limit, {Availability? availability}) =>
-      CurrentInput<SkyVerdict>.failed(key, error,
-          availability: availability ??
-              (limit.limitation == InputLimitation.unsupported ? Availability.missingCoverage : Availability.unavailable),
-          limits: <InputLimit>[limit]);
 
-  // The night first: it fixes the hours every other input is checked for.
-  final CurrentInput<AstronomyOutcome<ObservingNight>> night = await ref.watch(nightPlotResultProvider.future);
-  if (night.key != nightKey) return CurrentInput<SkyVerdict>.pending(key);
-  final NightInterval observingNight;
-  switch (night.value) {
-    case AstronomyComputed<ObservingNight>(value: final NightInterval interval):
-      observingNight = interval;
-    case AstronomyComputed<ObservingNight>():
-      // Polar day: a computed answer with no night, so no verdict, and
-      // nothing else to wait for.
-      return CurrentInput<SkyVerdict>.ready(
-        key,
-        const SkyVerdict(state: null, cause: null, windowStart: null, windowEnd: null, now: null, darkHours: 0, moonUpHours: 0),
-        availability: Availability.available,
-      );
-    case null:
-      return CurrentInput<SkyVerdict>.pending(key);
-    case final AstronomyOutcome<ObservingNight> other:
-      final Failure failure = astronomyFailureOf(other, message: 'Night unavailable')!;
-      return withheld(failure, astronomyLimitOf(failure), availability: availabilityOf(other));
-  }
-
-  final ObserverSelection selection = await ref.watch(observerSelectionProvider.future);
-  if (selection.location.latitude != key.latitude || selection.location.longitude != key.longitude) {
-    return CurrentInput<SkyVerdict>.pending(key);
-  }
-
-  final VisibilityState zone = ref.watch(visibilityProvider);
-  final ZoneGuidance zoneGuidance = zone.guidanceFor(selection.location);
-  if (zoneGuidance.pending) return CurrentInput<SkyVerdict>.pending(key);
-
-  final DataEnvelope<WeatherForecast> weather = await ref.watch(weatherForecastProvider.future);
-  final List<DateTime> hours = nightHours(observingNight, weather.payload);
-  final WeatherGuidanceEligibility weatherGuidance = WeatherGuidanceEligibility.evaluate(
-    envelope: weather,
-    instants: hours,
-    now: ref.read(observerClockProvider)(),
-    supported: ref.read(weatherSupportedWindowProvider)(selection.location),
-  );
-
-  // Air quality is read as it stands and never awaited (D-05): pending, failed or unsupported is
-  // just no forecast, and every hour then takes the default optical depth and is disclosed as such.
-  // The watch recomputes the verdict under the same key when the forecast arrives. Only the optical
-  // depth is read, never the health index (D-07).
-  final AsyncValue<DataEnvelope<AirQualityForecast>> aq = ref.watch(airQualityForecastProvider);
-  final AirQualityForecast? airQuality = usableAirQuality(aq, selection.location);
-
-  // The solar flux is read as it stands and never awaited either (D-22): pending or failed is the
-  // reference flux, and a landed value recomputes this verdict under the same key.
-  final SolarFluxInput solarFlux = ref.watch(solarFluxInputProvider).valueOrNull ?? SolarFluxInput.reference;
-
-  final List<InputLimit> limits = <InputLimit>[
-    if (weatherGuidance.limit != null) weatherGuidance.limit!,
-    if (zoneGuidance.limit != null) zoneGuidance.limit!,
-  ];
-  if (limits.isNotEmpty) {
-    final bool unsupported = limits.any((InputLimit l) => l.limitation == InputLimitation.unsupported);
-    final bool corrupt = limits.any((InputLimit l) => l.limitation == InputLimitation.corrupt);
-    return CurrentInput<SkyVerdict>.failed(
+  final _NightInputs inputs = await _gatherNightInputs(ref, nightKey: nightKey, site: site, weatherRequired: true);
+  final _Stop? stop = inputs.stop;
+  if (stop != null) return stop.asInput<SkyVerdict>(key);
+  if (inputs.polarDay) {
+    // Polar day: a computed answer with no night, so no verdict, and nothing else to wait for.
+    return CurrentInput<SkyVerdict>.ready(
       key,
-      null,
-      availability: unsupported
-          ? Availability.missingCoverage
-          : corrupt
-              ? Availability.corrupt
-              : Availability.unavailable,
-      reason: weatherGuidance.reason ?? zone.reason,
-      limits: limits,
+      const SkyVerdict(state: null, cause: null, windowStart: null, windowEnd: null, now: null, darkHours: 0, moonUpHours: 0),
+      availability: Availability.available,
     );
   }
 
-  // The Moon's phase is geocentric: its own key (the selected UTC hour) and
-  // its own reason. A failed phase is never a new Moon.
-  final CurrentInput<MoonPhaseInfo> phase = await ref.watch(moonPhaseResultProvider.future);
-  if (phase.key != ref.read(moonPhaseInputKeyProvider)) return CurrentInput<SkyVerdict>.pending(key);
-  final MoonPhaseInfo? illumination = phase.value;
-  if (illumination == null) {
-    return withheld(phase.error, astronomyLimitOf(phase.error, input: GuidanceInput.moonPhase),
-        availability: phase.availability);
-  }
-
-  // The Sun's and Moon's altitudes at each hour's middle, from one
-  // whole-interval curve per body on the same site. A curve that is not
-  // computed, or lacks an hour's sample, withholds the verdict: it is never
-  // clamped to its last point or read as a Moon below the horizon.
-  final IQualifiedObservingEphemeris ephemeris = ref.watch(qualifiedObservingEphemerisProvider);
-  final List<DateTime> mids = <DateTime>[for (final DateTime h in hours) h.add(const Duration(minutes: 30))];
-  if (mids.isEmpty) {
-    return withheld(const CalculationFailure('Night unavailable'), astronomyLimitOf(null));
-  }
-  final List<List<double>> altitudes = <List<double>>[];
-  for (final CelestialBody body in <CelestialBody>[CelestialBody.sun, CelestialBody.moon]) {
-    AstronomyOutcome<AstronomyTrajectory> curve;
-    try {
-      curve = await ephemeris.altitudeTrajectory(body: body, start: mids.first, end: mids.last, site: site);
-    } on Object catch (error) {
-      curve = AstronomyFailure<AstronomyTrajectory>(AstronomyFailureKind.calculation, recoverable: false, cause: error);
-    }
-    if (curve is! AstronomyComputed<AstronomyTrajectory>) {
-      final Failure failure = astronomyFailureOf(curve, message: 'Night unavailable')!;
-      return withheld(failure, astronomyLimitOf(failure), availability: availabilityOf(curve));
-    }
-    final List<double>? hourly = altitudesAt(curve.value, mids);
-    if (hourly == null) {
-      return withheld(const CalculationFailure('Night unavailable'), astronomyLimitOf(null));
-    }
-    altitudes.add(hourly);
-  }
-
+  final ObserverSelection selection = inputs.selection!;
+  final DataEnvelope<WeatherForecast> weather = inputs.weather!;
+  final WeatherGuidanceEligibility weatherGuidance = inputs.weatherGuidance!;
+  final VisibilityState zone = inputs.zone!;
+  final List<DateTime> hours = inputs.hours;
   final WeatherForecast forecast = weather.payload!;
   final Map<int, HourlyForecast> byHour = <int, HourlyForecast>{
     for (final HourlyForecast h in forecast.hours) h.time.toUtc().millisecondsSinceEpoch: h,
   };
-  final double? elevation = selection.elevation?.payload?.metres;
+  final double? elevation = inputs.elevation;
   final (SkyVerdict? verdict, SkyVerdictGap? gap) = SkyVerdictCalculator.compute(
     hours: <SkyHourInput>[
       for (int i = 0; i < hours.length; i++)
         SkyHourInput(
           time: hours[i],
-          sunAltitude: altitudes[0][i],
-          moonAltitude: altitudes[1][i],
+          sunAltitude: inputs.sunAltitudes[i],
+          moonAltitude: inputs.moonAltitudes[i],
           cloudPercent: byHour[hours[i].millisecondsSinceEpoch]?.cloudCover,
           // The stored hour containing this one, never a neighbour; null when it holds no value.
-          aod550: AirQualityEligibility.aod550At(airQuality, hours[i]),
+          aod550: AirQualityEligibility.aod550At(inputs.airQuality, hours[i]),
         ),
     ],
     rArt: zone.lightPollution.artificialRatio,
-    moonIllumination: illumination.illumination,
+    moonIllumination: inputs.illumination!,
     elevationM: elevation,
     latitude: selection.location.latitude,
     longitude: selection.location.longitude,
-    solarFlux: solarFlux,
+    solarFlux: inputs.solarFlux,
     // The injected observer clock, like the eligibility decision above: the
     // right-now state is the sky at the observer's own instant.
     now: ref.read(observerClockProvider)().toUtc(),
@@ -236,6 +146,357 @@ final FutureProvider<CurrentInput<SkyVerdict>> skyVerdictResultProvider =
     reason: weatherGuidance.reason ?? zone.reason,
   );
 });
+
+/// Identity of the night's keyed sky samples: the verdict's site night under the projection's own model
+/// string, so both are for the same place, zone, effective height and source, and observing frame.
+final Provider<ObserverInputKey?> skySamplesInputKeyProvider = Provider<ObserverInputKey?>((Ref ref) {
+  final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
+  final AstronomyObserverSite? site = ref.watch(astronomyObserverSiteProvider);
+  if (observer == null || site == null) return null;
+  return siteNightKey(observer, site, model: skySamplesModel);
+});
+
+/// The selected night's hourly sky samples for the catalogue's visibility (D-15): the same inputs
+/// [skyVerdictResultProvider] reads (the shared qualified night, the zone, the Moon's phase, the Sun's
+/// and Moon's whole-interval altitudes, the air quality and the solar flux), projected hour by hour
+/// through [SkyVerdictCalculator.samples] with a forecast value and a clear-sky baseline that differ in
+/// the cloud alone.
+///
+/// Cloud is the one input that does not withhold. The verdict needs a cloud value for every hour; a
+/// catalogue row can still say something from the baseline, so an hour with no usable forecast (outside
+/// the retained weather window, not covered, invalid, or no forecast at all) keeps its baseline and
+/// carries its [SkyCloudOmission]; the cloud is never assumed clear and never inferred from a category.
+/// A forecast hour is read at its own instant and carries the time it was last updated, so a row can
+/// say how old the cloud it used is. The zone, the night, the Moon and the Sun's and Moon's curves
+/// withhold exactly as they do for the verdict, with the same limit per input.
+final FutureProvider<CurrentInput<SkySampleSet>> skySamplesResultProvider =
+    FutureProvider<CurrentInput<SkySampleSet>>((Ref ref) async {
+  final ObserverInputKey? key = ref.watch(skySamplesInputKeyProvider);
+  final ObserverInputKey? nightKey = ref.watch(nightPlotInputKeyProvider);
+  final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
+  if (key == null || nightKey == null || site == null) return CurrentInput<SkySampleSet>.pending(key);
+
+  final _NightInputs inputs = await _gatherNightInputs(ref, nightKey: nightKey, site: site, weatherRequired: false);
+  final _Stop? stop = inputs.stop;
+  if (stop != null) return stop.asInput<SkySampleSet>(key);
+  if (inputs.polarDay) {
+    // No night, so nothing to sample; the interval is the night's frame.
+    final ObservingNight none = inputs.noNight!;
+    return CurrentInput<SkySampleSet>.ready(
+      key,
+      SkySampleSet(
+        model: skySamplesModel,
+        verdictModel: skyVerdictModel,
+        latitude: key.latitude,
+        longitude: key.longitude,
+        elevationM: null,
+        nightStart: none.frameStart.toUtc(),
+        nightEnd: none.frameEnd.toUtc(),
+        zoneRatio: null,
+        moonIllumination: null,
+        naturalMean: 1,
+        naturalProvenance: SolarFluxProvenance.reference,
+        samples: const <SkySample>[],
+        aerosolDefaultedHours: 0,
+      ),
+      availability: Availability.available,
+    );
+  }
+
+  final ObserverSelection selection = inputs.selection!;
+  final VisibilityState zone = inputs.zone!;
+  final DataEnvelope<WeatherForecast> weather = inputs.weather!;
+  final NightInterval night = inputs.night!;
+  final List<DateTime> hours = inputs.hours;
+  final double? elevation = inputs.elevation;
+  final DateTime now = ref.read(observerClockProvider)();
+  final (DateTime, DateTime) supported = ref.read(weatherSupportedWindowProvider)(selection.location);
+
+  // Each hour is judged on its own instant: a forecast that covers part of the night gives those hours
+  // a cloud and omits the rest with the reason that hour had.
+  final List<SkyHourInput> inputsByHour = <SkyHourInput>[];
+  for (int i = 0; i < hours.length; i++) {
+    final WeatherGuidanceEligibility hourGuidance = WeatherGuidanceEligibility.evaluate(
+      envelope: weather,
+      instants: <DateTime>[hours[i]],
+      now: now,
+      supported: supported,
+    );
+    final HourlyForecast? covered = hourGuidance.usable ? WeatherGuidanceEligibility.hourAt(weather.payload, hours[i]) : null;
+    inputsByHour.add(SkyHourInput(
+      time: hours[i],
+      sunAltitude: inputs.sunAltitudes[i],
+      moonAltitude: inputs.moonAltitudes[i],
+      cloudPercent: covered?.cloudCover,
+      cloudUpdatedAt: covered?.lastUpdated,
+      cloudOmission: covered != null ? null : _omissionOf(hourGuidance.reasons.first),
+      aod550: AirQualityEligibility.aod550At(inputs.airQuality, hours[i]),
+    ));
+  }
+  final (SkySampleSet? set, SkySampleGap? gap) = SkyVerdictCalculator.samples(
+    hours: inputsByHour,
+    rArt: zone.lightPollution.artificialRatio,
+    moonIllumination: inputs.illumination!,
+    elevationM: elevation,
+    nightStart: night.start,
+    nightEnd: night.end,
+    model: skySamplesModel,
+    verdictModel: skyVerdictModel,
+    latitude: selection.location.latitude,
+    longitude: selection.location.longitude,
+    solarFlux: inputs.solarFlux,
+  );
+  if (set == null) {
+    return CurrentInput<SkySampleSet>.failed(key, null, availability: Availability.unavailable, limits: <InputLimit>[
+      if (gap == SkySampleGap.zone)
+        const InputLimit(GuidanceInput.lightPollution, InputLimitation.invalidValues, retryable: true)
+      else
+        const InputLimit(GuidanceInput.astronomy, InputLimitation.calculationFailed, retryable: false),
+    ]);
+  }
+
+  // Internal provenance only, as for the verdict. A missing cloud, an unknown height or a defaulted
+  // aerosol hour makes the set partial; stale weather or zone wins.
+  final bool stale = weather.availability == Availability.stale || zone.availability == Availability.stale;
+  final bool partial = elevation == null || set.aerosolDefaultedHours > 0 || !set.cloudComplete;
+  return CurrentInput<SkySampleSet>.ready(
+    key,
+    set,
+    availability: stale ? Availability.stale : partial ? Availability.partial : Availability.available,
+    reason: inputs.weatherGuidance?.reason ?? zone.reason,
+  );
+});
+
+SkyCloudOmission _omissionOf(InputLimitation limitation) => switch (limitation) {
+      InputLimitation.unsupported => SkyCloudOmission.unsupported,
+      InputLimitation.notCovered => SkyCloudOmission.notCovered,
+      InputLimitation.invalidValues => SkyCloudOmission.invalidValues,
+      _ => SkyCloudOmission.unavailable,
+    };
+
+/// Why the shared night inputs stopped: pending, or one failure with its limits.
+class _Stop {
+  const _Stop.pending()
+      : error = null,
+        availability = null,
+        reason = null,
+        limits = const <InputLimit>[],
+        isPending = true;
+  const _Stop.failed(this.error, {this.availability, this.reason, this.limits = const <InputLimit>[]}) : isPending = false;
+
+  final bool isPending;
+  final Object? error;
+  final Availability? availability;
+  final FailureReason? reason;
+  final List<InputLimit> limits;
+
+  CurrentInput<T> asInput<T>(ObserverInputKey key) => isPending
+      ? CurrentInput<T>.pending(key)
+      : CurrentInput<T>.failed(key, error, availability: availability, reason: reason, limits: limits);
+}
+
+/// The inputs both the verdict and the samples read for one night, gathered once in one order, or the
+/// [stop] that withholds them.
+class _NightInputs {
+  const _NightInputs.stopped(_Stop this.stop)
+      : polarDay = false,
+        noNight = null,
+        night = null,
+        selection = null,
+        zone = null,
+        weather = null,
+        weatherGuidance = null,
+        airQuality = null,
+        solarFlux = SolarFluxInput.reference,
+        illumination = null,
+        hours = const <DateTime>[],
+        sunAltitudes = const <double>[],
+        moonAltitudes = const <double>[],
+        elevation = null;
+  const _NightInputs.polarDay(ObservingNight this.noNight)
+      : stop = null,
+        polarDay = true,
+        night = null,
+        selection = null,
+        zone = null,
+        weather = null,
+        weatherGuidance = null,
+        airQuality = null,
+        solarFlux = SolarFluxInput.reference,
+        illumination = null,
+        hours = const <DateTime>[],
+        sunAltitudes = const <double>[],
+        moonAltitudes = const <double>[],
+        elevation = null;
+  const _NightInputs.ready({
+    required NightInterval this.night,
+    required ObserverSelection this.selection,
+    required VisibilityState this.zone,
+    required DataEnvelope<WeatherForecast> this.weather,
+    required WeatherGuidanceEligibility this.weatherGuidance,
+    required this.airQuality,
+    required this.solarFlux,
+    required double this.illumination,
+    required this.hours,
+    required this.sunAltitudes,
+    required this.moonAltitudes,
+    required this.elevation,
+  })  : stop = null,
+        polarDay = false,
+        noNight = null;
+
+  final _Stop? stop;
+  final bool polarDay;
+  final ObservingNight? noNight;
+  final NightInterval? night;
+  final ObserverSelection? selection;
+  final VisibilityState? zone;
+  final DataEnvelope<WeatherForecast>? weather;
+  final WeatherGuidanceEligibility? weatherGuidance;
+  final AirQualityForecast? airQuality;
+  final SolarFluxInput solarFlux;
+  final double? illumination;
+  final List<DateTime> hours;
+  final List<double> sunAltitudes;
+  final List<double> moonAltitudes;
+  final double? elevation;
+}
+
+/// The one gathering order of the night's inputs for [skyVerdictResultProvider] and
+/// [skySamplesResultProvider], so the two read the same night, zone, weather, air quality, solar flux,
+/// Moon phase and curves and cannot disagree about any of them. With [weatherRequired] a weather limit
+/// stops the gathering together with a zone limit (the verdict); without it only a zone limit stops it
+/// and the weather is left to the caller, hour by hour.
+Future<_NightInputs> _gatherNightInputs(
+  Ref ref, {
+  required ObserverInputKey nightKey,
+  required AstronomyObserverSite site,
+  required bool weatherRequired,
+}) async {
+  _NightInputs withheld(Object? error, InputLimit limit, {Availability? availability}) => _NightInputs.stopped(_Stop.failed(error,
+      availability: availability ??
+          (limit.limitation == InputLimitation.unsupported ? Availability.missingCoverage : Availability.unavailable),
+      limits: <InputLimit>[limit]));
+  const _NightInputs pending = _NightInputs.stopped(_Stop.pending());
+
+  // The night first: it fixes the hours every other input is checked for.
+  final CurrentInput<AstronomyOutcome<ObservingNight>> night = await ref.watch(nightPlotResultProvider.future);
+  if (night.key != nightKey) return pending;
+  final NightInterval observingNight;
+  switch (night.value) {
+    case AstronomyComputed<ObservingNight>(value: final NightInterval interval):
+      observingNight = interval;
+    case AstronomyComputed<ObservingNight>(value: final ObservingNight none):
+      // Polar day: a computed answer with no night, so no verdict, and nothing else to wait for.
+      return _NightInputs.polarDay(none);
+    case null:
+      return pending;
+    case final AstronomyOutcome<ObservingNight> other:
+      final Failure failure = astronomyFailureOf(other, message: 'Night unavailable')!;
+      return withheld(failure, astronomyLimitOf(failure), availability: availabilityOf(other));
+  }
+
+  final ObserverSelection selection = await ref.watch(observerSelectionProvider.future);
+  if (selection.location.latitude != nightKey.latitude || selection.location.longitude != nightKey.longitude) {
+    return pending;
+  }
+
+  final VisibilityState zone = ref.watch(visibilityProvider);
+  final ZoneGuidance zoneGuidance = zone.guidanceFor(selection.location);
+  if (zoneGuidance.pending) return pending;
+
+  final DataEnvelope<WeatherForecast> weather = await ref.watch(weatherForecastProvider.future);
+  final List<DateTime> hours = nightHours(observingNight, weather.payload);
+  final WeatherGuidanceEligibility weatherGuidance = WeatherGuidanceEligibility.evaluate(
+    envelope: weather,
+    instants: hours,
+    now: ref.read(observerClockProvider)(),
+    supported: ref.read(weatherSupportedWindowProvider)(selection.location),
+  );
+
+  // Air quality is read as it stands and never awaited (D-05): pending, failed or unsupported is
+  // just no forecast, and every hour then takes the default optical depth and is disclosed as such.
+  // The watch recomputes the verdict under the same key when the forecast arrives. Only the optical
+  // depth is read, never the health index (D-07).
+  final AsyncValue<DataEnvelope<AirQualityForecast>> aq = ref.watch(airQualityForecastProvider);
+  final AirQualityForecast? airQuality = usableAirQuality(aq, selection.location);
+
+  // The solar flux is read as it stands and never awaited either (D-22): pending or failed is the
+  // reference flux, and a landed value recomputes this verdict under the same key.
+  final SolarFluxInput solarFlux = ref.watch(solarFluxInputProvider).valueOrNull ?? SolarFluxInput.reference;
+
+  final List<InputLimit> limits = <InputLimit>[
+    if (weatherRequired && weatherGuidance.limit != null) weatherGuidance.limit!,
+    if (zoneGuidance.limit != null) zoneGuidance.limit!,
+  ];
+  if (limits.isNotEmpty) {
+    final bool unsupported = limits.any((InputLimit l) => l.limitation == InputLimitation.unsupported);
+    final bool corrupt = limits.any((InputLimit l) => l.limitation == InputLimitation.corrupt);
+    return _NightInputs.stopped(_Stop.failed(
+      null,
+      availability: unsupported
+          ? Availability.missingCoverage
+          : corrupt
+              ? Availability.corrupt
+              : Availability.unavailable,
+      reason: (weatherRequired ? weatherGuidance.reason : null) ?? zone.reason,
+      limits: limits,
+    ));
+  }
+
+  // The Moon's phase is geocentric: its own key (the selected UTC hour) and
+  // its own reason. A failed phase is never a new Moon.
+  final CurrentInput<MoonPhaseInfo> phase = await ref.watch(moonPhaseResultProvider.future);
+  if (phase.key != ref.read(moonPhaseInputKeyProvider)) return pending;
+  final MoonPhaseInfo? illumination = phase.value;
+  if (illumination == null) {
+    return withheld(phase.error, astronomyLimitOf(phase.error, input: GuidanceInput.moonPhase),
+        availability: phase.availability);
+  }
+
+  // The Sun's and Moon's altitudes at each hour's middle, from one
+  // whole-interval curve per body on the same site. A curve that is not
+  // computed, or lacks an hour's sample, withholds the result: it is never
+  // clamped to its last point or read as a Moon below the horizon.
+  final IQualifiedObservingEphemeris ephemeris = ref.watch(qualifiedObservingEphemerisProvider);
+  final List<DateTime> mids = <DateTime>[for (final DateTime h in hours) h.add(const Duration(minutes: 30))];
+  if (mids.isEmpty) {
+    return withheld(const CalculationFailure('Night unavailable'), astronomyLimitOf(null));
+  }
+  final List<List<double>> altitudes = <List<double>>[];
+  for (final CelestialBody body in <CelestialBody>[CelestialBody.sun, CelestialBody.moon]) {
+    AstronomyOutcome<AstronomyTrajectory> curve;
+    try {
+      curve = await ephemeris.altitudeTrajectory(body: body, start: mids.first, end: mids.last, site: site);
+    } on Object catch (error) {
+      curve = AstronomyFailure<AstronomyTrajectory>(AstronomyFailureKind.calculation, recoverable: false, cause: error);
+    }
+    if (curve is! AstronomyComputed<AstronomyTrajectory>) {
+      final Failure failure = astronomyFailureOf(curve, message: 'Night unavailable')!;
+      return withheld(failure, astronomyLimitOf(failure), availability: availabilityOf(curve));
+    }
+    final List<double>? hourly = altitudesAt(curve.value, mids);
+    if (hourly == null) {
+      return withheld(const CalculationFailure('Night unavailable'), astronomyLimitOf(null));
+    }
+    altitudes.add(hourly);
+  }
+
+  return _NightInputs.ready(
+    night: observingNight,
+    selection: selection,
+    zone: zone,
+    weather: weather,
+    weatherGuidance: weatherGuidance,
+    airQuality: airQuality,
+    solarFlux: solarFlux,
+    illumination: illumination.illumination,
+    hours: hours,
+    sunAltitudes: altitudes[0],
+    moonAltitudes: altitudes[1],
+    elevation: selection.elevation?.payload?.metres,
+  );
+}
 
 /// The verdict for the current key. A same-key reload (minute tick, routine
 /// refresh) keeps the usable value quietly; a new place, night or height is
