@@ -35,7 +35,7 @@ The launch catalogue has to be broad and cost nothing to run. So the app has no 
 
 All three return the same thing to the screen: a list of stable object identifiers, plus a state that says how complete the answer is. Local results show at once. Remote results merge in when they arrive.
 
-This page is a prototype of the logic and a record of measurements taken on a laptop. **Of the three paths, only an installable release of the local index exists in the app, and it has been built and tested on a host with a synthetic fixture release only: no real catalogue is installed, and nothing was measured on a phone.** Path 2 is not built. Of path 3, the app has an exact orbit lookup at JPL SBDB and CelesTrak, tested with made-up answers: no screen calls it and no live data request has been made from it. The search's own discovery operations for the same services and Sesame, VizieR and ESA Gaia are registered behind a per-operation gate that clears none of them, so none can send a request yet. The Sesame and Gaia adapters read their answers from fixtures only. The state vocabulary on object detail is described under [Identity and states](#identity), and what the person sees when the device is offline or an update fails is under [Offline and recovery states](#recovery).
+This page is a prototype of the logic and a record of measurements taken on a laptop. **Of the three paths, only an installable release of the local index exists in the app, and it has been built and tested on a host with a synthetic fixture release only: no real catalogue is installed, and nothing was measured on a phone.** Path 2 is not built. Of path 3, the app has an exact orbit lookup at JPL SBDB and CelesTrak, tested with made-up answers: no screen calls it and no live data request has been made from it. The search's own discovery operations for the same services and Sesame, VizieR and ESA Gaia are registered behind a per-operation gate that clears none of them, so none can send a request yet. The Sesame, Gaia and JPL small-body adapters read their answers from fixtures only. The state vocabulary on object detail is described under [Identity and states](#identity), and what the person sees when the device is offline or an update fails is under [Offline and recovery states](#recovery).
 
 </DocSection>
 
@@ -374,6 +374,30 @@ The response carries no release marker. The release is pinned by the table named
 A local or approved published exact answer has priority over the network, so a designation the installed release already holds is not sent, while a name search the person chose to run online always is. The answers on this page are written from the documented plain-text format and read through a fake transport and the real gate; none is a recorded Sesame capture, and until one is made a real answer that differs from the documented form reads as `invalidResponse`, never as a miss.
 
 <SourceExcerpt file="lib/features/catalog/data/repositories/fixed_sky_discovery.dart" symbols={["SesameEnvelopeKind", "parseSesameResponse", "SesameDiscovery", "GaiaFallbackCondition", "gaiaDr3IdValid", "parseGaiaCsv", "GaiaDr3Discovery", "fixedSkyDiscoverySources"]} />
+
+**JPL small bodies, on the same queue as the orbit.** A recognised small-body designation, or a name the person chose to search among Small bodies, reaches JPL through two registered operations that the owner clears one at a time: `jpl_sbdb_exact` sends `des=<designation>` and `jpl_sbdb_name` sends `sstr=<name>`. Neither is cleared in the app, so with nothing cleared Small bodies read as not available, nothing is sent and nothing reads as a miss. Neither asks for physical parameters, so H and M1 (absolute magnitudes, never an apparent visual magnitude) are neither requested nor shown.
+
+<DocTable
+  head={["Input", "What is sent", "What the answer is"]}
+  rows={[
+    ["`C/2025 R3`, `73P-B`, `2004 MN4`, `MPC433`", "one `des` request in JPL's own syntax", "one object: an exact row only if its primary designation is the one sent; any other object is a labelled possible match that needs a selection"],
+    ["`3I/ATLAS`", "`des=3I`: the name after the slash is not part of JPL's designation", "the object whose designation is `3I`"],
+    ["`73P` and `73P-B`", "each its own designation", "different rows: a comet's fragments are never merged into the parent"],
+    ["`panstarrs`, after choosing Small bodies", "one `sstr` request, no other parameter", "one object is JPL's own resolution; several are a list of candidates that are never exact, each with JPL's designation and full name"],
+    ["A tapped candidate", "one exact request for its own designation (`SbdbDiscovery.follow`)", "the validated identity JPL states for it; a list never starts a request per row"],
+    ["A list of more than 50, an entry that cannot be sent back, an answer over 100 KB", "nothing more: JPL's list has no continuation", "the rows kept, marked truncated; an oversize answer is `unsupported` and asks for a refinement"],
+    ["`Pan*`, a one-letter name, an `A/` designation, a page cursor", "nothing", "`unsupported`"],
+    ["\"specified object was not found\"", "one request", "an empty answer with no release, so it never confirms that an object does not exist"],
+    ["HTTP 200 carrying another message, or an unreadable, empty or other-version answer", "one request", "`unavailable`, or `invalidResponse`; never an empty answer"],
+    ["HTTP 429, 5xx, a timeout, no connection", "one request", "a visible failure, then a wait that holds the orbit client back too"],
+  ]}
+/>
+
+The list is JPL's HTTP 300 answer (or 200 in the NEO form) with `pdes` and `name` per entry, and the reader is separate from the orbit reader, which refuses a list. The orbit client now takes its turns in the same `jpl_sbdb` queue: one SBDB request is open at a time whoever asked, and a wait that a search starts holds an orbit refresh back, and the reverse. The answers on this page are written from the documented JSON of SBDB API 1.3 and read through a fake transport and the real gate. Not established: that `C/2025 R3` exists at JPL, what a real `PANSTARRS` search returns, and the text of a live list. Each needs the owner's clearance first, and no request was made.
+
+<SourceExcerpt file="lib/features/catalog/data/repositories/sbdb_discovery.dart" symbols={["SbdbEnvelopeKind", "parseSbdbDiscovery", "sbdbProviderDesignation", "SbdbDiscovery", "smallBodyDiscoverySources"]} />
+
+<SourceExcerpt file="lib/features/catalog/data/repositories/sbdb_orbit_client.dart" symbols={["SbdbOrbitClient"]} />
 
 This is logic and has no visible component, so there is no React and TypeScript port and no screenshot: the grammar is checked by the shared vectors, and the screens that show it are documented on the [text field](/components/text-field#objects-lookup) page. No provider was contacted; every check ran against fixtures and fake sources.
 

@@ -52,6 +52,7 @@ final class CatalogueSearchOperation extends Equatable {
     this.requiredParameters = const <String>{},
     this.bareQuery = false,
     this.stopsOnAnyNon200 = false,
+    this.answerStatuses = const <int>{},
   });
 
   /// The name of the operation, which the owner clears one by one.
@@ -82,6 +83,12 @@ final class CatalogueSearchOperation extends Equatable {
 
   /// Any status but 200 stops every request to the service (CelesTrak).
   final bool stopsOnAnyNon200;
+
+  /// Statuses besides 200 that are the service's documented ordinary answer and
+  /// carry a body the adapter reads: JPL answers HTTP 300 with the list of the
+  /// objects a search matched. Such a status counts as a success for the
+  /// service's waits, never starts one, and is not read as unavailable.
+  final Set<int> answerStatuses;
 
   /// Always 443: no other port is registered.
   int get port => 443;
@@ -117,6 +124,7 @@ final class CatalogueSearchOperation extends Equatable {
         requiredParameters,
         bareQuery,
         stopsOnAnyNon200,
+        answerStatuses,
       ];
 }
 
@@ -199,7 +207,8 @@ final class CatalogueSearchCancellation {
 
 /// What one exchange came to.
 enum CatalogueSearchExchangeOutcome {
-  /// A status came back. Only status 200 carries a body.
+  /// A status came back. Only status 200, or a status the operation declares as
+  /// an ordinary answer, carries a body.
   answered,
 
   /// Not cleared: no connection was opened.
@@ -248,7 +257,8 @@ final class CatalogueSearchExchange {
   /// was then cancelled.
   final int? status;
 
-  /// Present only for status 200.
+  /// Present only for status 200, or for a status the operation declares as an
+  /// ordinary answer ([CatalogueSearchOperation.answerStatuses]).
   final Uint8List? body;
 
   /// The service's stated wait, when it gave one.
@@ -301,13 +311,23 @@ final class CatalogueSearchExchange {
 }
 
 final class _Job {
-  _Job(this.operation, this.uri, this.cancellation, this.maxBytes, this.timeout);
+  _Job(this.operation, this.uri, this.cancellation, this.maxBytes, this.timeout) : external = null;
+
+  /// A turn in the service's queue for a client that makes its own request,
+  /// such as the orbit client: it waits for the open request to finish and holds
+  /// the service until [external] settles. It has no address and cannot be cancelled.
+  _Job.turn(this.operation, Future<void> Function() this.external)
+      : uri = Uri(),
+        cancellation = CatalogueSearchCancellation(),
+        maxBytes = 0,
+        timeout = Duration.zero;
 
   final CatalogueSearchOperation operation;
   final Uri uri;
   final CatalogueSearchCancellation cancellation;
   final int maxBytes;
   final Duration timeout;
+  final Future<void> Function()? external;
   final Completer<CatalogueSearchExchange> completer = Completer<CatalogueSearchExchange>();
 }
 
@@ -401,6 +421,7 @@ final class CatalogueSearchProviderRegistry {
     path: '/sbdb.api',
     families: <ObjectFamily>{ObjectFamily.smallBody},
     allowedParameters: <String>{'des', 'spk', 'full-prec', 'alt-des'},
+    answerStatuses: <int>{300},
   );
 
   /// A small-body name search (JPL SBDB `sstr`), asked only after the person
@@ -414,6 +435,7 @@ final class CatalogueSearchProviderRegistry {
     families: <ObjectFamily>{ObjectFamily.smallBody},
     allowedParameters: <String>{'sstr', 'full-prec', 'alt-des'},
     requiredParameters: <String>{'sstr'},
+    answerStatuses: <int>{300},
   );
 
   /// One exact SATCAT record by catalogue number (CelesTrak).
@@ -555,10 +577,45 @@ final class CatalogueSearchProviderRegistry {
     return job.completer.future;
   }
 
+  /// Runs [task] as one turn of [operation]'s service, after every request ahead
+  /// of it and before every request behind it, so a client that makes its own
+  /// request (the orbit client) and the discovery adapters share one serial
+  /// queue. A task that throws still releases the service and its error reaches
+  /// the caller. The turn is not gated: the caller has its own approval.
+  Future<T> runExclusive<T>(CatalogueSearchOperation operation, Future<T> Function() task) {
+    final Completer<T> done = Completer<T>();
+    final _Service service = _service(operation.sourceId);
+    service.queue.add(_Job.turn(operation, () async {
+      try {
+        done.complete(await task());
+      } on Object catch (error, stack) {
+        done.completeError(error, stack);
+      }
+    }));
+    _pump(service);
+    return done.future;
+  }
+
+  /// When the wait of [sourceId]'s service ends, or null when none applies now.
+  /// A client that shares the service checks it before it asks. [at] is that
+  /// client's own reading of the time, so it compares like with like.
+  DateTime? blockedUntilOf(String sourceId, {DateTime? at}) {
+    final DateTime? until = _services[sourceId]?.blockedUntil;
+    return until != null && (at ?? _now()).isBefore(until) ? until : null;
+  }
+
   void _pump(_Service service) {
     if (service.running || service.queue.isEmpty) return;
     service.running = true;
     final _Job job = service.queue.removeFirst();
+    final Future<void> Function()? turn = job.external;
+    if (turn != null) {
+      unawaited(turn().whenComplete(() {
+        service.running = false;
+        scheduleMicrotask(() => _pump(service));
+      }));
+      return;
+    }
     unawaited(_run(job).then<void>((CatalogueSearchExchange result) {
       if (!job.completer.isCompleted) job.completer.complete(result);
     }).whenComplete(() {
@@ -627,13 +684,16 @@ final class CatalogueSearchProviderRegistry {
   /// Records a status the service sent. Public so the clients that share a
   /// service (the orbit clients) can feed it: the wait it starts, or the stop,
   /// applies to every exchange of that service.
-  void recordStatus(CatalogueSearchOperation operation, int status, {Duration? retryAfter}) =>
-      _recordStatus(operation, status, retryAfter: retryAfter);
+  ///
+  /// [at] is the reporting client's own reading of the time: a wait it starts
+  /// runs from there, so a client with its own clock stays consistent with itself.
+  void recordStatus(CatalogueSearchOperation operation, int status, {Duration? retryAfter, DateTime? at}) =>
+      _recordStatus(operation, status, retryAfter: retryAfter, at: at);
 
-  void _recordStatus(CatalogueSearchOperation operation, int status, {Duration? retryAfter}) {
+  void _recordStatus(CatalogueSearchOperation operation, int status, {Duration? retryAfter, DateTime? at}) {
     final _Service service = _service(operation.sourceId);
     _onStatus?.call(operation.sourceId, status);
-    if (status == 200) {
+    if (status == 200 || operation.answerStatuses.contains(status)) {
       service
         ..serverFailures = 0
         ..transportFailures = 0
@@ -652,15 +712,20 @@ final class CatalogueSearchProviderRegistry {
         ? const Duration(hours: 1)
         : Duration(minutes: _doubling(service.serverFailures, 60));
     if (retryAfter != null) wait = retryAfter > const Duration(hours: 24) ? const Duration(hours: 24) : retryAfter;
-    service.blockedUntil = _now().add(wait);
+    service.blockedUntil = (at ?? _now()).add(wait);
   }
 
-  void _recordTransportFailure(CatalogueSearchOperation operation) {
+  /// Records a failure that gave no status (no connection, a timeout, a broken
+  /// answer). Public for the same reason as [recordStatus].
+  void recordTransportFailure(CatalogueSearchOperation operation, {DateTime? at}) =>
+      _recordTransportFailure(operation, at: at);
+
+  void _recordTransportFailure(CatalogueSearchOperation operation, {DateTime? at}) {
     final _Service service = _service(operation.sourceId);
     service.transportFailures++;
     // 5, 10, 20 seconds up to 15 minutes.
     final int seconds = 5 * _doubling(service.transportFailures, 180);
-    service.blockedUntil = _now().add(Duration(seconds: seconds));
+    service.blockedUntil = (at ?? _now()).add(Duration(seconds: seconds));
   }
 
   /// 1, 2, 4 ... for the n-th failure, at most [cap].
