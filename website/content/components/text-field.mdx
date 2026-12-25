@@ -2,7 +2,7 @@ export const meta = {
   title: "Text field",
   group: "Components",
   description:
-    "A text field on the glass material: a label above, the control with an optional glyph, and a line of help or error text below. Focus draws its tone on the border. An optional clear tile empties the field.",
+    "A text field on the glass material: a label above, the control with an optional glyph, and a line of help or error text below. Focus draws its tone on the border. An optional clear tile empties the field, and an optional submit action sends the text when the keyboard's Search key is pressed.",
   sections: [
     { id: "preview", title: "Preview" },
     { id: "variants", title: "Variants" },
@@ -21,6 +21,7 @@ export const meta = {
   <AppTextField label="Search objects" type="search" placeholder="Jupiter, M31, Orion" glyph="search" clearable defaultValue="Jupiter" />
   <AppTextField label="Email" type="email" placeholder="you@example.com" error="This value is not valid" />
   <AppTextField label="Notes" multiline placeholder="What did you see tonight?" />
+  <TextFieldSubmitExample label="Search objects" type="search" placeholder="Jupiter, M31, Orion" glyph="search" clearable />
 </Gallery>
 
 </DocSection>
@@ -30,6 +31,8 @@ export const meta = {
 <Playground name="text-field" />
 
 **Clear button.** A clearable field draws the small [icon tile](/components/icon-tile) in space grey with the close glyph, inside the 55 [hit target](/components/focus-and-hit-targets), at the end of the control. The tile is the system's icon-only control; a button needs a visible label, which would crowd the field. It shows only while the field has text and is enabled, and its accessible name is Clear. Pressing it, on the tile or anywhere in its 55 square, empties the field, reports the empty value and puts focus back in the field. Escape does the same; on an empty field Escape is left to the container, so a menu or sheet closes. It is offered on a single-line field at the default size only: a small field is 34 tall and cannot hold the 55 hit area without growing, and a multiline note should not be discarded by one press. The search in this site's sidebar and menu uses it.
+
+**Submit action.** A single-line field can submit. The keyboard's action key reads Search (the web input's `enterKeyHint`, Flutter's `TextInputAction.search`), and pressing it, or Enter on a hardware keyboard, calls the submit callback once with the text. The field keeps its text and its focus, so the keyboard stays up while the answer arrives, and Clear still empties it and keeps focus. Typing, clearing and leaving the field submit nothing; a held Enter does not repeat, and Enter that only confirms an input method's composition does not submit. A disabled field cannot submit. A multiline field keeps Enter for a new line and takes no submit, and Flutter asserts on that. A field without the callback behaves exactly as before: the platform's own key and no submit. The last example in the preview presses through a real handler and reports what it received. A caller that wants a different key sets `textInputAction` (Flutter only); the web key hint follows the Search default.
 
 </DocSection>
 
@@ -74,6 +77,7 @@ AstrGlassTextField(
   clearable: true,
   clearIcon: TablerIcons.x,
   onChanged: (String text) {},
+  onSubmitted: (String text) {},
 )`} />
 
 <DartExcerpt file="content/flutter/astr_glass.dart" symbols={["AstrGlassTextField", "_AstrGlassTextFieldState"]} />
@@ -90,16 +94,16 @@ The Objects search, from the app's own screen and its search provider:
 <CodeBlock lang="javascript" filename="Usage" code={`<AppTextField label="Location" placeholder="Where are you observing from?" glyph="pin" />
 <AppTextField label="Email" type="email" error="This value is not valid" />
 <AppTextField label="Notes" multiline />
-<AppTextField label="Search objects" type="search" glyph="search" clearable onChange={setQuery} />`} />
+<AppTextField label="Search objects" type="search" glyph="search" clearable onChange={setQuery} onSubmit={(text) => search(text)} />`} />
 
 <ReactExcerpt file="src/components/app/app-text-field.tsx" symbols={["AppTextField", "AppTextFieldClear", "escapeClears"]} />
 
-<ReactExcerpt file="src/components/app/playground.tsx" symbols={["searchObjects", "ObjectsSearchExample"]} />
+<ReactExcerpt file="src/components/app/playground.tsx" symbols={["searchObjects", "ObjectsSearchExample", "TextFieldSubmitExample"]} />
 
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-field", ".app-field-control", ".app-field.is-sm .app-field-control", ".app-field-control:focus-within", ".app-field.is-error .app-field-control", ".app-field-control > svg", ".app-field-clear", ".app-field.is-clearable input::-webkit-search-cancel-button", ".app-field-help"]} />
 </CodeTabs>
 
-<DocNote>AstrGlassTextField is used by the add and edit location screen, for its place search and manual entry, and by the Objects screen for its search above. Text takes a complete type step, including leading and tracking; the label, helper and error use AstrText roles. Compact web inputs may trigger iOS focus zoom; use the default size for mobile forms. The Objects search is the one app field that turns clearable on; the docs search on this site uses the clear button too.</DocNote>
+<DocNote>AstrGlassTextField is used by the add and edit location screen, for its place search and manual entry, and by the Objects screen for its search above. Text takes a complete type step, including leading and tracking; the label, helper and error use AstrText roles. Compact web inputs may trigger iOS focus zoom; use the default size for mobile forms. The Objects search is the one app field that turns clearable on; the docs search on this site uses the clear button too. No app screen sets onSubmitted yet: the field supports it and every existing caller is unchanged; the Objects screen takes it in a later plan of Phase 18.</DocNote>
 
 </DocSection>
 
@@ -177,6 +181,13 @@ The Objects search, from the app's own screen and its search provider:
     "string",
     "none",
     "Controlled text; the web also takes defaultValue."
+  ],
+  [
+    "onSubmit",
+    "onSubmitted, textInputAction",
+    "(text: string) => void / ValueChanged<String>, TextInputAction",
+    "none",
+    "Submits a single-line field when the keyboard's Search key (web: Enter) is pressed. Called once with the text; the field keeps its text and focus. Typing, clearing and blur submit nothing, and a disabled field cannot submit. Without it the platform's own key and behaviour remain. textInputAction (Flutter only) is Search when onSubmitted is set and the caller leaves it null; the web input sets enterKeyHint to search. A multiline field takes no submit, and Flutter asserts on onSubmitted with more than one line."
   ],
   [
     "disabled",

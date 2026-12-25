@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ComponentProps, type ReactNode } from "react";
 import { CodeBlock } from "../docs/code-block";
 import { COMPONENT_CONFIGS } from "./component-playgrounds";
 import { AppButton, AppIconTile, Glyph, type GlyphName } from "./app-icons";
@@ -491,6 +491,21 @@ const attrs = (pairs: [string, unknown, unknown?][]): string =>
     .map(([name, value]) => (value === true ? ` ${name}` : typeof value === "number" ? ` ${name}={${value}}` : ` ${name}="${value}"`))
     .join("");
 
+/** Submit is offered on a single-line field; Enter in a multiline field is a new line. */
+const textFieldSubmits = (v: Values): boolean => Boolean(v.submit) && v.kind !== "multiline";
+
+/** The Text field with its submit action wired to a real handler: Enter, which a phone keyboard labels Search, reports the text once
+ * in the pill, and the field keeps its text and its focus. Typing and Clear report nothing. */
+export function TextFieldSubmitExample(props: ComponentProps<typeof AppTextField>) {
+  const [sent, setSent] = useState<string[]>([]);
+  return (
+    <div className="flex w-full flex-col gap-f8">
+      <AppTextField {...props} onSubmit={(text) => setSent((all) => [...all, text])} />
+      <AppPill quiet text={sent.length === 0 ? "Press Enter to submit" : `Submitted ${sent.length} ${sent.length === 1 ? "time" : "times"}: ${sent[sent.length - 1] || "empty"}`} />
+    </div>
+  );
+}
+
 const textFieldLabel = (v: Values): string => (v.kind === "search" ? "Search objects" : v.kind === "email" ? "Email" : v.kind === "multiline" ? "Notes" : "Location");
 const textFieldHint = (v: Values): string => (v.kind === "search" ? "Jupiter, M31, Orion" : v.kind === "email" ? "you@example.com" : v.kind === "multiline" ? "What did you see tonight?" : "Where are you observing from?");
 const textFieldProps = (v: Values) => ({
@@ -511,7 +526,7 @@ const textFieldClears = (v: Values): boolean => Boolean(v.clearable) && v.kind !
 const textFieldSample = (v: Values): string => (v.kind === "search" ? "Jupiter" : v.kind === "email" ? "observer@example.com" : "Kielder Forest");
 const textFieldAttrs = (v: Values): string => {
   const p = textFieldProps(v);
-  return `${attrs([["label", p.label, ""], ["type", p.type, "text"], ["placeholder", p.placeholder, ""], ["glyph", p.glyph ?? "", ""], ["help", p.help ?? "", ""], ["error", p.error ?? "", ""], ["size", p.size ?? "", ""], ["tone", p.tone, "deep-space"]])}${p.multiline ? " multiline" : ""}${p.disabled ? " disabled" : ""}${textFieldClears(v) ? ` clearable defaultValue="${textFieldSample(v)}"` : ""}`;
+  return `${attrs([["label", p.label, ""], ["type", p.type, "text"], ["placeholder", p.placeholder, ""], ["glyph", p.glyph ?? "", ""], ["help", p.help ?? "", ""], ["error", p.error ?? "", ""], ["size", p.size ?? "", ""], ["tone", p.tone, "deep-space"]])}${p.multiline ? " multiline" : ""}${p.disabled ? " disabled" : ""}${textFieldClears(v) ? ` clearable defaultValue="${textFieldSample(v)}"` : ""}${textFieldSubmits(v) ? " onSubmit={(text) => search(text)}" : ""}`;
 };
 
 function CloudBarPreview({ value, state, retryOffered, narrow, aqi }: { value: number; state: "data" | "loading" | "error"; retryOffered: boolean; narrow: boolean; aqi: AqiExample | null }) {
@@ -679,13 +694,14 @@ const CONFIGS: Record<string, Config> = {
       { kind: "toggle", key: "icon", label: "Icon" },
       { kind: "toggle", key: "help", label: "Help text" },
       { kind: "toggle", key: "clearable", label: "Clear button" },
+      { kind: "toggle", key: "submit", label: "Submit action" },
       { kind: "segment", key: "lookup", label: "Objects search", options: [{ value: "off", label: "Off" }, { value: "empty", label: "Empty" }, { value: "recents", label: "Empty with Recents" }, { value: "alias", label: "M31" }, { value: "ngc", label: "NGC 224" }, { value: "name", label: "Name prefix" }, { value: "iss", label: "ISS" }, { value: "norad", label: "NORAD number" }, { value: "no-match", label: "No match" }] },
     ],
-    initial: { kind: "text", size: "md", state: "default", tone: "deep-space", icon: true, help: true, clearable: true, lookup: "off" },
-    preview: (v) => v.lookup === "off" ? <AppTextField key={`${v.kind}-${textFieldClears(v)}`} {...textFieldProps(v)} /> : <ObjectsSearchExample key={String(v.lookup)} initial={SEARCH_QUERY[String(v.lookup)]} recents={v.lookup === "recents" ? RECENT_IDS : undefined} />,
+    initial: { kind: "text", size: "md", state: "default", tone: "deep-space", icon: true, help: true, clearable: true, submit: false, lookup: "off" },
+    preview: (v) => v.lookup === "off" ? (textFieldSubmits(v) ? <TextFieldSubmitExample key={`${v.kind}-${textFieldClears(v)}-submit`} {...textFieldProps(v)} /> : <AppTextField key={`${v.kind}-${textFieldClears(v)}`} {...textFieldProps(v)} />) : <ObjectsSearchExample key={String(v.lookup)} initial={SEARCH_QUERY[String(v.lookup)]} recents={v.lookup === "recents" ? RECENT_IDS : undefined} />,
     react: (v) => v.lookup !== "off" ? `<ObjectsSearchExample${v.lookup === "recents" ? " recents={[\"35K179RH9EJ13\", \"3HMYRPXSJMQGP\"]}" : v.lookup === "empty" ? "" : ` initial="${SEARCH_QUERY[String(v.lookup)]}"`} />` : `<AppTextField${textFieldAttrs(v)} />`,
     flutter: (v) => v.lookup !== "off" ? `final CatalogueSearch search = ref.watch(catalogueSearchProvider);\n// Nothing typed: Recents, newest first, then Popular. Every edit: the answer is in the same frame, from the device alone, and nothing is opened.\nfinal List<CatalogueSearchGroup> groups = search.search(query);\n// A row opens its page only when it is pressed.\nhelperText: ${v.lookup === "no-match" ? "'No match in Popular objects'" : "'Searches Popular objects'"},\nAstrListRow(title: hit.name, subtitle: hit.subtitle, semanticLabel: hit.spoken, trailingIcon: TablerIcons.chevronRight, onPressed: () => context.push('/catalog/\${hit.routeKey}')),` :
-      `AstrGlassTextField(\n  label: '${textFieldLabel(v)}',\n${textFieldClears(v) ? `  controller: TextEditingController(text: '${textFieldSample(v)}'),\n` : ""}  hintText: '${textFieldHint(v)}',\n${v.help && v.state !== "error" ? "  helperText: 'Shown under the field',\n" : ""}${v.state === "error" ? "  errorText: 'This value is not valid',\n" : ""}${v.icon && v.kind !== "multiline" ? `  icon: ${v.kind === "search" ? "TablerIcons.search" : "TablerIcons.mapPin"},\n` : ""}${v.tone !== "deep-space" ? `  tone: AstrTone.${dartTone(v.tone as Tone)},\n` : ""}${v.size === "sm" ? "  compact: true,\n" : ""}${v.kind === "multiline" ? "  maxLines: 3,\n" : ""}${v.state === "disabled" ? "  enabled: false,\n" : ""}${textFieldClears(v) ? "  clearable: true,\n  clearIcon: TablerIcons.x,\n" : ""})`,
+      `AstrGlassTextField(\n  label: '${textFieldLabel(v)}',\n${textFieldClears(v) ? `  controller: TextEditingController(text: '${textFieldSample(v)}'),\n` : ""}  hintText: '${textFieldHint(v)}',\n${v.help && v.state !== "error" ? "  helperText: 'Shown under the field',\n" : ""}${v.state === "error" ? "  errorText: 'This value is not valid',\n" : ""}${v.icon && v.kind !== "multiline" ? `  icon: ${v.kind === "search" ? "TablerIcons.search" : "TablerIcons.mapPin"},\n` : ""}${v.tone !== "deep-space" ? `  tone: AstrTone.${dartTone(v.tone as Tone)},\n` : ""}${v.size === "sm" ? "  compact: true,\n" : ""}${v.kind === "multiline" ? "  maxLines: 3,\n" : ""}${v.state === "disabled" ? "  enabled: false,\n" : ""}${textFieldClears(v) ? "  clearable: true,\n  clearIcon: TablerIcons.x,\n" : ""}${textFieldSubmits(v) ? "  onSubmitted: (String text) => search(text),\n  // The keyboard action is Search; the field keeps focus and its text.\n" : ""})`,
   },
   "nav-bar": {
     controls: [

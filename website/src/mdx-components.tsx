@@ -39,7 +39,7 @@ import { AppIssVisibilityPlayground } from "@/components/app/iss-visibility-exam
 import { AppToggle } from "@/components/app/app-toggle";
 import { AppNavBar } from "@/components/app/app-nav-bar";
 import { AppTextField } from "@/components/app/app-text-field";
-import { ObjectsSearchExample, Playground } from "@/components/app/playground";
+import { ObjectsSearchExample, Playground, TextFieldSubmitExample } from "@/components/app/playground";
 import { ComponentPreview } from "@/components/app/component-playgrounds";
 import { Gallery, Variants } from "@/components/app/showcase";
 import { Flow } from "@/components/docs/viz/flow";
@@ -115,6 +115,7 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
     AppNavBar,
     AppTextField,
     ObjectsSearchExample,
+    TextFieldSubmitExample,
     AppToggle,
     AppObjectGraph,
     CssExcerpt,
