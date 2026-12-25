@@ -18,6 +18,7 @@ void main() {
       'screen',
       'list',
       'search',
+      'guidance',
       'feedback',
       'graph',
       'time'
