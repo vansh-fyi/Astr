@@ -7,6 +7,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import '../../../../core/data/data_envelope.dart';
 import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_glass.dart';
+import '../../../../core/design/astr_guidance.dart';
 import '../../../../core/design/astr_list.dart';
 import '../../../../core/design/astr_roles.dart';
 import '../../../../core/design/astr_screen.dart';
@@ -25,6 +26,7 @@ import '../providers/catalog_lookup_provider.dart' show CatalogueRouteProblem;
 import '../providers/catalogue_detail_sections_provider.dart';
 import '../providers/catalogue_observing_provider.dart' show IssObserving;
 import '../providers/catalogue_recents_provider.dart';
+import '../providers/catalogue_visibility_provider.dart';
 import '../providers/object_detail_notifier.dart';
 import '../providers/rise_set_provider.dart';
 import '../widgets/iss_tracking_section.dart';
@@ -318,7 +320,7 @@ class _ObjectDetailScreenState extends ConsumerState<ObjectDetailScreen> {
               // The station has no sky position to rise, set or graph from, and its
               // own section carries its brightness: no second Position or Guidance.
               if (sections != null) ...<Widget>[
-                _guidance(sections.guidance),
+                _guidance(sections, object),
                 _position(sections, identity, object),
                 if (object != null) _events(object) else _noEvents(),
                 if (object != null) VisibilityGraphWidget(objectId: objectId),
@@ -385,18 +387,75 @@ class _ObjectDetailScreenState extends ConsumerState<ObjectDetailScreen> {
         ],
       );
 
-  /// Observing guidance, directly under the identity (UI-SPEC section 12). The
-  /// verdict cell is `--:--` until the naked-eye verdict is computed; a page
-  /// with no position says nothing here, because its one pill is under
-  /// Position.
-  Widget _guidance(CatalogueGuidanceSection guidance) {
-    final bool loading = guidance.state == CatalogueGuidanceState.loading;
-    final String? pill = guidance.pill;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: AstrSpace.f8, children: <Widget>[
-      const AstrSectionHeader('Observing guidance'),
-      AstrReadoutGrid(children: _blank(const <String>['Naked-eye verdict'], loading: loading)),
-      if (pill != null) _said(pill),
-    ]);
+  /// Observing guidance, directly under the identity (UI-SPEC sections 12 and
+  /// 13). The verdict is the shared result the Objects row tags are read from
+  /// ([catalogueVisibilityProvider]), worded in full here. A page with no
+  /// position says nothing here, because its one pill is under Position.
+  Widget _guidance(CatalogueDetailSections sections, CelestialObject? object) {
+    final CatalogueGuidanceSection guidance = sections.guidance;
+    final Widget body = switch (guidance.state) {
+      CatalogueGuidanceState.loading =>
+        const AstrGuidanceCard(state: AstrGuidanceState.loading),
+      CatalogueGuidanceState.noPosition => AstrReadoutGrid(
+          children: _blank(const <String>['Naked-eye verdict'], loading: false)),
+      CatalogueGuidanceState.brightnessUnknown => AstrGuidanceCard(
+          state: AstrGuidanceState.unknownBrightness,
+          reason: _positionOnly(sections.position.value)),
+      CatalogueGuidanceState.verdictPending => object == null
+          ? AstrReadoutGrid(
+              children: _blank(const <String>['Naked-eye verdict'], loading: false))
+          : _verdict(object),
+    };
+    return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AstrSpace.f8,
+        children: <Widget>[
+          const AstrSectionHeader('Observing guidance'),
+          body,
+        ]);
+  }
+
+  /// With no brightness the card gives position only: where the object is now.
+  String? _positionOnly(CatalogueObjectPosition? position) {
+    if (position == null) return null;
+    if (position.altitudeDegrees <= 0) return 'Below the horizon.';
+    return 'At ${IssWords.degrees(position.altitudeDegrees)} in the ${IssWords.compassSpoken(position.azimuthDegrees)}.';
+  }
+
+  /// The naked-eye verdict of [object]: the same result a row's tag shows, with
+  /// its reason and its one pill. A Retry sits beside the pill only where asking
+  /// again can help, and asks for that input alone.
+  Widget _verdict(CelestialObject object) {
+    final CatalogueVisibilityRequest request =
+        catalogueDetailVisibilityRequest(ref, object);
+    final CatalogueVisibilityRead read =
+        ref.watch(catalogueVisibilityProvider(request));
+    final CatalogueGuidanceWords words = read.guidance ??
+        const CatalogueGuidanceWords(CatalogueGuidanceKind.loading);
+    final bool retry = words.retry != CatalogueGuidanceRetry.none;
+    return AstrGuidanceCard(
+      state: switch (words.kind) {
+        CatalogueGuidanceKind.loading => AstrGuidanceState.loading,
+        CatalogueGuidanceKind.rated => AstrGuidanceState.rated,
+        CatalogueGuidanceKind.noWindow => AstrGuidanceState.noWindow,
+        CatalogueGuidanceKind.cloudOnly => AstrGuidanceState.cloudOnly,
+        CatalogueGuidanceKind.unavailable => AstrGuidanceState.unavailable,
+        CatalogueGuidanceKind.unknownBrightness =>
+          AstrGuidanceState.unknownBrightness,
+      },
+      verdict: words.verdict,
+      reason: words.reason,
+      note: words.note,
+      mark: words.mark == CatalogueGuidanceMark.clock
+          ? AstrGuidanceMark.clock
+          : AstrGuidanceMark.eye,
+      onRetry: retry
+          ? () => retryCatalogueVisibility(ref, request, words.retry)
+          : null,
+      retryLabel: words.retry == CatalogueGuidanceRetry.sky
+          ? 'Retry cloud forecast'
+          : 'Retry guidance',
+    );
   }
 
   /// Position for the current observer: Altitude and Azimuth, or `--:--` with the
