@@ -19,6 +19,13 @@ import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
+import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
+import 'package:astr/features/astronomy/domain/repositories/i_astro_engine.dart';
+import 'package:astr/features/astronomy/presentation/providers/astro_engine_provider.dart';
+import 'package:astr/features/catalog/domain/identity/catalog_object.dart' show ObjectFamily;
+import 'package:astr/features/catalog/presentation/providers/catalogue_detail_sections_provider.dart';
+import 'package:astr/core/error/failure.dart';
+import 'package:fpdart/fpdart.dart' show Either, left, right;
 import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
 import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
@@ -220,6 +227,52 @@ class ObjectSky extends Fake implements IQualifiedObservingEphemeris {
 
 }
 
+/// A scripted position engine. The altitude is the place's latitude (a body)
+/// or the stored declination (a fixed direction) and the azimuth is the day of
+/// the asked time, so another place or date reads differently. A latitude in
+/// [hold] waits for [release]; [failure] answers every ask with that failure,
+/// and [boom] throws.
+class ScriptedEngine implements IQualifiedAstroEngine {
+  Failure? failure;
+  bool boom = false;
+  final Map<double, Completer<void>> hold = <double, Completer<void>>{};
+  final List<({String kind, DateTime time, AstronomyObserverSite site})> asked =
+      <({String kind, DateTime time, AstronomyObserverSite site})>[];
+
+  void release(double latitude) => hold.remove(latitude)!.complete();
+
+  Future<Either<Failure, CelestialPosition>> _answer(String kind, DateTime time, AstronomyObserverSite site,
+      {required double altitude, CelestialBody? body}) async {
+    asked.add((kind: kind, time: time, site: site));
+    final Completer<void>? gate = hold[site.latitudeDegrees];
+    if (gate != null) await gate.future;
+    if (boom) throw StateError('engine exploded');
+    if (failure != null) return left<Failure, CelestialPosition>(failure!);
+    return right<Failure, CelestialPosition>(CelestialPosition(
+        body: body,
+        name: kind,
+        time: time,
+        altitude: altitude,
+        azimuth: 100.0 + time.toUtc().day,
+        distance: 1,
+        magnitude: 0));
+  }
+
+  @override
+  Future<Either<Failure, CelestialPosition>> getPositionForSite(
+          {required CelestialBody body, required DateTime time, required AstronomyObserverSite site}) =>
+      _answer('body', time, site, altitude: site.latitudeDegrees, body: body);
+
+  @override
+  Future<Either<Failure, CelestialPosition>> getDeepSkyPositionForSite(
+          {required double ra,
+          required double dec,
+          required String name,
+          required DateTime time,
+          required AstronomyObserverSite site}) =>
+      _answer('fixed', time, site, altitude: dec);
+}
+
 class _ObjectsSource implements CatalogObjectSource {
   _ObjectsSource(this.objects);
   final List<CelestialObject> objects;
@@ -259,13 +312,16 @@ void main() {
 
   late Observer observer;
   late ObjectSky sky;
+  late ScriptedEngine engine;
 
-  ProviderContainer containerFor({ObjectSky? script, Observer? who, List<CelestialObject>? objects}) {
+  ProviderContainer containerFor({ObjectSky? script, Observer? who, List<CelestialObject>? objects, ScriptedEngine? positions}) {
     observer = who ?? Observer();
     sky = script ?? ObjectSky();
+    engine = positions ?? ScriptedEngine();
     final ProviderContainer container = ProviderContainer(overrides: <Override>[
       astrContextProvider.overrideWith(() => observer),
       qualifiedObservingEphemerisProvider.overrideWithValue(sky),
+      qualifiedAstroEngineProvider.overrideWithValue(engine),
       if (objects != null) catalogRepositoryProvider.overrideWithValue(CatalogRepositoryImpl(source: _ObjectsSource(objects))),
     ]);
     addTearDown(container.dispose);
@@ -673,6 +729,194 @@ void main() {
       final CurrentInput<VisibilityGraphData> graph = graphOf(c, 'ghost');
       expect(graph.error, isA<ObjectInputMissing>());
       expect(sky.trajectoryCalls, 0);
+    });
+  });
+
+  // 18-10: the sections of the detail page that depend on the observer, after
+  // the identity. Each is keyed by exactly the inputs it reads; one failing
+  // never hides another (D-12).
+  group('detail sections: position, events and guidance (18-10)', () {
+    CurrentInput<CatalogueObjectPosition> positionOf(ProviderContainer c, CelestialObject o) =>
+        c.read(catalogueObjectPositionStateProvider(o));
+
+    void keepPosition(ProviderContainer c, CelestialObject o) {
+      c.listen<CurrentInput<CatalogueObjectPosition>>(catalogueObjectPositionStateProvider(o), (_, __) {});
+    }
+
+    test('a body\'s position is the engine\'s for the shared site, keyed to the place, height and instant', () async {
+      final ProviderContainer c = containerFor();
+      keepPosition(c, mars);
+      expect(positionOf(c, mars).isLoading, isTrue, reason: 'pending in the first frame, never an empty value');
+      await settle();
+      final CurrentInput<CatalogueObjectPosition> position = positionOf(c, mars);
+      expect(position.value!.altitudeDegrees, dehradun.latitude);
+      expect(position.value!.azimuthDegrees, greaterThan(100));
+      expect(position.availability, Availability.available);
+      expect(engine.asked.single.kind, 'body');
+      expect(engine.asked.single.site.timeZoneId, 'Asia/Kolkata');
+      final ObserverInputKey live = c.read(catalogueObjectPositionInputKeyProvider(mars))!;
+      expect(live.model, 'object-position-body-v1');
+      expect(live.instant, isNull, reason: 'a live position refreshes under the same key, quietly');
+      expect(live.astronomyHeight, isNotNull, reason: 'the effective height and its source are in the key');
+      observer.select(date: DateTime.utc(2026, 10, 14, 21));
+      final ObserverInputKey chosen = c.read(catalogueObjectPositionInputKeyProvider(mars))!;
+      expect(chosen.instant, DateTime.utc(2026, 10, 14, 21), reason: 'a chosen time is part of the key');
+      expect(chosen, isNot(live));
+    });
+
+    test('a stored direction is the engine\'s fixed direction, and an object with none is refused', () async {
+      final ProviderContainer c = containerFor();
+      keepPosition(c, sirius);
+      await settle();
+      expect(positionOf(c, sirius).value!.altitudeDegrees, sirius.dec);
+      expect(engine.asked.single.kind, 'fixed');
+      expect(c.read(catalogueObjectPositionInputKeyProvider(sirius))!.model, 'object-position-fixed-v1');
+
+      keepPosition(c, nameless);
+      await settle();
+      final CurrentInput<CatalogueObjectPosition> none = positionOf(c, nameless);
+      expect(none.error, isA<CataloguePositionRefused>());
+      expect((none.error! as CataloguePositionRefused).limit, CataloguePositionLimit.noDirection);
+      expect(none.retryable, isFalse);
+      expect(engine.asked.length, 1, reason: 'an object with no direction is never asked of the engine');
+    });
+
+    test('a new place is pending in the first frame and the late reply for the old place is rejected', () async {
+      final ProviderContainer c = containerFor(positions: ScriptedEngine()..hold[dehradun.latitude] = Completer<void>());
+      keepPosition(c, mars);
+      await settle();
+      expect(positionOf(c, mars).isLoading, isTrue, reason: 'the first place is still calculating');
+      observer.select(place: delhi);
+      expect(positionOf(c, mars).isLoading, isTrue);
+      expect(positionOf(c, mars).hasValue, isFalse);
+      await settle();
+      expect(positionOf(c, mars).value!.altitudeDegrees, delhi.latitude);
+      engine.release(dehradun.latitude);
+      await settle();
+      expect(positionOf(c, mars).value!.altitudeDegrees, delhi.latitude, reason: 'the old place\'s reply never shows under the new one');
+    });
+
+    test('a new date is pending at once, a late reply for the old date is dropped, and a quiet reload keeps the value', () async {
+      final ProviderContainer c = containerFor();
+      keepPosition(c, mars);
+      await settle();
+      observer.select(date: DateTime.utc(2026, 10, 13, 21));
+      await settle();
+      expect(positionOf(c, mars).value!.azimuthDegrees, 113);
+      engine.hold[dehradun.latitude] = Completer<void>();
+      observer.select(date: DateTime.utc(2026, 10, 14, 21));
+      final CurrentInput<CatalogueObjectPosition> first = positionOf(c, mars);
+      expect(first.isLoading, isTrue);
+      expect(first.hasValue, isFalse, reason: 'the 13th never appears under the 14th');
+      engine.release(dehradun.latitude);
+      await settle();
+      expect(positionOf(c, mars).value!.azimuthDegrees, 114);
+      // The same key asked again keeps its value while it runs.
+      engine.hold[dehradun.latitude] = Completer<void>();
+      c.invalidate(catalogueObjectPositionResultProvider(mars));
+      expect(positionOf(c, mars).value!.azimuthDegrees, 114, reason: 'a same-key reload is quiet');
+      expect(positionOf(c, mars).isLoading, isFalse);
+      engine.release(dehradun.latitude);
+      await settle();
+    });
+
+    test('an unsupported date, a missing verified height and a failure are each their own limit', () async {
+      final ProviderContainer c = containerFor();
+      keepPosition(c, mars);
+      engine.failure = const AstroDateUnsupportedFailure(AstronomyCoverageLimit.earthRotation);
+      await settle();
+      CurrentInput<CatalogueObjectPosition> p = positionOf(c, mars);
+      expect((p.error! as CataloguePositionRefused).limit, CataloguePositionLimit.dateNotSupported);
+      expect(p.retryable, isFalse, reason: 'retrying cannot move the date');
+      expect(CataloguePositionLimit.dateNotSupported.pill, 'Date not supported');
+
+      engine.failure = const AstroVerifiedHeightRequiredFailure();
+      c.invalidate(catalogueObjectPositionResultProvider(mars));
+      await settle();
+      p = positionOf(c, mars);
+      expect((p.error! as CataloguePositionRefused).limit, CataloguePositionLimit.needsHeight);
+      expect(p.retryable, isFalse);
+      expect(CataloguePositionLimit.needsHeight.pill, 'Needs verified height');
+
+      engine.failure = const AstroCalculationFailure('kernel', AstronomyFailureKind.kernelLoad, recoverable: false);
+      c.invalidate(catalogueObjectPositionResultProvider(mars));
+      await settle();
+      p = positionOf(c, mars);
+      expect((p.error! as CataloguePositionRefused).limit, CataloguePositionLimit.unavailable);
+      expect(p.retryable, isFalse, reason: 'a failure that would fail again has no Retry');
+    });
+
+    test('an invalid kernel is recoverable: Retry offered, and a recovered answer clears it', () async {
+      final ProviderContainer c = containerFor();
+      keepPosition(c, mars);
+      engine.failure = const AstroCalculationFailure('kernel', AstronomyFailureKind.kernelLoad, recoverable: true);
+      await settle();
+      final CurrentInput<CatalogueObjectPosition> failed = positionOf(c, mars);
+      expect((failed.error! as CataloguePositionRefused).limit, CataloguePositionLimit.unavailable);
+      expect(failed.retryable, isTrue);
+      expect(failed.availability, Availability.unavailable);
+      engine.failure = null;
+      c.invalidate(catalogueObjectPositionResultProvider(mars));
+      await settle();
+      final CurrentInput<CatalogueObjectPosition> recovered = positionOf(c, mars);
+      expect(recovered.hasValue, isTrue);
+      expect(recovered.hasError, isFalse, reason: 'a recovered answer builds a fresh result');
+    });
+
+    test('an exception that escapes the engine is a calculation failure without Retry', () async {
+      final ProviderContainer c = containerFor(positions: ScriptedEngine()..boom = true);
+      keepPosition(c, mars);
+      await settle();
+      final CurrentInput<CatalogueObjectPosition> p = positionOf(c, mars);
+      expect((p.error! as CataloguePositionRefused).limit, CataloguePositionLimit.unavailable);
+      expect(p.retryable, isFalse);
+    });
+
+    test('a failing position never hides the events, and the guidance names the position\'s limit', () async {
+      final ProviderContainer c = containerFor(positions: ScriptedEngine()..failure = const AstroVerifiedHeightRequiredFailure());
+      c.listen<CatalogueDetailSections>(catalogueDetailSectionsProvider(mars), (_, __) {});
+      await settle();
+      final CatalogueDetailSections sections = c.read(catalogueDetailSectionsProvider(mars));
+      expect(sections.position.hasValue, isFalse);
+      expect(sections.events.hasValue, isTrue, reason: 'the events keep their own value');
+      expect(sections.limit, CataloguePositionLimit.needsHeight);
+      expect(sections.guidance.state, CatalogueGuidanceState.noPosition);
+      expect(sections.guidance.limit, CataloguePositionLimit.needsHeight);
+      expect(sections.guidance.pill, isNull, reason: 'the page\'s one pill is the position\'s');
+    });
+
+    test('guidance follows the position and the brightness: loading, no position, unknown, verdict pending', () {
+      const CurrentInput<CatalogueObjectPosition> loading = CurrentInput<CatalogueObjectPosition>.pending(null);
+      expect(catalogueGuidanceFor(loading, magnitude: -2).state, CatalogueGuidanceState.loading);
+      expect(catalogueGuidanceFor(loading, magnitude: -2).pill, 'Loading guidance');
+      final CurrentInput<CatalogueObjectPosition> placed = CurrentInput<CatalogueObjectPosition>.ready(
+          null, CatalogueObjectPosition(instantUtc: DateTime.utc(2026), altitudeDegrees: 40, azimuthDegrees: 180));
+      expect(catalogueGuidanceFor(placed, magnitude: null).state, CatalogueGuidanceState.brightnessUnknown);
+      expect(catalogueGuidanceFor(placed, magnitude: null).pill, 'Brightness unknown · No naked-eye verdict',
+          reason: 'D-13: unknown brightness gives no naked-eye verdict');
+      expect(catalogueGuidanceFor(placed, magnitude: 3.4).state, CatalogueGuidanceState.verdictPending);
+      const CurrentInput<CatalogueObjectPosition> refused = CurrentInput<CatalogueObjectPosition>.failed(
+          null, CataloguePositionRefused(CataloguePositionLimit.moon));
+      expect(catalogueGuidanceFor(refused, magnitude: 3.4).state, CatalogueGuidanceState.noPosition);
+      expect(catalogueGuidanceFor(refused, magnitude: 3.4).limit, CataloguePositionLimit.moon);
+    });
+
+    test('an identity with no object has the one limit of its family and nothing is pending or asked', () {
+      expect(CataloguePositionLimit.forIdentity(ObjectFamily.artificialSatellite), CataloguePositionLimit.orbitNotVerified);
+      expect(CataloguePositionLimit.orbitNotVerified.pill, 'Orbit accuracy not yet verified');
+      expect(CataloguePositionLimit.forIdentity(ObjectFamily.smallBody), CataloguePositionLimit.orbitNotLoaded);
+      expect(CataloguePositionLimit.forIdentity(ObjectFamily.star), CataloguePositionLimit.noDirection);
+      expect(CataloguePositionLimit.forIdentity(ObjectFamily.deepSky), CataloguePositionLimit.noDirection);
+      expect(CataloguePositionLimit.forIdentity(ObjectFamily.solarSystem, subtype: 'naturalSatellite'), CataloguePositionLimit.moon,
+          reason: 'a moon never borrows its parent');
+      expect(CataloguePositionLimit.moon.pill, 'Position not supported for moons');
+      final CatalogueDetailSections sections =
+          CatalogueDetailSections.identityOnly(CataloguePositionLimit.orbitNotVerified);
+      expect(sections.position.isLoading, isFalse);
+      expect(sections.events.isLoading, isFalse);
+      expect(sections.events.error, isA<ObjectInputUnsupported>());
+      expect(sections.limit, CataloguePositionLimit.orbitNotVerified);
+      expect(sections.guidance.state, CatalogueGuidanceState.noPosition);
     });
   });
 }

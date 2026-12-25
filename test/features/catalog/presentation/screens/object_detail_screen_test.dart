@@ -9,9 +9,13 @@
 // and times and the UTC offset are the observed place's, not the phone's.
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_feedback.dart';
+import 'package:astr/core/widgets/red_mode_overlay.dart';
+import 'package:astr/core/design/astr_glass.dart';
+import 'package:astr/core/design/astr_list.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
 import 'package:astr/core/engine/ephemeris/ephemeris_time.dart';
@@ -28,17 +32,25 @@ import 'package:astr/features/astronomy/presentation/providers/observing_ephemer
 import 'package:astr/features/catalog/data/legacy/legacy_id_table.dart';
 import 'package:astr/features/catalog/data/legacy/legacy_route_id.dart';
 import 'package:astr/features/catalog/data/repositories/catalog_repository_impl.dart' show kIssNoradNumber, kIssObjectId;
+import 'package:astr/features/catalog/data/owned_cache/catalogue_detail_snapshot.dart';
+import 'package:astr/features/catalog/data/owned_cache/catalogue_owned_cache.dart';
 import 'package:astr/features/catalog/data/owned_cache/catalogue_recents_store.dart';
+import 'package:astr/features/catalog/data/repositories/orbit_provider_transport.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
 import 'package:astr/features/catalog/domain/entities/graph_point.dart';
 import 'package:astr/features/catalog/domain/entities/time_range.dart';
 import 'package:astr/features/catalog/domain/identity/identity_redirects.dart';
+import 'package:astr/features/catalog/domain/identity/catalog_object.dart' show ObjectFamily;
+import 'package:astr/features/catalog/domain/identity/identity_record.dart' show IdentityAlias;
 import 'package:astr/features/catalog/domain/identity/namespaced_alias.dart';
 import 'package:astr/features/catalog/domain/identity/object_id.dart';
 import 'package:astr/features/catalog/domain/repositories/i_catalog_repository.dart';
 import 'package:astr/features/catalog/presentation/providers/catalog_repository_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/catalog_lookup_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/catalogue_artifacts_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/catalogue_observing_provider.dart' show orbitProviderTransportProvider;
+import 'package:astr/features/catalog/presentation/providers/catalogue_detail_sections_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/catalogue_recents_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/iss_tracking_provider.dart';
 import 'package:astr/features/catalog/domain/entities/visibility_graph_data.dart';
@@ -46,9 +58,11 @@ import 'package:astr/features/catalog/presentation/providers/object_detail_notif
 import 'package:astr/features/catalog/presentation/providers/rise_set_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/visibility_graph_notifier.dart';
 import 'package:astr/features/catalog/presentation/screens/object_detail_screen.dart';
+import 'package:astr/features/catalog/presentation/widgets/visibility_graph_widget.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,11 +70,14 @@ import 'package:fpdart/fpdart.dart' show Either;
 import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:astr/core/error/failure.dart';
-import 'package:astr/hive/hive.dart' show openCatalogueOwnedBoxes;
+import 'package:astr/hive/hive.dart' show catalogueIdentityNotesBox, openCatalogueOwnedBoxes;
 import 'package:timezone/data/latest.dart' as tz_data;
 
 import '../../../dashboard/presentation/widgets/conditions_card_test.dart' show FixedObserver;
 import '../providers/object_input_state_test.dart' show ObjectSky, computedDay, crossing, unknownSlot;
+
+/// The whole drawn screen, for the opt-in evidence captures at the end of this file.
+final GlobalKey _frame = GlobalKey();
 
 const GeoLocation delhi = GeoLocation(latitude: 28.6, longitude: 77.2);
 const GeoLocation london = GeoLocation(latitude: 51.5, longitude: -0.1);
@@ -104,6 +121,11 @@ DataEnvelope<CelestialObject> envelope(Availability a,
     DataEnvelope<CelestialObject>(
         availability: a, reason: reason, message: message);
 
+/// A settled position, 62 degrees up and 184 degrees round, for [key].
+CurrentInput<CatalogueObjectPosition> placedAt(ObserverInputKey? key) => CurrentInput<CatalogueObjectPosition>.ready(
+    key, CatalogueObjectPosition(instantUtc: DateTime.utc(2025, 1, 1, 20), altitudeDegrees: 62.2, azimuthDegrees: 184.4),
+    availability: Availability.available);
+
 VisibilityGraphData graphData() => VisibilityGraphData(
     objectCurve: List<GraphPoint>.generate(
         10, (int i) => GraphPoint(time: DateTime(2025, 1, 1, i), value: 45)),
@@ -115,6 +137,24 @@ VisibilityGraphData graphData() => VisibilityGraphData(
 ObjectEvents typedDay({DateTime? rise, DateTime? set}) => ObjectEvents(computedDay(DateTime.utc(2025, 1, 1),
     rise: rise == null ? const AstronomyEventAbsent() : crossing(AstronomyCrossingKind.rise, rise),
     set: set == null ? const AstronomyEventAbsent() : crossing(AstronomyCrossingKind.set, set)));
+
+/// A transport that fails the test's premise if it is ever asked: the detail
+/// route and its restart never call a provider.
+class CountingTransport implements IOrbitProviderTransport {
+  int asked = 0;
+
+  @override
+  bool get isSupported => true;
+
+  @override
+  Future<OrbitHttpResponse> get(Uri uri,
+      {required String userAgent, required Duration timeout, required int maxBytes}) async {
+    asked++;
+    throw StateError('no network in this fixture');
+  }
+}
+
+Finder retryButtons(WidgetTester tester) => find.byWidgetPredicate((Widget w) => w is AstrBusyAction || (w is AstrStatus && w.actionLabel != null));
 
 /// Counts how many times a visit followed the permanent redirects: one read
 /// per recorded visit, since no redirect exists for the IDs these tests open.
@@ -170,11 +210,14 @@ void main() {
     FixedObserver? selection,
     DateTime? now,
     FutureOr<CurrentInput<ObjectEvents>> Function(ObserverInputKey? key)? events,
+    FutureOr<CurrentInput<CatalogueObjectPosition>> Function(ObserverInputKey? key)? position,
     IQualifiedObservingEphemeris? ephemeris,
     FutureOr<CurrentInput<VisibilityGraphData>> Function(ObserverInputKey? key)? graph,
     TextScaler scaler = TextScaler.noScaling,
     Size size = const Size(1200, 2400),
     List<Override> extra = const <Override>[],
+    String? routeId,
+    bool red = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -183,7 +226,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: <Override>[
         astrContextProvider.overrideWith(() => selection ?? FixedObserver(place)),
-        objectDetailNotifierProvider(object.id).overrideWith((Ref ref) => detail),
+        objectDetailNotifierProvider(routeId ?? object.id).overrideWith((Ref ref) => detail),
         if (now != null) observerClockProvider.overrideWithValue(() => now),
         if (ephemeris != null)
           qualifiedObservingEphemerisProvider.overrideWithValue(ephemeris)
@@ -194,6 +237,8 @@ void main() {
                       key, typedDay(),
                       availability: Availability.available))(
                   ref.watch(objectEventsInputKeyProvider(object)))),
+        catalogueObjectPositionResultProvider(object).overrideWith((Ref ref) async =>
+            (position ?? placedAt)(ref.watch(catalogueObjectPositionInputKeyProvider(object)))),
         visibilityGraphResultProvider(object.id).overrideWith((Ref ref) async =>
             (graph ??
                 (ObserverInputKey? key) => CurrentInput<VisibilityGraphData>.ready(
@@ -205,7 +250,9 @@ void main() {
       child: MaterialApp(
         home: MediaQuery(
             data: MediaQueryData(disableAnimations: true, textScaler: scaler),
-            child: ObjectDetailScreen(objectId: object.id)),
+            child: RepaintBoundary(
+                key: _frame,
+                child: RedModeOverlay(enabled: red, child: ObjectDetailScreen(objectId: routeId ?? object.id)))),
       ),
     ));
     await tester.pump();
@@ -235,9 +282,11 @@ void main() {
       .widget<AstrTimeCell>(find.ancestor(of: find.text(label), matching: find.byType(AstrTimeCell)))
       .spoken;
 
-  /// The one pill under the cells, or null.
+  /// The one pill under the rise and set cells, or null. The page's other
+  /// regions (identity, guidance, position) have their own pills.
   String? note(WidgetTester tester) {
-    final Finder pill = find.byWidgetPredicate((Widget w) => w is AstrPill && w.info);
+    final Finder pill = find.descendant(
+        of: find.byType(AstrEventTimes), matching: find.byWidgetPredicate((Widget w) => w is AstrPill && w.info));
     return pill.evaluate().isEmpty ? null : tester.widget<AstrPill>(pill).text;
   }
 
@@ -387,8 +436,11 @@ void main() {
     testWidgets('name, type and magnitude show', (WidgetTester tester) async {
       await pump(tester, state: const ObjectDetailState(object: tObject));
       expect(find.text('Mars'), findsOneWidget);
-      expect(find.text('Planet'), findsOneWidget);
+      expect(find.text('Planet'), findsNWidgets(2), reason: 'the family pill and the Family readout');
       expect(find.text('Magnitude'), findsOneWidget);
+      expect(find.text('-2.9'), findsOneWidget, reason: 'to one decimal');
+      expect(find.text('Details'), findsNothing);
+      expect(find.text('Distance'), findsNothing, reason: 'the invented Variable and N/A are gone');
       expect(find.text('Visibility'), findsOneWidget);
     });
   });
@@ -413,7 +465,7 @@ void main() {
           state: const ObjectDetailState(object: tObject),
           events: (_) => Completer<CurrentInput<ObjectEvents>>().future);
       expect(cells(tester).every((AstrTimeCell c) => c.state == AstrDataState.loading), isTrue);
-      expect(find.text('--:--'), findsNothing);
+      expect(find.descendant(of: find.byType(AstrEventTimes), matching: find.text('--:--')), findsNothing);
       expect(note(tester), isNull);
       expect(find.text('Mars'), findsOneWidget, reason: 'identity facts stay');
     });
@@ -468,7 +520,7 @@ void main() {
       await pump(tester,
           state: const ObjectDetailState(object: tObject), events: (ObserverInputKey? key) => outcome(key, day));
       onlyTimesOrDashes(tester);
-      expect(find.text('--:--'), findsNWidgets(2));
+      expect(find.descendant(of: find.byType(AstrEventTimes), matching: find.text('--:--')), findsNWidgets(2));
       expect(note(tester), 'Rise and set times not supported for this date');
       expect(retry(), findsNothing);
       expect(find.text('Magnitude'), findsOneWidget);
@@ -579,7 +631,8 @@ void main() {
           scaler: const TextScaler.linear(2));
       expect(tester.takeException(), isNull);
       expect(note(tester), 'Rise and set times unavailable on this date');
-      final Rect pill = tester.getRect(find.byWidgetPredicate((Widget w) => w is AstrPill && w.info));
+      final Rect pill = tester.getRect(find.descendant(
+          of: find.byType(AstrEventTimes), matching: find.byWidgetPredicate((Widget w) => w is AstrPill && w.info)));
       expect(tester.getRect(retry()).overlaps(pill), isFalse, reason: 'beside or under the pill, never over it');
     });
   });
@@ -699,10 +752,370 @@ void main() {
           selection: FixedObserver(greenwich, date: DateTime.utc(2027, 3, 15, 20), current: false),
           ephemeris: jpl());
       await settle(tester);
-      expect(find.text('--:--'), findsNWidgets(2));
+      expect(find.descendant(of: find.byType(AstrEventTimes), matching: find.text('--:--')), findsNWidgets(2));
       expect(note(tester), 'Rise and set times not supported for this date');
       expect(retry(), findsNothing);
       expect(find.text('Sirius'), findsOneWidget);
+    });
+  });
+
+  // 18-10: identity at once, then position, events and guidance each settle on
+  // their own for the selected observer (CONTEXT D-12). The page reserves each
+  // region from the first frame, one pill explains a region, Retry is the small
+  // replay icon and only where asking again can help, and a reply for a
+  // superseded place, date or time never shows under the current one.
+  group('progressive detail (18-10)', () {
+    const CatalogueDetailIdentity marsIdentity = CatalogueDetailIdentity(
+        name: 'Mars',
+        family: ObjectFamily.solarSystem,
+        aliases: <String>['Red Planet'],
+        sourceLabel: 'Astr bundled catalogue',
+        magnitude: -2.9);
+
+    /// The pills of the whole page, in order.
+    List<String> pills(WidgetTester tester) => tester
+        .widgetList<AstrPill>(find.byType(AstrPill))
+        .where((AstrPill p) => p.info)
+        .map((AstrPill p) => p.text)
+        .toList();
+
+    List<AstrReadout> readouts(WidgetTester tester) => tester.widgetList<AstrReadout>(find.byType(AstrReadout)).toList();
+
+    AstrReadout readout(WidgetTester tester, String label) =>
+        readouts(tester).firstWhere((AstrReadout r) => r.label == label);
+
+    // No other region of these pages has a Retry, so the one found is the position's.
+    Finder retryInPosition() => retry();
+
+    testWidgets('the identity shows in the first frame while every other region is loading, each with its own pill',
+        (WidgetTester tester) async {
+      final Completer<CurrentInput<CatalogueObjectPosition>> position = Completer<CurrentInput<CatalogueObjectPosition>>();
+      final Completer<CurrentInput<ObjectEvents>> events = Completer<CurrentInput<ObjectEvents>>();
+      await pump(tester,
+          state: const ObjectDetailState(object: tObject, identity: marsIdentity),
+          position: (ObserverInputKey? key) => position.future,
+          events: (ObserverInputKey? key) => events.future);
+      // Identity, never gated.
+      expect(find.text('Mars'), findsOneWidget);
+      expect(find.text('Also known as Red Planet'), findsOneWidget);
+      expect(readout(tester, 'Family').value, 'Planet');
+      expect(readout(tester, 'Magnitude').value, '-2.9');
+      expect(readout(tester, 'Source').value, 'Astr bundled catalogue');
+      expect(find.text('Distance'), findsNothing, reason: 'the invented Variable and N/A are gone');
+      // Position, guidance and rise and set: space reserved, Loading variant, one pill each.
+      expect(find.text('Observing guidance'), findsOneWidget);
+      expect(readout(tester, 'Altitude').state, AstrDataState.loading);
+      expect(readout(tester, 'Azimuth').state, AstrDataState.loading);
+      expect(readout(tester, 'Naked-eye verdict').state, AstrDataState.loading);
+      expect(cells(tester).every((AstrTimeCell c) => c.state == AstrDataState.loading), isTrue);
+      expect(pills(tester), containsAll(<String>['Loading guidance', 'Loading position']));
+      expect(find.text('Loading position'), findsOneWidget);
+      // Settling one region leaves the others loading.
+      position.complete(placedAt(null));
+      await tester.pump();
+      await tester.pump();
+      expect(readout(tester, 'Altitude').state, AstrDataState.loading, reason: 'the reply carried another key');
+      events.complete(times(null));
+      await tester.pump();
+      expect(find.text('Mars'), findsOneWidget);
+    });
+
+    testWidgets('a settled position reads in degrees with its compass word, under Position now or Position at selected time',
+        (WidgetTester tester) async {
+      await pump(tester,
+          state: const ObjectDetailState(object: tObject, identity: marsIdentity), now: DateTime.utc(2025, 1, 1, 20));
+      expect(find.text('Position now'), findsOneWidget);
+      expect(readout(tester, 'Altitude').value, '62°');
+      expect(readout(tester, 'Azimuth').value, '184°');
+      expect(readout(tester, 'Azimuth').detail, 'S');
+      expect(readout(tester, 'Azimuth').spokenDetail, 'south');
+      expect(readout(tester, 'Altitude').spokenValue, '62 degrees');
+      expect(pills(tester).where((String t) => t.startsWith('Loading')), isEmpty);
+      await pump(tester,
+          state: const ObjectDetailState(object: tObject, identity: marsIdentity), now: DateTime.utc(2025, 3, 1, 20));
+      expect(find.text('Position at selected time'), findsOneWidget, reason: 'the live clock is another day');
+    });
+
+    testWidgets('an unknown brightness is --:-- with one pill, and no naked-eye verdict is given',
+        (WidgetTester tester) async {
+      const CelestialObject unknown = CelestialObject(
+          id: 'tycho', name: 'Tycho star', type: CelestialType.star, iconPath: '', ra: 10, dec: 20);
+      await pump(tester, object: unknown, state: const ObjectDetailState(object: unknown));
+      expect(readout(tester, 'Magnitude').state, AstrDataState.unavailable);
+      expect(readout(tester, 'Magnitude').placeholder, '--:--');
+      expect(find.text('Brightness unknown'), findsOneWidget);
+      expect(pills(tester), contains('Brightness unknown · No naked-eye verdict'));
+      expect(readout(tester, 'Naked-eye verdict').state, AstrDataState.unavailable);
+      expect(find.text('Position now'), findsNothing);
+    });
+
+    testWidgets('a known brightness with a position says the verdict is not computed, never a verdict',
+        (WidgetTester tester) async {
+      await pump(tester, state: const ObjectDetailState(object: tObject));
+      expect(pills(tester), contains('No naked-eye verdict yet'));
+      expect(find.textContaining('Visible'), findsNothing);
+      expect(find.textContaining('Best at'), findsNothing);
+      expect(find.textContaining('You will see'), findsNothing);
+    });
+
+    testWidgets('a position that cannot be had is --:-- with its one pill, no second pill, and the other regions keep their values',
+        (WidgetTester tester) async {
+      await pump(tester,
+          state: const ObjectDetailState(object: tObject),
+          events: (ObserverInputKey? key) =>
+              times(key, rise: DateTime.utc(2025, 1, 1, 6, 30), set: DateTime.utc(2025, 1, 1, 18)),
+          position: (ObserverInputKey? key) => CurrentInput<CatalogueObjectPosition>.failed(
+              key, const CataloguePositionRefused(CataloguePositionLimit.dateNotSupported),
+              availability: Availability.missingCoverage,
+              limits: const <InputLimit>[InputLimit(GuidanceInput.astronomy, InputLimitation.unsupported, retryable: false)]));
+      expect(readout(tester, 'Altitude').state, AstrDataState.unavailable);
+      expect(readout(tester, 'Altitude').placeholder, '--:--');
+      expect(pills(tester).where((String t) => t == 'Date not supported'), hasLength(1));
+      expect(pills(tester).where((String t) => t.contains('verdict')), isEmpty, reason: 'the page\'s one pill is under Position');
+      expect(retryInPosition(), findsNothing, reason: 'asking again cannot move the date');
+      expect(cell(tester, 'RISES'), '12:00', reason: 'the events keep their own value');
+      expect(find.text('Mars'), findsOneWidget);
+    });
+
+    testWidgets('a recoverable failure offers the small Retry beside its pill; while it runs the cells are Loading, then the value replaces them',
+        (WidgetTester tester) async {
+      bool retried = false;
+      int asked = 0;
+      final Completer<CurrentInput<CatalogueObjectPosition>> second = Completer<CurrentInput<CatalogueObjectPosition>>();
+      ObserverInputKey? current;
+      await pump(tester,
+          state: const ObjectDetailState(object: tObject),
+          position: (ObserverInputKey? key) {
+            current = key;
+            if (key != null) asked++;
+            if (retried) return second.future;
+            return CurrentInput<CatalogueObjectPosition>.failed(
+                key, const CataloguePositionRefused(CataloguePositionLimit.unavailable),
+                availability: Availability.unavailable,
+                limits: const <InputLimit>[InputLimit(GuidanceInput.astronomy, InputLimitation.calculationFailed, retryable: true)]);
+          });
+      expect(pills(tester), contains('Calculation unavailable'));
+      expect(retryInPosition(), findsOneWidget);
+      retried = true;
+      await tester.tap(retryInPosition());
+      await tester.pump();
+      expect(asked, 2, reason: 'Retry asks the same key once');
+      expect(readout(tester, 'Altitude').state, AstrDataState.loading);
+      expect(retryInPosition(), findsNothing, reason: 'nothing to press twice');
+      second.complete(placedAt(current));
+      await tester.pump();
+      await tester.pump();
+      expect(readout(tester, 'Altitude').value, '62°');
+      expect(pills(tester), isNot(contains('Calculation unavailable')));
+    });
+
+    testWidgets('a new place returns the observer-dependent regions to Loading in the first frame while the identity stays, and the old place\'s late reply is dropped',
+        (WidgetTester tester) async {
+      final Completer<CurrentInput<CatalogueObjectPosition>> delhiReply = Completer<CurrentInput<CatalogueObjectPosition>>();
+      bool held = false;
+      await pump(tester,
+          state: const ObjectDetailState(object: tObject, identity: marsIdentity),
+          position: (ObserverInputKey? key) {
+            if (held && key != null && key.latitude == delhi.latitude) return delhiReply.future;
+            if (key != null && key.latitude == london.latitude) {
+              return CurrentInput<CatalogueObjectPosition>.ready(
+                  key,
+                  CatalogueObjectPosition(instantUtc: DateTime.utc(2025, 1, 1, 20), altitudeDegrees: 11.4, azimuthDegrees: 90),
+                  availability: Availability.available);
+            }
+            return placedAt(key);
+          });
+      expect(readout(tester, 'Altitude').value, '62°');
+      held = true;
+      final FixedObserver observer = ProviderScope.containerOf(tester.element(find.byType(ObjectDetailScreen)))
+          .read(astrContextProvider.notifier) as FixedObserver;
+      observer.select(london);
+      await tester.pump();
+      await tester.pump();
+      expect(readout(tester, 'Altitude').value, '11°', reason: 'London\'s position');
+      // Back to Delhi: Loading at once, never London's value.
+      observer.select(delhi);
+      await tester.pump();
+      expect(readout(tester, 'Altitude').state, AstrDataState.loading, reason: 'London\'s 11° never shows under Delhi');
+      expect(find.text('Mars'), findsOneWidget);
+      expect(find.text('Also known as Red Planet'), findsOneWidget);
+      // Another change before Delhi answers: its late reply is dropped.
+      observer.select(london);
+      await tester.pump();
+      await tester.pump();
+      delhiReply.complete(placedAt(null));
+      await tester.pump();
+      await tester.pump();
+      expect(readout(tester, 'Altitude').value, '11°', reason: 'the old reply never shows under the new place');
+    });
+
+    testWidgets('a live position is calculated again every half minute under the same key, quietly, and a chosen time is not',
+        (WidgetTester tester) async {
+      int asked = 0;
+      final Completer<CurrentInput<CatalogueObjectPosition>> second = Completer<CurrentInput<CatalogueObjectPosition>>();
+      await pump(tester, state: const ObjectDetailState(object: tObject), position: (ObserverInputKey? key) {
+        if (key != null) asked++;
+        if (asked >= 2) return second.future;
+        return placedAt(key);
+      });
+      expect(asked, 1);
+      await tester.pump(kLivePositionRefresh);
+      await tester.pump();
+      expect(asked, 2, reason: 'one quiet refresh');
+      expect(readout(tester, 'Altitude').value, '62°', reason: 'the shown value stays until the new one arrives');
+      expect(readout(tester, 'Altitude').state, AstrDataState.data);
+      // While the second answer is still running a tick asks nothing more.
+      await tester.pump(kLivePositionRefresh);
+      await tester.pump();
+      expect(asked, 2, reason: 'a refresh still running is not asked again');
+      second.complete(placedAt(null));
+      await tester.pump();
+      await tester.pump(kLivePositionRefresh);
+      await tester.pump();
+      expect(asked, 3, reason: 'the next tick after it answered');
+    });
+
+    testWidgets('a position at a chosen time is not refreshed on the clock', (WidgetTester tester) async {
+      int asked = 0;
+      await pump(tester,
+          state: const ObjectDetailState(object: tObject),
+          selection: FixedObserver(delhi, date: DateTime.utc(2025, 2, 1, 20), current: false),
+          position: (ObserverInputKey? key) {
+        if (key != null) asked++;
+        return placedAt(key);
+      });
+      expect(asked, 1);
+      await tester.pump(kLivePositionRefresh * 3);
+      expect(asked, 1);
+      expect(find.text('Position at selected time'), findsOneWidget);
+    });
+
+    testWidgets('a station keeps its own section first with no second Position or Guidance and no placeholder facts',
+        (WidgetTester tester) async {
+      const CelestialObject station = CelestialObject(
+          id: kIssObjectId, name: 'International Space Station', type: CelestialType.satellite, iconPath: '');
+      await pump(tester, state: const ObjectDetailState(object: station), object: station, extra: <Override>[
+        issTrackingProvider(ObjectId.parse(kIssObjectId)).overrideWith((Ref ref) => PendingIssTracking()),
+      ]);
+      await settle(tester);
+      expect(find.text('Observing guidance'), findsNothing);
+      expect(find.text('Position now'), findsNothing);
+      expect(find.text('Position at selected time'), findsNothing);
+      expect(find.text('Distance'), findsNothing);
+    });
+  });
+
+  // An identity the catalogue holds no object for (a satellite or star chosen
+  // from an online search, a moon, a small body): the page says what it knows,
+  // computes nothing, and says once why (CONTEXT D-09).
+  group('identities without an object (18-10)', () {
+    CatalogueDetailIdentity satellite({String? norad = '48274'}) => CatalogueDetailIdentity(
+        name: 'TIANHE',
+        family: ObjectFamily.artificialSatellite,
+        aliases: norad == null ? const <String>[] : <String>['NORAD $norad'],
+        sourceLabel: 'CelesTrak',
+        providerAlias: norad == null ? null : IdentityAlias(namespaceWire: 'norad', text: norad));
+
+    List<String> pills(WidgetTester tester) => tester
+        .widgetList<AstrPill>(find.byType(AstrPill))
+        .where((AstrPill p) => p.info)
+        .map((AstrPill p) => p.text)
+        .toList();
+
+    Finder mapButton() => find.byWidgetPredicate((Widget w) => w is AstrGlassButton && w.label == 'Show on Sky Map');
+
+    testWidgets('another satellite shows identity only, one shared pill, no pass and no computation, and a Map action',
+        (WidgetTester tester) async {
+      await pump(tester, routeId: 'norad:48274', state: ObjectDetailState(identity: satellite()));
+      expect(find.text('TIANHE'), findsOneWidget);
+      expect(find.text('Also known as NORAD 48274'), findsOneWidget);
+      expect(find.text('Satellite'), findsNWidgets(2), reason: 'the family pill and the Family readout');
+      expect(find.text('CelesTrak'), findsOneWidget);
+      expect(pills(tester).where((String t) => t == 'Orbit accuracy not yet verified'), hasLength(1),
+          reason: 'one shared pill for the whole page, never repeated');
+      expect(find.text('Next likely visible pass'), findsNothing);
+      expect(find.textContaining('pass'), findsNothing);
+      expect(find.byType(AstrEventTimes), findsOneWidget);
+      expect(find.descendant(of: find.byType(AstrEventTimes), matching: find.byType(AstrPill)), findsNothing,
+          reason: 'the events show --:-- with no pill of their own');
+      expect(find.text('Altitude'), findsOneWidget);
+      expect(find.text('Position'), findsOneWidget);
+      expect(find.text('Position now'), findsNothing);
+      for (final String label in <String>['Altitude', 'Azimuth', 'Naked-eye verdict']) {
+        expect(tester.widgetList<AstrReadout>(find.byType(AstrReadout)).firstWhere((AstrReadout r) => r.label == label).state,
+            AstrDataState.unavailable);
+      }
+      expect(find.byType(VisibilityGraphWidget), findsNothing);
+      expect(mapButton(), findsOneWidget);
+      expect(find.text('Retry'), findsNothing);
+    });
+
+    testWidgets('the Map action hands the exact NORAD number over, URI-safely', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final GoRouter router = GoRouter(initialLocation: '/catalog/norad%3A48274', routes: <RouteBase>[
+        GoRoute(path: '/catalog/:id', builder: (BuildContext c, GoRouterState s) => ObjectDetailScreen(objectId: 'norad:48274')),
+        GoRoute(path: '/sky-map', builder: (BuildContext c, GoRouterState s) => Text('map ${s.uri}')),
+      ]);
+      await tester.pumpWidget(ProviderScope(
+        overrides: <Override>[
+          astrContextProvider.overrideWith(() => FixedObserver(delhi)),
+          objectDetailNotifierProvider('norad:48274')
+              .overrideWith((Ref ref) => FixedDetail(ObjectDetailState(identity: satellite()))),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ));
+      await tester.pump();
+      await tester.tap(mapButton());
+      await tester.pumpAndSettle();
+      expect(find.text('map /sky-map?satellite=48274'), findsOneWidget);
+      expect(skyMapSatelliteLocation('48274'), '/sky-map?satellite=48274');
+      expect(skyMapSatelliteLocation('1&iss=1'), '/sky-map?satellite=1%26iss%3D1', reason: 'never raw text in a query');
+    });
+
+    testWidgets('a satellite with no exact NORAD identity has no Map action', (WidgetTester tester) async {
+      await pump(tester, routeId: 'x', state: ObjectDetailState(identity: satellite(norad: null)));
+      expect(find.text('Orbit accuracy not yet verified'), findsOneWidget);
+      expect(mapButton(), findsNothing);
+    });
+
+    testWidgets('a moon is never given its parent\'s position', (WidgetTester tester) async {
+      await pump(tester,
+          routeId: 'moon',
+          state: const ObjectDetailState(
+              identity: CatalogueDetailIdentity(name: 'Titan', family: ObjectFamily.solarSystem, subtype: 'naturalSatellite')));
+      expect(pills(tester), contains('Position not supported for moons'));
+      expect(find.text('Moon'), findsNWidgets(2));
+      expect(mapButton(), findsNothing);
+    });
+
+    testWidgets('a small body with no orbit held says so', (WidgetTester tester) async {
+      await pump(tester,
+          routeId: 'comet',
+          state: const ObjectDetailState(identity: CatalogueDetailIdentity(name: 'C/2025 R3', family: ObjectFamily.smallBody)));
+      expect(pills(tester), contains('Orbit data not loaded'));
+      expect(pills(tester).where((String t) => t.startsWith('Loading')), isEmpty, reason: 'nothing is pending or asked');
+    });
+
+    testWidgets('a star this device holds no direction for says so, and a stored magnitude shows to one decimal',
+        (WidgetTester tester) async {
+      await pump(tester,
+          routeId: 'star',
+          state: const ObjectDetailState(
+              identity: CatalogueDetailIdentity(name: 'Gaia DR3 1', family: ObjectFamily.star, magnitude: 12.345)));
+      expect(pills(tester), contains('Direction not held'));
+      expect(find.text('12.3'), findsOneWidget);
+    });
+
+    testWidgets('at 320 wide and 200% text the identity page reflows without overflow', (WidgetTester tester) async {
+      await pump(tester,
+          routeId: 'norad:48274',
+          state: ObjectDetailState(identity: satellite()),
+          size: const Size(320, 2400),
+          scaler: const TextScaler.linear(2));
+      expect(tester.takeException(), isNull);
+      expect(mapButton(), findsOneWidget);
     });
   });
 
@@ -731,7 +1144,9 @@ void main() {
       expect(find.byType(AstrEventTimes), findsNothing);
       expect(find.byType(AstrStatus), findsNothing);
       // The tracking comes before the identity facts.
-      expect(tester.getTopLeft(find.text('Next likely visible pass')).dy, lessThan(tester.getTopLeft(find.text('Details')).dy));
+      expect(tester.getTopLeft(find.text('Next likely visible pass')).dy, lessThan(tester.getTopLeft(find.text('Family')).dy));
+      expect(find.text('Position now'), findsNothing, reason: 'the station draws no second Position section');
+      expect(find.text('Observing guidance'), findsNothing, reason: 'the station draws no Guidance section');
     });
 
     testWidgets('another object has neither the tracking nor the NORAD line', (WidgetTester tester) async {
@@ -769,7 +1184,7 @@ void main() {
     });
 
     /// Pumps the app at `/catalog` with the production composition.
-    Future<void> app(WidgetTester tester, {ICatalogRepository? repository}) async {
+    Future<void> app(WidgetTester tester, {ICatalogRepository? repository, List<Override> extra = const <Override>[]}) async {
       tester.view.physicalSize = const Size(1200, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -791,6 +1206,7 @@ void main() {
           catalogueRootResolverProvider.overrideWithValue(() async => catalogueRoot),
           catalogueRedirectTableProvider.overrideWithValue(redirects),
           if (repository != null) catalogRepositoryProvider.overrideWithValue(repository),
+          ...extra,
           objectEventsResultProvider.overrideWith((Ref ref, CelestialObject object) async =>
               CurrentInput<ObjectEvents>.ready(ref.watch(objectEventsInputKeyProvider(object)), typedDay(),
                   availability: Availability.available)),
@@ -947,5 +1363,342 @@ void main() {
           reason: 'Vega was opened last, so it stays on top although Sirius resolved after it');
       await finish(tester);
     });
+
+
+    // 18-10: an identity the person chose from an online search or a portion
+    // is bound once, kept as a note and a compact detail, recorded as one
+    // visit, and reopens from Recents after a cold restart with no connection.
+    group('a chosen identity survives a cold, offline restart', () {
+      late CountingTransport transport;
+      late List<Override> offline;
+
+      const CatalogueCandidateSnapshot gaia = CatalogueCandidateSnapshot(
+          routeKey: 'gaia_dr3:4472832130942575872',
+          name: 'Gaia DR3 4472832130942575872',
+          family: ObjectFamily.star,
+          sourceIds: <String>['vizier_gaia_dr3']);
+      const CatalogueCandidateSnapshot juno = CatalogueCandidateSnapshot(
+          routeKey: 'sbdb:3 juno',
+          name: '3 Juno (A804 RA)',
+          family: ObjectFamily.smallBody,
+          matchedAlias: '3 Juno',
+          sourceIds: <String>['jpl_sbdb']);
+      final ObjectId hosted = ObjectId.parse('0A1B2C3D4E5F6');
+      final CatalogueCandidateSnapshot portion = CatalogueCandidateSnapshot(
+          routeKey: hosted.value,
+          name: 'NGC 6946 (Fireworks Galaxy)',
+          family: ObjectFamily.deepSky,
+          sourceIds: const <String>['catalogue_portions']);
+
+      setUp(() {
+        transport = CountingTransport();
+        offline = <Override>[orbitProviderTransportProvider.overrideWithValue(transport)];
+      });
+
+      Future<void> open(WidgetTester tester, String routeKey) async {
+        router.go('/catalog/${Uri.encodeComponent(routeKey)}');
+        await tester.pump();
+        await settleIo(tester);
+      }
+
+      /// A restart: the tree is unmounted, the boxes close and open again from
+      /// disk, and a new provider container reads them.
+      Future<void> restart(WidgetTester tester) async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+        await drive(tester, Hive.close());
+        await app(tester, extra: offline);
+      }
+
+      CatalogueRecentsStore store(WidgetTester tester) => container(tester).read(catalogueRecentsStoreProvider)!;
+      CatalogueIdentityNotes notes(WidgetTester tester) => container(tester).read(catalogueIdentityNotesProvider)!;
+      ObjectDetailState detailOf(WidgetTester tester, String key) => container(tester).read(objectDetailNotifierProvider(key));
+
+      testWidgets('a Gaia star: search, canonical detail, one Recent, restart, offline tap, the same ID, name, family and alias',
+          (WidgetTester tester) async {
+        await app(tester, extra: offline);
+        container(tester).read(catalogueRouteCandidatesProvider).offer(gaia);
+        await open(tester, gaia.routeKey);
+        expect(find.text('Gaia DR3 4472832130942575872'), findsOneWidget);
+        expect(find.text('Star'), findsNWidgets(2));
+        final ObjectId id = store(tester).recents.single;
+        expect(id.scope, ObjectIdScope.device, reason: 'a source identity is bound to a device identity');
+        expect(notes(tester).read(id)!.name, 'Gaia DR3 4472832130942575872');
+        expect(notes(tester).read(id)!.family, ObjectFamily.star);
+        expect(notes(tester).read(id)!.aliases,
+            const <IdentityAlias>[IdentityAlias(namespaceWire: 'gaia_dr3', text: '4472832130942575872')]);
+        // The compact detail is kept under the visit's own owner, from the app's own words.
+        final CatalogueOwnedCache cache = container(tester).read(catalogueOwnedCacheProvider)!;
+        final OwnershipToken ticket = cache.ticketFor(store(tester).tokenFor(id))!;
+        final held = cache.readFetchedSlot(ticket, kind: 'detail', source: 'astr-detail')!;
+        expect(held.data, isNot(contains('<')), reason: 'never a raw provider payload');
+        final CatalogueDetailSnapshot snapshot = CatalogueDetailSnapshot.read(held.data, held.key, expected: id)!;
+        expect(snapshot.source, 'Gaia DR3');
+        expect(snapshot.name, 'Gaia DR3 4472832130942575872');
+
+        await restart(tester);
+        expect(store(tester).recents, <ObjectId>[id], reason: 'the ledger restored it');
+        // The offline tap on the Recents row: the canonical route, no candidate.
+        await open(tester, id.value);
+        expect(find.text('Gaia DR3 4472832130942575872'), findsOneWidget);
+        expect(find.text('Star'), findsNWidgets(2));
+        expect(find.text('Gaia DR3'), findsOneWidget, reason: 'the Source readout, from the kept detail');
+        final ObjectDetailState again = detailOf(tester, id.value);
+        expect(again.identity!.id, id, reason: 'the same stable identity');
+        expect(again.identity!.family, ObjectFamily.star);
+        expect(again.identity!.providerAlias, const IdentityAlias(namespaceWire: 'gaia_dr3', text: '4472832130942575872'));
+        expect(again.identity!.noteOnly, isFalse);
+        expect(store(tester).recents, <ObjectId>[id], reason: 'no residual duplicate visit');
+        expect(transport.asked, 0, reason: 'no network call at any point');
+        expect(find.text('Direction not held'), findsOneWidget);
+
+        // A duplicate tap is a new visit of the same slot, not a second entry.
+        router.pop();
+        await tester.pump();
+        await open(tester, id.value);
+        expect(store(tester).recents, <ObjectId>[id]);
+        expect(notes(tester).writeOrder.where((ObjectId n) => n == id), hasLength(1));
+        await finish(tester);
+      });
+
+      testWidgets('a JPL small body replays its alias to the same identity and keeps one note', (WidgetTester tester) async {
+        await app(tester, extra: offline);
+        container(tester).read(catalogueRouteCandidatesProvider).offer(juno);
+        await open(tester, juno.routeKey);
+        expect(find.text('3 Juno (A804 RA)'), findsOneWidget);
+        expect(find.text('Small body'), findsNWidgets(2));
+        final ObjectId id = store(tester).recents.single;
+        expect(find.text('Orbit data not loaded'), findsOneWidget);
+        // The same row chosen again, in a later route: the alias replays to the held identity.
+        router.pop();
+        await tester.pump();
+        container(tester).read(catalogueRouteCandidatesProvider).offer(juno);
+        await open(tester, juno.routeKey);
+        expect(store(tester).recents, <ObjectId>[id]);
+        expect(notes(tester).writeOrder, <ObjectId>[id], reason: 'one note, one identity');
+
+        await restart(tester);
+        await open(tester, id.value);
+        expect(find.text('3 Juno (A804 RA)'), findsOneWidget);
+        expect(find.text('JPL'), findsOneWidget);
+        expect(detailOf(tester, id.value).identity!.providerAlias, const IdentityAlias(namespaceWire: 'sbdb', text: '3 juno'));
+        expect(store(tester).recents, <ObjectId>[id]);
+        expect(transport.asked, 0);
+        await finish(tester);
+      });
+
+      testWidgets('a portion-only fixed identity keeps its published ID, and reopens by its note alone when the detail was evicted',
+          (WidgetTester tester) async {
+        await app(tester, extra: offline);
+        container(tester).read(catalogueRouteCandidatesProvider).offer(portion);
+        await open(tester, hosted.value);
+        expect(find.text('NGC 6946 (Fireworks Galaxy)'), findsOneWidget);
+        expect(find.text('Deep sky'), findsNWidgets(2));
+        expect(store(tester).recents, <ObjectId>[hosted], reason: 'the published ID is unchanged');
+        expect(notes(tester).read(hosted)!.name, 'NGC 6946 (Fireworks Galaxy)');
+
+        // The reader's detail artifact is evicted: only the note is left.
+        final CatalogueOwnedCache cache = container(tester).read(catalogueOwnedCacheProvider)!;
+        final OwnershipToken ticket = cache.ticketFor(store(tester).tokenFor(hosted))!;
+        await drive(tester, cache.removeFetched(ticket, kind: 'detail', source: 'astr-detail'));
+
+        await restart(tester);
+        await open(tester, hosted.value);
+        expect(find.text('NGC 6946 (Fireworks Galaxy)'), findsOneWidget);
+        expect(find.text('Saved on this device'), findsOneWidget, reason: 'a note only, said so');
+        final ObjectDetailState again = detailOf(tester, hosted.value);
+        expect(again.identity!.id, hosted);
+        expect(again.identity!.noteOnly, isTrue);
+        expect(again.identity!.magnitude, isNull, reason: 'nothing is invented');
+        expect(store(tester).recents, <ObjectId>[hosted]);
+        expect(transport.asked, 0);
+        await finish(tester);
+      });
+
+      testWidgets('an expired detail leaves the identity and labels the source as a note only', (WidgetTester tester) async {
+        await app(tester, extra: offline);
+        container(tester).read(catalogueRouteCandidatesProvider).offer(gaia);
+        await open(tester, gaia.routeKey);
+        final ObjectId id = store(tester).recents.single;
+        final CatalogueOwnedCache cache = container(tester).read(catalogueOwnedCacheProvider)!;
+        final OwnershipToken ticket = cache.ticketFor(store(tester).tokenFor(id))!;
+        final CatalogueDetailSnapshot old = CatalogueDetailSnapshot.tryCreate(
+            id: id,
+            family: ObjectFamily.star,
+            name: gaia.name,
+            aliases: const <IdentityAlias>[],
+            source: 'Gaia DR3',
+            release: 'search-vizier_gaia_dr3',
+            retrievedAt: DateTime.now().subtract(const Duration(days: 60)),
+            magnitude: 9.1)!;
+        await drive(tester, cache.putFetched(ticket, old.key!, old.encode()));
+        await restart(tester);
+        await open(tester, id.value);
+        expect(find.text('Saved on this device'), findsOneWidget);
+        expect(find.text('9.1'), findsNothing, reason: 'an expired brightness is not shown');
+        expect(find.text(gaia.name), findsOneWidget);
+        await finish(tester);
+      });
+
+      testWidgets('a link with no saved note, or a result that cannot be opened, says so and records no visit',
+          (WidgetTester tester) async {
+        await app(tester, extra: offline);
+        await open(tester, 'gaia_dr3:99');
+        expect(find.text('Not saved on this device'), findsOneWidget);
+        expect(find.byType(AstrStatus), findsOneWidget);
+        expect(retryButtons(tester), findsNothing, reason: 'asking again would meet the same answer');
+        expect(store(tester).recents, isEmpty);
+        router.pop();
+        await tester.pump();
+        container(tester).read(catalogueRouteCandidatesProvider).offer(const CatalogueCandidateSnapshot(
+            routeKey: 'sbdb:90377 sedna', name: 'Sedna', family: ObjectFamily.smallBody, sourceIds: <String>[]));
+        await open(tester, 'sbdb:90377 sedna');
+        expect(find.text("This result can't be opened"), findsOneWidget);
+        expect(store(tester).recents, isEmpty);
+        expect(notes(tester).writeOrder, isEmpty, reason: 'nothing was bound');
+        await finish(tester);
+      });
+
+      testWidgets('a note that cannot be kept is the typed refusal, with no object and no false visit',
+          (WidgetTester tester) async {
+        ObjectId? held;
+        await app(tester, extra: <Override>[
+          ...offline,
+          catalogueIdentityNotesProvider.overrideWith((Ref ref) => CatalogueIdentityNotes.open(
+              box: catalogueIdentityNotesBox!, cap: 1, protectedIds: () {
+                final ObjectId? now = held;
+                return <ObjectId>{if (now != null) now};
+              })),
+        ]);
+        container(tester).read(catalogueRouteCandidatesProvider).offer(gaia);
+        await open(tester, gaia.routeKey);
+        held = store(tester).recents.single;
+        router.pop();
+        await tester.pump();
+        container(tester).read(catalogueRouteCandidatesProvider).offer(juno);
+        await open(tester, juno.routeKey);
+        expect(find.text("Couldn't keep this object"), findsOneWidget);
+        expect(store(tester).recents, <ObjectId>[held], reason: 'no false visit for the refused identity');
+        expect(notes(tester).readByAlias(const IdentityAlias(namespaceWire: 'sbdb', text: '3 juno')), isNull);
+        await finish(tester);
+      });
+    });
+  });
+
+  // ---- Evidence captures (opt-in) ------------------------------------------------------
+  //
+  // Not a check. With ASTR_CAPTURE_DIR set, the real detail screen is drawn in each named state at the usual
+  // and the narrowest width, once under the Red Mode overlay, and written as PNG files with the real fonts so
+  // the states can be looked at. They are fixtures through fake sources, not a device.
+  final String? captureDir = Platform.environment['ASTR_CAPTURE_DIR'];
+  group('evidence captures', skip: captureDir == null ? 'set ASTR_CAPTURE_DIR to write the screenshots' : false, () {
+    Future<void> fonts(WidgetTester tester) async {
+      Future<void> load(String family, List<String> assets) async {
+        final FontLoader loader = FontLoader(family);
+        for (final String a in assets) {
+          loader.addFont(rootBundle.load(a));
+        }
+        await loader.load();
+      }
+
+      await tester.runAsync(() async {
+        await load('Inter', <String>['assets/fonts/Inter-Regular.ttf', 'assets/fonts/Inter-SemiBold.ttf']);
+        await load('Satoshi', <String>[
+          'assets/fonts/Satoshi-Bold.ttf',
+          'assets/fonts/Satoshi-Medium.ttf',
+          'assets/fonts/Satoshi-Regular.ttf',
+          'assets/fonts/Satoshi-Light.ttf',
+        ]);
+        await load('packages/tabler_icons_plus/tabler-icons', <String>['packages/tabler_icons_plus/lib/fonts/tabler-icons.ttf']);
+        await load('packages/tabler_icons_plus/tabler-icons-filled', <String>['packages/tabler_icons_plus/lib/fonts/tabler-icons-filled.ttf']);
+      });
+    }
+
+    Future<void> shot(WidgetTester tester, String name) async {
+      await tester.pump(const Duration(milliseconds: 600));
+      final RenderRepaintBoundary boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(_frame));
+      await tester.runAsync(() async {
+        final ui.Image image = await boundary.toImage(pixelRatio: 2);
+        final ByteData? bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        Directory(captureDir!).createSync(recursive: true);
+        File('$captureDir/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+      });
+    }
+
+    const CatalogueDetailIdentity mars = CatalogueDetailIdentity(
+        name: 'Mars',
+        family: ObjectFamily.solarSystem,
+        aliases: <String>['Red Planet'],
+        sourceLabel: 'Astr bundled catalogue',
+        magnitude: -2.9);
+    const CelestialObject unknown = CelestialObject(
+        id: 'tycho', name: 'Tycho star', type: CelestialType.star, iconPath: '', ra: 10, dec: 20);
+    const CatalogueDetailIdentity satellite = CatalogueDetailIdentity(
+        name: 'TIANHE',
+        family: ObjectFamily.artificialSatellite,
+        aliases: <String>['NORAD 48274'],
+        sourceLabel: 'CelesTrak',
+        providerAlias: IdentityAlias(namespaceWire: 'norad', text: '48274'));
+
+    for (final ({String size, Size view, bool red}) variant in <({String size, Size view, bool red})>[
+      (size: 'normal', view: const Size(390, 1500), red: false),
+      (size: 'narrow', view: const Size(320, 1700), red: false),
+      (size: 'narrow-red', view: const Size(320, 1700), red: true),
+    ]) {
+      testWidgets('the detail states at ${variant.size}', (WidgetTester tester) async {
+        await fonts(tester);
+        final DateTime day = DateTime.utc(2025, 1, 1, 20);
+        Future<void> show(String name, Future<void> Function() pumpIt) async {
+          await pumpIt();
+          tester.takeException();
+          await shot(tester, '${variant.size}-$name');
+          await tester.pumpWidget(const SizedBox());
+        }
+
+        // Identity first: every observer-dependent region is Loading with its own pill.
+        await show('1-loading', () => pump(tester,
+            state: const ObjectDetailState(object: tObject, identity: mars),
+            size: variant.view,
+            red: variant.red,
+            now: day,
+            position: (ObserverInputKey? key) => Completer<CurrentInput<CatalogueObjectPosition>>().future,
+            events: (ObserverInputKey? key) => Completer<CurrentInput<ObjectEvents>>().future));
+        // Everything settled.
+        await show('2-settled', () => pump(tester,
+            state: const ObjectDetailState(object: tObject, identity: mars),
+            size: variant.view,
+            red: variant.red,
+            now: day,
+            events: (ObserverInputKey? key) =>
+                times(key, rise: DateTime.utc(2025, 1, 1, 6, 30), set: DateTime.utc(2025, 1, 1, 18)),
+            ));
+        // The position cannot be had: one pill, the other regions keep their values.
+        await show('3-position-unavailable', () => pump(tester,
+            state: const ObjectDetailState(object: tObject, identity: mars),
+            size: variant.view,
+            red: variant.red,
+            now: day,
+            events: (ObserverInputKey? key) =>
+                times(key, rise: DateTime.utc(2025, 1, 1, 6, 30), set: DateTime.utc(2025, 1, 1, 18)),
+            position: (ObserverInputKey? key) => CurrentInput<CatalogueObjectPosition>.failed(
+                key, const CataloguePositionRefused(CataloguePositionLimit.dateNotSupported),
+                availability: Availability.missingCoverage,
+                limits: const <InputLimit>[InputLimit(GuidanceInput.astronomy, InputLimitation.unsupported, retryable: false)])));
+        // An unknown brightness: --:-- and no naked-eye verdict.
+        await show('4-brightness-unknown', () => pump(tester,
+            object: unknown,
+            state: const ObjectDetailState(object: unknown),
+            size: variant.view,
+            red: variant.red,
+            now: day));
+        // Another satellite: identity only, one pill, the Map action.
+        await show('5-satellite', () => pump(tester,
+            routeId: 'norad:48274',
+            state: const ObjectDetailState(identity: satellite),
+            size: variant.view,
+            red: variant.red,
+            now: day));
+      });
+    }
   });
 }

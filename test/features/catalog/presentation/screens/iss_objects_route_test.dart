@@ -113,11 +113,18 @@ class _RecordingRepository implements ICatalogRepository {
 class _CountingLookup implements ICatalogLookup {
   final List<String> asked = <String>[];
 
-  /// Everything asked that was not an explicit designation (`NORAD 25544`, `NGC 224`): an ID asked for
-  /// from raw text, a name, or a bare number would show here.
+  /// Everything the search asked that was not an explicit designation (`NORAD 25544`, `NGC 224`): raw
+  /// text, a name or a bare number would show here.
   List<String> get calls => <String>[
         for (final String a in asked)
-          if (a.startsWith('id:') || !RegExp(r'^(norad|ngc|messier|ic|pgc|hip|satcat):').hasMatch(a)) a
+          if (!a.startsWith('id:') && !RegExp(r'^(norad|ngc|messier|ic|pgc|hip|satcat):').hasMatch(a)) a
+      ];
+
+  /// The identities asked for by ID. The Objects search never asks one; an opened detail route asks for
+  /// the canonical ID it was entered with (18-10), so these are exactly the objects that were opened.
+  List<String> get ids => <String>[
+        for (final String a in asked)
+          if (a.startsWith('id:')) a
       ];
 
   @override
@@ -328,6 +335,7 @@ void main() {
       expect(issRow(), findsOneWidget);
       expect(find.text('NORAD 25544 · Satellite'), findsOneWidget);
       expect(repository.asked, isEmpty);
+      expect(lookup.ids, isEmpty, reason: 'typing asks for no identity by ID');
       expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, isEmpty);
 
       await tester.tap(issRow());

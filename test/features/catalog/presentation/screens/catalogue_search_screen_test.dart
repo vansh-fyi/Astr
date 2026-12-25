@@ -24,6 +24,8 @@ import 'package:astr/features/catalog/data/repositories/catalogue_search_reposit
 import 'package:astr/features/catalog/domain/identity/catalog_object.dart' show ObjectFamily;
 import 'package:astr/features/catalog/domain/identity/catalogue_search.dart';
 import 'package:astr/features/catalog/domain/identity/object_id.dart';
+import 'package:astr/features/catalog/presentation/providers/catalog_lookup_provider.dart'
+    show CatalogueCandidateSnapshot, CatalogueRouteCandidates, catalogueRouteCandidatesProvider;
 import 'package:astr/features/catalog/presentation/providers/catalogue_search_provider.dart';
 import 'package:astr/features/catalog/presentation/screens/catalog_screen.dart';
 import 'package:flutter/material.dart';
@@ -417,6 +419,28 @@ void main() {
       await _flush(tester);
       expect(app.router.routerDelegate.currentConfiguration.last.matchedLocation, '/catalog/${hosted.value}');
       expect(find.text('detail ${hosted.value}'), findsOneWidget);
+    });
+
+    testWidgets('a row from a service is offered to the detail route as a candidate, never an identity, and typing offers none',
+        (WidgetTester tester) async {
+      final _Remote jpl = _Remote('jpl_sbdb');
+      jpl.then((CatalogueSearchQuery q) => _jplRows(q));
+      final _App app = await _mount(tester, remotes: <CatalogueRemoteSource>[jpl]);
+      await _type(tester, 'panstarrs');
+      await tester.tap(find.text('Search small bodies online'));
+      await _flush(tester);
+      final CatalogueRouteCandidates offered = app.container.read(catalogueRouteCandidatesProvider);
+      expect(offered.peek('sbdb:C/2025R3-A'), isNull, reason: 'ranking and typing offer nothing');
+      await tester.tap(_row('C/2025 R3-A (PANSTARRS)'));
+      await _flush(tester);
+      expect(app.router.routerDelegate.currentConfiguration.last.matchedLocation, '/catalog/sbdb%3AC%2F2025R3-A');
+      expect(offered.peek('sbdb:C/2025R3-A'), const CatalogueCandidateSnapshot(
+          routeKey: 'sbdb:C/2025R3-A',
+          name: 'C/2025 R3-A (PANSTARRS)',
+          family: ObjectFamily.smallBody,
+          matchedAlias: 'C/2025 R3-A',
+          sourceIds: <String>['jpl_sbdb']));
+      _release(<_Remote>[jpl]);
     });
 
     testWidgets('a Popular row shows its magnitude pill only when known and matches by alias', (WidgetTester tester) async {

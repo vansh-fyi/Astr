@@ -7,10 +7,12 @@ import 'package:hive_ce/hive.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../hive/hive.dart';
 import '../../data/legacy/legacy_id_table.dart';
+import '../../data/owned_cache/catalogue_detail_snapshot.dart';
 import '../../data/owned_cache/catalogue_owned_cache.dart';
 import '../../data/owned_cache/catalogue_recents_store.dart';
 import '../../domain/entities/celestial_object.dart';
 import '../../domain/entities/celestial_type.dart';
+import '../../domain/identity/catalog_lookup.dart';
 import '../../domain/identity/catalog_object.dart';
 import '../../domain/identity/identity_record.dart';
 import '../../domain/identity/identity_redirects.dart';
@@ -182,14 +184,17 @@ final class CatalogueVisitRecorder {
     CatalogueIdentityNotes? notes,
     IRedirectTable? redirects,
     LegacyIdTable? table,
+    CatalogueOwnedCache? cache,
   })  : _store = store,
         _notes = notes,
+        _cache = cache,
         _redirects =
             IdentityRedirectResolver(redirects ?? const _NoRedirects()),
         _table = table ?? LegacyIdTable.genesis;
 
   final CatalogueRecentsStore? _store;
   final CatalogueIdentityNotes? _notes;
+  final CatalogueOwnedCache? _cache;
   final IdentityRedirectResolver _redirects;
   final LegacyIdTable _table;
 
@@ -220,6 +225,63 @@ final class CatalogueVisitRecorder {
         await store.visit(resolution.id, sequence: intent.sequence);
     if (outcome is RecentsVisited) await _keepNote(resolution.id, object);
     return outcome;
+  }
+
+  /// Records the visit for [intent] now that [found] was resolved: an identity
+  /// the catalogue holds no object for, such as a star or satellite chosen from
+  /// an online search or a published identity chosen from a portion.
+  ///
+  /// The identity facts, the validated namespaced aliases and the provenance
+  /// come from [found]; nothing is rebuilt from the legacy ID table. The
+  /// sequence, the one exact redirect read and the single settlement are those
+  /// of [settle]. [snapshot] is kept under the visit's owner only when the visit
+  /// is retained, so a refused or failed visit leaves no payload behind.
+  Future<RecentsVisitOutcome?> settleResolved(CatalogueVisitIntent intent, CatalogResolved found,
+      {CatalogueDetailSnapshot? snapshot}) async {
+    if (intent._closed) return null;
+    intent._closed = true;
+    final CatalogueRecentsStore? store = _store;
+    if (store == null) return null;
+    final RedirectResolution resolution = _redirects.resolve(found.object.id);
+    if (resolution is! RedirectFinal) return null;
+    final RecentsVisitOutcome outcome = await store.visit(resolution.id, sequence: intent.sequence);
+    if (outcome is! RecentsVisited) return outcome;
+    await _keepResolvedNote(resolution.id, found);
+    if (snapshot != null && snapshot.id == resolution.id) await _keepSnapshot(resolution.id, snapshot);
+    return outcome;
+  }
+
+  /// Writes the note from the resolved record: its name, its family, and its
+  /// own aliases with the provider's first. A device identity whose record
+  /// holds no provider alias writes none (it would not be valid).
+  Future<void> _keepResolvedNote(ObjectId id, CatalogResolved found) async {
+    final CatalogueIdentityNotes? notes = _notes;
+    if (notes == null) return;
+    const Set<String> providers = <String>{'sbdb', 'gaia_dr3', 'norad', 'satcat'};
+    final List<IdentityAlias> held = <IdentityAlias>[
+      for (final NamespacedAlias alias in found.object.aliases)
+        if (!alias.namespaceWire.startsWith('legacy_'))
+          IdentityAlias(namespaceWire: alias.namespaceWire, text: alias.text),
+    ];
+    // Only the first eight aliases are kept, so the provider's go first.
+    final List<IdentityAlias> aliases = <IdentityAlias>[
+      ...held.where((IdentityAlias a) => providers.contains(a.namespaceWire)),
+      ...held.where((IdentityAlias a) => !providers.contains(a.namespaceWire)),
+    ];
+    final IdentityRecord? record =
+        IdentityRecord.tryCreate(id: id, family: found.object.family, name: found.object.displayName, aliases: aliases);
+    if (record != null) await notes.write(record);
+  }
+
+  /// Keeps [snapshot] in the visit's owner slot. Best effort, and never over a
+  /// newer or other-release snapshot the owner's slot replaces by arrival.
+  Future<void> _keepSnapshot(ObjectId id, CatalogueDetailSnapshot snapshot) async {
+    final CatalogueOwnedCache? cache = _cache;
+    final FetchedPayloadKey? key = snapshot.key;
+    if (cache == null || key == null) return;
+    final OwnershipToken? ticket = cache.ticketFor(_store?.tokenFor(id));
+    if (ticket == null) return;
+    await cache.putFetched(ticket, key, snapshot.encode());
   }
 
   /// Keeps the identity note that lets a recent keep its name after eviction.
@@ -269,6 +331,7 @@ final Provider<CatalogueVisitRecorder> catalogueVisitRecorderProvider =
     store: ref.watch(catalogueRecentsStoreProvider),
     notes: ref.watch(catalogueIdentityNotesProvider),
     redirects: ref.watch(catalogueRedirectTableProvider),
+    cache: ref.watch(catalogueOwnedCacheProvider),
   );
 });
 

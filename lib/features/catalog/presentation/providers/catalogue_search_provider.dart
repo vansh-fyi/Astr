@@ -65,6 +65,7 @@ final class CatalogueSearchHit {
     this.rank = CatalogueMatchRank.exact,
     this.suggestion = false,
     this.digitChange = false,
+    this.sourceIds = const <String>[],
   });
 
   /// The route parameter that opens the object: its canonical Astr ID, or the
@@ -98,6 +99,20 @@ final class CatalogueSearchHit {
 
   /// A suggestion that changes the number the person typed.
   final bool digitChange;
+
+  /// The search services that named this row, such as `jpl_sbdb`. A row from a
+  /// service has one; a bundled row has none.
+  final List<String> sourceIds;
+
+  /// What the detail route is given when this row is opened: a candidate to
+  /// validate and bind, never an identity (`CatalogueCandidateSnapshot`).
+  CatalogueCandidateSnapshot get snapshot => CatalogueCandidateSnapshot(
+        routeKey: routeKey,
+        name: name,
+        family: family,
+        matchedAlias: matchedAlias,
+        sourceIds: sourceIds,
+      );
 
   /// The row's second line: the designation that matched (or the first one),
   /// then the kind. A suggestion starts `Suggestion` and, when it changes the
@@ -1290,6 +1305,7 @@ CatalogueSearchHit _hitOf(CatalogueSearchRow row, CatalogueSearch popular, {bool
       rank: known.rank,
       suggestion: suggestion,
       digitChange: digit,
+      sourceIds: row.sourceIds,
     );
   }
   return CatalogueSearchHit(
@@ -1300,6 +1316,7 @@ CatalogueSearchHit _hitOf(CatalogueSearchRow row, CatalogueSearch popular, {bool
     matchedAlias: matched,
     suggestion: suggestion,
     digitChange: digit,
+    sourceIds: row.sourceIds,
   );
 }
 

@@ -11,6 +11,7 @@ import '../../../../core/design/astr_search.dart';
 import '../../../../core/design/astr_spacing.dart';
 import '../../../../core/design/astr_widgets.dart';
 import '../../domain/identity/catalog_object.dart' show ObjectFamily;
+import '../providers/catalog_lookup_provider.dart' show catalogueRouteCandidatesProvider;
 import '../providers/catalogue_search_provider.dart';
 
 /// The text the Sky Map hands to Objects, and which hand-over it is.
@@ -131,6 +132,9 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
   void _open(CatalogueSearchHit hit) {
     // Coming back must not raise the keyboard again.
     FocusManager.instance.primaryFocus?.unfocus();
+    // The row the person chose goes to the route as a candidate: it validates and
+    // binds it (or refuses it) before any object or visit exists.
+    ref.read(catalogueRouteCandidatesProvider).offer(hit.snapshot);
     context.push('/catalog/${Uri.encodeComponent(hit.routeKey)}');
   }
 
