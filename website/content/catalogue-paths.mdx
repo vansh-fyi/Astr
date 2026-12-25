@@ -104,7 +104,7 @@ The four states are cut out of the real file below. The shared base type is a se
 
 <DocSection id="rights" title="Coverage and rights matrix">
 
-The two tables below are generated from `docs/data/catalogue-source-matrix.json` by `python3 scripts/catalogue_matrix_check.py --write-mdx` and checked by `--check-mdx`, so the page cannot drift from the matrix. A row labelled prototype or candidate is not adopted, no gate from G1 to G6 is closed, and every unresolved permission is an explicit gate. A route of live-only means the device asks the provider directly and Astr holds no copy.
+The tables below are generated from `docs/data/catalogue-source-matrix.json` by `python3 scripts/catalogue_matrix_check.py --write-mdx` and checked by `--check-mdx`, so the page cannot drift from the matrix. The first two are the Phase 12 rights and coverage records. The last three are the Phase 18 reconciliation: every family and query mode as built, gated on an owner step or open; every provider operation with the owner's permission and a representative live capture as two separate facts; and the release cases. A row labelled prototype or candidate is not adopted, no gate from G1 to G6 is closed, and every unresolved permission is an explicit gate. A route of live-only means the device asks the provider directly and Astr holds no copy.
 
 {/* catalogue-matrix:mdx:begin */}
 <DocTable
@@ -147,7 +147,64 @@ The two tables below are generated from `docs/data/catalogue-source-matrix.json`
     ["`constellations`", "no-source-selected / candidate-not-adopted", "no-source-selected / candidate-not-adopted", "no-source-selected / candidate-not-adopted", "no-source-selected / candidate-not-adopted", "no-source-selected / candidate-not-adopted"],
   ]}
 />
+
+<DocTable
+  caption="Phase 18 reconciliation: one row per family, one column per query mode; each cell is built, gated on an owner step, or open."
+  head={["Family", "Objects group", "Exact", "Name", "Alias", "Prefix", "Typo"]}
+  rows={[
+    ["`stars-bright-core`", "Stars", "open", "gated", "gated", "open", "open"],
+    ["`stars-deep`", "Stars", "gated", "open", "open", "open", "open"],
+    ["`deep-sky-core`", "Deep sky", "gated", "gated", "gated", "gated", "gated"],
+    ["`deep-sky-deep`", "Deep sky", "open", "open", "open", "open", "open"],
+    ["`solar-system`", "Solar system", "open", "open", "open", "open", "open"],
+    ["`small-bodies`", "Small bodies", "gated", "gated", "gated", "open", "open"],
+    ["`artificial-satellites`", "Satellites", "gated", "gated", "open", "gated", "open"],
+    ["`constellations`", "Constellations", "open", "open", "open", "open", "open"],
+  ]}
+/>
+
+<DocTable
+  caption="Production eligibility: the owner's permission for each exact operation and a representative live capture are two separate facts."
+  head={["Operation", "Current permission", "Representative live evidence", "Eligible"]}
+  rows={[
+    ["`sesame_name`", "not-cleared", "earlier-probe", "no"],
+    ["`sesame_designation`", "not-cleared", "earlier-probe", "no"],
+    ["`vizier_gaia_dr3`", "not-cleared", "earlier-probe", "no"],
+    ["`esa_gaia_dr3`", "not-cleared", "earlier-probe", "no"],
+    ["`jpl_sbdb_exact`", "not-cleared", "earlier-probe", "no"],
+    ["`jpl_sbdb_name`", "not-cleared", "earlier-probe", "no"],
+    ["`celestrak_satcat_exact`", "not-cleared", "none", "no"],
+    ["`celestrak_satcat_name`", "not-cleared", "earlier-probe", "no"],
+    ["`catalogue_portions`", "not-cleared", "none", "no"],
+    ["`active_satellites`", "local-only", "none", "no"],
+  ]}
+/>
+
+<DocTable
+  caption="Release cases: what a fixture proves and what stays outstanding."
+  head={["Case", "State", "Gate or open item"]}
+  rows={[
+    ["Exact comet designation and aliases (C/2025 R3)", "gated", "Pending proof: the adapter never asked JPL, and the earlier D0 read of C/2025 R3 is not this adapter's capture. The owner has not cleared jpl_sbdb_exact."],
+    ["Ambiguous PANSTARRS names", "gated", "No real PANSTARRS list was captured, so the representative live proof is open. Not cleared: jpl_sbdb_name."],
+    ["Deep stellar identifiers beyond the core", "gated", "Not cleared: vizier_gaia_dr3 and esa_gaia_dr3. No obscure identifier was captured and the same-release claim is fixture level."],
+    ["Non-Messier deep-sky objects", "gated", "No release is published and no origin is enrolled; publication, cost and device measurements are gated (G4, G5, G6)."],
+    ["Parent and component identity (73P and 73P-B)", "gated", "Not cleared: jpl_sbdb_exact. No live fragment answer was captured."],
+    ["Renamed and fragmented comets", "gated", "Not cleared: jpl_sbdb_exact. A rename seen in a live JPL answer was never captured."],
+    ["Hyperbolic orbit", "open", "A chosen comet or asteroid cannot reach geometry: search candidates carry a designation, not the SPK ID an exact orbit needs. The owner has not decided how to obtain it, so the detail page reads --:-- with one reason."],
+    ["Missing photometry", "built", "Fixture proof only: no live, device or release evidence"],
+    ["Natural satellite with an unsupported kernel", "built", "Fixture proof only: no live, device or release evidence"],
+    ["Large satellite identifiers", "built", "Fixture proof only: no live, device or release evidence"],
+    ["Stale and decayed non-ISS satellites", "built", "Fixture proof only: no live, device or release evidence"],
+    ["ISS gates preserved", "open", "The observing audit reports CAT-07 open with 2 of 10 families blocked (both satellite branches). Captures stay manual and date-critical, the hand-over through the Sky Map with satellite=25544 is untested, and the CelesTrak retry permission awaits the owner."],
+    ["An upstream service down, slow or returning errors", "built", "Fixture proof only: no live, device or release evidence"],
+    ["Offline miss versus upstream outage", "built", "Fixture proof only: no live, device or release evidence"],
+    ["Rapid query, location and date changes", "built", "Fixture proof only: no live, device or release evidence"],
+    ["Failed publication, interrupted upgrade and user data", "gated", "A real publication, rollback rehearsal and a pack upgrade on a phone were not run; the owner cost and rights gates are open."],
+  ]}
+/>
 {/* catalogue-matrix:mdx:end */}
+
+**How to read the Phase 18 tables.** Built means a runnable check in the repository exercises it, and says nothing about a live provider, a phone or a publication. Gated means the adapter or the published portion exists and is proven on fixtures, and an owner step is still needed: the clearance of that one exact operation, or a publication, cost or rights decision. Open means nothing is implemented, the provider does not support it, or no source is selected. A cell takes the weakest state of the parts it needs, so no cell is built for its whole declared scope today; the shipped Popular objects are what answers on the device with no clearance. The app clears no provider operation, and none has a live capture of its own: a rights status, an earlier probe and a fixture are not a permission or a capture. The ISS keeps its provisional one-day element-age limit and every other satellite stays identity only: nothing here extends a satellite limit. The full table with the evidence file for each cell, the gates and the open items is in section 12 of `docs/catalogue-spec.md`, under Phase 18 reconciliation.
 
 The residual risks recorded in the matrix notes, quoted without change:
 
