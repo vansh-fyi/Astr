@@ -13,7 +13,7 @@ export const meta = {
     { id: "live", title: "Path 3: live lookups" },
     { id: "routing", title: "How the app chooses" },
     { id: "search", title: "Search grammar and scoped results" },
-    { id: "objects", title: "The Objects screen" },
+    { id: "objects", title: "The Objects screen and the Sky Map hand-over" },
     { id: "recovery", title: "Offline and recovery states" },
     { id: "measured", title: "What was measured" },
     { id: "limits", title: "Limits and unverified claims" },
@@ -500,7 +500,7 @@ The same rules on the real OpenNGC v20260501 rows, built from the local referenc
 
 </DocSection>
 
-<DocSection id="objects" title="The Objects screen">
+<DocSection id="objects" title="The Objects screen and the Sky Map hand-over">
 
 The Objects screen is one search field and what the typed search answers. Nothing on it is computed on the screen: `buildCatalogueSearchView` turns the controller's one snapshot into the groups, the scope line, the explicit choices and the one whole-screen answer, and the screen draws them with the shared Search group, Scope line, List row, Pill and Status components. With an empty field it shows Recents (at most 40, newest first) and then Popular under its families. A visit is written only when a detail route is entered; typing, clearing, ranking and tapping a suggestion write none.
 
@@ -523,6 +523,10 @@ A row is the same form in every group: the family image or glyph, the name, then
 Two choices keep a running search alive. The repository reads Popular without Recents, so recording a visit does not rebuild it and wipe the results a person comes back to; and when it is rebuilt for a new installed release the screen starts the search again for the text in the field, once, only after Popular has loaded.
 
 The tests run the real screen, controller and repository over fake sources and a fake clock, so no service is asked. They cover the five groups and their order, each service's own status and Retry, offline against an outage, scope names, the explicit choices, every digit-change case (local hit, late remote hit, pending, timeout, truncated and a validated complete miss), a superseded and a disposed search, fifty rows in one list, 320 pixels wide at 200 percent text, and the production repository with nothing cleared. Nothing was timed on a phone, and TalkBack and VoiceOver were not run.
+
+**Hand-over from the Sky Map.** The Map's own search is unchanged: its results, its ten-entry history, its gestures and its offline behaviour. For any non-empty text the sheet adds one footer row after the results, `Search the full catalogue` (`Opens Objects with "{typed}"`), whether or not the Map found anything. Choosing it closes the sheet with a typed outcome that is not a Map pick, before any remember or guide call, so the Map's history, selection and camera are not touched. The Map then goes to `/catalog` with the raw text as the URI-encoded query `q`, plus a mark `h` that is new for each hand-over, so the same text handed over twice still prefills. Objects fills the field, never takes focus (no keyboard rises, and none rises on coming back), and runs the online step as if the person had submitted: an explicit designation asks its one service once, without the 600 ms pause, and a bare name or number still waits for the person's choice. A validated complete miss from the first hand-over is served from the 15-minute absence cache, so a repeat sends nothing.
+
+<SourceExcerpt file="lib/features/catalog/presentation/screens/catalog_screen.dart" symbols={["CatalogueHandoff"]} />
 
 <SourceExcerpt file="lib/features/catalog/presentation/providers/catalogue_search_provider.dart" symbols={["CatalogueGroupView", "CatalogueSearchView", "buildCatalogueSearchView"]} />
 
