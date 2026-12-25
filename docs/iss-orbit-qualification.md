@@ -219,3 +219,23 @@ No product age limit exists. `SatelliteObserving.qualifiedElementAge` stays empt
 ### 8.11 Change control
 
 A change to 2.0 degrees, `U`, the 24 hour cap, the 6 hour and 5 minute instants, the cutoff, the windows or the support rule is written here before the next score is read, or not made.
+
+### 8.12 Status
+
+Run 2026-12-25, after the rule and the tool were committed, on the held cache and with no network request. Counts and pass or fail only; no angle or distance is kept here (section 4).
+
+| Item | Result |
+| --- | --- |
+| Element sets held | 2 |
+| NASA releases held | 2 files, byte-identical, none created on or after the cutoff |
+| Counting pairs | 0 |
+| Diagnostic pairs | 1: the first set against the second. It lies outside the 2.0 degree limit; it is reported, counts nothing and vetoes nothing |
+| Refused pairs | 0 |
+| Frame routes against each other | Pass |
+| App SGP4 against CSPICE `evsgp4`, both element sets and the amended replay | Pass |
+| Interpolation of withheld native samples | Pass |
+| Secondary NASA check | Not run |
+| Verdict | Pending |
+| `productionLimitEnabled` | false |
+
+The next earliest element capture is 2026-12-28T03:41:02Z; the first pair that can count needs it. No production limit is enabled, `SatelliteObserving.qualifiedElementAge` is empty, and plan 17-07 Task 3 stays unrun.
