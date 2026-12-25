@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../features/catalog/data/legacy/legacy_route_id.dart';
+import '../../features/catalog/data/repositories/celestrak_orbit_client.dart' show NoradCatalogNumber;
 import '../../features/catalog/presentation/screens/catalog_screen.dart';
 import '../../features/catalog/presentation/screens/object_detail_screen.dart';
 import '../../features/dashboard/presentation/home_screen.dart';
@@ -97,6 +98,8 @@ GoRouter goRouter(Ref ref) {
         builder: (BuildContext context, GoRouterState state) => SkyMapScreen(
           showIss: state.uri.queryParameters['iss'] == '1',
           passId: int.tryParse(state.uri.queryParameters['pass'] ?? ''),
+          // Only an exact NORAD number is a hand-over; any other text is ignored.
+          satellite: NoradCatalogNumber.tryParse(state.uri.queryParameters['satellite'] ?? '')?.value,
         ),
       ),
       StatefulShellRoute.indexedStack(

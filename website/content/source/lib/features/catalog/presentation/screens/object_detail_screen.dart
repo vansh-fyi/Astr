@@ -6,7 +6,9 @@ import 'package:go_router/go_router.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import '../../../../core/data/data_envelope.dart';
 import '../../../../core/design/astr_feedback.dart';
+import '../../../../core/design/astr_glass.dart';
 import '../../../../core/design/astr_list.dart';
+import '../../../../core/design/astr_roles.dart';
 import '../../../../core/design/astr_screen.dart';
 import '../../../../core/design/astr_spacing.dart';
 import '../../../../core/design/astr_widgets.dart';
@@ -17,7 +19,10 @@ import '../../../dashboard/presentation/providers/home_facts_provider.dart' show
 import '../../../dashboard/presentation/widgets/conditions_card.dart';
 import '../../data/repositories/catalog_repository_impl.dart' show kIssNoradNumber, kIssObjectId;
 import '../../domain/entities/celestial_object.dart';
-import '../../domain/entities/celestial_type.dart';
+import '../../domain/identity/catalog_lookup.dart' show CatalogResolved;
+import '../../domain/identity/catalog_object.dart';
+import '../providers/catalog_lookup_provider.dart' show CatalogueRouteProblem;
+import '../providers/catalogue_detail_sections_provider.dart';
 import '../providers/catalogue_observing_provider.dart' show IssObserving;
 import '../providers/catalogue_recents_provider.dart';
 import '../providers/object_detail_notifier.dart';
@@ -104,12 +109,26 @@ class _ObjectDetailScreenState extends ConsumerState<ObjectDetailScreen> {
   /// the tracking is not started.
   bool _visitRecorded = false;
 
+  /// Calculates a live position again every half minute: the same key, so the
+  /// value on screen stays until the new one arrives. Cancelled with the route.
+  Timer? _livePosition;
+
   String get objectId => widget.objectId;
 
   @override
   void initState() {
     super.initState();
     _enter();
+    _livePosition = Timer.periodic(kLivePositionRefresh, (Timer _) => _refreshLivePosition());
+  }
+
+  void _refreshLivePosition() {
+    if (!mounted) return;
+    final CelestialObject? object = ref.read(objectDetailNotifierProvider(objectId)).object;
+    final AstrContext? observer = ref.read(astrContextProvider).valueOrNull;
+    if (object == null || observer == null || !observer.isCurrentTime || object.id == kIssObjectId) return;
+    if (ref.read(catalogueObjectPositionResultProvider(object)).isLoading) return;
+    ref.invalidate(catalogueObjectPositionResultProvider(object));
   }
 
   @override
@@ -124,6 +143,7 @@ class _ObjectDetailScreenState extends ConsumerState<ObjectDetailScreen> {
 
   @override
   void dispose() {
+    _livePosition?.cancel();
     _leave();
     super.dispose();
   }
@@ -152,8 +172,15 @@ class _ObjectDetailScreenState extends ConsumerState<ObjectDetailScreen> {
   }
 
   void _settle(CatalogueVisitRecorder recorder, CatalogueVisitIntent intent, ObjectDetailState state) {
+    if (intent.closed) return;
     final CelestialObject? object = state.object;
-    if (object == null || intent.closed) return;
+    final CatalogResolved? resolved = state.resolved;
+    if (object == null) {
+      // An identity the catalogue holds no object for settles from its resolved
+      // record; a route with no identity yet, or a refusal, records nothing.
+      if (resolved != null) unawaited(recorder.settleResolved(intent, resolved, snapshot: state.snapshot));
+      return;
+    }
     final Future<Object?> settled = recorder.settle(intent, object);
     if (object.id == kIssObjectId) {
       // The projection takes the visit's ownership when it is created, so it
@@ -171,9 +198,12 @@ class _ObjectDetailScreenState extends ConsumerState<ObjectDetailScreen> {
     final ObjectDetailState state =
         ref.watch(objectDetailNotifierProvider(objectId));
     final CelestialObject? object = state.object;
+    final CatalogueDetailIdentity? identity = state.shownIdentity;
     Widget body;
-    if (object != null) {
-      body = _detail(context, object);
+    if (state.routeProblem != null) {
+      body = _routeStatus(state.routeProblem!);
+    } else if (identity != null) {
+      body = _detail(context, state, identity);
     } else if (state.isLoading && state.envelope == null) {
       body = const AstrStatus(
           kind: AstrStatusKind.loading, title: 'Loading object');
@@ -182,13 +212,35 @@ class _ObjectDetailScreenState extends ConsumerState<ObjectDetailScreen> {
     }
     return AstrScreen(
         header: AstrScreenHeader(
-            title: object?.name ?? '',
+            title: state.routeProblem != null ? '' : (identity?.name ?? ''),
             subtitle: object?.id == kIssObjectId ? 'NORAD $kIssNoradNumber' : null,
             wrapTitle: object?.id == kIssObjectId,
             onBack: () => context.pop(),
             backIcon: TablerIcons.chevronLeft),
         body: body);
   }
+
+  /// A route that could not become one identity, in its own typed words. None
+  /// of them is a miss in the catalogue, and none offers Retry: asking again
+  /// would meet the same answer. No visit was written for any of them.
+  Widget _routeStatus(CatalogueRouteProblem problem) => switch (problem) {
+        CatalogueRouteProblem.notSavedHere || CatalogueRouteProblem.noNote => const AstrStatus(
+            kind: AstrStatusKind.unavailable,
+            title: 'Not saved on this device',
+            detail: 'This result came from an online search and is not saved here. Search for it again to open it.'),
+        CatalogueRouteProblem.notBindable => const AstrStatus(
+            kind: AstrStatusKind.unavailable,
+            title: "This result can't be opened",
+            detail: 'The app cannot open this kind of result yet.'),
+        CatalogueRouteProblem.notKept => const AstrStatus(
+            kind: AstrStatusKind.unavailable,
+            title: "Couldn't keep this object",
+            detail: "This device couldn't save the object, so it was not opened."),
+        CatalogueRouteProblem.redirectUnreadable => const AstrStatus(
+            kind: AstrStatusKind.unavailable,
+            title: 'Object unavailable',
+            detail: 'The saved identity of this object could not be followed.'),
+      };
 
   /// What the lookup established when it produced no object. A seed miss is
   /// not a confirmed absence, and unreadable data or a transport failure is
@@ -239,9 +291,21 @@ class _ObjectDetailScreenState extends ConsumerState<ObjectDetailScreen> {
     }
   }
 
-  Widget _detail(BuildContext context, CelestialObject object) {
-    final String fallback = _getDefaultIconForType(object.type);
-    final bool station = object.id == kIssObjectId;
+  /// The page: identity at once, then the sections that depend on the observer,
+  /// each with its own Loading, unavailable and value state in the same frame
+  /// the route opens (UI-SPEC section 12). One section failing never hides
+  /// another, and a change of place or date returns sections 2 to 5 to Loading
+  /// for the new key while the identity stays.
+  Widget _detail(BuildContext context, ObjectDetailState state, CatalogueDetailIdentity identity) {
+    final CelestialObject? object = state.object;
+    final bool station = object?.id == kIssObjectId;
+    final CatalogueDetailSections? sections = station
+        ? null
+        : object != null
+            ? ref.watch(catalogueDetailSectionsProvider(object))
+            : CatalogueDetailSections.identityOnly(
+                CataloguePositionLimit.forIdentity(identity.family, subtype: identity.subtype));
+    final String fallback = _iconFor(identity);
     return SingleChildScrollView(
         padding: AstrScreen.scrollPadding(context),
         child: Column(
@@ -250,36 +314,154 @@ class _ObjectDetailScreenState extends ConsumerState<ObjectDetailScreen> {
             children: <Widget>[
               if (station)
                 IssTrackingSection(objectId: IssObserving.objectId, active: _visitRecorded),
-              Center(
-                  child: Image.asset(
-                      object.iconPath.isEmpty ? fallback : object.iconPath,
-                      width: AstrSpace.f144,
-                      height: AstrSpace.f144,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => Image.asset(fallback,
-                          width: AstrSpace.f144, height: AstrSpace.f144))),
-              Align(
-                  alignment: Alignment.centerLeft,
-                  child: AstrPill(object.type.singularName)),
-              const AstrSectionHeader('Details'),
-              AstrReadoutGrid(children: <Widget>[
-                if (object.magnitude != null)
-                  AstrReadout(
-                      label: 'Magnitude',
-                      value: object.magnitude!.toStringAsFixed(2)),
-                AstrReadout(
-                    label: 'Distance',
-                    value: object.type == CelestialType.planet
-                        ? 'Variable'
-                        : 'N/A'),
-              ]),
-              // The station has no sky position to rise, set or graph from.
-              if (!station) ...<Widget>[
-                _events(object),
-                VisibilityGraphWidget(objectId: objectId),
+              ..._identity(object, identity, fallback, station: station),
+              // The station has no sky position to rise, set or graph from, and its
+              // own section carries its brightness: no second Position or Guidance.
+              if (sections != null) ...<Widget>[
+                _guidance(sections.guidance),
+                _position(sections, identity, object),
+                if (object != null) _events(object) else _noEvents(),
+                if (object != null) VisibilityGraphWidget(objectId: objectId),
               ],
             ]));
   }
+
+  /// Identity (shown at once, never gated): the family image, the family pill,
+  /// the other names the record holds and the facts it states. An unknown
+  /// brightness is `--:--` with one pill; nothing is invented.
+  List<Widget> _identity(CelestialObject? object, CatalogueDetailIdentity identity, String fallback,
+      {required bool station}) {
+    final String icon = object == null || object.iconPath.isEmpty ? fallback : object.iconPath;
+    final double? magnitude = identity.magnitude ?? object?.magnitude;
+    final String kind = object?.type.singularName ?? identity.kind;
+    final String? source = identity.sourceLabel;
+    return <Widget>[
+      Center(
+          child: Image.asset(icon,
+              width: AstrSpace.f144,
+              height: AstrSpace.f144,
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) =>
+                  Image.asset(fallback, width: AstrSpace.f144, height: AstrSpace.f144))),
+      Align(alignment: Alignment.centerLeft, child: AstrPill(kind)),
+      if (identity.aliases.isNotEmpty)
+        Text('Also known as ${identity.aliases.join(', ')}', style: AstrText.body),
+      AstrReadoutGrid(children: <Widget>[
+        AstrReadout(label: 'Family', value: kind, wrap: true),
+        // The station's own section carries its brightness line, so it has no
+        // second, unknown one here.
+        if (magnitude != null)
+          AstrReadout(label: 'Magnitude', value: magnitude.toStringAsFixed(1))
+        else if (!station)
+          const AstrReadout(label: 'Magnitude', state: AstrDataState.unavailable, placeholder: _kPlaceholder),
+        if (source != null) AstrReadout(label: 'Source', value: source, wrap: true),
+      ]),
+      if (magnitude == null && !station) const Center(child: AstrPill('Brightness unknown', quiet: true, info: true)),
+    ];
+  }
+
+  /// The values of a region that is loading or cannot be had: `--:--` in every
+  /// cell, the Loading variant while it loads.
+  List<Widget> _blank(List<String> labels, {required bool loading}) => <Widget>[
+        for (final String label in labels)
+          AstrReadout(
+              label: label,
+              state: loading ? AstrDataState.loading : AstrDataState.unavailable,
+              placeholder: _kPlaceholder,
+              wrap: true),
+      ];
+
+  /// The one info pill of a region, centred, with the small Retry beside it
+  /// only when asking again can help.
+  Widget _said(String text, {VoidCallback? onRetry}) => Wrap(
+        alignment: WrapAlignment.center,
+        runAlignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AstrSpace.f13,
+        runSpacing: AstrSpace.f13,
+        children: <Widget>[
+          AstrPill(text, quiet: true, info: true),
+          if (onRetry != null) AstrBusyAction(label: 'Retry', icon: TablerIcons.rotate, onPressed: onRetry),
+        ],
+      );
+
+  /// Observing guidance, directly under the identity (UI-SPEC section 12). The
+  /// verdict cell is `--:--` until the naked-eye verdict is computed; a page
+  /// with no position says nothing here, because its one pill is under
+  /// Position.
+  Widget _guidance(CatalogueGuidanceSection guidance) {
+    final bool loading = guidance.state == CatalogueGuidanceState.loading;
+    final String? pill = guidance.pill;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: AstrSpace.f8, children: <Widget>[
+      const AstrSectionHeader('Observing guidance'),
+      AstrReadoutGrid(children: _blank(const <String>['Naked-eye verdict'], loading: loading)),
+      if (pill != null) _said(pill),
+    ]);
+  }
+
+  /// Position for the current observer: Altitude and Azimuth, or `--:--` with the
+  /// one pill that says why. A satellite the app cannot verify adds the labelled
+  /// Map action, which opens the Map's own provisional position.
+  Widget _position(CatalogueDetailSections sections, CatalogueDetailIdentity identity, CelestialObject? object) {
+    const List<String> labels = <String>['Altitude', 'Azimuth'];
+    final CurrentInput<CatalogueObjectPosition> position = sections.position;
+    final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
+    final bool live = observer != null &&
+        observer.isCurrentTime &&
+        observerIsToday(observer, ref.watch(observerClockProvider)());
+    final String title = object == null || observer == null
+        ? 'Position'
+        : (live ? 'Position now' : 'Position at selected time');
+    final CatalogueObjectPosition? value = position.value;
+    final String? noradNumber = object == null ? identity.noradNumber : null;
+    final Widget header = AstrSectionHeader(title);
+    if (position.isLoading) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: AstrSpace.f8, children: <Widget>[
+        header,
+        AstrReadoutGrid(children: _blank(labels, loading: true)),
+        _said('Loading position'),
+      ]);
+    }
+    if (value == null) {
+      final CataloguePositionLimit limit = sections.limit ?? CataloguePositionLimit.unavailable;
+      final bool retryable = position.retryable && object != null;
+      final bool busy = retryable && ref.watch(catalogueObjectPositionResultProvider(object)).isLoading;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: AstrSpace.f8, children: <Widget>[
+        header,
+        AstrReadoutGrid(children: _blank(labels, loading: busy)),
+        if (!busy) _said(limit.pill, onRetry: retryable ? () => retryCataloguePosition(ref, object) : null),
+        if (noradNumber != null && limit == CataloguePositionLimit.orbitNotVerified)
+          AstrGlassButton(
+              icon: TablerIcons.map,
+              label: 'Show on Sky Map',
+              variant: AstrButtonVariant.glass,
+              wrapLabel: true,
+              onPressed: () => context.push<void>(skyMapSatelliteLocation(noradNumber))),
+      ]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: AstrSpace.f8, children: <Widget>[
+      header,
+      AstrReadoutGrid(children: <Widget>[
+        AstrReadout(
+            label: 'Altitude',
+            value: IssWords.degrees(value.altitudeDegrees),
+            spokenValue: IssWords.degreesSpoken(value.altitudeDegrees)),
+        AstrReadout(
+            label: 'Azimuth',
+            value: IssWords.degrees(value.azimuthDegrees),
+            detail: IssWords.compass(value.azimuthDegrees),
+            spokenValue: IssWords.degreesSpoken(value.azimuthDegrees),
+            spokenDetail: IssWords.compassSpoken(value.azimuthDegrees)),
+      ]),
+    ]);
+  }
+
+  /// Rise and set of an identity with no object to compute from: two `--:--`
+  /// cells and no pill of their own, because the page's one pill is under
+  /// Position.
+  Widget _noEvents() => const AstrEventTimes(
+        events: <AstrEventTime>[AstrEventTime('RISES', null), AstrEventTime('SETS', null)],
+      );
 
   /// Rise and set for the current observer, in the observed place's time
   /// zone: the object's typed day in the shared [AstrEventTimes], with the
@@ -316,14 +498,22 @@ class _ObjectDetailScreenState extends ConsumerState<ObjectDetailScreen> {
     ]);
   }
 
-  String _getDefaultIconForType(CelestialType type) => switch (type) {
-        CelestialType.planet ||
-        CelestialType.satellite ||
-        CelestialType.star ||
-        CelestialType.constellation =>
-          'assets/icons/stars/star.webp',
-        CelestialType.galaxy => 'assets/icons/galaxy/andromeda.webp',
-        CelestialType.nebula => 'assets/icons/nebula/orion_nebula.webp',
-        CelestialType.cluster => 'assets/icons/cluster/pleidas.webp',
+  /// The family image an identity falls back to when no image is bundled.
+  String _iconFor(CatalogueDetailIdentity identity) => switch (identity.family) {
+        ObjectFamily.star => 'assets/icons/stars/star.webp',
+        ObjectFamily.deepSky => 'assets/icons/placeholders/galaxy.webp',
+        ObjectFamily.solarSystem =>
+          identity.subtype == 'naturalSatellite' ? 'assets/icons/placeholders/moon.webp' : 'assets/icons/placeholders/dwarf_planet.webp',
+        ObjectFamily.smallBody => 'assets/icons/placeholders/asteroid.webp',
+        ObjectFamily.artificialSatellite => 'assets/icons/placeholders/satellite.webp',
+        ObjectFamily.constellation => 'assets/icons/constellations/orion.webp',
       };
 }
+
+/// The one `--:--` every unavailable cell shows.
+const String _kPlaceholder = '--:--';
+
+/// The Sky Map location that selects one satellite by its exact NORAD number.
+/// The number is URI-encoded, and the Map reads it back only as digits.
+String skyMapSatelliteLocation(String noradNumber) =>
+    Uri(path: '/sky-map', queryParameters: <String, String>{'satellite': noradNumber}).toString();

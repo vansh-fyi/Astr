@@ -11,6 +11,7 @@ export const meta = {
     { id: "moon", title: "Moon phase and the moon curve" },
     { id: "catalogue", title: "The catalogue today" },
     { id: "families", title: "Object families" },
+    { id: "detail", title: "The detail page" },
     { id: "licence", title: "Licences" },
     { id: "target", title: "What is still open" },
     { id: "implementation", title: "Implementation" },
@@ -205,7 +206,7 @@ That is a seed, not a catalogue. The object corpus is a core goal of the project
 
 <DocSection id="families" title="Object families">
 
-Pick a case to see what is computed for it. A value the app cannot support reads `--:--`, with one reason below, and the object keeps its name and identifier. No new app screen shows these families yet.
+Pick a case to see what is computed for it. A value the app cannot support reads `--:--`, with one reason below, and the object keeps its name and identifier. The Objects detail page shows each family as the last column says, and [the detail page](#detail) below says how it fills in.
 
 <AppObservingFamilyPlayground />
 
@@ -218,9 +219,9 @@ Pick a case to see what is computed for it. A value the app cannot support reads
     ["Listed deep-sky objects", "the same", "one J2000 catalogue centre from OpenNGC v20260501 (CC BY-SA 4.0), no motion", "the same", "current screens"],
     ["Listed constellations", "the same", "one stored J2000 direction, source not recorded", "the same", "current screens"],
     ["Sun, Moon, planets, Pluto", "the same, unchanged", "DE442s", "the same; Mars to Pluto are system barycentres", "current screens"],
-    ["Moons of other planets", "nothing: position and events are unsupported", "460 names and identifiers, NASA/JPL Solar System Dynamics, 2026-12-19", "no satellite kernel or model", "listed in code, no screen"],
-    ["Comets and asteroids", "position, rise and set, estimated magnitude", "one JPL SBDB orbit, fetched by the device", "within 365 days of the orbit's epoch, and the refusal rules below", "engine and lookup, no screen"],
-    ["Artificial satellites", "the station only: position and passes inside a provisional 1 day limit (an owner decision, not qualified). Every other satellite: nothing, the pass calculation is refused", "one CelesTrak element set, fetched by the device", "no element-age limit is measured for any orbit class; the station alone has the provisional 1 day limit", "engine, lookup, and the station's Objects route, which computes inside the provisional limit and says so"],
+    ["Moons of other planets", "nothing: position and events are unsupported", "460 names and identifiers, NASA/JPL Solar System Dynamics, 2026-12-19", "no satellite kernel or model", "the detail page says `Position not supported for moons` once, and computes nothing"],
+    ["Comets and asteroids", "position, rise and set, estimated magnitude", "one JPL SBDB orbit, fetched by the device", "within 365 days of the orbit's epoch, and the refusal rules below", "the detail page shows the identity and says `Orbit data not loaded`: no orbit is fetched or propagated there yet"],
+    ["Artificial satellites", "the station only: position and passes inside a provisional 1 day limit (an owner decision, not qualified). Every other satellite: nothing, the pass calculation is refused", "one CelesTrak element set, fetched by the device", "no element-age limit is measured for any orbit class; the station alone has the provisional 1 day limit", "the station's Objects route, which computes inside the provisional limit and says so; every other satellite shows its identity, one `Orbit accuracy not yet verified` pill and a Show on Sky Map action"],
   ]}
 />
 
@@ -351,6 +352,34 @@ The full records are `docs/fixed-sky-qualification.md`, `docs/small-body-qualifi
 <SourceExcerpt file="lib/features/catalog/data/services/small_body_observing.dart" symbols={["SmallBodyObserving"]} />
 <SourceExcerpt file="lib/features/catalog/data/services/satellite_observing.dart" symbols={["SatelliteObserving"]} />
 <SourceExcerpt file="lib/features/catalog/data/services/iss_pass_visibility.dart" symbols={["IssPassVisibility"]} />
+
+</DocSection>
+
+<DocSection id="detail" title="The detail page">
+
+The Objects detail page shows who the object is first, and then settles three regions one at a time for the selected place and time: **Observing guidance**, **Position** and **Rise and set**. Each region has its own Loading, unavailable and value state from the first frame, so nothing jumps, and one failing never hides another. A new place, date or time returns the three regions to Loading in the same frame while the identity stays, and a late answer for the old place or date is dropped.
+
+<DocTable
+  head={["Region", "Shows", "When it cannot", "Never"]}
+  rows={[
+    ["Identity", "name, family image and pill, `Also known as` the aliases the record holds, and the readouts Family, Magnitude and Source", "an unknown magnitude is `--:--` with one pill, `Brightness unknown`", "invent a distance or a magnitude"],
+    ["Position", "Altitude and Azimuth with a compass word, under `Position now` or `Position at selected time`", "`--:--` with one pill: `Date not supported`, `Needs verified height`, `Calculation unavailable` (with the small Retry only if asking again can help), `Direction not held`, `Position not supported for moons`, `Orbit data not loaded`", "borrow a parent's position for a moon, or compute a satellite the app cannot verify"],
+    ["Observing guidance", "the naked-eye verdict cell; the verdict itself is computed by a later step of this phase, so it reads `--:--` with `No naked-eye verdict yet`", "no position: the page's one pill is Position's; unknown brightness: `Brightness unknown · No naked-eye verdict`", "word altitude as a visibility guarantee"],
+    ["Rise and set", "the object's typed day, as before", "its own words and pill, as before", "read a missing time as an absence"],
+  ]}
+/>
+
+An object the catalogue holds no record for, such as a star or satellite chosen from an online search, still opens. When the person chooses the row, the app binds it once: a provider identifier with a valid key, the family its namespace names and a search service that named the row become one device identity, kept as a small note and a compact detail (name, family, aliases, magnitude, source and release, never a provider payload). A name alone never creates an identity, and a published identity chosen from a portion keeps its ID. Reopened from Recents after a cold start with no connection, it shows the same ID, name, family and alias; the detail is trusted for 30 days (an unmeasured proposal) and after that, or if it was evicted, the source reads `Saved on this device`. If the note cannot be kept the page says so and no visit is written.
+
+For every satellite other than the station the page shows identity only: `--:--` in every region, one shared pill `Orbit accuracy not yet verified`, no pass, and, for an exact NORAD identity, a **Show on Sky Map** button. The button opens the Map with that one satellite; the Map selects it only where its own provisional position is usable and otherwise says so. The limits of the station's route are unchanged and are not extended to Objects.
+
+This step adds no new component: the page composes the existing [Readout](/components/readout), [Pill](/components/pill), event times and glass button, so there is no new React or playground variant to add. The source below is the real code, copied into the site on every build.
+
+<SourceExcerpt file="lib/features/catalog/presentation/providers/catalogue_detail_sections_provider.dart" symbols={["CataloguePositionLimit", "CatalogueDetailSections", "catalogueObjectPositionResultProvider", "catalogueGuidanceFor"]} />
+
+<SourceExcerpt file="lib/features/catalog/presentation/providers/catalog_lookup_provider.dart" symbols={["CatalogueSavedIdentityLookup"]} />
+
+<SourceExcerpt file="lib/features/catalog/presentation/providers/object_detail_notifier.dart" symbols={["CatalogueDetailIdentity", "ObjectDetailNotifier"]} />
 
 </DocSection>
 

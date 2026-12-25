@@ -96,6 +96,8 @@
     "lib/features/catalog/data/repositories/sbdb_orbit_client.dart",
     "lib/features/catalog/presentation/providers/object_detail_notifier.dart",
     "lib/features/catalog/presentation/providers/rise_set_provider.dart",
+    "lib/features/catalog/presentation/providers/catalogue_detail_sections_provider.dart",
+    "lib/features/catalog/presentation/providers/catalog_lookup_provider.dart",
     "lib/features/catalog/presentation/providers/visibility_graph_notifier.dart",
     "lib/features/catalog/presentation/screens/object_detail_screen.dart",
     "lib/features/catalog/presentation/screens/catalog_screen.dart",
