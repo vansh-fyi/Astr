@@ -648,6 +648,38 @@ void main() {
     });
 
     test(
+        'a forecast that ages from fresh to stale with no refresh gains its saved-copy disclosure without a new geometry (CR-01)',
+        () async {
+      // Saved at 17:30, read at 20:30 on a fresh envelope: no disclosure yet.
+      final VisibilityWeather weather = VisibilityWeather()
+        ..savedAt = _utc(11, 17, 30);
+      await make(weather: weather);
+      final CatalogueVisibilityRequest request =
+          rig.request(_sirius, _siriusId);
+      rig.watch(request);
+      await rig.settle();
+      expect(rig.read(request).guidance!.note, isNull);
+      expect(rig.read(request).tag!.note, isNull);
+      expect(rig.targets.fixedSkyCalls, 1);
+      final int started = rig.scheduler.started;
+
+      // The refetch fails: the same hours and the same saved time come back marked stale.
+      weather.availability = Availability.stale;
+      rig.container.invalidate(weatherForecastProvider);
+      await rig.settle();
+
+      final CatalogueVisibilityRead read = rig.read(request);
+      expect(read.visibility!.status, CatalogueVisibilityStatus.rated);
+      expect(read.guidance!.note,
+          'Cloud forecast saved 3 h ago · Clouds may have changed');
+      expect(read.tag!.note, 'Cloud forecast saved 3 h ago');
+      expect(rig.targets.fixedSkyCalls, 1,
+          reason: 'staleness changes a disclosure, not the geometry');
+      expect(rig.scheduler.started, started,
+          reason: 'the settled copy was reused, not calculated again');
+    });
+
+    test(
         'the cause words keep an old orbit, an unknown brightness and a comparison that cannot be made apart',
         () {
       expect(catalogueUnavailableWords(CatalogueVisibilityCause.staleOrbit),
