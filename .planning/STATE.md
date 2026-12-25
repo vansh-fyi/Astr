@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 18
 current_phase_name: Extensive catalogue discovery and observing details
-current_plan: 4
+current_plan: 5
 status: executing
-stopped_at: Completed 18-03-PLAN.md
-last_updated: "2026-12-25T16:13:04.712Z"
+stopped_at: Completed 18-14-PLAN.md
+last_updated: "2026-12-25T16:34:09.455Z"
 last_activity: 2026-12-25
 last_activity_desc: Phase 18 execution started
-state_head: ad50327246140fcb34225a25e8e219684441fd8d
+state_head: 0c3580a66966c2e8241bd89217a43a9044ff4161
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 146
-  completed_plans: 132
+  completed_plans: 133
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 4
+Current Plan: 5
 Total Plans in Phase: 17
 Phase: 18 (Extensive catalogue discovery and observing details) — EXECUTING
-Plan: 4 of 17
+Plan: 5 of 17
 Status: Ready to execute
 Last activity: 2026-12-25 — Phase 18 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
@@ -184,6 +184,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 18 P01 | 21 min | 2 tasks | 16 files |
 | Phase 18 P02 | 32 min | 2 tasks | 19 files |
 | Phase 18 P03 | 30 min | 1 tasks | 7 files |
+| Phase 18 P14 | 40 min | 1 tasks | 15 files |
 
 ## Accumulated Context
 
@@ -397,6 +398,7 @@ Recent decisions affecting current work:
 - [Phase 18]: 18-02: an exact identity is confirmed absent only when every required source gave a complete, untruncated, non-typo answer for the same namespace and key with a named release; a digit-changed suggestion is probed and shown only then — D-10; a pending, timed-out, offline, unsupported or truncated source leaves exact unresolved, and a complete local scope never overrides a required remote source
 - [Phase 18]: 18-02: a declared remote with no registered adapter reports unsupported, so no digit change is suggested for Gaia, NORAD, SATCAT, small-body, PGC or HIP queries until adapters exist (18-04 to 18-07) — D-03 and D-07; an adapter that is not available is a visible state, never a silent miss
 - [Phase 18]: 18-03: the shared text field submits from the keyboard Search key and keeps focus and text. Flutter onSubmitted plus textInputAction (Search default only when onSubmitted is set), web onSubmit plus enterKeyHint search; callers without onSubmitted are unchanged — An empty onEditingComplete replaces Flutter's default unfocus, guarded by a test; onSubmitted on a multiline field asserts in Flutter and is ignored on the web
+- [Phase 18]: 18-14: the search group puts its one quiet info pill directly under the heading above the rows; Retry only for timedOut, unavailable and partial and only when onRetry is given; a running retry shows the searching pill and no Retry; only settled statuses are announced, once — D-02, D-03; retryLabel and busyText are two proposed props so the Retry and the searching state name their service
 
 ### Pending Todos
 
@@ -458,8 +460,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-25T16:12:51.326Z
-Stopped at: Completed 18-03-PLAN.md
+Last session: 2026-12-25T16:34:09.261Z
+Stopped at: Completed 18-14-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
