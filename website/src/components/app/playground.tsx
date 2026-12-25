@@ -607,7 +607,7 @@ const CONFIGS: Record<string, Config> = {
     react: (v) => `<AppNavBar${attrs([["variant", v.variant, "bottom"], ["active", v.active, "home"], ["action", v.action ? "" : "false", ""]]).replace(' action="false"', " action={false}")} />`,
     flutter: (v) =>
       v.variant === "bottom"
-        ? `AstrNavBar(\n  tabs: navTabs, // Home, Objects, Forecast, Settings\n  currentIndex: ${["home", "objects", "forecast", "settings"].indexOf(String(v.active))},\n  onSelect: (int i) {},${v.action ? "\n  actionIcon: TablerIcons.map,\n  actionLabel: 'Sky map',\n  onAction: () {}," : ""}\n)`
+        ? `AstrNavBar(\n  tabs: navTabs, // Home, Objects, Forecast, Settings\n  currentIndex: ${["home", "objects", "forecast", "settings"].indexOf(String(v.active))},\n  onSelect: (int i) {},${v.action ? "\n  actionIcon: TablerIcons.mapStar,\n  actionLabel: 'Sky map',\n  onAction: () {}," : ""}\n)`
         : `AstrTopBar(\n  location: '${v.longName ? LONG_PLACE : "Current Location"}', // one line; ends in an ellipsis when it does not fit\n  date: 'Oct 10',\n  logo: const AssetImage('assets/icons/astr/logo.png'),\n  locationIcon: TablerIcons.mapPin,\n  previousIcon: TablerIcons.chevronLeft,\n  nextIcon: TablerIcons.chevronRight,\n)`,
   },
   toggle: {
