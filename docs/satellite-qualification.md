@@ -1,6 +1,6 @@
 # Artificial satellite qualification (Phase 16, CAT-07)
 
-Status: 2026-12-19. The SGP4 and SDP4 calculation and the pass search pass every predeclared threshold. **No element-age limit is measured, so the product computes no satellite position or pass.** Sections 1 to 3 (thresholds, cases, limit rules) were committed before any comparison; [section 7](#7-open-gates) says what is still missing.
+Status: 2026-12-19. The SGP4 and SDP4 calculation and the pass search pass every predeclared threshold. **No class element-age limit is measured, so the product computes no satellite position or pass, except the International Space Station's, which has a provisional limit of 1 day enabled by the owner's waiver of 2026-12-25 (not a class window, not qualified; see [the ISS document, section 9](iss-orbit-qualification.md#9-the-owners-provisional-iss-only-limit-2026-12-25)).** Sections 1 to 3 (thresholds, cases, limit rules) were committed before any comparison; [section 7](#7-open-gates) says what is still missing.
 
 ## 1. Predeclared thresholds
 
@@ -84,7 +84,7 @@ A refused request has no position and no passes, never an empty list, and says w
 | Case | Answer |
 | --- | --- |
 | Another provider or element schema, or values outside their physical range | Element set rejected |
-| No measured age limit for the orbit's class (every class today) | Not qualified |
+| No measured age limit for the orbit's class (every class today, and every object except the station's provisional entry) | Not qualified |
 | Instant, or either end of the interval, further from the epoch than the class window | Elements too old |
 | The mean orbit is below the surface at either end, or the model reports decay | Decayed |
 | UTC or Earth rotation outside the verified dates | Date not supported |
@@ -97,7 +97,7 @@ A refused request has no position and no passes, never an empty list, and says w
 
 ## 7. Open gates
 
-- **Element age (D-10).** No class is qualified. One CelesTrak capture (2026-12-19) is not a matched window, and no precise orbit file is held. IGS final files for that date are due from about 2026-12-31; they can only cover navigation satellites. **No source of precise low orbits is confirmed**, so the near-Earth class, which holds the ISS, has no way to be qualified yet (see [the input ledger](observing-reference-inputs.md#the-matched-window-is-not-there-yet)). Nothing is scheduled.
+- **Element age (D-10).** No class is qualified. One provisional ISS-only limit of 1 day exists by the owner's waiver of 2026-12-25: it is not a class window, not qualified, and is read only for the station's own identity (ISS document, section 9). One CelesTrak capture (2026-12-19) is not a matched window, and no precise orbit file is held. IGS final files for that date are due from about 2026-12-31; they can only cover navigation satellites. **No source of precise low orbits is confirmed**, so the near-Earth class, which holds the ISS, has no way to be qualified yet (see [the input ledger](observing-reference-inputs.md#the-matched-window-is-not-there-yet)). Nothing is scheduled.
 - **No physical accuracy is claimed.** Agreement with the published outputs and with CSPICE shows that Astr computes SGP4 correctly, not where a satellite is.
 - **Manoeuvres** cannot be seen in an element set. An age limit does not cover them.
 - **Verified height** for low orbits other than the ISS, as above.

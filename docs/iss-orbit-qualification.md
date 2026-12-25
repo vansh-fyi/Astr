@@ -1,6 +1,6 @@
 # ISS orbit element-age qualification (Phase 17, ISS-04)
 
-Status: 2026-12-25. **Nothing is qualified. No ISS position or pass is computed by the app, and no production age limit is enabled.** Two element sets and one NASA release (fetched twice, byte-identical) are held. The first comparison ([section 7](#7-first-comparison-plan-17-07)) was blocked and stopped on the owner's decision (D-02). On 2026-12-25 the owner delegated that decision, and [section 8](#8-amended-iss-only-criterion-preregistered-2026-12-25) holds the amended criterion, preregistered before any score of its method was read. Sections 1 to 3 are unchanged and were committed before any capture was compared; a failed rule is reported as a block, never loosened to make a result pass.
+Status: 2026-12-25. **Nothing is qualified.** On 2026-12-25 the owner enabled a provisional ISS-only element age of 1 day in the app, by a recorded waiver of the third-capture rule ([section 9](#9-the-owners-provisional-iss-only-limit-2026-12-25)). The station's position and passes are computed inside it and the route says provisional. It is a decision, not a measurement, and no class limit exists: `SatelliteObserving.qualifiedElementAge` is empty. [Section 8](#8-amended-iss-only-criterion-preregistered-2026-12-25) is unchanged and its rule is still pending. Two element sets and one NASA release (fetched twice, byte-identical) are held. The first comparison ([section 7](#7-first-comparison-plan-17-07)) was blocked and stopped on the owner's decision (D-02). On 2026-12-25 the owner delegated that decision, and [section 8](#8-amended-iss-only-criterion-preregistered-2026-12-25) holds the amended criterion, preregistered before any score of its method was read. Sections 1 to 3 are unchanged and were committed before any capture was compared; a failed rule is reported as a block, never loosened to make a result pass.
 
 ## 1. Scope
 
@@ -107,8 +107,8 @@ Follow each with `inventory`. A release that is replaced before it is fetched is
 | Manoeuvre times read from a release | Built: a comment naming a manoeuvre must carry a UTC time or the release is blocked, and the start of every segment after the first counts as one. The held release lists none, so the real comment format is still unseen | Review when a release lists one |
 | Frame transform and its CSPICE control, SGP4 states from the app | Built and run (section 7); passes | Closed for the held data |
 | A held element set inside the shortest window | Fails before any reference uncertainty is added (section 7). Superseded for counting by section 8 and kept as a diagnostic | Section 8 |
-| ISS-only entry under the class rule | Not decided. Plan 17-07 recorded **hold**; nothing is enabled and ISS predictions stay unavailable | Owner |
-| Product wording of the 2.0 degree error | Not written. The bar is looser than the 0.5 degree product bar, so the validity wording must carry the stated error before any limit is enabled | Plan 17-07 Task 3 |
+| ISS-only entry under the class rule | Enabled provisionally on 2026-12-25 by the owner's waiver (section 9): 1 day either side of the epoch, not qualified. The section 8 rule still decides qualification; plan 17-07 Task 3 (a qualified entry) is unrun | Owner, then the section 8 evidence |
+| Product wording of the 2.0 degree error | The route says Provisional orbit accuracy and Times are approximate. No error figure is shown, because none is measured. Open for the qualified limit, whose wording must carry the stated error | Plan 17-07 Task 3 |
 
 If `U` cannot be bounded, the measurement cannot qualify whatever the captures show. Asking NASA or finding flight-dynamics evidence early is worth more than waiting for the last capture.
 
@@ -239,3 +239,41 @@ Run 2026-12-25, after the rule and the tool were committed, on the held cache an
 | `productionLimitEnabled` | false |
 
 The next earliest element capture is 2026-12-28T03:41:02Z; the first pair that can count needs it. No production limit is enabled, `SatelliteObserving.qualifiedElementAge` is empty, and plan 17-07 Task 3 stays unrun.
+
+## 9. The owner's provisional ISS-only limit (2026-12-25)
+
+Sections 1 to 5, 7 and 8 above are unchanged and still say what was written when they were committed. Where section 8.10 and the section 8.12 status say no limit is enabled, this section supersedes them in part: from 2026-12-25 one provisional limit is enabled. They are not edited.
+
+### 9.1 The decision
+
+On 2026-12-25 the owner was offered two options: wait for the third capture (earliest 2026-12-28T03:41:02Z) and a recorded pass of the section 8 rule, or turn the station's predictions on now with a stated limit. The owner chose the second, in these words: "option 2, turn it on now with a 1 day limit". The rule that a limit waits for a third capture is knowingly waived for this one limit. It is recorded as decision D-02 of plan 17-07, taken by the owner.
+
+### 9.2 What is enabled
+
+- NORAD 25544 only, bound at the one preparation boundary of `SatelliteObserving` to the station's Astr ID, a solution ID that begins with `25544@`, the provider `celestrak-gp`, schema 1 (which fixes the CelesTrak GP CSV columns and the SGP4 ephemeris type) and the near-Earth class. Any other object, NORAD number, provider, schema or class keeps its refusal.
+- 1 day either side of the element epoch, inclusive on both sides. One microsecond beyond is refused as out of window.
+- The prediction horizon is the earliest of the limit, the verified UTC and Earth rotation data and the 10 day search cap, and the result names which. With a fresh set that is about the next 24 hours minus the set's age.
+- `SatelliteObserving.qualifiedElementAge` stays empty, so no class is qualified. The limit is a separate constant, `provisionalElementAge`, with one key. The test-only injection constructor carries nothing of it.
+- The requests are the one existing CelesTrak query for the station (`CATNR=25544`, `FORMAT=CSV`), single flight, the 2 hour cadence and the durable stop after any refusal. The automatic retry after a 500 or 503 stays off (investigation only), and no repository, client or transport changed.
+
+### 9.3 The evidence, and what it is not
+
+The support is anecdotal and was seen before this decision (section 8.2): a set about 16 hours old agreed closely with a live ISS tracker, and a set about 5 days old had drifted by an amount seen in the along-track timing. The tracker may share CelesTrak's feed, so that is agreement and not independence. There is no counting pair, no independent reference and no measured error. No value from either reading is kept here (section 4).
+
+### 9.4 What is claimed and what is not
+
+Claimed: the owner decided to enable a 1 day limit for the station, and the app says so on the route.
+
+Not claimed: that the limit is qualified under section 3 or section 8; that there is counting evidence; that the 2.0 degree criterion holds at 1 day; that manoeuvres are covered; that any error figure is known. The route shows no error figure because none is measured.
+
+### 9.5 What stays pending
+
+The section 8 rule, unchanged. The third capture, earliest 2026-12-28T03:41:02Z, still happens, followed by `inventory` and `compare --report`. The report's `productionLimitEnabled` field means a limit enabled by a recorded qualified pass. It stays false, and its name predates the waiver. The CelesTrak permission for a retry after a server error is still open.
+
+### 9.6 If the evidence fails
+
+If the first counting evidence blocks the 1 day window, or the section 8 verdict is blocked, the provisional limit is narrowed or removed in the next app change, and this section records it. Removal returns the route to its unavailable state. Whether to narrow, remove or amend the rule is the owner's decision under D-02 and is not made here. If the rule passes, a qualified entry replaces the provisional one under plan 17-07 Task 3, and the provisional wording is removed in the same change.
+
+### 9.7 What a person sees
+
+For the station, inside the day: the next likely visible pass, the live position and the pass list, one quiet pill under the next pass reading Provisional orbit accuracy, a middle dot, Times are approximate, and under Orbit details the orbit epoch, the time it was fetched and the note that station manoeuvres can shift pass times. Beyond a day from the set's epoch: `--:--` with Orbit data too old. Every refusal and every other object are as before, and no sentence promises an update.

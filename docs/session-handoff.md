@@ -2,7 +2,9 @@
 
 ## Phase 17 ISS tracking acceptance — 2026-12-21 (plan 17-10)
 
-**Phase 17 is NOT accepted and the ISS is NOT launch-ready.** ISS-01 to ISS-04 are not marked complete. The app as shipped shows the station's Objects route with `--:--`, one pill reading "Orbit accuracy not yet verified", no passes and no orbit details. It sends no request to CelesTrak and runs no clock. Every qualified screen has been seen only under a test-only age window with a made-up element set.
+**Update, 2026-12-25 (quick task 261225-dq5).** On the owner's waiver ("option 2, turn it on now with a 1 day limit") the app now computes the station's position and passes inside a **provisional** element age of 1 day either side of the epoch, for NORAD 25544 only, and the route says Provisional orbit accuracy and Times are approximate. It is a decision, not a measurement: nothing is qualified, no class limit exists, the preregistered rule of [orbit qualification, section 8](iss-orbit-qualification.md#8-amended-iss-only-criterion-preregistered-2026-12-25) is still pending, the third capture (earliest 2026-12-28T03:41:02Z) is still due, and what happens if that evidence fails is in [section 9](iss-orbit-qualification.md#9-the-owners-provisional-iss-only-limit-2026-12-25). The route now sends the one CelesTrak request when the station is opened. The audit below (2026-12-21) describes the state before this change; where it says the route shows only `--:--`, that is no longer so for the station.
+
+**Phase 17 is NOT accepted and the ISS is NOT launch-ready.** ISS-01 to ISS-04 are not marked complete; acceptance is still OPEN. As audited on 2026-12-21 the app showed the station's Objects route with `--:--`, one pill reading "Orbit accuracy not yet verified", no passes and no orbit details, sent no request to CelesTrak and ran no clock (see the update above for the provisional limit since). Every qualified screen has been seen only under a test-only age window with a made-up element set, and the provisional state only in Flutter test-engine renders.
 
 **What works (checked this run).**
 
@@ -23,7 +25,7 @@
 
 | Gate | State |
 | --- | --- |
-| D-01/D-02 element-age limit | Open. 17-07 halted: no bound on the NASA reference uncertainty, 1 of 3 element sets, and the held set is over 0.25 degrees inside the 1-day window with `U` = 0. No limit exists and none was enabled |
+| D-01/D-02 element-age limit | Open. 17-07 halted at the 2026-12-21 audit; since 2026-12-25 a provisional 1 day limit for the station is enabled by the owner's waiver. It is not qualified: the preregistered rule is pending and the captures are still due |
 | D-04 retry after 500 or 503 | Open, **keep-stopped recorded**. CelesTrak's policy asks that a person investigate each refusal and allows nothing within 15 minutes; a 24-hour unattended retry has no written permission. Nothing was sent or requested |
 | Height evidence | 30 m largest difference at seven sites against 100 m. A check, not a bound; cliffs and elevated observers are not covered |
 | Device, VoiceOver, TalkBack, real Red Mode, reduced motion | **Not run.** No device or simulator. Only Flutter test-engine renders and a semantics tree dump were reviewed |
@@ -34,7 +36,7 @@
 
 **How to resume.**
 
-1. Do the manual captures of [orbit qualification, section 5](iss-orbit-qualification.md#5-captures-and-due-dates), get a bound on the NASA reference uncertainty, then decide D-02 (keep 0.25 degrees and accept the ISS may have no window, change the rule in writing before the next score is read, or withhold predictions and close ISS-04 as not offered).
+1. Do the manual captures of [orbit qualification, section 5](iss-orbit-qualification.md#5-captures-and-due-dates), starting with the third (earliest 2026-12-28T03:41:02Z), then run `compare --report`. If the evidence blocks the 1 day window, narrow or remove the provisional limit (section 9.6); the owner decides D-02.
 2. Only with a recorded pass and the owner's ISS-only authorisation, run 17-07 Task 3, re-summarise 17-07, then re-verify 17-08 to 17-10.
 3. Obtain CelesTrak's written clarification or write down an owner-approved reading of the policy ([provider contracts](orbit-provider-contracts.md#recovery-after-a-refusal-d-04-test-injection-only)); only then change the provider composition.
 4. Run the station's route on a device: VoiceOver, TalkBack, Red Mode, reduced motion, 200 percent text on a narrow phone.
