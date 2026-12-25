@@ -4,7 +4,7 @@ Source: 18-REVIEW.md (standard depth, 42 files, 2 critical, 6 warning, 4 info). 
 
 | ID | Severity | Status | Note |
 |----|----------|--------|------|
-| CR-01 | critical | open | `cloudStale` missing from `CatalogueVisibilityKey`; stale-forecast disclosure can vanish. Reachable in the app. |
+| CR-01 | critical | fixed (198b8d97) | `cloudStale` missing from `CatalogueVisibilityKey`; stale-forecast disclosure can vanish. Reachable in the app. |
 | CR-02 | critical | open | Discovery never honours `Retry-After`. Latent until an operation is cleared; fix before any clearance. |
 | WR-01 | warning | open | `_askRemote` timeout does not cancel the exchange. |
 | WR-02 | warning | open | Cancelled SATCAT job reported as offline and escalates back-off. |
