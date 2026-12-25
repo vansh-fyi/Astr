@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:astr/core/design/astr_calendar.dart';
 import 'package:astr/core/design/astr_graph.dart';
@@ -27,6 +28,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hive_ce/hive.dart';
 import 'package:timezone/data/latest_all.dart' as data;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -212,6 +215,12 @@ void main() {
         .setMockMethodCallHandler(channel, (MethodCall _) async => null);
     addTearDown(() => tester.binding.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null));
+    // The Map's own history is kept in the prefs box; the hand-over to Objects must leave it as it is.
+    final Directory folder = Directory.systemTemp.createTempSync('sky-hand-');
+    await tester.runAsync(() async {
+      Hive.init(folder.path);
+      await Hive.openBox<String>('prefs');
+    });
     final _Feed feed = _Feed();
     final ProviderContainer container = ProviderContainer(overrides: <Override>[
       orbitClockProvider.overrideWithValue(() => feed.clock),
@@ -225,8 +234,20 @@ void main() {
     ]);
     addTearDown(container.dispose);
     await tester.runAsync(() => container.read(astrContextProvider.future));
+    final GoRouter router = GoRouter(routes: <RouteBase>[
+      GoRoute(
+          path: '/',
+          builder: (BuildContext context, GoRouterState state) =>
+              const SkyMapScreen()),
+      GoRoute(
+          path: '/catalog',
+          builder: (BuildContext context, GoRouterState state) => Text(
+              'Objects ${state.uri.queryParameters['q']} ${state.uri.queryParameters['h']}')),
+    ]);
+    addTearDown(router.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(
-        container: container, child: const MaterialApp(home: SkyMapScreen())));
+        container: container,
+        child: MaterialApp.router(routerConfig: router)));
     Future<void> waitFor(Finder finder) async {
       for (int i = 0; i < 120 && finder.evaluate().isEmpty; i++) {
         await tester.runAsync(
@@ -394,7 +415,45 @@ void main() {
     (container.read(astrContextProvider.notifier) as _Observer).move();
     await tester.pump();
     expect(painter.map.preview, isNull);
+
+    // The search footer carries the raw text to Objects and changes nothing on the map (D-01): the sheet
+    // closes, the URI holds the encoded text, and the history and the preview are as they were.
+    final String? history =
+        Hive.box<String>('prefs').get('sky_map_recent_targets');
+    expect(history, isNotNull, reason: 'the picks above were remembered');
+    await open('Sirius', 'Sirius');
+    final String? afterPick =
+        Hive.box<String>('prefs').get('sky_map_recent_targets');
+    expect(afterPick, isNot(history), reason: 'a pick on the map is remembered');
+    await tester.tap(find.text('Now'));
+    await tester.pump();
+    final Object? preview = painter.map.preview;
+    await tester.tap(find.bySemanticsLabel('Search sky map').first);
+    await waitFor(find.byType(SkySearchSheet));
+    const String typed = 'C/2025 R3 & more';
+    await tester.enterText(find.byType(EditableText), typed);
+    await tester.pump();
+    expect(find.text('No matching objects'), findsOneWidget);
+    await tester.tap(find.text('Search the full catalogue'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(SkySearchSheet), findsNothing);
+    final Uri location = router.routerDelegate.currentConfiguration.uri;
+    expect(location.path, '/catalog');
+    expect(location.queryParameters['q'], typed);
+    expect(location.query, contains('%26'), reason: 'the ampersand travels encoded');
+    expect(location.queryParameters['h'], isNotEmpty);
+    expect(find.text('Objects $typed ${location.queryParameters['h']}'),
+        findsOneWidget);
+    expect(Hive.box<String>('prefs').get('sky_map_recent_targets'), afterPick,
+        reason: 'the ten-entry history is untouched');
+    expect(painter.map.preview, preview, reason: 'the preview is untouched');
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() async {
+      // A guard: the close has been seen to wait on a stream nobody cancels.
+      await Hive.close().timeout(const Duration(seconds: 3), onTimeout: () => <void>[]);
+      folder.deleteSync(recursive: true);
+    });
   });
 }

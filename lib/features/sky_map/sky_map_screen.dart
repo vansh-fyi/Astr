@@ -37,6 +37,7 @@ import '../catalog/domain/entities/celestial_object.dart';
 import '../catalog/presentation/providers/catalog_repository_provider.dart';
 import '../catalog/presentation/providers/catalogue_observing_provider.dart';
 import '../catalog/presentation/providers/iss_tracking_provider.dart';
+import '../catalog/presentation/screens/catalog_screen.dart' show CatalogueHandoff;
 import '../catalog/presentation/widgets/iss_tracking_section.dart';
 import '../context/domain/entities/astr_context.dart';
 import '../context/domain/entities/observing_night_date.dart';
@@ -676,11 +677,23 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
       final SkySearchIndex index =
           await (_search ??= _buildSearch(map.catalogue));
       if (!mounted) return;
-      final SkySearchTarget? target = await showAstrSheet<SkySearchTarget>(
+      final SkySearchOutcome? outcome = await showAstrSheet<SkySearchOutcome>(
         context: context,
         builder: (BuildContext context) => SkySearchSheet(index: index),
       );
-      if (!mounted || target == null) return;
+      if (!mounted || outcome == null) return;
+      final SkySearchTarget target;
+      switch (outcome) {
+        case SkySearchCatalogue(:final String text):
+          // The hand-over comes first, before any history, selection or camera change: the Map's own
+          // results, its ten-entry history and the preview stay as they were. The text goes as the URI-encoded
+          // `q`, with a mark that is new for each hand-over so the same text still prefills again.
+          context.go(CatalogueHandoff.location(text,
+              token: DateTime.now().microsecondsSinceEpoch.toRadixString(36)));
+          return;
+        case SkySearchTarget():
+          target = outcome;
+      }
       if (target.id == kIssObjectId) {
         await _searchStation(map);
         await index.remember(target);

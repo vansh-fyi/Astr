@@ -17,7 +17,19 @@ import '../catalog/domain/entities/celestial_type.dart';
 import 'sky_catalogue.dart';
 import 'sky_geometry.dart';
 
-class SkySearchTarget {
+/// What closing the Map's search sheet can return: a pick on the map, or the person's choice to carry
+/// the typed text to the full catalogue. Distinct types, so nothing the Map remembers, selects or points at
+/// can follow from the hand-over (D-01).
+sealed class SkySearchOutcome {}
+
+/// The person chose `Search the full catalogue`: Objects opens with [text], exactly as typed.
+final class SkySearchCatalogue implements SkySearchOutcome {
+  const SkySearchCatalogue(this.text);
+
+  final String text;
+}
+
+class SkySearchTarget implements SkySearchOutcome {
   const SkySearchTarget({
     required this.id,
     required this.name,
@@ -267,6 +279,18 @@ class _SkySearchSheetState extends State<SkySearchSheet> {
               subtitle: result.subtitle,
               trailingIcon: TablerIcons.currentLocation,
               onPressed: () => Navigator.of(context).pop(result),
+            ),
+          // The Map searches its own sky only. The full catalogue is one explicit row, shown for any
+          // text, whether or not the Map found something.
+          if (!empty)
+            AstrListRow(
+              icon: TablerIcons.search,
+              title: 'Search the full catalogue',
+              subtitle: 'Opens Objects with "$_query"',
+              subtitleMaxLines: null,
+              trailingIcon: TablerIcons.chevronRight,
+              onPressed: () =>
+                  Navigator.of(context).pop(SkySearchCatalogue(_query)),
             ),
         ],
       ),
