@@ -51,6 +51,7 @@ import 'package:astr/features/profile/presentation/providers/tos_provider.dart';
 import 'package:astr/features/splash/presentation/providers/initialization_provider.dart';
 import 'package:astr/features/splash/presentation/providers/startup_intro_provider.dart';
 import 'package:astr/hive/hive.dart' show openCatalogueOwnedBoxes;
+import 'package:astr/features/catalog/presentation/providers/catalogue_visibility_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -266,6 +267,8 @@ void main() {
         await openCatalogueOwnedBoxes();
       });
       final ProviderContainer scope = ProviderContainer(overrides: <Override>[
+        // Rows are identity only in this route: the visibility tag has its own cases (18-12).
+        catalogueRowTagProvider.overrideWith((Ref ref, CatalogueRowRef row) => null),
         locationServiceProvider.overrideWithValue(MockLocationService()),
         astrContextProvider.overrideWith(FakeAstrContextNotifier.new),
         weatherProvider.overrideWith(MockWeatherNotifier.new),

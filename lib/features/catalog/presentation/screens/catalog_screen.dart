@@ -13,6 +13,7 @@ import '../../../../core/design/astr_widgets.dart';
 import '../../domain/identity/catalog_object.dart' show ObjectFamily;
 import '../providers/catalog_lookup_provider.dart' show catalogueRouteCandidatesProvider;
 import '../providers/catalogue_search_provider.dart';
+import '../providers/catalogue_visibility_provider.dart';
 
 /// The text the Sky Map hands to Objects, and which hand-over it is.
 ///
@@ -301,20 +302,36 @@ IconData _familyGlyph(ObjectFamily family) => switch (family) {
 /// One search result: the object's name, its designation and kind, and its
 /// magnitude when known. A tap opens its detail route. The subtitle wraps: a
 /// long designation or a comet fragment is never cut short.
-class _HitRow extends StatelessWidget {
+///
+/// The identity is drawn at once. The visibility tag under it is the shared
+/// result the detail page reads ([catalogueRowTagProvider]), asked only because
+/// this row was built: a row that is not on screen asks for nothing. A row
+/// with no model (a satellite, a small body, an online result not yet opened)
+/// draws no tag.
+class _HitRow extends ConsumerWidget {
   const _HitRow({required this.hit, required this.onOpen});
 
   final CatalogueSearchHit hit;
   final ValueChanged<CatalogueSearchHit> onOpen;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final String? icon = hit.iconPath;
+    final CatalogueVisibilityTag? tag = hit.suggestion
+        ? null
+        : ref.watch(
+            catalogueRowTagProvider(CatalogueRowRef(hit.routeKey, hit.family)));
+    final AstrRowVisibility? visibility = tag == null
+        ? null
+        : AstrRowVisibility(tag.label,
+            window: tag.window, note: tag.note, quiet: tag.quiet);
     return AstrListRow(
         title: hit.name,
         subtitle: hit.subtitle,
         subtitleMaxLines: null,
-        semanticLabel: hit.spoken,
+        // The row is one control: it hears its identity, then its tag and window once.
+        semanticLabel:
+            visibility == null ? hit.spoken : '${hit.spoken}, ${visibility.heard}',
         icon: icon == null ? _familyGlyph(hit.family) : null,
         leading: icon == null
             ? null
@@ -324,6 +341,7 @@ class _HitRow extends StatelessWidget {
         trailing: hit.magnitude == null
             ? null
             : AstrPill('Mag ${hit.magnitude!.toStringAsFixed(1)}'),
+        visibility: visibility,
         trailingIcon: TablerIcons.chevronRight,
         onPressed: () => onOpen(hit));
   }

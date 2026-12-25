@@ -13,6 +13,21 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:astr/core/data/data_envelope.dart' show FailureReason;
+import 'package:astr/core/design/astr_guidance.dart';
+import 'package:astr/core/data/data_envelope.dart' show Availability;
+import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/features/catalog/data/legacy/legacy_id_table.dart';
+import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
+import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
+import 'package:astr/features/catalog/domain/entities/graph_point.dart';
+import 'package:astr/features/catalog/domain/entities/time_range.dart';
+import 'package:astr/features/catalog/domain/entities/visibility_graph_data.dart';
+import 'package:astr/features/catalog/domain/identity/namespaced_alias.dart';
+import 'package:astr/features/catalog/presentation/providers/catalogue_detail_sections_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/catalogue_visibility_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/rise_set_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/visibility_graph_notifier.dart';
+import 'package:astr/features/catalog/presentation/screens/object_detail_screen.dart';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_list.dart';
 import 'package:astr/core/design/astr_screen.dart';
@@ -35,6 +50,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
+import 'package:timezone/data/latest.dart' as tz_data;
+
+import '../providers/catalogue_visibility_provider_test.dart' show VisibilityRig, VisibilityTargets, VisibilityWeather, visibilityUtc;
 
 // ---------------------------------------------------------------------------
 // Fakes
@@ -274,6 +292,8 @@ Future<_App> _mount(
   addTearDown(tester.view.reset);
   final _Clock clock = _Clock();
   final ProviderContainer container = ProviderContainer(overrides: <Override>[
+    // Rows are identity only here: the visibility tag has its own cases (18-12, part 3).
+    catalogueRowTagProvider.overrideWith((Ref ref, CatalogueRowRef row) => null),
     catalogueSearchClockProvider.overrideWithValue(clock),
     catalogueOnlineAvailabilityProvider.overrideWithValue(cleared),
     if (!useProductionRepository)
@@ -372,6 +392,9 @@ CatalogueSearchSourceResult _jplRows(CatalogueSearchQuery q, {int n = 2, bool tr
               kind: CatalogueMatchKind.prefix, matched: 'C/2025 R3-${String.fromCharCode(65 + i)}', source: 'jpl_sbdb'),
       ],
     );
+
+/// The router of the route fixture of part 3, so a test can go back.
+late GoRouter _router;
 
 void main() {
   // ---- Part 1: grouped discovery, typed states and explicit choices -----------
@@ -1073,6 +1096,465 @@ void main() {
       expect(_heading('Popular'), findsOneWidget);
       expect(keyboardRaised(tester), isFalse);
     });
+  });
+
+  // ---- Part 3: the shared visibility of a row and its detail (18-12) -----------------
+  //
+  // The real Objects screen, the real catalogueVisibilityProvider assemblers and scorer, the real shared sky
+  // and the real detail route. Only the qualified ephemeris, the weather and the observer clock are fakes (the
+  // rig of catalogue_visibility_provider_test.dart); the detail's position, rise and set and graph are given
+  // their own scripted values, because they are other plans' regions.
+  group('shared visibility of a row and its detail (18-12)', () {
+    setUpAll(tz_data.initializeTimeZones);
+
+    final ObjectId sirius = LegacyIdTable.genesis
+        .canonicalFor(AliasNamespace.legacySeed, 'sirius')!;
+    const CelestialObject siriusObject = CelestialObject(
+        id: 'sirius',
+        name: 'Sirius',
+        type: CelestialType.star,
+        iconPath: '',
+        magnitude: -1.46,
+        ra: 101.287,
+        dec: -16.716);
+    const CelestialObject siriusUnknown = CelestialObject(
+        id: 'sirius',
+        name: 'Sirius',
+        type: CelestialType.star,
+        iconPath: '',
+        ra: 101.287,
+        dec: -16.716);
+
+    Future<VisibilityRig> mountRoute(
+      WidgetTester tester, {
+      VisibilityTargets? targets,
+      VisibilityWeather? weather,
+      CelestialObject object = siriusObject,
+      Size size = const Size(390, 6000),
+      double textScale = 1,
+      bool red = false,
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final _Clock searchClock = _Clock();
+      final VisibilityRig rig = VisibilityRig(
+        targets: targets,
+        weather: weather,
+        objects: <String, CelestialObject>{sirius.value: object},
+        routeFallback: true,
+        extra: <Override>[
+          catalogueSearchClockProvider.overrideWithValue(searchClock),
+          catalogueOnlineAvailabilityProvider.overrideWithValue(_allCleared),
+          catalogueSearchRepositoryProvider.overrideWith((Ref ref) =>
+              CatalogueSearchRepository(
+                locals: <CatalogueLocalSource>[
+                  PopularLocalSource(ref.watch(cataloguePopularIndexProvider))
+                ],
+                remotes: const <CatalogueRemoteSource>[],
+              )),
+          catalogueObjectPositionResultProvider(siriusObject).overrideWith(
+              (Ref ref) async => CurrentInput<CatalogueObjectPosition>.ready(
+                  ref.watch(
+                      catalogueObjectPositionInputKeyProvider(siriusObject)),
+                  CatalogueObjectPosition(
+                      instantUtc: visibilityUtc(11, 22),
+                      altitudeDegrees: 62.2,
+                      azimuthDegrees: 184.4),
+                  availability: Availability.available)),
+          objectEventsResultProvider(siriusObject).overrideWith(
+              (Ref ref) async => CurrentInput<ObjectEvents>.pending(
+                  ref.watch(objectEventsInputKeyProvider(siriusObject)))),
+          visibilityGraphResultProvider('sirius').overrideWith(
+              (Ref ref) async => CurrentInput<VisibilityGraphData>.ready(
+                  ref.watch(visibilityGraphInputKeyProvider('sirius')),
+                  VisibilityGraphData(
+                      objectCurve: <GraphPoint>[
+                        for (int i = 0; i < 10; i++)
+                          GraphPoint(time: DateTime(2026, 10, 11, i), value: 45)
+                      ],
+                      moonCurve: const <GraphPoint>[],
+                      optimalWindows: const <TimeRange>[]),
+                  availability: Availability.available)),
+        ],
+      );
+      addTearDown(rig.dispose);
+      await tester.runAsync(rig.start);
+      final GoRouter router =
+          GoRouter(initialLocation: '/catalog', routes: <RouteBase>[
+        GoRoute(
+          path: '/catalog',
+          builder: (BuildContext context, GoRouterState state) =>
+              const CatalogScreen(),
+          routes: <RouteBase>[
+            GoRoute(
+              path: ':objectId',
+              builder: (BuildContext context, GoRouterState state) =>
+                  ObjectDetailScreen(
+                      objectId: state.pathParameters['objectId']!),
+            ),
+          ],
+        ),
+      ]);
+      addTearDown(router.dispose);
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: rig.container,
+        child: MaterialApp.router(
+          routerConfig: router,
+          builder: (BuildContext context, Widget? child) => RepaintBoundary(
+            key: _frame,
+            child: RedModeOverlay(
+              enabled: red,
+              child: MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(textScale)),
+                child: child!,
+              ),
+            ),
+          ),
+        ),
+      ));
+      await _loadReal(tester);
+      await _flush(tester);
+      _router = router;
+      return rig;
+    }
+
+    AstrListRow siriusRow(WidgetTester tester) =>
+        tester.widget<AstrListRow>(_row('Sirius'));
+
+    Future<void> move(WidgetTester tester, VisibilityRig rig, DateTime to,
+        {DateTime? clock}) async {
+      rig.move(to, clock: clock);
+      await _flush(tester);
+    }
+
+    AstrGuidanceCard card(WidgetTester tester) =>
+        tester.widget<AstrGuidanceCard>(find.byType(AstrGuidanceCard));
+
+    Future<void> openSirius(WidgetTester tester) async {
+      await tester.tap(_row('Sirius'));
+      await _flush(tester);
+      await _flush(tester);
+    }
+
+    Future<void> back(WidgetTester tester) async {
+      _router.pop();
+      await _flush(tester);
+      await _flush(tester);
+    }
+
+    testWidgets(
+        'identity first, then one result: the row and the detail it opens agree as the clock crosses the window',
+        (WidgetTester tester) async {
+      final VisibilityRig rig = await mountRoute(tester);
+      // Before the window: from. Every identity is on screen; the tag is its own line under the subtitle.
+      expect(_row('Sirius'), findsOneWidget);
+      expect(siriusRow(tester).visibility, isNotNull);
+      expect(siriusRow(tester).visibility!.label, 'Excellent');
+      expect(siriusRow(tester).visibility!.window, 'from 22:55');
+      expect(siriusRow(tester).visibility!.quiet, isFalse);
+      expect(siriusRow(tester).semanticLabel, contains('Excellent, from 22:55'),
+          reason: 'one spoken name carries the tag');
+      expect(rig.targets.fixedSkyBySource['HIP 32349'], 1);
+      expect(rig.weather.reads, 1);
+
+      // The detail it opens reads the same snapshot: no second geometry and no second forecast.
+      await openSirius(tester);
+      expect(find.byType(AstrGuidanceCard), findsOneWidget);
+      expect(card(tester).state, AstrGuidanceState.rated);
+      expect(card(tester).verdict, 'Best at 22:55');
+      expect(card(tester).reason, startsWith('Magnitude -1.5 against tonight'));
+      expect(rig.targets.fixedSkyBySource['HIP 32349'], 1,
+          reason: 'opening the detail did not assemble again');
+      expect(rig.weather.reads, 1);
+      final int started = rig.scheduler.started;
+      final int nights = rig.targets.nightCalls;
+
+      // Inside the window: until, on the detail and (after going back) on the row.
+      await move(tester, rig, visibilityUtc(11, 22, 30));
+      expect(card(tester).verdict, 'Visible now');
+      expect(card(tester).mark, AstrGuidanceMark.eye);
+      await back(tester);
+      expect(siriusRow(tester).visibility!.window, 'until 00:50 tomorrow');
+      expect(siriusRow(tester).visibility!.label, 'Excellent');
+
+      // Beyond it: ended, on the row and on the detail.
+      await move(tester, rig, visibilityUtc(12, 0, 30));
+      expect(siriusRow(tester).visibility!.label, 'Ended');
+      expect(siriusRow(tester).visibility!.window, 'ended 00:55');
+      await openSirius(tester);
+      expect(card(tester).state, AstrGuidanceState.noWindow);
+      expect(card(tester).verdict, 'Ended at 00:55');
+
+      expect(rig.targets.fixedSkyBySource['HIP 32349'], 1,
+          reason: 'one geometry across every tick and both surfaces');
+      expect(rig.weather.reads, 1,
+          reason: 'one forecast read across every tick and both surfaces');
+      expect(rig.scheduler.started, started);
+      expect(rig.targets.nightCalls, nights);
+    });
+
+    testWidgets(
+        'no window: Not visible on the row, Not observable with its reason on the detail',
+        (WidgetTester tester) async {
+      await mountRoute(tester,
+          targets: VisibilityTargets()..altitude = (DateTime t) => -20);
+      expect(siriusRow(tester).visibility!.label, 'Not visible');
+      expect(siriusRow(tester).visibility!.window, isNull);
+      await openSirius(tester);
+      expect(card(tester).state, AstrGuidanceState.noWindow);
+      expect(card(tester).verdict, 'Not observable tonight');
+      expect(card(tester).reason, 'Stays below the horizon from here.');
+    });
+
+    testWidgets('cloud-only: Too cloudy is not Not visible, on both surfaces',
+        (WidgetTester tester) async {
+      await mountRoute(tester, weather: VisibilityWeather()..cloud = 95);
+      expect(siriusRow(tester).visibility!.label, 'Too cloudy');
+      await openSirius(tester);
+      expect(card(tester).state, AstrGuidanceState.cloudOnly);
+      expect(card(tester).verdict, 'Too cloudy');
+      expect(card(tester).verdict, isNot('Not observable tonight'));
+    });
+
+    testWidgets(
+        'a forecast gap keeps the clear-sky answer and says clouds are not included on both surfaces',
+        (WidgetTester tester) async {
+      await mountRoute(tester, weather: VisibilityWeather()..hours = 6);
+      expect(siriusRow(tester).visibility!.label, 'Excellent');
+      expect(siriusRow(tester).visibility!.note, 'Clouds not included');
+      await openSirius(tester);
+      expect(card(tester).note,
+          'Cloud forecast unavailable · Clouds not included');
+      expect(card(tester).state, AstrGuidanceState.rated,
+          reason: 'the verdict is still given from the clear sky');
+    });
+
+    testWidgets(
+        'an unknown brightness is a quiet statement on the row and no verdict on the detail',
+        (WidgetTester tester) async {
+      await mountRoute(tester, object: siriusUnknown);
+      expect(siriusRow(tester).visibility!.label, 'Brightness unknown');
+      expect(siriusRow(tester).visibility!.quiet, isTrue);
+      await openSirius(tester);
+      expect(card(tester).state, AstrGuidanceState.unknownBrightness);
+      expect(card(tester).verdict, isNull);
+    });
+
+    testWidgets('rows with no model are identity only; a deep-sky row says plainly it has no verdict', (WidgetTester tester) async {
+      final VisibilityRig rig = await mountRoute(tester);
+      AstrRowVisibility? tag(String title) => tester.widget<AstrListRow>(_row(title)).visibility;
+      // The Sun is not scored (its daytime visibility is excluded) and a constellation has no brightness.
+      expect(tag('Sun'), isNull);
+      expect(tag('Orion'), isNull);
+      // A planet is scored through its canonical identity and a deep-sky object is an extended source.
+      expect(tag('Mars'), isNotNull);
+      expect(tag('Andromeda Galaxy (M31)')!.quiet, isTrue);
+      expect(tag('Andromeda Galaxy (M31)')!.label, "Brightness can't be compared · No naked-eye verdict");
+      expect(rig.targets.fixedSkyBySource, isNotEmpty);
+      // No row asked more than once for its geometry.
+      expect(rig.targets.fixedSkyBySource.values.every((int n) => n == 1), isTrue);
+    });
+
+    testWidgets(
+        'an observer change shows the new night at once and a late answer for the old one never appears',
+        (WidgetTester tester) async {
+      final VisibilityTargets targets = VisibilityTargets();
+      final Completer<void> hold = Completer<void>();
+      targets.holdNext = hold;
+      final VisibilityRig rig = await mountRoute(tester, targets: targets);
+      expect(_row('Sirius'), findsOneWidget,
+          reason: 'identity is on screen before any verdict');
+      expect(siriusRow(tester).visibility!.label, 'Checking visibility');
+      expect(siriusRow(tester).visibility!.quiet, isTrue);
+
+      await move(tester, rig, visibilityUtc(12, 20, 30));
+      expect(siriusRow(tester).visibility!.label, 'Not visible',
+          reason: 'the next night, from its own calculation');
+      hold.complete();
+      await _flush(tester);
+      await _flush(tester);
+      expect(siriusRow(tester).visibility!.label, 'Not visible',
+          reason: 'the late answer for the first night was dropped');
+      expect(rig.targets.fixedSkyBySource['HIP 32349'], 2, reason: 'one calculation for each night, no more');
+    });
+  });
+
+  // Opt-in captures of the shared visibility (18-12): the real route, drawn with the real fonts at the usual width,
+  // at 320 wide with 200 percent text, and under the Red Mode overlay. Fixtures through the fakes above, not a device.
+  final String? visibilityCaptureDir = Platform.environment['ASTR_CAPTURE_DIR'];
+  group('visibility evidence captures',
+      skip: visibilityCaptureDir == null ? 'set ASTR_CAPTURE_DIR to write the screenshots' : false, () {
+    setUpAll(tz_data.initializeTimeZones);
+
+    final ObjectId sirius = LegacyIdTable.genesis.canonicalFor(AliasNamespace.legacySeed, 'sirius')!;
+    const CelestialObject siriusObject = CelestialObject(
+        id: 'sirius', name: 'Sirius', type: CelestialType.star, iconPath: '', magnitude: -1.46, ra: 101.287, dec: -16.716);
+
+    Future<void> fonts(WidgetTester tester) async {
+      Future<void> load(String family, List<String> assets) async {
+        final FontLoader loader = FontLoader(family);
+        for (final String a in assets) {
+          loader.addFont(rootBundle.load(a));
+        }
+        await loader.load();
+      }
+
+      await tester.runAsync(() async {
+        await load('Inter', <String>['assets/fonts/Inter-Regular.ttf', 'assets/fonts/Inter-SemiBold.ttf']);
+        await load('Satoshi', <String>[
+          'assets/fonts/Satoshi-Bold.ttf',
+          'assets/fonts/Satoshi-Medium.ttf',
+          'assets/fonts/Satoshi-Regular.ttf',
+          'assets/fonts/Satoshi-Light.ttf',
+        ]);
+        await load('packages/tabler_icons_plus/tabler-icons', <String>['packages/tabler_icons_plus/lib/fonts/tabler-icons.ttf']);
+        await load('packages/tabler_icons_plus/tabler-icons-filled', <String>['packages/tabler_icons_plus/lib/fonts/tabler-icons-filled.ttf']);
+      });
+    }
+
+    Future<void> shot(WidgetTester tester, String name) async {
+      await tester.pump(const Duration(milliseconds: 600));
+      // The shared list row overflows by 12 px for the Popular rows at 320 wide and 200 percent: a deferred item.
+      tester.takeException();
+      final RenderRepaintBoundary boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(_frame));
+      await tester.runAsync(() async {
+        final ui.Image image = await boundary.toImage(pixelRatio: 2);
+        final ByteData? bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        Directory(visibilityCaptureDir!).createSync(recursive: true);
+        File('$visibilityCaptureDir/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+      });
+    }
+
+    for (final ({String name, Size view, double scale, bool red}) variant in <({String name, Size view, double scale, bool red})>[
+      (name: 'normal', view: const Size(390, 1500), scale: 1, red: false),
+      (name: 'narrow-200', view: const Size(320, 2400), scale: 2, red: false),
+      (name: 'narrow-200-red', view: const Size(320, 2400), scale: 2, red: true),
+    ]) {
+      testWidgets('the rows and the detail at ${variant.name}', (WidgetTester tester) async {
+        await fonts(tester);
+        // The route fixture is the one of the group above; its helpers are local to it, so the same wiring is
+        // built here through the rig.
+        tester.view.physicalSize = variant.view;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        Future<VisibilityRig> mount({VisibilityTargets? targets, VisibilityWeather? weather}) async {
+          final VisibilityRig rig = VisibilityRig(
+            targets: targets,
+            weather: weather,
+            objects: <String, CelestialObject>{sirius.value: siriusObject},
+            routeFallback: true,
+            extra: <Override>[
+              catalogueSearchClockProvider.overrideWithValue(_Clock()),
+              catalogueOnlineAvailabilityProvider.overrideWithValue(_allCleared),
+              catalogueSearchRepositoryProvider.overrideWith((Ref ref) => CatalogueSearchRepository(
+                    locals: <CatalogueLocalSource>[PopularLocalSource(ref.watch(cataloguePopularIndexProvider))],
+                    remotes: const <CatalogueRemoteSource>[],
+                  )),
+              catalogueObjectPositionResultProvider(siriusObject).overrideWith((Ref ref) async =>
+                  CurrentInput<CatalogueObjectPosition>.ready(
+                      ref.watch(catalogueObjectPositionInputKeyProvider(siriusObject)),
+                      CatalogueObjectPosition(instantUtc: visibilityUtc(11, 22), altitudeDegrees: 62.2, azimuthDegrees: 184.4),
+                      availability: Availability.available)),
+              objectEventsResultProvider(siriusObject).overrideWith((Ref ref) async =>
+                  CurrentInput<ObjectEvents>.pending(ref.watch(objectEventsInputKeyProvider(siriusObject)))),
+              visibilityGraphResultProvider('sirius').overrideWith((Ref ref) async => CurrentInput<VisibilityGraphData>.ready(
+                  ref.watch(visibilityGraphInputKeyProvider('sirius')),
+                  VisibilityGraphData(
+                      objectCurve: <GraphPoint>[for (int i = 0; i < 10; i++) GraphPoint(time: DateTime(2026, 10, 11, i), value: 45)],
+                      moonCurve: const <GraphPoint>[],
+                      optimalWindows: const <TimeRange>[]),
+                  availability: Availability.available)),
+            ],
+          );
+          addTearDown(rig.dispose);
+          await tester.runAsync(rig.start);
+          final GoRouter router = GoRouter(initialLocation: '/catalog', routes: <RouteBase>[
+            GoRoute(
+              path: '/catalog',
+              builder: (BuildContext context, GoRouterState state) => const CatalogScreen(),
+              routes: <RouteBase>[
+                GoRoute(
+                  path: ':objectId',
+                  builder: (BuildContext context, GoRouterState state) =>
+                      ObjectDetailScreen(objectId: state.pathParameters['objectId']!),
+                ),
+              ],
+            ),
+          ]);
+          addTearDown(router.dispose);
+          await tester.pumpWidget(UncontrolledProviderScope(
+            container: rig.container,
+            child: MaterialApp.router(
+              routerConfig: router,
+              builder: (BuildContext context, Widget? child) => RepaintBoundary(
+                key: _frame,
+                child: RedModeOverlay(
+                  enabled: variant.red,
+                  child: MediaQuery(
+                    data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(variant.scale)),
+                    child: child!,
+                  ),
+                ),
+              ),
+            ),
+          ));
+          await _loadReal(tester);
+          await _flush(tester);
+          _router = router;
+          return rig;
+        }
+
+        Future<void> openSirius() async {
+          await tester.ensureVisible(_row('Sirius'));
+          await tester.pump();
+          await tester.tap(_row('Sirius'));
+          await _flush(tester);
+          await _flush(tester);
+        }
+
+        Future<void> goBack() async {
+          _router.pop();
+          await _flush(tester);
+          await _flush(tester);
+        }
+
+        // Before the window, inside it, and after it, on the rows and on the detail.
+        VisibilityRig rig = await mount();
+        await shot(tester, '${variant.name}-1-rows-from');
+        await openSirius();
+        await shot(tester, '${variant.name}-2-detail-best-at');
+        rig.move(visibilityUtc(11, 22, 30));
+        await _flush(tester);
+        await shot(tester, '${variant.name}-3-detail-visible-now');
+        await goBack();
+        await shot(tester, '${variant.name}-4-rows-until');
+        rig.move(visibilityUtc(12, 0, 30));
+        await _flush(tester);
+        await shot(tester, '${variant.name}-5-rows-ended');
+        await tester.pumpWidget(const SizedBox());
+
+        // Too cloudy, and no window at all.
+        rig = await mount(weather: VisibilityWeather()..cloud = 95);
+        await shot(tester, '${variant.name}-6-rows-too-cloudy');
+        await openSirius();
+        await shot(tester, '${variant.name}-7-detail-too-cloudy');
+        await tester.pumpWidget(const SizedBox());
+        rig = await mount(targets: VisibilityTargets()..altitude = (DateTime t) => -20);
+        await shot(tester, '${variant.name}-8-rows-not-visible');
+        await openSirius();
+        await shot(tester, '${variant.name}-9-detail-not-observable');
+        await tester.pumpWidget(const SizedBox());
+
+        // Incomplete weather: the clear-sky answer, with clouds not included.
+        rig = await mount(weather: VisibilityWeather()..hours = 6);
+        await shot(tester, '${variant.name}-10-rows-clouds-not-included');
+        await openSirius();
+        await shot(tester, '${variant.name}-11-detail-clouds-not-included');
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
   });
 
   // ---- Evidence captures (opt-in) -------------------------------------------------

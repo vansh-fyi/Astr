@@ -15,6 +15,7 @@ import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/widgets/red_mode_overlay.dart';
 import 'package:astr/core/design/astr_glass.dart';
+import 'package:astr/core/design/astr_guidance.dart';
 import 'package:astr/core/design/astr_list.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
@@ -52,6 +53,7 @@ import 'package:astr/features/catalog/presentation/providers/catalogue_artifacts
 import 'package:astr/features/catalog/presentation/providers/catalogue_observing_provider.dart' show orbitProviderTransportProvider;
 import 'package:astr/features/catalog/presentation/providers/catalogue_detail_sections_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/catalogue_recents_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/catalogue_visibility_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/iss_tracking_provider.dart';
 import 'package:astr/features/catalog/domain/entities/visibility_graph_data.dart';
 import 'package:astr/features/catalog/presentation/providers/object_detail_notifier.dart';
@@ -89,6 +91,15 @@ const CelestialObject tObject = CelestialObject(
   iconPath: 'assets/icons/planets/mars.png',
   magnitude: -2.9,
   ephemerisId: 4,
+);
+
+/// The result the page reads once the shared visibility has settled: best at 22:55, with its reason.
+const CatalogueVisibilityRead _ratedRead = CatalogueVisibilityRead.settled(
+  tag: CatalogueVisibilityTag('Excellent', window: 'from 22:55'),
+  guidance: CatalogueGuidanceWords(CatalogueGuidanceKind.rated,
+      verdict: 'Best at 22:55',
+      reason: "Magnitude -2.9 against tonight's limit of about 6.2 here. Peaks at 50°.",
+      mark: CatalogueGuidanceMark.clock),
 );
 
 /// A detail notifier that holds a fixed state and counts Retry taps.
@@ -218,6 +229,7 @@ void main() {
     List<Override> extra = const <Override>[],
     String? routeId,
     bool red = false,
+    CatalogueVisibilityRead visibility = const CatalogueVisibilityRead.pending(),
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -228,6 +240,9 @@ void main() {
         astrContextProvider.overrideWith(() => selection ?? FixedObserver(place)),
         objectDetailNotifierProvider(routeId ?? object.id).overrideWith((Ref ref) => detail),
         if (now != null) observerClockProvider.overrideWithValue(() => now),
+        // The shared visibility has its own cases (catalogue_visibility_provider_test.dart): here the page
+        // is given the result it would read.
+        catalogueVisibilityProvider.overrideWith((Ref ref, CatalogueVisibilityRequest request) => visibility),
         if (ephemeris != null)
           qualifiedObservingEphemerisProvider.overrideWithValue(ephemeris)
         else
@@ -784,6 +799,8 @@ void main() {
     AstrReadout readout(WidgetTester tester, String label) =>
         readouts(tester).firstWhere((AstrReadout r) => r.label == label);
 
+    AstrGuidanceCard guidanceCard(WidgetTester tester) => tester.widget<AstrGuidanceCard>(find.byType(AstrGuidanceCard));
+
     // No other region of these pages has a Retry, so the one found is the position's.
     Finder retryInPosition() => retry();
 
@@ -806,7 +823,7 @@ void main() {
       expect(find.text('Observing guidance'), findsOneWidget);
       expect(readout(tester, 'Altitude').state, AstrDataState.loading);
       expect(readout(tester, 'Azimuth').state, AstrDataState.loading);
-      expect(readout(tester, 'Naked-eye verdict').state, AstrDataState.loading);
+      expect(guidanceCard(tester).state, AstrGuidanceState.loading, reason: 'the verdict card is reserved and loading');
       expect(cells(tester).every((AstrTimeCell c) => c.state == AstrDataState.loading), isTrue);
       expect(pills(tester), containsAll(<String>['Loading guidance', 'Loading position']));
       expect(find.text('Loading position'), findsOneWidget);
@@ -823,7 +840,9 @@ void main() {
     testWidgets('a settled position reads in degrees with its compass word, under Position now or Position at selected time',
         (WidgetTester tester) async {
       await pump(tester,
-          state: const ObjectDetailState(object: tObject, identity: marsIdentity), now: DateTime.utc(2025, 1, 1, 20));
+          state: const ObjectDetailState(object: tObject, identity: marsIdentity),
+          now: DateTime.utc(2025, 1, 1, 20),
+          visibility: _ratedRead);
       expect(find.text('Position now'), findsOneWidget);
       expect(readout(tester, 'Altitude').value, '62°');
       expect(readout(tester, 'Azimuth').value, '184°');
@@ -832,7 +851,9 @@ void main() {
       expect(readout(tester, 'Altitude').spokenValue, '62 degrees');
       expect(pills(tester).where((String t) => t.startsWith('Loading')), isEmpty);
       await pump(tester,
-          state: const ObjectDetailState(object: tObject, identity: marsIdentity), now: DateTime.utc(2025, 3, 1, 20));
+          state: const ObjectDetailState(object: tObject, identity: marsIdentity),
+          now: DateTime.utc(2025, 3, 1, 20),
+          visibility: _ratedRead);
       expect(find.text('Position at selected time'), findsOneWidget, reason: 'the live clock is another day');
     });
 
@@ -845,17 +866,122 @@ void main() {
       expect(readout(tester, 'Magnitude').placeholder, '--:--');
       expect(find.text('Brightness unknown'), findsOneWidget);
       expect(pills(tester), contains('Brightness unknown · No naked-eye verdict'));
-      expect(readout(tester, 'Naked-eye verdict').state, AstrDataState.unavailable);
+      expect(guidanceCard(tester).state, AstrGuidanceState.unknownBrightness);
+      expect(guidanceCard(tester).verdict, isNull, reason: 'no verdict is invented');
+      expect(guidanceCard(tester).reason, 'At 62° in the south.', reason: 'position only');
       expect(find.text('Position now'), findsNothing);
     });
 
-    testWidgets('a known brightness with a position says the verdict is not computed, never a verdict',
+    testWidgets('a known brightness with a position shows the shared verdict with its reason, never a promise',
         (WidgetTester tester) async {
-      await pump(tester, state: const ObjectDetailState(object: tObject));
-      expect(pills(tester), contains('No naked-eye verdict yet'));
-      expect(find.textContaining('Visible'), findsNothing);
-      expect(find.textContaining('Best at'), findsNothing);
+      await pump(tester, state: const ObjectDetailState(object: tObject), visibility: _ratedRead);
+      final AstrGuidanceCard card = guidanceCard(tester);
+      expect(card.state, AstrGuidanceState.rated);
+      expect(card.verdict, 'Best at 22:55');
+      expect(card.mark, AstrGuidanceMark.clock);
+      expect(card.reason, startsWith('Magnitude -2.9 against tonight'), reason: 'the reason leads with its evidence');
+      expect(pills(tester), isNot(contains('No naked-eye verdict yet')), reason: 'the old stub is gone');
       expect(find.textContaining('You will see'), findsNothing);
+      expect(find.textContaining('No naked-eye verdict yet'), findsNothing);
+    });
+
+    // Each state is its own page, so the shared result a page reads is exactly the one the case names.
+    for (final ({String name, CatalogueVisibilityRead read, AstrGuidanceState state, String? verdict, String? pill}) c in <({
+      String name,
+      CatalogueVisibilityRead read,
+      AstrGuidanceState state,
+      String? verdict,
+      String? pill
+    })>[
+      (
+        name: 'Not observable',
+        read: const CatalogueVisibilityRead.settled(
+            guidance: CatalogueGuidanceWords(CatalogueGuidanceKind.noWindow,
+                verdict: 'Not observable tonight', reason: 'Stays below the horizon from here.')),
+        state: AstrGuidanceState.noWindow,
+        verdict: 'Not observable tonight',
+        pill: null,
+      ),
+      (
+        name: 'Too cloudy',
+        read: const CatalogueVisibilityRead.settled(
+            guidance: CatalogueGuidanceWords(CatalogueGuidanceKind.cloudOnly,
+                verdict: 'Too cloudy', reason: 'Forecast cloud covers every hour this object would otherwise be usable tonight.')),
+        state: AstrGuidanceState.cloudOnly,
+        verdict: 'Too cloudy',
+        pill: null,
+      ),
+      (
+        name: 'an old orbit',
+        read: const CatalogueVisibilityRead.settled(
+            guidance: CatalogueGuidanceWords(CatalogueGuidanceKind.unavailable, note: 'Orbit data too old')),
+        state: AstrGuidanceState.unavailable,
+        verdict: null,
+        pill: 'Orbit data too old',
+      ),
+      (
+        name: 'a saved cloud forecast',
+        read: const CatalogueVisibilityRead.settled(
+            guidance: CatalogueGuidanceWords(CatalogueGuidanceKind.rated,
+                verdict: 'Visible now',
+                reason: "Magnitude 0.5 against tonight's limit of about 6.2 here. Peaks at 50°.",
+                note: 'Cloud forecast saved 3 h ago · Clouds may have changed')),
+        state: AstrGuidanceState.rated,
+        verdict: 'Visible now',
+        pill: 'Cloud forecast saved 3 h ago · Clouds may have changed',
+      ),
+      (
+        name: 'clouds not included',
+        read: const CatalogueVisibilityRead.settled(
+            guidance: CatalogueGuidanceWords(CatalogueGuidanceKind.rated,
+                verdict: 'Best at 22:55',
+                reason: "Magnitude 0.5 against tonight's limit of about 6.2 here. Peaks at 50°.",
+                note: 'Cloud forecast unavailable · Clouds not included',
+                mark: CatalogueGuidanceMark.clock,
+                retry: CatalogueGuidanceRetry.sky)),
+        state: AstrGuidanceState.rated,
+        verdict: 'Best at 22:55',
+        pill: 'Cloud forecast unavailable · Clouds not included',
+      ),
+    ]) {
+      testWidgets('the card for ${c.name} is its own state, with its own words and at most one pill', (WidgetTester tester) async {
+        await pump(tester, state: const ObjectDetailState(object: tObject), visibility: c.read);
+        final AstrGuidanceCard card = guidanceCard(tester);
+        expect(card.state, c.state);
+        expect(card.verdict, c.verdict);
+        if (c.pill != null) expect(pills(tester), contains(c.pill));
+        expect(pills(tester).where((String t) => t.startsWith('Loading')), isEmpty);
+        expect(find.textContaining('No naked-eye verdict yet'), findsNothing);
+      });
+    }
+
+    testWidgets('Retry sits beside the pill only where asking again can help', (WidgetTester tester) async {
+      await pump(tester,
+          state: const ObjectDetailState(object: tObject),
+          visibility: const CatalogueVisibilityRead.settled(
+              guidance: CatalogueGuidanceWords(CatalogueGuidanceKind.unavailable,
+                  note: 'Guidance calculation unavailable', retry: CatalogueGuidanceRetry.calculation)));
+      expect(guidanceCard(tester).onRetry, isNotNull);
+    });
+
+    testWidgets('a limit Retry cannot lift draws no Retry', (WidgetTester tester) async {
+      await pump(tester,
+          state: const ObjectDetailState(object: tObject),
+          visibility: const CatalogueVisibilityRead.settled(
+              guidance: CatalogueGuidanceWords(CatalogueGuidanceKind.unavailable, note: 'Orbit data too old')));
+      expect(guidanceCard(tester).onRetry, isNull);
+    });
+
+    testWidgets('on a narrow screen the card keeps its verdict, reason and one pill inside the column', (WidgetTester tester) async {
+      await pump(tester,
+          state: const ObjectDetailState(object: tObject),
+          visibility: _ratedRead,
+          size: const Size(320, 3600));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Best at 22:55'), findsOneWidget);
+      final Rect card = tester.getRect(find.byType(AstrGuidanceCard));
+      expect(card.left, greaterThanOrEqualTo(0));
+      expect(card.right, lessThanOrEqualTo(320));
     });
 
     testWidgets('a position that cannot be had is --:-- with its one pill, no second pill, and the other regions keep their values',
