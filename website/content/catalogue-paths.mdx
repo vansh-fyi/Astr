@@ -316,9 +316,15 @@ Each search ends in one snapshot whose fields stay independent: rows, "Did you m
 
 A digit-changed designation is a labelled suggestion that is offered only when the exact identity is a confirmed miss, and the person has to tap it. Spelling candidates for a name are separate and need no such gate. Rows merge only by stable identity, never by name or position, so two objects called Eagle Nebula stay two rows. A search shows at most 50 rows and transfers at most 100 KB over the network in total; both are provisional ceilings, not measurements. A cursor is bound to its query, release, mode, namespace and normaliser, and a replay anywhere else is refused.
 
+The repository that applies these rules reads four kinds of source behind small interfaces: the bundled Popular names, the unchanged installed-first exact lookup, one bounded prefix range of the installed alias index per query, and declared remote groups. An edit never reads disk. The keystroke answers from rows already read and reads `pending` for the rest, and the disk read that follows runs for the same query generation only. A declared service with no adapter reads `unsupported`, so the exact identity stays unresolved and no digit change is suggested. A failed, timed-out, offline or unreadable source keeps its own status and is never a miss. The live adapters, the prefix index portions and the screen wiring come in later plans.
+
 This is logic and has no visible component, so there is no React and TypeScript port and no screenshot: the grammar is checked by the shared vectors, and the screens that show it are documented on the [text field](/components/text-field#objects-lookup) page. No provider was contacted; every check ran against fixtures and fake sources.
 
 <SourceExcerpt file="lib/features/catalog/domain/identity/catalogue_search.dart" symbols={["catalogueNormalise", "CatalogueSearchRoute", "CatalogueSearchQuery", "CatalogueSearchSourceResult", "CatalogueExactState"]} />
+
+The source interfaces and the exact groups a namespace declares, cut out of the repository:
+
+<SourceExcerpt file="lib/features/catalog/data/repositories/catalogue_search_repository.dart" symbols={["CatalogueLocalSource", "CatalogueRemoteSource", "kCatalogueDeclaredExactRemotes"]} />
 
 </DocSection>
 
@@ -413,7 +419,7 @@ The prototype is a Python script. Its designation grammar is shared with the app
 
 The contract files, by path:
 
-- `lib/features/catalog/domain/identity/`: `object_id.dart`, `namespaced_alias.dart`, `catalog_lookup.dart`, `catalogue_search.dart` (the free-text grammar and result contract), `identity_redirects.dart`, `identity_record.dart`, `saved_object_reference.dart`, `capability.dart`, `source_record.dart`, `catalog_object.dart` and `catalogue_limits.dart`.
+- `lib/features/catalog/domain/identity/`: `object_id.dart`, `namespaced_alias.dart`, `catalog_lookup.dart`, `catalogue_search.dart` (the free-text grammar and result contract), and under `data/repositories/`, `catalogue_search_repository.dart` (the sources and the merge), `identity_redirects.dart`, `identity_record.dart`, `saved_object_reference.dart`, `capability.dart`, `source_record.dart`, `catalog_object.dart` and `catalogue_limits.dart`.
 - `lib/features/catalog/domain/repositories/i_catalog_lookup.dart`: the lookup interface, beside the unchanged `i_catalog_repository.dart`.
 - `lib/features/catalog/data/legacy/`: the seed adapter, the legacy identity table (generated from the ledger, never hand-edited) and the saved-reference migration.
 
