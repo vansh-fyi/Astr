@@ -7,6 +7,10 @@
 // `selectedLabel` is given. The current hour of the hourly list keeps an accent
 // wash and no word. A choice group marks one compact glass button selected. Readouts mirror
 // `.app-readout`; the grid fits as many 144-minimum columns as the width allows.
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:astr/core/design/astr_colors.dart';
 import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_layout.dart';
 import 'package:astr/core/design/astr_list.dart';
@@ -18,9 +22,9 @@ import 'package:astr/core/design/astr_widgets.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 Widget _host(Widget child,
         {bool still = false, double width = AstrLayout.w377}) =>
@@ -571,6 +575,376 @@ void main() {
           reason: 'the unclamped subtitle needs more than two lines');
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('AstrListRow visibility slot', () {
+    // Made-up Objects row values, not a prediction: the tag is one pill, the
+    // local window is separate label text, and the row keeps its magnitude pill
+    // and chevron.
+    const List<AstrRowVisibility> tiers = <AstrRowVisibility>[
+      AstrRowVisibility('Excellent', window: 'from 21:40'),
+      AstrRowVisibility('Good', window: 'from 21:40'),
+      AstrRowVisibility('Fair', window: 'until 04:02'),
+      AstrRowVisibility('Poor', window: 'from 03:15'),
+      AstrRowVisibility('Very poor', window: 'until 05:10'),
+      AstrRowVisibility('Not visible'),
+      AstrRowVisibility('Too cloudy'),
+    ];
+
+    AstrListRow object(AstrRowVisibility? slot, {VoidCallback? onPressed}) =>
+        AstrListRow(
+          title: 'Andromeda Galaxy',
+          subtitle: 'NGC 224 \u00b7 Galaxy',
+          visibility: slot,
+          trailing: const AstrPill('Mag 3.4', quiet: true),
+          trailingIcon: TablerIcons.chevronRight,
+          onPressed: onPressed,
+        );
+
+    Rect rectOf(WidgetTester tester, Finder finder) => tester.getRect(finder);
+
+    testWidgets('a legacy row with no slot draws no tag and no window',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(object(null, onPressed: () {})));
+      expect(find.text('Andromeda Galaxy'), findsOneWidget);
+      expect(find.text('NGC 224 \u00b7 Galaxy'), findsOneWidget);
+      // Only the magnitude pill: the slot adds none.
+      expect(find.byType(AstrPill), findsOneWidget);
+      expect(find.text('Mag 3.4'), findsOneWidget);
+      expect(find.byIcon(TablerIcons.chevronRight), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'draws the tag in the shared pill and the window as separate text, under the subtitle, keeping magnitude and chevron',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+          _host(object(tiers[1], onPressed: () {})));
+      final Finder tag = find.widgetWithText(AstrPill, 'Good');
+      expect(tag, findsOneWidget);
+      // The window is its own text, never inside the pill.
+      expect(find.descendant(of: tag, matching: find.text('from 21:40')),
+          findsNothing);
+      expect(find.text('from 21:40'), findsOneWidget);
+      expect(tester.widget<Text>(find.text('from 21:40')).style?.fontSize,
+          AstrText.labelSm.fontSize);
+      // Under the identity subtitle, on the row's own copy column.
+      expect(rectOf(tester, tag).top,
+          greaterThanOrEqualTo(rectOf(tester, find.text('NGC 224 \u00b7 Galaxy')).bottom));
+      expect(find.text('Mag 3.4'), findsOneWidget);
+      expect(find.byIcon(TablerIcons.chevronRight), findsOneWidget);
+      // No tone: no meaning rests on a hue.
+      expect(tester.widget<AstrPill>(tag).tone, isNull);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('shows all five tiers and both reasons', (WidgetTester tester) async {
+      for (final AstrRowVisibility slot in tiers) {
+        await tester.pumpWidget(_host(object(slot, onPressed: () {})));
+        expect(find.widgetWithText(AstrPill, slot.label), findsOneWidget,
+            reason: slot.label);
+        if (slot.window != null) {
+          expect(find.text(slot.window!), findsOneWidget, reason: slot.label);
+        }
+        expect(tester.takeException(), isNull, reason: slot.label);
+      }
+      expect(tiers.map((AstrRowVisibility t) => t.label), <String>[
+        'Excellent',
+        'Good',
+        'Fair',
+        'Poor',
+        'Very poor',
+        'Not visible',
+        'Too cloudy',
+      ]);
+    });
+
+    testWidgets(
+        'the pending and unavailable states are quiet statement pills, and incomplete weather says clouds are not included',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(object(
+          const AstrRowVisibility('Checking visibility', quiet: true),
+          onPressed: () {})));
+      AstrPill pill = tester.widget<AstrPill>(
+          find.widgetWithText(AstrPill, 'Checking visibility'));
+      expect(pill.quiet, isTrue);
+      expect(pill.info, isTrue);
+
+      await tester.pumpWidget(_host(object(
+          const AstrRowVisibility('Brightness unknown', quiet: true),
+          onPressed: () {})));
+      pill = tester.widget<AstrPill>(
+          find.widgetWithText(AstrPill, 'Brightness unknown'));
+      expect(pill.quiet, isTrue);
+
+      await tester.pumpWidget(_host(object(
+          const AstrRowVisibility('Good',
+              window: 'from 21:40', note: 'Clouds not included'),
+          onPressed: () {})));
+      expect(find.text('Clouds not included'), findsOneWidget);
+      expect(find.text('from 21:40'), findsOneWidget);
+      // The rated tag is the plain known pill, not the quiet one.
+      expect(tester.widget<AstrPill>(find.widgetWithText(AstrPill, 'Good')).quiet,
+          isFalse);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'the row is one control with one spoken name that includes the state and the time once',
+        (WidgetTester tester) async {
+      final SemanticsHandle handle = tester.ensureSemantics();
+      await tester.pumpWidget(_host(object(
+          const AstrRowVisibility('Good',
+              window: 'from 21:40', note: 'Clouds not included'),
+          onPressed: () {})));
+      final SemanticsNode node = tester.getSemantics(_row);
+      expect(node.label, contains('Andromeda Galaxy'));
+      expect(node.label, contains('Good, from 21:40, Clouds not included'));
+      // Said once: the drawn words are not read a second time.
+      expect(RegExp('from 21:40').allMatches(node.label).length, 1);
+      expect(RegExp('Clouds not included').allMatches(node.label).length, 1);
+      expect(RegExp(r'\bGood\b').allMatches(node.label).length, 1);
+      expect(find.bySemanticsLabel('Good'), findsNothing);
+      // One control: a single button node in the row.
+      int buttons = 0;
+      void count(SemanticsNode n) {
+        if (n.getSemanticsData().flagsCollection.isButton) buttons++;
+        n.visitChildren((SemanticsNode c) {
+          count(c);
+          return true;
+        });
+      }
+
+      count(node);
+      expect(node.getSemanticsData().flagsCollection.isButton, isTrue);
+      expect(buttons, 1);
+      handle.dispose();
+    });
+
+    testWidgets('a static row hears the slot once too, and spoken replaces it',
+        (WidgetTester tester) async {
+      final SemanticsHandle handle = tester.ensureSemantics();
+      await tester.pumpWidget(_host(object(tiers[2])));
+      expect(tester.getSemantics(_row).label, contains('Fair, until 04:02'));
+
+      await tester.pumpWidget(_host(object(const AstrRowVisibility('Good',
+          window: 'from 21:40', spoken: 'Good, from 9:40 in the evening'))));
+      final String label = tester.getSemantics(_row).label;
+      expect(label, contains('Good, from 9:40 in the evening'));
+      expect(label, isNot(contains('from 21:40')));
+      handle.dispose();
+    });
+
+    testWidgets(
+        'at 320 wide and 200 percent text the tag, window and note wrap and nothing is clipped',
+        (WidgetTester tester) async {
+      const AstrRowVisibility slot = AstrRowVisibility('Good',
+          window: 'from 21:40', note: 'Clouds not included');
+      for (final double scale in <double>[1, 2]) {
+        await tester.pumpWidget(MaterialApp(
+          builder: (BuildContext context, Widget? app) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(scale)),
+              child: app!),
+          home: Scaffold(
+              body: Center(
+                  child: SizedBox(
+                      width: 320, child: object(slot, onPressed: () {})))),
+        ));
+        expect(tester.takeException(), isNull, reason: 'scale $scale');
+        final Rect row = rectOf(tester, _row);
+        for (final Finder part in <Finder>[
+          find.widgetWithText(AstrPill, 'Good'),
+          find.text('from 21:40'),
+          find.text('Clouds not included'),
+          find.text('Mag 3.4'),
+        ]) {
+          final Rect box = rectOf(tester, part);
+          expect(box.left, greaterThanOrEqualTo(row.left), reason: '$scale');
+          expect(box.right, lessThanOrEqualTo(row.right), reason: '$scale');
+          expect(box.bottom, lessThanOrEqualTo(row.bottom), reason: '$scale');
+        }
+        // The note is not a prefix cut: its whole text is in one Text that
+        // takes as many lines as it needs.
+        final Text note = tester.widget<Text>(find.text('Clouds not included'));
+        expect(note.maxLines, isNull);
+        expect(note.overflow, isNull);
+        expect(find.byIcon(TablerIcons.chevronRight), findsOneWidget);
+      }
+    });
+
+    testWidgets(
+        'the longest tags and windows stay whole and inside the row: 320 wide at 200 percent, 233 wide at the golden-ratio large text',
+        (WidgetTester tester) async {
+      const List<AstrRowVisibility> longest = <AstrRowVisibility>[
+        AstrRowVisibility('Very poor', window: 'until 05:10 tomorrow'),
+        AstrRowVisibility('Too cloudy'),
+        AstrRowVisibility('Not visible'),
+        AstrRowVisibility('Excellent',
+            window: 'from 21:40', note: 'Clouds not included'),
+        AstrRowVisibility('Checking visibility', quiet: true),
+        AstrRowVisibility('Brightness unknown', quiet: true),
+      ];
+      for (final (double width, double scale) in <(double, double)>[
+        (320, 2),
+        (AstrLayout.w233, AstrLayout.phi),
+      ]) {
+        for (final AstrRowVisibility slot in longest) {
+          final String reason = '${slot.label} at $width, scale $scale';
+          await tester.pumpWidget(MaterialApp(
+            builder: (BuildContext context, Widget? app) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(scale)),
+                child: app!),
+            home: Scaffold(
+                body: Center(
+                    child: SizedBox(
+                        width: width, child: object(slot, onPressed: () {})))),
+          ));
+          expect(tester.takeException(), isNull, reason: reason);
+          final Rect row = rectOf(tester, _row);
+          final Rect tag =
+              rectOf(tester, find.widgetWithText(AstrPill, slot.label));
+          expect(tag.right, lessThanOrEqualTo(row.right), reason: reason);
+          expect(tag.bottom, lessThanOrEqualTo(row.bottom), reason: reason);
+          if (!slot.quiet) {
+            // A rated tag is one line: its words are not narrower than they
+            // need to be, so none is cut.
+            final RenderParagraph words =
+                tester.renderObject<RenderParagraph>(find.text(slot.label));
+            expect(words.size.width,
+                greaterThanOrEqualTo(words.getMaxIntrinsicWidth(double.infinity) - 0.5),
+                reason: reason);
+          }
+          for (final String? extra in <String?>[slot.window, slot.note]) {
+            if (extra == null) continue;
+            final Rect box = rectOf(tester, find.text(extra));
+            expect(box.right, lessThanOrEqualTo(row.right), reason: reason);
+            expect(box.bottom, lessThanOrEqualTo(row.bottom), reason: reason);
+          }
+          expect(find.text('Mag 3.4'), findsOneWidget, reason: reason);
+          expect(find.byIcon(TablerIcons.chevronRight), findsOneWidget,
+              reason: reason);
+        }
+      }
+    });
+
+    testWidgets('a row with the slot is taller at large text, not cut',
+        (WidgetTester tester) async {
+      const AstrRowVisibility slot = AstrRowVisibility('Good',
+          window: 'from 21:40', note: 'Clouds not included');
+      await tester.pumpWidget(_scaledHost(object(slot, onPressed: () {}), 1));
+      final double normal = tester.getSize(_row).height;
+      await tester.pumpWidget(_scaledHost(object(slot, onPressed: () {}), 2));
+      expect(tester.getSize(_row).height, greaterThan(normal));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the slot works on a selected static row and keeps its press target',
+        (WidgetTester tester) async {
+      int presses = 0;
+      await tester.pumpWidget(_host(AstrListRow(
+        title: 'Andromeda Galaxy',
+        visibility: tiers[1],
+        selected: true,
+        onPressed: () => presses++,
+      )));
+      await tester.tap(find.widgetWithText(AstrPill, 'Good'));
+      expect(presses, 1);
+      expect(tester.getSize(_row).height,
+          greaterThanOrEqualTo(AstrSize.touchTarget));
+    });
+  });
+
+  // Not a check. With ASTR_CAPTURE_DIR set, the row variants of the visibility
+  // slot are drawn with the real fonts at 320 wide and at 390 wide, at 100 and
+  // 200 percent text, and once under the Red Mode multiply, and written as PNG
+  // files so they can be looked at. They are fixtures, not a device.
+  final String? captureDir = Platform.environment['ASTR_CAPTURE_DIR'];
+  group('evidence captures',
+      skip: captureDir == null ? 'set ASTR_CAPTURE_DIR to write the screenshots' : false,
+      () {
+    final GlobalKey frame = GlobalKey();
+    const List<AstrRowVisibility> all = <AstrRowVisibility>[
+      AstrRowVisibility('Excellent', window: 'from 21:40'),
+      AstrRowVisibility('Good', window: 'from 21:40'),
+      AstrRowVisibility('Fair', window: 'until 04:02'),
+      AstrRowVisibility('Poor', window: 'from 03:15'),
+      AstrRowVisibility('Very poor', window: 'until 05:10'),
+      AstrRowVisibility('Not visible'),
+      AstrRowVisibility('Too cloudy'),
+      AstrRowVisibility('Good', window: 'from 21:40', note: 'Clouds not included'),
+      AstrRowVisibility('Checking visibility', quiet: true),
+      AstrRowVisibility('Brightness unknown', quiet: true),
+    ];
+    for (final (String name, double width, double scale, bool red) in <(String, double, double, bool)>[
+      ('390-100', 390, 1, false),
+      ('320-100', 320, 1, false),
+      ('320-200', 320, 2, false),
+      ('320-200-red', 320, 2, true),
+    ]) {
+      testWidgets('the visibility rows at $name', (WidgetTester tester) async {
+        await tester.runAsync(() async {
+          Future<void> load(String family, List<String> assets) async {
+            final FontLoader loader = FontLoader(family);
+            for (final String a in assets) {
+              loader.addFont(rootBundle.load(a));
+            }
+            await loader.load();
+          }
+
+          await load('Satoshi', <String>[
+            'assets/fonts/Satoshi-Bold.ttf',
+            'assets/fonts/Satoshi-Medium.ttf',
+            'assets/fonts/Satoshi-Regular.ttf',
+            'assets/fonts/Satoshi-Light.ttf',
+          ]);
+          await load('packages/tabler_icons_plus/tabler-icons',
+              <String>['packages/tabler_icons_plus/lib/fonts/tabler-icons.ttf']);
+        });
+        tester.view.physicalSize = Size(width, 4800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        Widget rows = Column(mainAxisSize: MainAxisSize.min, spacing: 8, children: <Widget>[
+          for (final AstrRowVisibility slot in all)
+            AstrListRow(
+              title: 'Andromeda Galaxy',
+              subtitle: 'NGC 224 \u00b7 Galaxy',
+              visibility: slot,
+              trailing: const AstrPill('Mag 3.4', quiet: true),
+              trailingIcon: TablerIcons.chevronRight,
+              onPressed: () {},
+            ),
+          const AstrListRow(title: 'Legacy row, no slot', subtitle: 'NGC 224 \u00b7 Galaxy'),
+        ]);
+        if (red) {
+          rows = ColorFiltered(
+              colorFilter: ColorFilter.mode(AstrColors.oxygenAirglow[500]!, BlendMode.multiply),
+              child: rows);
+        }
+        await tester.pumpWidget(MaterialApp(
+          debugShowCheckedModeBanner: false,
+          builder: (BuildContext context, Widget? app) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+              child: app!),
+          home: Scaffold(
+              backgroundColor: AstrRoles.ink,
+              body: SingleChildScrollView(
+                  child: RepaintBoundary(
+                      key: frame,
+                      child: Container(color: AstrRoles.ink, padding: const EdgeInsets.all(8), child: rows)))),
+        ));
+        await tester.pump(const Duration(milliseconds: 600));
+        final RenderRepaintBoundary boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(frame));
+        await tester.runAsync(() async {
+          final ui.Image image = await boundary.toImage(pixelRatio: 2);
+          final ByteData? bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          Directory(captureDir!).createSync(recursive: true);
+          File('$captureDir/rows-$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+        });
+        tester.takeException();
+      });
+    }
   });
 
   group('AstrDisclosureRow', () {

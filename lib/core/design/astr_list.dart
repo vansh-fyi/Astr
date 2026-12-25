@@ -113,6 +113,40 @@ class AstrHourlyList extends StatelessWidget {
   }
 }
 
+/// What an Objects row says about tonight (`.app-row-visibility`): the one
+/// [label] tag, drawn in the shared [AstrPill], and a separate local viewing
+/// [window] drawn as label text, then an optional [note].
+///
+/// The [label] is one of Excellent, Good, Fair, Poor, Very poor, Not visible or
+/// Too cloudy, and the [window] reads "from 21:40" before the window starts and
+/// "until 04:02" while it is under way, in the observer's local time; the caller
+/// words and times all of it. [note] is a short statement beside the window,
+/// such as "Clouds not included" for a clear-sky estimate made without weather.
+/// [quiet] is for a state with no verdict yet ("Checking visibility",
+/// "Brightness unknown"): the quiet info pill, whose words wrap. The tag takes
+/// no tone, so no meaning rests on a hue.
+///
+/// The drawn words are hidden from assistive technology and the row hears
+/// [spoken] once in their place; null hears the label, the window and the note
+/// joined with commas, such as "Good, from 21:40".
+@immutable
+class AstrRowVisibility {
+  const AstrRowVisibility(this.label,
+      {this.window, this.note, this.quiet = false, this.spoken});
+
+  final String label;
+  final String? window;
+  final String? note;
+  final bool quiet;
+  final String? spoken;
+
+  /// What a screen reader hears for the slot.
+  String get heard =>
+      spoken ??
+      <String>[label, if (window != null) window!, if (note != null) note!]
+          .join(', ');
+}
+
 /// A row of a list (the `.app-hour` cell roles): plain glass at least
 /// [AstrSize.touchTarget] tall, with a leading [icon] or [leading] mark, the
 /// [title] and an optional [subtitle], then [trailing], the optional selected
@@ -139,6 +173,13 @@ class AstrHourlyList extends StatelessWidget {
 /// words of its own: [selectedLabel], null by default, shows a pill only when
 /// a screen gives one.
 ///
+/// A [visibility] slot adds the Objects tag under the identity: one pill, a
+/// separate local window and an optional note, wrapping at large text, on a line
+/// as wide as the row (indented past the leading mark) so a large [trailing]
+/// magnitude never narrows it. The row keeps its magnitude and chevron and stays
+/// one control that hears the slot once, as part of its name. Null (the default)
+/// draws nothing.
+///
 /// A non-null [expanded] makes the row a disclosure: it reports the expanded
 /// state to assistive technology, draws its own chevron (down when closed, up
 /// when open) and shows the whole [title] and [subtitle], whatever
@@ -162,6 +203,7 @@ class AstrListRow extends StatelessWidget {
     this.semanticLabel,
     this.expanded,
     this.spokenSubtitle,
+    this.visibility,
   })  : assert(expanded == null || onPressed != null,
             'a disclosure row is pressable'),
         assert(expanded == null || trailingIcon == null,
@@ -213,6 +255,9 @@ class AstrListRow extends StatelessWidget {
   /// to hear [subtitle] itself.
   final String? spokenSubtitle;
 
+  /// The visibility tag and local window under the identity; null draws none.
+  final AstrRowVisibility? visibility;
+
   @override
   Widget build(BuildContext context) {
     final bool disclosure = expanded != null;
@@ -257,7 +302,11 @@ class AstrListRow extends StatelessWidget {
                   ]
                 : null,
           ),
-          child: LayoutBuilder(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+          LayoutBuilder(
             builder: (BuildContext context, BoxConstraints box) => Row(
               spacing: AstrSpace.f13,
               children: <Widget>[
@@ -306,6 +355,16 @@ class AstrListRow extends StatelessWidget {
               ],
             ),
           ),
+              if (visibility != null)
+                _visibilitySlot(
+                    visibility!,
+                    icon != null
+                        ? AstrSize.icon + AstrSpace.f13
+                        : leading != null
+                            ? AstrSize.mark + AstrSpace.f13
+                            : 0),
+            ],
+          ),
         );
 
     if (onPressed == null && onLongPress == null) {
@@ -348,6 +407,28 @@ class AstrListRow extends StatelessWidget {
         child: Semantics(expanded: expanded, child: pressable));
   }
 }
+
+/// The slot of a row: the tag, then the window and the note as label text,
+/// wrapping at large text. It sits under the identity, as wide as the row and
+/// indented past the leading mark ([indent]), so the trailing magnitude and
+/// chevron never narrow it. The words are excluded from semantics and heard once.
+Widget _visibilitySlot(AstrRowVisibility slot, double indent) => Padding(
+      padding: EdgeInsetsDirectional.only(top: AstrSpace.f3, start: indent),
+      child: Semantics(
+        label: slot.heard,
+        excludeSemantics: true,
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AstrSpace.f8,
+          runSpacing: AstrSpace.f3,
+          children: <Widget>[
+            AstrPill(slot.label, quiet: slot.quiet, info: slot.quiet),
+            if (slot.window != null) Text(slot.window!, style: AstrText.labelSm),
+            if (slot.note != null) Text(slot.note!, style: AstrText.labelSm),
+          ],
+        ),
+      ),
+    );
 
 /// A list row that shows and hides its [details] in place (`.app-disclosure`),
 /// 8 apart: the [AstrListRow], the details while [expanded], then the optional
