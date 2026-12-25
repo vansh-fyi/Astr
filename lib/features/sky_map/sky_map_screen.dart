@@ -29,7 +29,7 @@ import '../astronomy/domain/repositories/i_astro_engine.dart';
 import '../astronomy/presentation/providers/astro_engine_provider.dart';
 import '../astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import '../catalog/data/repositories/catalog_repository_impl.dart'
-    show kIssObjectId;
+    show kIssNoradNumber, kIssObjectId;
 import '../catalog/data/repositories/celestrak_orbit_client.dart';
 import '../catalog/data/repositories/orbit_provider_transport.dart';
 import '../catalog/data/repositories/orbit_solution_repository.dart';
@@ -58,9 +58,15 @@ import 'sky_satellites.dart';
 import 'sky_search.dart';
 
 class SkyMapScreen extends ConsumerStatefulWidget {
-  const SkyMapScreen({super.key, this.showIss = false, this.passId});
+  const SkyMapScreen({super.key, this.showIss = false, this.passId, this.satellite});
   final bool showIss;
   final int? passId;
+
+  /// The exact NORAD catalogue number of one satellite the Objects detail page
+  /// handed over. The Map shows its own satellite layer and selects that
+  /// satellite only where its provisional position is usable (D-09); Objects
+  /// computes and fetches nothing for it.
+  final String? satellite;
 
   @override
   ConsumerState<SkyMapScreen> createState() => _SkyMapScreenState();
@@ -116,6 +122,9 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
   DateTime get _now => ref.read(observerClockProvider)().toUtc();
   ProviderSubscription<IssTracking>? _issSubscription;
   bool _centerWhenReady = false;
+
+  /// The NORAD number handed over from Objects and not yet found on the Map.
+  String? _handoff;
   final GlobalKey _headerControls = GlobalKey();
   final GlobalKey _bottomControls = GlobalKey();
 
@@ -175,6 +184,7 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
       });
       _syncFrame();
       if (widget.showIss) _enableIss(map, passId: widget.passId);
+      if (widget.satellite case final String norad) _beginSatelliteHandoff(map, norad);
       unawaited(map.loadSkyTextures());
       unawaited(_syncSensors());
     } on Object catch (error) {
@@ -765,15 +775,55 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
           positions.hasData ? null : 'No satellite positions for this time';
       if (_satelliteStatus != status) setState(() => _satelliteStatus = status);
       map.invalidate();
+      _resolveSatelliteHandoff(map, positions);
     }, () {
       if (!mounted) return;
       _painter!.satellites = const <SatelliteMarker>[];
       setState(() => _satelliteStatus = 'Could not read satellite positions');
       map.invalidate();
+      _failSatelliteHandoff();
     });
     _satellites = layer;
     _syncFrame();
     unawaited(_loadSatellites(layer));
+  }
+
+  /// Starts a hand-over from Objects: the Map's own satellite layer is shown and
+  /// the one satellite is selected once its position is on the Map. The station
+  /// keeps its own route. Nothing is fetched here that the layer would not fetch
+  /// for a person who turned it on.
+  void _beginSatelliteHandoff(SkyMapController map, String norad) {
+    if (norad == kIssNoradNumber) {
+      unawaited(_searchStation(map));
+      return;
+    }
+    _handoff = norad;
+    if (_satellites == null) _toggleSatellites(map);
+  }
+
+  /// Selects the handed-over satellite when the layer has positions and the
+  /// satellite is one of them; otherwise says it is unavailable. A satellite
+  /// whose provisional position is not usable is never on the Map, so it is
+  /// never centred.
+  void _resolveSatelliteHandoff(SkyMapController map, SatellitePositions positions) {
+    final String? norad = _handoff;
+    if (norad == null || !positions.hasData) return;
+    _handoff = null;
+    for (final SatelliteMarker marker in positions.markers) {
+      if (marker.orbit.identity.providerId == norad) {
+        unawaited(_showPath(map, SkyPathTarget.satellite(marker.orbit), positions.frame.utc));
+        return;
+      }
+    }
+    _toast('Satellite position unavailable on the Map');
+  }
+
+  /// The layer could not give positions at all: the hand-over ends with the
+  /// same plain words, and the layer's own status says why.
+  void _failSatelliteHandoff() {
+    if (_handoff == null) return;
+    _handoff = null;
+    _toast('Satellite position unavailable on the Map');
   }
 
   Future<void> _loadSatellites(SkySatellites layer) async {
@@ -814,9 +864,11 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
         };
       }
       setState(() => _satelliteStatus = status);
+      _failSatelliteHandoff();
     } on Object {
       if (current()) {
         setState(() => _satelliteStatus = 'Could not load satellite data');
+        _failSatelliteHandoff();
       }
     }
   }

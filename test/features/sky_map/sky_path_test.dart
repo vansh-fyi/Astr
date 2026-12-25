@@ -450,10 +450,118 @@ void main() {
     expect(painter.map.preview, preview, reason: 'the preview is untouched');
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
+    await _handedOverSatellite(tester);
     await tester.runAsync(() async {
       // A guard: the close has been seen to wait on a stream nobody cancels.
       await Hive.close().timeout(const Duration(seconds: 3), onTimeout: () => <void>[]);
       folder.deleteSync(recursive: true);
     });
   });
+
+}
+
+/// 18-10, D-09: Objects hands one satellite to the Map by its exact NORAD number. The Map shows its own
+/// satellite layer and selects the satellite only where its provisional position is usable; where it is
+/// not, it says so and centres nothing. Objects fetches and computes nothing for it. It runs at the end of
+/// the Map test above because a second Map cannot be built in one test run: its sky assets do not load again.
+Future<void> _handedOverSatellite(WidgetTester tester) async {
+  // Which feed satellites the Map can place above the horizon at the test place and time.
+  final SatellitePositions positions = (await tester.runAsync(() async {
+    final Completer<SatellitePositions> result = Completer<SatellitePositions>();
+    final SkySatellites layer =
+        SkySatellites(result.complete, () => result.completeError(StateError('no positions')));
+    layer.update((site: _site, utc: _now));
+    await layer.start(_feed());
+    final SatellitePositions got = await result.future.timeout(const Duration(seconds: 10));
+    layer.dispose();
+    return got;
+  }))!;
+  final Set<String> up = <String>{for (final SatelliteMarker m in positions.markers) m.orbit.identity.providerId};
+  final String aboveId = up.firstWhere((String id) => id != '25544');
+  final String belowId = List<String>.generate(23, (int i) => '${90001 + i}').firstWhere((String id) => !up.contains(id));
+
+  Future<SkyMapPainter> openMap(String satellite, _Feed feed) async {
+    final ProviderContainer container = ProviderContainer(overrides: <Override>[
+      orbitClockProvider.overrideWithValue(() => feed.clock),
+      astrContextProvider.overrideWith(_Observer.new),
+      observerClockProvider.overrideWithValue(() => _now),
+      orbitProviderClientsProvider.overrideWith((Ref ref) async => feed.clients()),
+      issObserverSiteProvider.overrideWithValue(const CurrentInput<IssObserverSite>.ready(
+          null, IssSiteUnavailable(IssSiteRefusal.elevationUnavailable))),
+    ]);
+    addTearDown(container.dispose);
+    await tester.runAsync(() => container.read(astrContextProvider.future));
+    final GoRouter router = GoRouter(
+        initialLocation: Uri(path: '/', queryParameters: <String, String>{'satellite': satellite}).toString(),
+        routes: <RouteBase>[
+          GoRoute(
+              path: '/',
+              builder: (BuildContext context, GoRouterState state) => SkyMapScreen(
+                  satellite: NoradCatalogNumber.tryParse(state.uri.queryParameters['satellite'] ?? '')?.value)),
+        ]);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container, child: MaterialApp.router(routerConfig: router)));
+    final Finder sky = find.byWidgetPredicate((Widget w) => w is CustomPaint && w.painter is SkyMapPainter);
+    for (int i = 0; i < 200 && sky.evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 8)));
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+    expect(sky, findsOneWidget);
+    return tester.widget<CustomPaint>(sky).painter! as SkyMapPainter;
+  }
+
+  Future<void> until(bool Function() done) async {
+    for (int i = 0; i < 200 && !done(); i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+  }
+
+  final Finder unavailable = find.text('Satellite position unavailable on the Map');
+
+  // 1. A satellite the Map can place: selected, with its own path, and nothing else is.
+  _Feed feed = _Feed()..policy = null;
+  SkyMapPainter painter = await openMap(aboveId, feed);
+  await until(() => painter.map.preview != null);
+  expect(feed.requests, 1, reason: 'the Map\'s own layer asked once, as for a person who turned it on');
+  expect(painter.satellites, isNotEmpty);
+  expect(painter.map.preview!.path.target.orbit!.identity.providerId, aboveId,
+      reason: 'the exact NORAD number, no other satellite');
+  expect(find.text('Showing Satellites'), findsOneWidget);
+  expect(unavailable, findsNothing);
+
+  // 2. A satellite on the feed that is below the horizon: said so, nothing centred, the layer stays.
+  await tester.pumpWidget(const SizedBox());
+  feed = _Feed()..policy = null;
+  painter = await openMap(belowId, feed);
+  await until(() => unavailable.evaluate().isNotEmpty);
+  expect(unavailable, findsOneWidget);
+  expect(painter.map.preview, isNull, reason: 'nothing is centred or selected');
+  expect(painter.satellites, isNotEmpty, reason: 'the other satellites are still on the Map');
+
+  // 3. A satellite the feed does not hold at all.
+  await tester.pumpWidget(const SizedBox());
+  feed = _Feed()..policy = null;
+  painter = await openMap('99999', feed);
+  await until(() => unavailable.evaluate().isNotEmpty);
+  expect(unavailable, findsOneWidget);
+  expect(painter.map.preview, isNull);
+
+  // 4. The layer cannot give positions (the request cadence has not passed): said so, and nothing is fetched.
+  await tester.pumpWidget(const SizedBox());
+  feed = _Feed();
+  painter = await openMap('90001', feed);
+  await until(() => unavailable.evaluate().isNotEmpty);
+  expect(unavailable, findsOneWidget);
+  expect(find.textContaining('Satellite update due'), findsOneWidget, reason: 'the layer\'s own status says why');
+  expect(painter.map.preview, isNull);
+  expect(feed.requests, 0);
+
+  // 5. Anything but an exact NORAD number is no hand-over.
+  for (final String text in <String>['', '0', 'abc', '25544&iss=1', '1234567890', '12 34']) {
+    expect(NoradCatalogNumber.tryParse(text), isNull, reason: text);
+  }
+  expect(tester.takeException(), isNull);
+  await tester.pumpWidget(const SizedBox());
 }
