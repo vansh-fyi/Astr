@@ -530,7 +530,7 @@ Plans:
 **Existing-plan mapping:** D5 / D6 catalogue acceptance; final C4
 **Depends on:** Phases 12, 15, 16 and 17; zone/sky inputs from Phases 13–14 for final guidance acceptance
 **Requirements:** CAT-03, CAT-04, CAT-08
-**Plans:** 5/17 plans executed in 17 verified waves. Execution follows the dependencies and qualification gates above.
+**Plans:** 6/17 plans executed in 17 verified waves. Execution follows the dependencies and qualification gates above.
 
 Plans:
 **Wave 1**
@@ -549,7 +549,7 @@ Plans:
 - [x] 18-04-PLAN.md — Gate provider operations and cancel superseded searches
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 18-05-PLAN.md — Add Sesame and Gaia DR3 discovery with scoped fallback
+- [x] 18-05-PLAN.md — Add Sesame and Gaia DR3 discovery with scoped fallback
 
 **Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 18-06-PLAN.md — Route bounded JPL discovery and keep ambiguous candidates separate
