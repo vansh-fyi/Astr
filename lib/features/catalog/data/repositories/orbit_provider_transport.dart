@@ -76,7 +76,8 @@ final class OrbitHttpResponse {
 
   final int status;
 
-  /// Read only for status 200.
+  /// Read only for status 200 (and, for a discovery request, for 300, which JPL
+  /// answers with the list of the objects a search matched).
   final Uint8List? body;
 
   /// The server's stated wait, when it gave one in seconds.
@@ -254,7 +255,10 @@ final class HttpOrbitProviderTransport implements IOrbitProviderTransport, IDisc
       onStatus?.call(response.statusCode);
       final int? seconds = int.tryParse(response.headers['retry-after'] ?? '');
       final Duration? retryAfter = seconds == null || seconds < 0 ? null : Duration(seconds: seconds);
-      if (response.statusCode != 200) return OrbitHttpResponse(response.statusCode, retryAfter: retryAfter);
+      // HTTP 300 is JPL's ordinary answer to a search that matched several objects, and its body is the list.
+      if (response.statusCode != 200 && response.statusCode != 300) {
+        return OrbitHttpResponse(response.statusCode, retryAfter: retryAfter);
+      }
       if ((response.contentLength ?? 0) > maxBytes) {
         throw OrbitTransportException(OrbitTransportFault.tooLarge, observedStatus: observed);
       }

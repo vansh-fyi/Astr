@@ -1147,6 +1147,20 @@ void main() {
       }
     });
 
+    test('reads the body of HTTP 300, which JPL answers with the list of the objects a search matched', () async {
+      final List<int> statuses = <int>[];
+      final _RecordingClient client = _RecordingClient((_) async => chunks(300, <String>['ab', 'cd']));
+
+      final OrbitHttpResponse response = await discover(transportOf(client), onStatus: statuses.add);
+
+      expect((response.status, utf8.decode(response.body!)), (300, 'abcd'));
+      expect(statuses, <int>[300]);
+      // The byte limit holds for it as for a 200.
+      await expectLater(
+          discover(transportOf(_RecordingClient((_) async => chunks(300, <String>['abcde', 'fghi'])))),
+          fault(OrbitTransportFault.tooLarge));
+    });
+
     test('stops at the byte limit, whether declared or streamed', () async {
       await expectLater(
           discover(transportOf(_RecordingClient((_) async => chunks(200, <String>['abcde', 'fghi'])))),

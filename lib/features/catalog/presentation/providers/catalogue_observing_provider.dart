@@ -30,6 +30,7 @@ import '../../domain/repositories/i_catalog_lookup.dart';
 import '../../domain/services/i_catalogue_observing.dart';
 import 'catalog_lookup_provider.dart';
 import 'catalogue_recents_provider.dart';
+import 'catalogue_search_provider.dart' show catalogueSearchProviderRegistryProvider;
 
 /// The route to the providers; unsupported on the web.
 final Provider<IOrbitProviderTransport> orbitProviderTransportProvider =
@@ -63,7 +64,13 @@ final FutureProvider<OrbitProviderClients> orbitProviderClientsProvider =
       sourceApproved: sourceApproved, userAgent: OrbitProviderAccess.userAgentFor(version));
   final Box<String>? policy = orbitProviderPolicyBox;
   return OrbitProviderClients(
-    sbdb: SbdbOrbitClient(transport: transport, access: access(sourceApproved: approved.sbdb), now: now),
+    // The search's JPL requests and this client's take turns in one queue and share one wait.
+    sbdb: SbdbOrbitClient(
+      transport: transport,
+      access: access(sourceApproved: approved.sbdb),
+      now: now,
+      sharedWith: ref.watch(catalogueSearchProviderRegistryProvider),
+    ),
     celestrak: CelestrakOrbitClient(
       transport: transport,
       access: access(sourceApproved: approved.celestrak),

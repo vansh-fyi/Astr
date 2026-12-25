@@ -14,6 +14,7 @@ import '../../domain/identity/namespaced_alias.dart';
 import '../../domain/identity/object_id.dart';
 import '../../domain/services/i_catalogue_observing.dart';
 import '../services/small_body_observing.dart';
+import 'catalogue_search_provider_registry.dart';
 import 'orbit_provider_transport.dart';
 
 /// One exact SBDB object: an SPK ID or a designation, never a name or a
@@ -318,14 +319,23 @@ typedef _Held = ({OrbitFetchResult result, DateTime until});
 /// failure the client waits and the next call is the caller's.
 ///
 /// It keeps no solution. Retention belongs to the owned cache.
+///
+/// With `sharedWith`, the catalogue discovery adapters and this client are one
+/// client of JPL: their requests take turns in one queue (one SBDB request is
+/// open at a time, whoever asked), a wait that either one starts holds the other
+/// back, and a status or failure seen here is reported to the same record. The
+/// owner's approval stays this client's own: nothing here asks the registry's
+/// clearance, which governs the search operations only.
 final class SbdbOrbitClient {
   SbdbOrbitClient({
     required IOrbitProviderTransport transport,
     required OrbitProviderAccess access,
     DateTime Function()? now,
+    CatalogueSearchProviderRegistry? sharedWith,
   })  : _transport = transport,
         _access = access,
-        _now = now ?? DateTime.now;
+        _now = now ?? DateTime.now,
+        _shared = sharedWith;
 
   static const Duration timeout = Duration(seconds: 20);
 
@@ -345,6 +355,9 @@ final class SbdbOrbitClient {
   final IOrbitProviderTransport _transport;
   final OrbitProviderAccess _access;
   final DateTime Function() _now;
+  final CatalogueSearchProviderRegistry? _shared;
+
+  static const CatalogueSearchOperation _operation = CatalogueSearchProviderRegistry.jplSbdbExact;
 
   final Map<SbdbTarget, Future<OrbitFetchResult>> _inFlight = <SbdbTarget, Future<OrbitFetchResult>>{};
   final Map<SbdbTarget, _Held> _held = <SbdbTarget, _Held>{};
@@ -359,7 +372,10 @@ final class SbdbOrbitClient {
     if (userAgent == null) return _refuse(OrbitFetchFailure.notApproved);
     final Future<OrbitFetchResult>? running = _inFlight[target];
     if (running != null) return running;
-    final Future<OrbitFetchResult> request = _tail.then((_) => _exchange(target, userAgent));
+    final CatalogueSearchProviderRegistry? shared = _shared;
+    final Future<OrbitFetchResult> request = shared == null
+        ? _tail.then((_) => _exchange(target, userAgent))
+        : shared.runExclusive<OrbitFetchResult>(_operation, () => _exchange(target, userAgent));
     _tail = request.then<void>((_) {}, onError: (Object _) {});
     _inFlight[target] = request;
     unawaited(request.whenComplete(() {
@@ -375,7 +391,10 @@ final class SbdbOrbitClient {
     final DateTime started = _now().toUtc();
     final _Held? held = _held[target];
     if (held != null && started.isBefore(held.until)) return held.result;
-    final DateTime? blocked = _blockedUntil;
+    DateTime? blocked = _blockedUntil;
+    // A wait the discovery adapters started holds this client back too.
+    final DateTime? sharedWait = _shared?.blockedUntilOf(_operation.sourceId, at: started);
+    if (sharedWait != null && (blocked == null || sharedWait.isAfter(blocked))) blocked = sharedWait;
     if (blocked != null && started.isBefore(blocked)) {
       return OrbitNotFetched(OrbitFetchFailure.backingOff, retryAt: blocked);
     }
@@ -399,6 +418,7 @@ final class SbdbOrbitClient {
     if (status == 200) {
       _serverFailures = 0;
       _blockedUntil = null;
+      _shared?.recordStatus(_operation, status, at: _now().toUtc());
       final OrbitFetchResult result =
           SbdbOrbitParser.parse(response.body ?? Uint8List(0), target, fetchedAt: _now());
       if (result is! OrbitNotFetched) return result;
@@ -413,6 +433,7 @@ final class SbdbOrbitClient {
       return _hold(target, OrbitNotFetched(OrbitFetchFailure.rejected, httpStatus: status));
     }
     _serverFailures++;
+    _shared?.recordStatus(_operation, status, retryAfter: response.retryAfter, at: _now().toUtc());
     Duration wait = status == 403 ? _longestServerWait : _grow(_firstServerWait, _serverFailures, _longestServerWait);
     final Duration? stated = response.retryAfter;
     if (stated != null && stated > wait) wait = stated < _longestStatedWait ? stated : _longestStatedWait;
@@ -422,6 +443,7 @@ final class SbdbOrbitClient {
 
   OrbitFetchResult _transportFailed(OrbitFetchFailure failure) {
     _transportFailures++;
+    _shared?.recordTransportFailure(_operation, at: _now().toUtc());
     _blockedUntil = _now().toUtc().add(_grow(_firstTransportWait, _transportFailures, _longestTransportWait));
     return OrbitNotFetched(failure, retryAt: _blockedUntil);
   }
