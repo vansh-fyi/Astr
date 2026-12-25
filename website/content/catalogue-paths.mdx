@@ -35,7 +35,7 @@ The launch catalogue has to be broad and cost nothing to run. So the app has no 
 
 All three return the same thing to the screen: a list of stable object identifiers, plus a state that says how complete the answer is. Local results show at once. Remote results merge in when they arrive.
 
-This page is a prototype of the logic and a record of measurements taken on a laptop. **Of the three paths, only an installable release of the local index exists in the app, and it has been built and tested on a host with a synthetic fixture release only: no real catalogue is installed, and nothing was measured on a phone.** Path 2 is not built. Of path 3, the app has an exact orbit lookup at JPL SBDB and CelesTrak, tested with made-up answers: no screen calls it and no live data request has been made from it. The state vocabulary on object detail is described under [Identity and states](#identity), and what the person sees when the device is offline or an update fails is under [Offline and recovery states](#recovery).
+This page is a prototype of the logic and a record of measurements taken on a laptop. **Of the three paths, only an installable release of the local index exists in the app, and it has been built and tested on a host with a synthetic fixture release only: no real catalogue is installed, and nothing was measured on a phone.** Path 2 is not built. Of path 3, the app has an exact orbit lookup at JPL SBDB and CelesTrak, tested with made-up answers: no screen calls it and no live data request has been made from it. The search's own discovery operations for the same services and Sesame, VizieR and ESA Gaia are registered behind a per-operation gate that clears none of them, so none can send a request yet. The state vocabulary on object detail is described under [Identity and states](#identity), and what the person sees when the device is offline or an update fails is under [Offline and recovery states](#recovery).
 
 </DocSection>
 
@@ -317,6 +317,27 @@ Each search ends in one snapshot whose fields stay independent: rows, "Did you m
 A digit-changed designation is a labelled suggestion that is offered only when the exact identity is a confirmed miss, and the person has to tap it. Spelling candidates for a name are separate and need no such gate. Rows merge only by stable identity, never by name or position, so two objects called Eagle Nebula stay two rows. A search shows at most 50 rows and transfers at most 100 KB over the network in total; both are provisional ceilings, not measurements. A cursor is bound to its query, release, mode, namespace and normaliser, and a replay anywhere else is refused.
 
 The repository that applies these rules reads four kinds of source behind small interfaces: the bundled Popular names, the unchanged installed-first exact lookup, one bounded prefix range of the installed alias index per query, and declared remote groups. An edit never reads disk. The keystroke answers from rows already read and reads `pending` for the rest, and the disk read that follows runs for the same query generation only. A declared service with no adapter reads `unsupported`, so the exact identity stays unresolved and no digit change is suggested. A failed, timed-out, offline or unreadable source keeps its own status and is never a miss. The live adapters, the prefix index portions and the screen wiring come in later plans.
+
+When the search asks a service, two more pieces decide what happens. The **provider gate** registers eight fixed operations, each with its own host, port 443, path and allowed query parameters, so an adapter never builds an address. The owner clears operations one at a time and nothing is cleared: an uncleared operation reads as unavailable, opens no connection and is never a miss. One request is open per service; a superseded search removes what is still queued (never sent) and aborts what is on the wire (only its own connection closes), and a status that was seen still counts for the service's stop and wait. The **controller** answers every edit from local rows, waits 600 ms after the last edit (or a submit) before asking a service, treats a timer and a submit that arrive together as one run, and drops the late answer and the late cache write of a text that was replaced, cleared or left. It retries one failed group at a time (a timeout or an outage, never a rate limit, a pause or a source that is not cleared), keeps the whole search inside 50 rows and 100 KB across sources, fallbacks and further pages, and remembers a validated complete miss for 15 minutes under a key that holds the release, so a release change invalidates it. A digit-changed designation is offered only after every required local source and every declared remote source gave a validated complete scoped miss: a local hit, a late remote hit, a pending, timed-out, offline, unsupported or truncated source shows none.
+
+<DocTable
+  head={["Case", "Exact identity", "Digit-changed suggestion"]}
+  rows={[
+    ["A local source finds it", "`resolved`", "none, and no probe"],
+    ["A service is still pending, or answers late with a hit", "`unresolved`, then `resolved`", "none"],
+    ["A required service times out, is offline, rate limited, unsupported or not cleared", "`unresolved`", "none"],
+    ["A required service answers with a truncated scope", "`unresolved`", "none"],
+    ["Every required source answers a complete scoped miss", "`confirmed_miss`", "a labelled suggestion the person taps"],
+  ]}
+/>
+
+The pause, the 15-minute memory, the retry rule and the bounds are proposals checked with a fake clock, fake sources and a fake transport. Nothing was timed on a phone and no service was contacted. On the web every operation is unsupported, because a browser has no live provider access; the examples on this page run on fixtures only.
+
+<SourceExcerpt file="lib/features/catalog/data/repositories/catalogue_search_provider_registry.dart" symbols={["CatalogueSearchClearance", "CatalogueSearchAvailability", "CatalogueSearchCancellation", "CatalogueSearchExchangeOutcome"]} />
+
+<SourceExcerpt file="lib/features/catalog/data/repositories/catalogue_search_repository.dart" symbols={["catalogueSourceRetryable", "catalogueAccumulateSourcePage", "kCatalogueAbsenceTtl", "CatalogueAbsenceCache"]} />
+
+<SourceExcerpt file="lib/features/catalog/presentation/providers/catalogue_search_provider.dart" symbols={["kCatalogueSearchDebounce", "CatalogueSearchPhase", "CatalogueSearchState"]} />
 
 This is logic and has no visible component, so there is no React and TypeScript port and no screenshot: the grammar is checked by the shared vectors, and the screens that show it are documented on the [text field](/components/text-field#objects-lookup) page. No provider was contacted; every check ran against fixtures and fake sources.
 

@@ -35,6 +35,11 @@ abstract class CatalogueLocalSource implements CatalogueSearchSource {
   /// Whether this source decides the exact identity of [query].
   bool decidesExact(CatalogueSearchQuery query) => false;
 
+  /// The release this source currently serves, or null when it has none open.
+  /// A cached absence is valid only while every release it was proved against
+  /// is still the one open.
+  String? get releaseKey => null;
+
   /// What is available right now, with no I/O. It runs on every keystroke, so a
   /// source with nothing loaded says `pending` and incomplete rather than waiting.
   CatalogueSearchSourceResult project(CatalogueSearchQuery query);
@@ -305,6 +310,9 @@ final class InstalledLocalSource extends CatalogueLocalSource {
   /// The release the cached ranges belong to, or null before one was opened.
   String? get openRelease => _release;
 
+  @override
+  String? get releaseKey => _release;
+
   /// How many ranges are held, for tests.
   int get cachedRangeCount => _ranges.length;
 
@@ -548,6 +556,153 @@ final class _CachedRange {
 }
 
 // ---------------------------------------------------------------------------
+// Bounds, retry and absence
+// ---------------------------------------------------------------------------
+
+/// Whether a source's answer may be asked for again by the person: a timeout or
+/// an outage. Never a rate limit, a pause, a source the owner has not cleared
+/// (`denied`), an unsupported search, a malformed answer or an answer that
+/// already stands.
+bool catalogueSourceRetryable(CatalogueSearchSourceResult result) => switch (result.state) {
+      CatalogueSourceState.timeout => true,
+      CatalogueSourceState.unavailable =>
+        result.reason == null || result.reason == FailureReason.offline || result.reason == FailureReason.providerUnavailable,
+      _ => false,
+    };
+
+/// Joins the next page of one source to what the same source already gave, so
+/// that continuation stays inside the bounds of the whole search: at most
+/// [CatalogueSearchLimits.maxResults] rows from this source and [byteBudget]
+/// network bytes (the 100 KB ceiling less what the other sources used).
+///
+/// A page that failed leaves [earlier] as it was, with its cursor, so the same
+/// page can be asked for again. A page that would pass a bound is not added: the
+/// earlier rows stay, the answer reads as truncated and no cursor is left, so
+/// the person is asked to refine the search instead.
+CatalogueSearchSourceResult catalogueAccumulateSourcePage(
+  CatalogueSearchSourceResult earlier,
+  CatalogueSearchSourceResult page, {
+  required int byteBudget,
+}) {
+  if (!page.isUsable) return earlier;
+  final int bytes = earlier.bytes + page.bytes;
+  CatalogueSearchSourceResult stopped() => CatalogueSearchSourceResult(
+        sourceId: earlier.sourceId,
+        state: earlier.state,
+        mode: earlier.mode,
+        queryKey: earlier.queryKey,
+        namespace: earlier.namespace,
+        release: earlier.release,
+        complete: earlier.complete,
+        truncated: true,
+        reason: earlier.reason,
+        candidates: earlier.candidates,
+        bytes: earlier.bytes,
+      );
+  if (bytes > byteBudget) return stopped();
+  final Set<String> have = <String>{for (final CatalogueSearchCandidate c in earlier.candidates) c.identityKey};
+  final List<CatalogueSearchCandidate> joined = <CatalogueSearchCandidate>[
+    ...earlier.candidates,
+    for (final CatalogueSearchCandidate c in page.candidates)
+      if (have.add(c.identityKey)) c,
+  ];
+  final bool cut = joined.length > CatalogueSearchLimits.maxResults;
+  final List<CatalogueSearchCandidate> kept = cut ? joined.sublist(0, CatalogueSearchLimits.maxResults) : joined;
+  final bool full = kept.length >= CatalogueSearchLimits.maxResults || bytes >= byteBudget;
+  return CatalogueSearchSourceResult(
+    sourceId: earlier.sourceId,
+    state: kept.isEmpty ? CatalogueSourceState.noMatch : CatalogueSourceState.match,
+    mode: page.mode,
+    queryKey: page.queryKey,
+    namespace: page.namespace,
+    release: page.release ?? earlier.release,
+    complete: page.complete && !cut,
+    truncated: page.truncated || cut,
+    cursor: full ? null : page.cursor,
+    candidates: kept,
+    bytes: bytes,
+  );
+}
+
+/// How long a validated complete miss is remembered (docs/catalogue-spec.md
+/// section 5; a proposal).
+const Duration kCatalogueAbsenceTtl = Duration(minutes: 15);
+
+/// The absence cache: a validated, complete, untruncated miss is remembered for
+/// [ttl], so asking again does no work. Nothing else is ever stored.
+///
+/// The key holds the normalised query, the namespace, the match mode, the
+/// family a name was routed to, the grammar and normaliser versions, and the
+/// local release open when the miss was proved, so a release change makes every
+/// older entry unreachable and drops it. An outage, a timeout, a rate limit, an
+/// unsupported search, a malformed answer, a truncated answer, a source still
+/// pending and a spelling guess are never remembered, so none of them can
+/// later read as absence.
+final class CatalogueAbsenceCache {
+  CatalogueAbsenceCache({DateTime Function()? now, this.ttl = kCatalogueAbsenceTtl, this.maxEntries = 64})
+      : _now = now ?? DateTime.now;
+
+  final Duration ttl;
+  final int maxEntries;
+  final DateTime Function() _now;
+  final Map<String, ({DateTime at, String localRelease, CatalogueSearchSnapshot snapshot})> _entries =
+      <String, ({DateTime at, String localRelease, CatalogueSearchSnapshot snapshot})>{};
+
+  int get length => _entries.length;
+
+  static String _key(CatalogueSearchQuery query, String localRelease) => <String>[
+        query.aliasKey,
+        query.namespace?.wire ?? '',
+        query.mode.name,
+        query.onlineFamily?.name ?? '',
+        kCatalogueSearchGrammarVersion,
+        kCatalogueNormaliserVersion,
+        localRelease,
+      ].join('|');
+
+  /// The remembered miss for [query] under [localRelease], or null.
+  CatalogueSearchSnapshot? lookup(CatalogueSearchQuery query, {required String localRelease}) {
+    _purge(localRelease);
+    final String key = _key(query, localRelease);
+    final ({DateTime at, String localRelease, CatalogueSearchSnapshot snapshot})? entry = _entries[key];
+    if (entry == null) return null;
+    if (!_now().isBefore(entry.at.add(ttl))) {
+      _entries.remove(key);
+      return null;
+    }
+    return entry.snapshot;
+  }
+
+  /// Remembers [snapshot] if, and only if, it is a validated complete miss.
+  /// Returns whether it was stored.
+  bool remember(CatalogueSearchSnapshot snapshot, {required String localRelease}) {
+    if (!isRememberable(snapshot)) return false;
+    _purge(localRelease);
+    final String key = _key(snapshot.query, localRelease);
+    _entries.remove(key);
+    _entries[key] = (at: _now(), localRelease: localRelease, snapshot: snapshot);
+    while (_entries.length > maxEntries) {
+      _entries.remove(_entries.keys.first);
+    }
+    return true;
+  }
+
+  /// Whether [snapshot] proves an absence that may be remembered.
+  static bool isRememberable(CatalogueSearchSnapshot snapshot) =>
+      snapshot.isConfirmedMiss &&
+      snapshot.exactState != CatalogueExactState.unresolved &&
+      snapshot.sources.every((CatalogueSearchSourceResult r) => r.isUsable) &&
+      snapshot.droppedSourceIds.isEmpty;
+
+  void clear() => _entries.clear();
+
+  void _purge(String localRelease) {
+    _entries.removeWhere((String _, ({DateTime at, String localRelease, CatalogueSearchSnapshot snapshot}) e) =>
+        e.localRelease != localRelease || !_now().isBefore(e.at.add(ttl)));
+  }
+}
+
+// ---------------------------------------------------------------------------
 // The repository
 // ---------------------------------------------------------------------------
 
@@ -621,23 +776,52 @@ final class CatalogueSearchRepository {
     return _build(query, results);
   }
 
+  /// The release key the local sources serve now, for the absence cache.
+  String localReleaseKey() => (<String>[
+        for (final CatalogueLocalSource source in _locals)
+          if (source.releaseKey != null) '${source.id}=${source.releaseKey}',
+      ]..sort())
+          .join(',');
+
   /// The full answer for [query], or null when [isCurrent] says a newer query
   /// replaced it (or [cancel] fired), so a late answer can never be shown.
   ///
   /// [onUpdate] receives each intermediate snapshot (a late remote hit, a slow
   /// disk read) for the same query generation. A [cursorToken] resumes the page
-  /// of the source that issued it and throws [CatalogueSearchCursorException]
-  /// if it was issued for another query, release, mode, namespace or normaliser.
+  /// of the source that issued it, joins it to what that source already gave
+  /// ([resumeFrom]) inside the bounds of the whole search, and throws
+  /// [CatalogueSearchCursorException] if it was issued for another query,
+  /// release, mode, namespace or normaliser.
+  ///
+  /// The work can be done in stages for one query. With [remote] false only the
+  /// local sources answer (what a keystroke may start at once); a second call
+  /// with [resumeFrom] set to that answer asks the services and leaves the local
+  /// answers alone. [only] limits the work to the named sources: a retry of one
+  /// failed group keeps every other answer of [resumeFrom].
   Future<CatalogueSearchSnapshot?> search(
     CatalogueSearchQuery query, {
     String? cursorToken,
     required bool Function() isCurrent,
     CatalogueCancelToken? cancel,
     void Function(CatalogueSearchSnapshot snapshot)? onUpdate,
+    bool remote = true,
+    CatalogueSearchSnapshot? resumeFrom,
+    Set<String>? only,
   }) async {
     bool live() => isCurrent() && !(cancel?.isCancelled ?? false);
+    // Earlier answers carry over only for the very same query, and the
+    // suggestions are always probed again once the exact identity is known.
+    final CatalogueSearchSnapshot? base = resumeFrom != null && resumeFrom.query == query ? resumeFrom : null;
     final Map<String, CatalogueSearchSourceResult> answers = <String, CatalogueSearchSourceResult>{
       for (final CatalogueLocalSource source in _locals) source.id: source.project(query),
+      if (base != null)
+        for (final CatalogueSearchSourceResult r in base.sources)
+          if (r.sourceId != _digitSuggestions && !(only?.contains(r.sourceId) ?? false)) r.sourceId: r,
+    };
+    // What a page is joined to is what the caller already shows, never a projection.
+    final Map<String, CatalogueSearchSourceResult> earlier = <String, CatalogueSearchSourceResult>{
+      if (base != null)
+        for (final CatalogueSearchSourceResult r in base.sources) r.sourceId: r,
     };
     List<CatalogueSearchSourceResult> current() => <CatalogueSearchSourceResult>[
           ...answers.values,
@@ -654,31 +838,46 @@ final class CatalogueSearchRepository {
         throw const CatalogueSearchCursorException(CatalogueSearchCursorReason.malformed, 'cursor body');
       }
     }
+    // A page is joined to what its source already gave, inside the whole search's bounds.
+    CatalogueSearchSourceResult settle(String id, CatalogueSearchSourceResult result) {
+      final CatalogueSearchSourceResult? before = earlier[id];
+      if (cursorToken == null || resumeSource != id || before == null) return result;
+      final int others = <int>[
+        for (final MapEntry<String, CatalogueSearchSourceResult> e in answers.entries)
+          if (e.key != id) e.value.bytes,
+      ].fold<int>(0, (int a, int b) => a + b);
+      return catalogueAccumulateSourcePage(before, result, byteBudget: CatalogueSearchLimits.maxTransferBytes - others);
+    }
+
     publish();
 
     // Local sources first, together, then the services. A source reads disk only
     // for this generation; a superseded one returns a pending answer that is dropped.
     await Future.wait(<Future<void>>[
       for (final CatalogueLocalSource source in _locals)
-        if (cursorToken == null || resumeSource == source.id)
+        if (cursorToken != null
+            ? resumeSource == source.id
+            : (only != null ? only.contains(source.id) : base == null))
           source
               .enrich(query, cursorToken: resumeSource == source.id ? cursorToken : null, isCurrent: live)
               .then((CatalogueSearchSourceResult r) {
             if (!live()) return;
-            answers[source.id] = r;
+            answers[source.id] = settle(source.id, r);
             publish();
           }),
     ]);
     if (!live()) return null;
 
-    if (query.allowsProviderRequest) {
+    if (remote && query.allowsProviderRequest) {
       await Future.wait(<Future<void>>[
         for (final CatalogueRemoteSource source in _remotes)
-          if (source.handles(query))
+          if (source.handles(query) &&
+              (cursorToken == null || resumeSource == source.id) &&
+              (only == null || only.contains(source.id)))
             _askRemote(source, query, cancel ?? CatalogueCancelToken(), cursorToken)
                 .then((CatalogueSearchSourceResult r) {
               if (!live()) return;
-              answers[source.id] = r;
+              answers[source.id] = settle(source.id, r);
               publish();
             }),
       ]);
@@ -694,8 +893,8 @@ final class CatalogueSearchRepository {
         if (!live()) return null;
       }
       if (variants.isNotEmpty) {
-        answers['digit_suggestions'] = CatalogueSearchSourceResult(
-          sourceId: 'digit_suggestions',
+        answers[_digitSuggestions] = CatalogueSearchSourceResult(
+          sourceId: _digitSuggestions,
           state: CatalogueSourceState.noMatch,
           mode: QueryMode.typo,
           queryKey: query.aliasKey,
@@ -707,6 +906,8 @@ final class CatalogueSearchRepository {
     }
     return live() ? snapshot : null;
   }
+
+  static const String _digitSuggestions = 'digit_suggestions';
 
   Future<CatalogueSearchSourceResult> _askRemote(
     CatalogueRemoteSource source,

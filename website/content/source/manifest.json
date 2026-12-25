@@ -85,6 +85,7 @@
     "lib/features/catalog/domain/repositories/i_catalog_repository.dart",
     "lib/features/catalog/data/repositories/catalog_repository_impl.dart",
     "lib/features/catalog/data/repositories/catalogue_search_repository.dart",
+    "lib/features/catalog/data/repositories/catalogue_search_provider_registry.dart",
     "lib/features/catalog/presentation/providers/object_detail_notifier.dart",
     "lib/features/catalog/presentation/providers/rise_set_provider.dart",
     "lib/features/catalog/presentation/providers/visibility_graph_notifier.dart",

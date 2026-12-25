@@ -1,0 +1,674 @@
+import 'dart:async';
+import 'dart:collection';
+import 'dart:typed_data';
+
+import 'package:equatable/equatable.dart';
+
+import '../../../../core/data/data_envelope.dart' show FailureReason;
+import '../../domain/identity/catalog_object.dart' show ObjectFamily;
+import '../../domain/identity/catalogue_search.dart';
+import 'catalogue_search_repository.dart' show catalogueSourceStatus;
+import 'orbit_provider_transport.dart';
+
+// The registry of catalogue discovery operations (docs/catalogue-spec.md
+// section 5, docs/orbit-provider-contracts.md).
+//
+// A discovery adapter never builds an address. It names a registered operation
+// and passes parameters; the registry checks the operation against its fixed
+// host, port, path and allowed query parameters, checks the owner's clearance
+// for that one operation, and only then opens a connection through the shared
+// native transport. An operation the owner has not cleared is visibly
+// unavailable and opens no connection. A search that is superseded cancels its
+// queued exchanges (nothing is sent) and aborts its active one (only its own
+// connection closes).
+//
+// Nothing here logs, stores or returns a query, a location or a payload outside
+// the one exchange result handed to the adapter that asked.
+
+/// The most characters one query parameter value may hold.
+const int kCatalogueDiscoveryValueMaxChars = 1024;
+
+/// The most bytes one discovery response may hold (a labelled proposal: the
+/// whole search is bounded at 100 KB across sources).
+const int kCatalogueDiscoveryResponseMaxBytes = CatalogueSearchLimits.maxTransferBytes;
+
+/// How long one discovery request may take (docs/catalogue-spec.md section 10,
+/// a proposal).
+const Duration kCatalogueDiscoveryTimeout = Duration(seconds: 10);
+
+/// One fixed discovery operation: a service, an exact host, port and path, and
+/// the only query parameters it may carry. Each is a proposal for the adapter
+/// plan that uses it to confirm against the service's own documentation; a
+/// change is a change to this table and to the owner's clearance record.
+final class CatalogueSearchOperation extends Equatable {
+  const CatalogueSearchOperation({
+    required this.id,
+    required this.sourceId,
+    required this.label,
+    required this.host,
+    required this.path,
+    required this.families,
+    this.allowedParameters = const <String>{},
+    this.requiredParameters = const <String>{},
+    this.bareQuery = false,
+    this.stopsOnAnyNon200 = false,
+  });
+
+  /// The name of the operation, which the owner clears one by one.
+  final String id;
+
+  /// The source (and service queue) the operation belongs to: `sesame`,
+  /// `vizier_gaia_dr3`, `esa_gaia_dr3`, `jpl_sbdb` or `celestrak_satcat`. The
+  /// same ids the repository's declared exact groups use.
+  final String sourceId;
+
+  /// Plain words for the service, for a state line.
+  final String label;
+
+  final String host;
+  final String path;
+
+  /// The families the operation answers.
+  final Set<ObjectFamily> families;
+
+  /// The only query parameters that may be sent.
+  final Set<String> allowedParameters;
+
+  /// The parameters every request must carry.
+  final Set<String> requiredParameters;
+
+  /// The whole query string is one text value, named `text` (Sesame).
+  final bool bareQuery;
+
+  /// Any status but 200 stops every request to the service (CelesTrak).
+  final bool stopsOnAnyNon200;
+
+  /// Always 443: no other port is registered.
+  int get port => 443;
+
+  /// The address for [parameters], or null when any parameter is not allowed,
+  /// a required one is missing, or a value is empty, too long or holds a
+  /// control character.
+  Uri? uriFor(Map<String, String> parameters) {
+    if (parameters.isEmpty) return null;
+    for (final MapEntry<String, String> entry in parameters.entries) {
+      if (!allowedParameters.contains(entry.key) || !_validValue(entry.value)) return null;
+    }
+    if (!requiredParameters.every(parameters.containsKey)) return null;
+    if (bareQuery) {
+      return Uri(scheme: 'https', host: host, path: path, query: Uri.encodeQueryComponent(parameters['text']!));
+    }
+    return Uri.https(host, path, parameters);
+  }
+
+  static final RegExp _control = RegExp(r'[\u0000-\u001f\u007f]');
+
+  static bool _validValue(String value) =>
+      value.isNotEmpty && value.length <= kCatalogueDiscoveryValueMaxChars && !_control.hasMatch(value);
+
+  @override
+  List<Object?> get props => <Object?>[
+        id,
+        sourceId,
+        host,
+        path,
+        families,
+        allowedParameters,
+        requiredParameters,
+        bareQuery,
+        stopsOnAnyNon200,
+      ];
+}
+
+/// The owner's clearance, one operation at a time. Nothing is cleared by
+/// default, and a clearance of one operation says nothing about another,
+/// whatever the orbit providers or the same service have been cleared for.
+final class CatalogueSearchClearance {
+  /// No operation is cleared.
+  const CatalogueSearchClearance.none() : _ids = const <String>{};
+
+  /// Clears exactly the named operations. A name no operation has is ignored.
+  CatalogueSearchClearance.of(Iterable<String> operationIds) : _ids = Set<String>.unmodifiable(operationIds);
+
+  final Set<String> _ids;
+
+  bool allows(CatalogueSearchOperation operation) => _ids.contains(operation.id);
+
+  /// The cleared operation names, sorted.
+  List<String> get cleared => _ids.toList()..sort();
+}
+
+/// Why an operation can or cannot be used now, in the order it is decided.
+enum CatalogueSearchAvailability {
+  available,
+
+  /// The owner has not cleared the operation, or the contact string is missing.
+  notCleared,
+
+  /// This platform has no live access, such as the web.
+  unsupportedPlatform,
+
+  /// The service stopped after a refusal; no request is made.
+  stopped,
+
+  /// The service is waiting after a failure; no request is made.
+  backingOff,
+}
+
+/// The owner of one exchange's cancellation. Cancelling it removes the exchange
+/// from the queue if it has not started, and aborts its own connection if it
+/// has.
+final class CatalogueSearchCancellation {
+  CatalogueSearchCancellation();
+
+  /// A cancellation that follows [token]: a superseded search cancels the
+  /// token, and with it every exchange that adopted it.
+  factory CatalogueSearchCancellation.of(CatalogueCancelToken token) {
+    final CatalogueSearchCancellation cancellation = CatalogueSearchCancellation();
+    token.onCancel(cancellation.cancel);
+    return cancellation;
+  }
+
+  final Completer<void> _cancelled = Completer<void>();
+  final List<void Function()> _listeners = <void Function()>[];
+
+  bool get isCancelled => _cancelled.isCompleted;
+
+  /// Completes when [cancel] is called.
+  Future<void> get whenCancelled => _cancelled.future;
+
+  /// Runs [listener] when cancelled (at once if it already is).
+  void onCancel(void Function() listener) {
+    if (isCancelled) {
+      listener();
+    } else {
+      _listeners.add(listener);
+    }
+  }
+
+  void cancel() {
+    if (isCancelled) return;
+    _cancelled.complete();
+    final List<void Function()> run = List<void Function()>.of(_listeners);
+    _listeners.clear();
+    for (final void Function() listener in run) {
+      listener();
+    }
+  }
+}
+
+/// What one exchange came to.
+enum CatalogueSearchExchangeOutcome {
+  /// A status came back. Only status 200 carries a body.
+  answered,
+
+  /// Not cleared: no connection was opened.
+  notCleared,
+
+  /// The operation is not registered, or a parameter is not allowed: no
+  /// connection was opened.
+  invalidRequest,
+
+  /// This platform has no live access: no connection was opened.
+  unsupportedPlatform,
+
+  /// The service is stopped: no connection was opened.
+  stopped,
+
+  /// The service is waiting after a failure: no connection was opened.
+  backingOff,
+
+  /// The owner cancelled it, in the queue or on the wire.
+  cancelled,
+
+  timeout,
+  offline,
+
+  /// The answer began and did not finish.
+  interrupted,
+
+  /// The body passed the byte limit.
+  tooLarge,
+}
+
+/// The settled result of one exchange. It never carries an address, a header
+/// or a parameter, and [toString] holds the outcome and status only.
+final class CatalogueSearchExchange {
+  const CatalogueSearchExchange._(
+    this.outcome, {
+    this.status,
+    this.body,
+    this.retryAfter,
+    this.dispatched = false,
+  });
+
+  final CatalogueSearchExchangeOutcome outcome;
+
+  /// The HTTP status the service sent, when one was seen, even if the exchange
+  /// was then cancelled.
+  final int? status;
+
+  /// Present only for status 200.
+  final Uint8List? body;
+
+  /// The service's stated wait, when it gave one.
+  final Duration? retryAfter;
+
+  /// Whether a connection was opened for it. Refused and queue-cancelled
+  /// exchanges never were.
+  final bool dispatched;
+
+  /// The bytes this exchange transferred, which count towards the 100 KB of the
+  /// whole search.
+  int get bytes => body?.length ?? 0;
+
+  /// The status of the source this exchange gives when there is nothing to
+  /// parse: pending for a cancelled exchange (its answer is dropped), the
+  /// visibly unavailable states for a refused or failed one, and null for a
+  /// status 200 answer, which the adapter reads. Never a miss.
+  CatalogueSearchSourceResult? statusResult(String sourceId, CatalogueSearchQuery query) {
+    CatalogueSearchSourceResult status(CatalogueSourceState state, FailureReason? reason) =>
+        catalogueSourceStatus(sourceId, query, state, reason: reason);
+    switch (outcome) {
+      case CatalogueSearchExchangeOutcome.answered:
+        if (this.status == 200) return null;
+        return this.status == 429
+            ? status(CatalogueSourceState.rateLimited, FailureReason.rateLimited)
+            : status(CatalogueSourceState.unavailable, FailureReason.providerUnavailable);
+      case CatalogueSearchExchangeOutcome.notCleared:
+        return status(CatalogueSourceState.unavailable, FailureReason.denied);
+      case CatalogueSearchExchangeOutcome.invalidRequest:
+      case CatalogueSearchExchangeOutcome.unsupportedPlatform:
+        return status(CatalogueSourceState.unsupported, FailureReason.unsupportedRequest);
+      case CatalogueSearchExchangeOutcome.stopped:
+      case CatalogueSearchExchangeOutcome.backingOff:
+        return status(CatalogueSourceState.rateLimited, FailureReason.rateLimited);
+      case CatalogueSearchExchangeOutcome.cancelled:
+        return status(CatalogueSourceState.pending, null);
+      case CatalogueSearchExchangeOutcome.timeout:
+        return status(CatalogueSourceState.timeout, FailureReason.timeout);
+      case CatalogueSearchExchangeOutcome.offline:
+        return status(CatalogueSourceState.unavailable, FailureReason.offline);
+      case CatalogueSearchExchangeOutcome.interrupted:
+        return status(CatalogueSourceState.unavailable, FailureReason.providerUnavailable);
+      case CatalogueSearchExchangeOutcome.tooLarge:
+        return status(CatalogueSourceState.invalidResponse, FailureReason.malformedResponse);
+    }
+  }
+
+  @override
+  String toString() => 'CatalogueSearchExchange(${outcome.name}${status == null ? '' : ', HTTP $status'})';
+}
+
+final class _Job {
+  _Job(this.operation, this.uri, this.cancellation, this.maxBytes, this.timeout);
+
+  final CatalogueSearchOperation operation;
+  final Uri uri;
+  final CatalogueSearchCancellation cancellation;
+  final int maxBytes;
+  final Duration timeout;
+  final Completer<CatalogueSearchExchange> completer = Completer<CatalogueSearchExchange>();
+}
+
+/// One service's queue and policy record.
+final class _Service {
+  final Queue<_Job> queue = Queue<_Job>();
+  bool running = false;
+  int? stoppedStatus;
+  DateTime? blockedUntil;
+  int serverFailures = 0;
+  int transportFailures = 0;
+}
+
+/// The fixed discovery operations and the one gate every exchange passes.
+///
+/// One request is open at a time per service; the next waits in its queue. A
+/// status that was seen always counts towards the service's stop and cadence,
+/// whether the exchange then finished, failed or was cancelled.
+final class CatalogueSearchProviderRegistry {
+  CatalogueSearchProviderRegistry({
+    required IDiscoveryProviderTransport transport,
+    CatalogueSearchClearance clearance = const CatalogueSearchClearance.none(),
+    String? userAgent,
+    DateTime Function()? now,
+    Duration timeout = kCatalogueDiscoveryTimeout,
+    void Function(String sourceId, int status)? onStatus,
+  })  : _transport = transport,
+        _clearance = clearance,
+        _userAgent = OrbitProviderAccess.from(sourceApproved: true, userAgent: userAgent ?? '').userAgent,
+        _now = now ?? DateTime.now,
+        _timeout = timeout,
+        _onStatus = onStatus;
+
+  /// Sesame name resolution for stars and deep-sky objects (CDS).
+  static const CatalogueSearchOperation sesameName = CatalogueSearchOperation(
+    id: 'sesame_name',
+    sourceId: 'sesame',
+    label: 'Sesame',
+    host: 'cds.unistra.fr',
+    path: '/cgi-bin/nph-sesame/-oI/SNV',
+    families: <ObjectFamily>{ObjectFamily.star, ObjectFamily.deepSky},
+    allowedParameters: <String>{'text'},
+    requiredParameters: <String>{'text'},
+    bareQuery: true,
+  );
+
+  /// Sesame resolution of an explicit M, NGC, IC, PGC or HIP designation. A
+  /// separate operation from the name search, so it is cleared on its own.
+  static const CatalogueSearchOperation sesameDesignation = CatalogueSearchOperation(
+    id: 'sesame_designation',
+    sourceId: 'sesame',
+    label: 'Sesame',
+    host: 'cds.unistra.fr',
+    path: '/cgi-bin/nph-sesame/-oI/SNV',
+    families: <ObjectFamily>{ObjectFamily.star, ObjectFamily.deepSky},
+    allowedParameters: <String>{'text'},
+    requiredParameters: <String>{'text'},
+    bareQuery: true,
+  );
+
+  /// An exact Gaia DR3 source id through VizieR (I/355/gaiadr3).
+  static const CatalogueSearchOperation vizierGaiaDr3 = CatalogueSearchOperation(
+    id: 'vizier_gaia_dr3',
+    sourceId: 'vizier_gaia_dr3',
+    label: 'VizieR',
+    host: 'tapvizier.cds.unistra.fr',
+    path: '/TAPVizieR/tap/sync',
+    families: <ObjectFamily>{ObjectFamily.star},
+    allowedParameters: <String>{'request', 'lang', 'format', 'query'},
+    requiredParameters: <String>{'request', 'lang', 'format', 'query'},
+  );
+
+  /// An exact Gaia DR3 source id through the ESA archive, the backup.
+  static const CatalogueSearchOperation esaGaiaDr3 = CatalogueSearchOperation(
+    id: 'esa_gaia_dr3',
+    sourceId: 'esa_gaia_dr3',
+    label: 'the ESA Gaia archive',
+    host: 'gea.esac.esa.int',
+    path: '/tap-server/tap/sync',
+    families: <ObjectFamily>{ObjectFamily.star},
+    allowedParameters: <String>{'REQUEST', 'LANG', 'FORMAT', 'QUERY'},
+    requiredParameters: <String>{'REQUEST', 'LANG', 'FORMAT', 'QUERY'},
+  );
+
+  /// One exact small body, by designation or SPK ID (JPL SBDB).
+  static const CatalogueSearchOperation jplSbdbExact = CatalogueSearchOperation(
+    id: 'jpl_sbdb_exact',
+    sourceId: 'jpl_sbdb',
+    label: 'JPL',
+    host: 'ssd-api.jpl.nasa.gov',
+    path: '/sbdb.api',
+    families: <ObjectFamily>{ObjectFamily.smallBody},
+    allowedParameters: <String>{'des', 'spk', 'full-prec', 'alt-des'},
+  );
+
+  /// A small-body name search (JPL SBDB `sstr`), asked only after the person
+  /// chose Small bodies.
+  static const CatalogueSearchOperation jplSbdbName = CatalogueSearchOperation(
+    id: 'jpl_sbdb_name',
+    sourceId: 'jpl_sbdb',
+    label: 'JPL',
+    host: 'ssd-api.jpl.nasa.gov',
+    path: '/sbdb.api',
+    families: <ObjectFamily>{ObjectFamily.smallBody},
+    allowedParameters: <String>{'sstr', 'full-prec', 'alt-des'},
+    requiredParameters: <String>{'sstr'},
+  );
+
+  /// One exact SATCAT record by catalogue number (CelesTrak).
+  static const CatalogueSearchOperation celestrakSatcatExact = CatalogueSearchOperation(
+    id: 'celestrak_satcat_exact',
+    sourceId: 'celestrak_satcat',
+    label: 'CelesTrak',
+    host: 'celestrak.org',
+    path: '/satcat/records.php',
+    families: <ObjectFamily>{ObjectFamily.artificialSatellite},
+    allowedParameters: <String>{'CATNR', 'FORMAT'},
+    requiredParameters: <String>{'CATNR', 'FORMAT'},
+    stopsOnAnyNon200: true,
+  );
+
+  /// A SATCAT name search, asked only after the person chose Satellites.
+  static const CatalogueSearchOperation celestrakSatcatName = CatalogueSearchOperation(
+    id: 'celestrak_satcat_name',
+    sourceId: 'celestrak_satcat',
+    label: 'CelesTrak',
+    host: 'celestrak.org',
+    path: '/satcat/records.php',
+    families: <ObjectFamily>{ObjectFamily.artificialSatellite},
+    allowedParameters: <String>{'NAME', 'FORMAT', 'MAX'},
+    requiredParameters: <String>{'NAME', 'FORMAT'},
+    stopsOnAnyNon200: true,
+  );
+
+  /// Every registered operation. There is no other way to reach a service.
+  static const List<CatalogueSearchOperation> operations = <CatalogueSearchOperation>[
+    sesameName,
+    sesameDesignation,
+    vizierGaiaDr3,
+    esaGaiaDr3,
+    jplSbdbExact,
+    jplSbdbName,
+    celestrakSatcatExact,
+    celestrakSatcatName,
+  ];
+
+  final IDiscoveryProviderTransport _transport;
+  final CatalogueSearchClearance _clearance;
+  final String? _userAgent;
+  final DateTime Function() _now;
+  final Duration _timeout;
+  final void Function(String sourceId, int status)? _onStatus;
+  final Map<String, _Service> _services = <String, _Service>{};
+
+  _Service _service(String sourceId) => _services.putIfAbsent(sourceId, _Service.new);
+
+  /// The registered operation named [id], or null.
+  static CatalogueSearchOperation? operation(String id) {
+    for (final CatalogueSearchOperation candidate in operations) {
+      if (candidate.id == id) return candidate;
+    }
+    return null;
+  }
+
+  bool _registered(CatalogueSearchOperation operation) => operations.contains(operation);
+
+  /// Whether [operation] can be used now, and if not, why. It decides nothing
+  /// by itself: every exchange runs the same checks.
+  CatalogueSearchAvailability availabilityOf(CatalogueSearchOperation operation) {
+    if (!_clearance.allows(operation) || _userAgent == null) return CatalogueSearchAvailability.notCleared;
+    if (!_transport.isSupported) return CatalogueSearchAvailability.unsupportedPlatform;
+    final _Service service = _service(operation.sourceId);
+    if (service.stoppedStatus != null) return CatalogueSearchAvailability.stopped;
+    final DateTime? blocked = service.blockedUntil;
+    if (blocked != null && _now().isBefore(blocked)) return CatalogueSearchAvailability.backingOff;
+    return CatalogueSearchAvailability.available;
+  }
+
+  /// The status that shows [operation]'s service as visibly unavailable, or
+  /// null when it is available. Never a miss.
+  CatalogueSearchSourceResult? unavailableResult(CatalogueSearchOperation operation, CatalogueSearchQuery query) =>
+      switch (availabilityOf(operation)) {
+        CatalogueSearchAvailability.available => null,
+        CatalogueSearchAvailability.notCleared =>
+          catalogueSourceStatus(operation.sourceId, query, CatalogueSourceState.unavailable, reason: FailureReason.denied),
+        CatalogueSearchAvailability.unsupportedPlatform =>
+          catalogueSourceStatus(operation.sourceId, query, CatalogueSourceState.unsupported, reason: FailureReason.unsupportedRequest),
+        CatalogueSearchAvailability.stopped || CatalogueSearchAvailability.backingOff =>
+          catalogueSourceStatus(operation.sourceId, query, CatalogueSourceState.rateLimited, reason: FailureReason.rateLimited),
+      };
+
+  /// The HTTP status a service has stopped on, or null.
+  int? stoppedStatusOf(String sourceId) => _services[sourceId]?.stoppedStatus;
+
+  CatalogueSearchExchange? _refusal(CatalogueSearchOperation operation) {
+    switch (availabilityOf(operation)) {
+      case CatalogueSearchAvailability.available:
+        return null;
+      case CatalogueSearchAvailability.notCleared:
+        return const CatalogueSearchExchange._(CatalogueSearchExchangeOutcome.notCleared);
+      case CatalogueSearchAvailability.unsupportedPlatform:
+        return const CatalogueSearchExchange._(CatalogueSearchExchangeOutcome.unsupportedPlatform);
+      case CatalogueSearchAvailability.stopped:
+        return const CatalogueSearchExchange._(CatalogueSearchExchangeOutcome.stopped);
+      case CatalogueSearchAvailability.backingOff:
+        return const CatalogueSearchExchange._(CatalogueSearchExchangeOutcome.backingOff);
+    }
+  }
+
+  /// Runs one exchange for [operation] with [parameters].
+  ///
+  /// Refused, uncleared and already-cancelled exchanges settle at once and open
+  /// no connection. Otherwise the exchange waits in its service's queue (one
+  /// request open at a time), and a cancellation while it waits removes it
+  /// without a request. [maxBytes] may lower the response limit, never raise it.
+  Future<CatalogueSearchExchange> exchange(
+    CatalogueSearchOperation operation,
+    Map<String, String> parameters, {
+    required CatalogueSearchCancellation cancellation,
+    int? maxBytes,
+  }) {
+    if (cancellation.isCancelled) {
+      return Future<CatalogueSearchExchange>.value(const CatalogueSearchExchange._(CatalogueSearchExchangeOutcome.cancelled));
+    }
+    // Clearance comes first: an uncleared operation is not even inspected.
+    final CatalogueSearchExchange? refused = _refusal(operation);
+    if (refused != null) return Future<CatalogueSearchExchange>.value(refused);
+    final Uri? uri = _registered(operation) ? operation.uriFor(parameters) : null;
+    if (uri == null) {
+      return Future<CatalogueSearchExchange>.value(const CatalogueSearchExchange._(CatalogueSearchExchangeOutcome.invalidRequest));
+    }
+    final int limit = maxBytes == null || maxBytes > kCatalogueDiscoveryResponseMaxBytes
+        ? kCatalogueDiscoveryResponseMaxBytes
+        : maxBytes;
+    final _Job job = _Job(operation, uri, cancellation, limit, _timeout);
+    final _Service service = _service(operation.sourceId);
+    service.queue.add(job);
+    cancellation.onCancel(() {
+      // Only a job still waiting is removed here; a running one is aborted by its transport.
+      if (service.queue.remove(job) && !job.completer.isCompleted) {
+        job.completer.complete(const CatalogueSearchExchange._(CatalogueSearchExchangeOutcome.cancelled));
+      }
+    });
+    _pump(service);
+    return job.completer.future;
+  }
+
+  void _pump(_Service service) {
+    if (service.running || service.queue.isEmpty) return;
+    service.running = true;
+    final _Job job = service.queue.removeFirst();
+    unawaited(_run(job).then<void>((CatalogueSearchExchange result) {
+      if (!job.completer.isCompleted) job.completer.complete(result);
+    }).whenComplete(() {
+      service.running = false;
+      scheduleMicrotask(() => _pump(service));
+    }));
+  }
+
+  Future<CatalogueSearchExchange> _run(_Job job) async {
+    // Re-checked at its turn: it may have been cancelled, or the service may
+    // have stopped, while it waited.
+    if (job.cancellation.isCancelled) {
+      return const CatalogueSearchExchange._(CatalogueSearchExchangeOutcome.cancelled);
+    }
+    final CatalogueSearchExchange? refused = _refusal(job.operation);
+    if (refused != null) return refused;
+    int? settled;
+    void settle(int status, Duration? retryAfter) {
+      if (settled != null) return;
+      settled = status;
+      _recordStatus(job.operation, status, retryAfter: retryAfter);
+    }
+
+    try {
+      final OrbitHttpResponse response = await _transport.discover(
+        job.uri,
+        userAgent: _userAgent!,
+        timeout: job.timeout,
+        maxBytes: job.maxBytes,
+        abortTrigger: job.cancellation.whenCancelled,
+        onStatus: (int status) => settle(status, null),
+      );
+      settle(response.status, response.retryAfter);
+      return CatalogueSearchExchange._(
+        CatalogueSearchExchangeOutcome.answered,
+        status: response.status,
+        body: response.body,
+        retryAfter: response.retryAfter,
+        dispatched: true,
+      );
+    } on DiscoveryCancelled catch (cancelled) {
+      final int? seen = cancelled.observedStatus ?? settled;
+      if (seen != null) settle(seen, null);
+      return CatalogueSearchExchange._(CatalogueSearchExchangeOutcome.cancelled, status: seen, dispatched: true);
+    } on OrbitTransportException catch (error) {
+      final int? seen = error.observedStatus ?? settled;
+      if (seen != null) settle(seen, null);
+      final CatalogueSearchExchangeOutcome outcome = switch (error.fault) {
+        OrbitTransportFault.unsupported => CatalogueSearchExchangeOutcome.unsupportedPlatform,
+        OrbitTransportFault.offline => CatalogueSearchExchangeOutcome.offline,
+        OrbitTransportFault.timeout => CatalogueSearchExchangeOutcome.timeout,
+        OrbitTransportFault.interrupted => CatalogueSearchExchangeOutcome.interrupted,
+        OrbitTransportFault.tooLarge => CatalogueSearchExchangeOutcome.tooLarge,
+      };
+      if (error.fault != OrbitTransportFault.unsupported && error.fault != OrbitTransportFault.tooLarge) {
+        _recordTransportFailure(job.operation);
+      }
+      return CatalogueSearchExchange._(outcome, status: seen, dispatched: error.fault != OrbitTransportFault.unsupported);
+    } on Object {
+      // The error may carry the address; only its kind survives.
+      _recordTransportFailure(job.operation);
+      return CatalogueSearchExchange._(CatalogueSearchExchangeOutcome.interrupted, status: settled, dispatched: true);
+    }
+  }
+
+  /// Records a status the service sent. Public so the clients that share a
+  /// service (the orbit clients) can feed it: the wait it starts, or the stop,
+  /// applies to every exchange of that service.
+  void recordStatus(CatalogueSearchOperation operation, int status, {Duration? retryAfter}) =>
+      _recordStatus(operation, status, retryAfter: retryAfter);
+
+  void _recordStatus(CatalogueSearchOperation operation, int status, {Duration? retryAfter}) {
+    final _Service service = _service(operation.sourceId);
+    _onStatus?.call(operation.sourceId, status);
+    if (status == 200) {
+      service
+        ..serverFailures = 0
+        ..transportFailures = 0
+        ..blockedUntil = null;
+      return;
+    }
+    service.transportFailures = 0;
+    if (operation.stopsOnAnyNon200) {
+      // A stop is for the rest of the run: nothing lifts it here, and a screen offers no Retry.
+      service.stoppedStatus ??= status;
+      return;
+    }
+    service.serverFailures++;
+    // 1, 2, 4 minutes up to an hour; a 403 waits an hour; a stated wait is honoured up to a day.
+    Duration wait = status == 403
+        ? const Duration(hours: 1)
+        : Duration(minutes: _doubling(service.serverFailures, 60));
+    if (retryAfter != null) wait = retryAfter > const Duration(hours: 24) ? const Duration(hours: 24) : retryAfter;
+    service.blockedUntil = _now().add(wait);
+  }
+
+  void _recordTransportFailure(CatalogueSearchOperation operation) {
+    final _Service service = _service(operation.sourceId);
+    service.transportFailures++;
+    // 5, 10, 20 seconds up to 15 minutes.
+    final int seconds = 5 * _doubling(service.transportFailures, 180);
+    service.blockedUntil = _now().add(Duration(seconds: seconds));
+  }
+
+  /// 1, 2, 4 ... for the n-th failure, at most [cap].
+  static int _doubling(int failures, int cap) {
+    int value = 1;
+    for (int i = 1; i < failures && value < cap; i++) {
+      value *= 2;
+    }
+    return value > cap ? cap : value;
+  }
+}
