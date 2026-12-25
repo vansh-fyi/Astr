@@ -152,6 +152,76 @@ Each trajectory is a claim about its whole night. It starts at the start of the 
 
 A comet or asteroid is qualified once for the whole night, at the same gate as its position and its events, and then sighted every five minutes inside the same limits: the solution's validity (365 days either side of its epoch for every class, cut by any limit the source states), the site's height, the date and kernel limits, and the refusal rules above. One sample that cannot be had fails the whole trajectory and no later sample is asked. The orbit solution is read once for the exact identity selected, never per sample, per night or per result that was not selected, and the trajectory keeps its provider, schema, solution identifier, validity and class. A night is at most 36 hours, a proposal that bounds the work to 433 sightings. Two comet fragments are two exact identities, each with its own solution. None of this is checked against an observation: the checks are fixture runs against recording doubles.
 
+### Object visibility
+
+Whether an object is worth looking for tonight is one result that a row and the detail page share. It is a pure function of three inputs that are already typed elsewhere: the object's altitude samples (the trajectory above, with its own step), one compatible visual magnitude, and the selected night's hourly sky (the keyed samples above). It reads no clock, asks no provider and keeps no state; the reference instant is an argument, so the same classified night serves a live row, a date the person selected and a later refresh. This is a proposal adapted from the behaviour of a public reference app (Asteria, 25 December 2026, read from its public build), not a measurement and not compared with any observation. The numbers here are held by [vectors](#implementation) that the Python reference, the Dart code and the web port all pass: they show agreement between three implementations of one rule.
+
+An hour is a usable or a strong hour for an object when all three of its conditions hold. A sample between two altitude samples is found by a straight line, and the instant the line crosses a limit is rounded to the nearest millisecond.
+
+$$ \mu = N - m, \qquad t_c = t_a + \frac{L - h_a}{h_b - h_a}\,(t_b - t_a) $$
+
+<DocTable
+  head={["Symbol", "Meaning", "Unit"]}
+  rows={[
+    ["$\\mu$", "margin of the limiting magnitude over the object", "magnitude"],
+    ["$N$", "naked-eye limiting magnitude of the hour, from the sky samples (the Astr Zone, the Moon and the aerosol; no twilight)", "magnitude"],
+    ["$m$", "compatible visual apparent magnitude of the object for the night", "magnitude"],
+    ["$t_a, t_b$", "the two instants, in milliseconds, between which the altitude is a straight line", "ms"],
+    ["$h_a, h_b$", "the altitude at those instants", "degrees"],
+    ["$L$", "the altitude limit being crossed, 10 or 30", "degrees"],
+    ["$t_c$", "the instant the altitude reaches $L$", "ms"]
+  ]}
+/>
+
+<DocTable
+  head={["", "Usable", "Strong"]}
+  rows={[
+    ["Sky", "the Sun at or below −18° at the middle of the hour (the model's dark hour)", "the same"],
+    ["Brightness", "$\\mu \\ge 0$", "$\\mu \\ge 1$"],
+    ["Altitude", "strictly above 10°", "strictly above 30°"],
+    ["Cloud, with the forecast", "at most 70%, the sky model's usable limit", "at most 50%, the sky model's starry limit"],
+  ]}
+/>
+
+Altitude and brightness are strict where the table says strictly: exactly 10° or exactly 30° does not count, while a margin of exactly 0 or 1 and a cloud of exactly 70% or 50% do. Strong time is also usable time. The twilight does not enter the limiting magnitude, so no ordinary object is rated in twilight; the hour must be dark.
+
+**Bright planets in twilight.** A planet of visual magnitude 0 or brighter (Venus, Jupiter, and Mars or Mercury when they are) can be seen against the nautical-twilight sky. That is a separate, conservative **estimate**, usable only and never strong: the Sun at or below −12° at the middle of the hour, the planet's altitude at least 10° (inclusive here), and cloud at most 70%. It has no limiting magnitude behind it, and it is a heuristic with a stated limit: it is not derived from the sky model, no brightness-of-twilight value stands behind it, and it is unverified against an observation. A result that includes it says so. The Sun and daytime visibility are not scored at all.
+
+**Two layers.** Every night is classified twice on the same hours: with the forecast cloud, and as a clear-sky baseline with no cloud. The baseline never needs the weather. When every hour that the clear-sky baseline calls usable also has a forecast cloud, the forecast answers. When any such hour has none, the answer is the clear-sky baseline, labelled an estimate that does not include the clouds; a gap is never read as clear, and a gap in an hour the clear sky already rules out does not matter.
+
+**Five tiers, strictly.** The evaluated interval is what is left of the night from the reference instant, or the whole night for a reference before it. Every separate interval left in it counts, and strong time is counted on its own and again inside usable time.
+
+<DocTable
+  head={["Tier", "When", "Boundary"]}
+  rows={[
+    ["Excellent", "more than 60 strong minutes", "exactly 60 minutes is Good"],
+    ["Good", "more than 30 strong minutes", "exactly 30 minutes is not Good"],
+    ["Fair", "more than 60 usable minutes", "exactly 60 minutes is Poor"],
+    ["Poor", "more than 30 usable minutes", "exactly 30 minutes is Very poor"],
+    ["Very poor", "any positive usable time", "none: no usable time means no rating"]
+  ]}
+/>
+
+Worked cases from the vectors, with every sample 15 minutes apart. One dark hour at 45° gives 60 minutes of strong time: Good. An altitude that passes 30° at 21:22:30 inside two dark hours gives 82.5 minutes: Excellent. One that reaches exactly 30° at 21:30 and stays above it gives 30 minutes of strong time inside 120 usable minutes: Fair. One that passes 30° at 21:22:30 and stays above it gives 37.5 minutes: Good. With no strong time, one dark hour at 25° gives 60 minutes of usable time: Poor; an altitude of exactly 10° at 20:30 and 15° from 20:45 gives 30 minutes: Very poor; one that crosses 10° at 20:22:30 gives 37.5 minutes: Poor. An altitude that rises from −5° to 25° between 20:00 and 20:15 crosses 10° at 20:07:30 and leaves 52.5 minutes before the dark hour ends. Two separate stretches above 30° of 35.6 and 41.25 minutes rate together as 76.9 minutes: Excellent, and once the first is over only the second counts. These cases are in the vectors with the interval each one produces.
+
+**The chosen window is separate from the rating.** From the strong windows left, or from the usable ones when none is strong: a window under way wins, then the longest, then the earliest. A usable window under way does not beat a later strong one. Windows are half-open: one is under way at its start and over at its end. The label is the observer's local time, **until** while a window is under way and **from** before it starts. A start is rounded up to the minute and an end down, so the label never claims time outside the window, and a skipped or repeated hour at a clock change is read from the real offset at that instant. It also says how many local days away the instant is from the reference.
+
+**Four things that are not the same.** The reasons an object has no window are typed, and none stands in for another:
+
+<DocTable
+  head={["Reads", "When", "What is not claimed"]}
+  rows={[
+    ["Not visible", "complete evidence and no clear-sky interval is left for the object in the evaluated interval", "anything about cloud: the weather does not change it"],
+    ["Too cloudy", "a clear-sky interval is left and usable forecast cloud rules out all of it", "that the sky is dark at any other time"],
+    ["Ended", "a suitable window has passed and none is left; it is tested after Too cloudy, so a remainder that clouds close reads Too cloudy", "that the object cannot be seen on another night"],
+    ["Unavailable", "the evidence is not enough to score the object: see below", "a negative result"]
+  ]}
+/>
+
+An object is not scored, and the first of these in the order position, orbit, brightness, Zone, night is named: the position is not supported, the orbit solution is stale for the night, the altitude samples are incomplete or do not cover the night (a gap longer than the trajectory's own step is a missing sample and is never bridged), no magnitude is known (position and timing only), the magnitude is not a compatible one, the family has no naked-eye model here, the Zone is unavailable or the hourly sky does not cover the night, or no hour of the night is dark and no twilight estimate applies. A satellite stays under its own rules and the Sun is not scored.
+
+**Evidence limits by family.** Only a visual apparent magnitude is compared with the limiting magnitude. An absolute magnitude H, a comet's total magnitude M1, a magnitude in another band and the integrated magnitude of an extended object are not compatible, so a comet and a deep-sky object get no naked-eye verdict from their catalogue brightness. For an asteroid the apparent magnitude is a model estimate from its orbit and H, and the result says it was estimated. A star, the Moon and a planet are scored as point sources. The magnitude is one number for the night, so a change of brightness during the night is not modelled. The twilight estimate applies to planets only. None of this is verified against an observation, and a stated limiting magnitude is not a guarantee that an object can be seen: it is a bound the model adopts.
+
 ### Supported dates and heights
 
 Each operation answers only inside its qualified domain. Outside it the result is an unsupported date or a request for a verified height, never an estimate. The upper dates are excluded.
@@ -435,6 +505,7 @@ Swiss Ephemeris, which the app used until 2026-10-12, is licensed under the GNU 
 - **Observer height and UT1**. Qualified position, event, observing-night and curve paths use the ground-height and UTC-as-UT1 limits above. No source of verified ellipsoidal height serves these paths, so a qualified ground site uses the recorded 0 m assumption, and UT1 is still approximated by UTC.
 - **Comet and asteroid coverage**: an orbit answers only within 365 days of its epoch, so many comets read unsupported. Serving them needs elements at a current epoch or a perturbed orbit, and neither is built.
 - **Satellites**: no class element-age limit is measured, so nothing is computed for any satellite but the station. Low orbits other than the ISS also lack a verified height source. For the ISS the first comparison was run and is blocked, and the amended rule is pending. The owner enabled a provisional 1 day limit for the station on 25 December 2026. It is a decision, not a measurement, and not qualified; it is to be narrowed or removed if the next captures fail it.
+- **Object visibility**: every threshold, the twilight estimate for bright planets, the one magnitude per night and the straight-line altitude between samples are proposals, not measurements. Nothing was compared with an observation, a sky-quality meter or a phone, and the scorer is not yet read by a row or the detail page.
 - **ISS viewing intervals**: the shadow has no atmosphere and no flattening, cloud and brightness are not inputs, and no interval was compared with a sighting.
 - **ISS orbit refusals**: after any refusal by the element provider the app stops asking for good. A retry about a day after a server error is decided but not enabled, because the provider's usage policy asks that a person look into each refusal and no written permission or supported reading exists. No Retry control is offered.
 - **Screens** for the other new families come later. The station's route is the only one, and as shipped it asks CelesTrak for the station's element set and computes inside the provisional limit. It has not been run on a phone or with a screen reader.
@@ -456,6 +527,8 @@ Excerpts of the real files, cut out by name, copied into the site and checked ag
 <SourceExcerpt file="lib/core/providers/observer_input_provider.dart" symbols={["ObserverInputKey"]} />
 <SourceExcerpt file="lib/features/dashboard/domain/logic/sky_verdict.dart" symbols={["SkyCloudOmission", "SkyCloud", "SkySample", "SkySampleSet"]} />
 <SourceExcerpt file="lib/features/dashboard/presentation/providers/sky_verdict_provider.dart" symbols={["skySamplesResultProvider"]} />
+<SourceExcerpt file="lib/features/catalog/domain/services/catalogue_visibility.dart" symbols={["CatalogueVisibilityClassification", "CatalogueVisibility", "CatalogueVisibilityWindow"]} />
+<SourceExcerpt file="scripts/astr_object_visibility.py" symbols={["above", "classify", "tier_of", "project", "clock"]} />
 <SourceExcerpt file="lib/features/dashboard/presentation/providers/home_facts_provider.dart" symbols={["nightPlotMoonResultProvider"]} />
 <SourceExcerpt file="lib/features/dashboard/presentation/providers/darkness_provider.dart" symbols={["darknessResultProvider"]} />
 <SourceExcerpt file="lib/features/dashboard/presentation/widgets/celestial_detail_sheet.dart" symbols={["CelestialDetailSheet"]} />
