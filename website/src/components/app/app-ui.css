@@ -773,3 +773,10 @@
 .app-navbar-tab { flex: 0 1 var(--spacing-f55); min-width: 0; --tone: var(--color-space-grey-300); }
 .app-navbar-tab[data-active] { --tone: var(--color-deep-space-200); }
 .app-navbar-action svg { width: var(--spacing-f34); height: var(--spacing-f34); }
+
+/* A pass uses the whole graph as its time control. */
+.app-pass-plot { position: relative; border-radius: var(--radius-f21); }
+.app-pass-plot input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+.app-pass-plot:has(:focus-visible) { outline: var(--spacing-f2) solid var(--color-deep-space-200); outline-offset: var(--spacing-f3); }
+.app-pass-plot:is(:hover, :active) circle { stroke: var(--color-deep-space-200); stroke-width: var(--spacing-f3); }
+.app-pass-plot:active circle { filter: drop-shadow(0 0 var(--spacing-f5) var(--color-deep-space-200)); }

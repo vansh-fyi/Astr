@@ -259,3 +259,36 @@ export function AppObjectGraph({
     </div>
   );
 }
+
+/** A controlled, uniformly sampled altitude curve for one pass. */
+export function AppPassGraph({ altitudes, index, label, onChange }: {
+  altitudes: number[]; index: number; label: string; onChange: (index: number) => void;
+}) {
+  const [ref, width] = useElementWidth<HTMLDivElement>(377);
+  const height = F.f89;
+  const x = (i: number) => F.f13 + (width - 2 * F.f13) * i / (altitudes.length - 1);
+  const y = (i: number) => height - F.f13 - (height - 2 * F.f13) * Math.max(0, Math.min(90, altitudes[i])) / 90;
+  return <div className="app-ui app-pass-plot" ref={ref}>
+    <AppGraphFrame height={height}>
+      <svg viewBox={`0 0 ${width} ${height}`} height={height} aria-hidden="true">
+        {[1, 2, 3].map(i => <path key={i} d={`M0 ${height*i/4}h${width} M${width*i/4} 0v${height}`} stroke={stop(GRAPH.ink, 6)} />)}
+        <polyline points={altitudes.map((_, i) => `${x(i)},${y(i)}`).join(" ")} fill="none" stroke={stop(GRAPH.moonLine)} strokeWidth={F.f2} />
+        <path d={`M${x(index)} 0v${height}`} stroke={stop(GRAPH.ink, 2)} />
+        <circle cx={x(index)} cy={y(index)} r={F.f5} fill={stop(GRAPH.ink)} />
+      </svg>
+      <input type="range" aria-label="Pass time" aria-valuetext={label} min={0} max={altitudes.length - 1}
+        value={index} onChange={event => onChange(event.currentTarget.valueAsNumber)} />
+    </AppGraphFrame>
+  </div>;
+}
+
+/** Illustrative samples, one minute apart. */
+export function PassGraphExample() {
+  const [index, setIndex] = useState(4);
+  const altitudes = [0, 9, 22, 43, 62, 48, 24, 10, 0];
+  const label = `20:0${index} · ${altitudes[index]}°`;
+  return <div className="app-ui app-og">
+    <AppPassGraph altitudes={altitudes} index={index} label={label} onChange={setIndex} />
+    <AppGraphAxis labels={["20:00", label, "20:08"]} />
+  </div>;
+}

@@ -94,7 +94,10 @@ GoRouter goRouter(Ref ref) {
       ),
       GoRoute(
         path: '/sky-map',
-        builder: (BuildContext context, GoRouterState state) => const SkyMapScreen(),
+        builder: (BuildContext context, GoRouterState state) => SkyMapScreen(
+          showIss: state.uri.queryParameters['iss'] == '1',
+          passId: int.tryParse(state.uri.queryParameters['pass'] ?? ''),
+        ),
       ),
       StatefulShellRoute.indexedStack(
         // Home appears as the startup screen fades out: a 300 ms fade, none

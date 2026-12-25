@@ -533,3 +533,100 @@ class AstrGraphTooltip extends StatelessWidget {
             Text(value, style: AstrText.labelMd.copyWith(color: tone.color))
           ]));
 }
+
+/// One pass, in time order. The whole plot is an adjustable time control.
+class AstrPassGraph extends StatelessWidget {
+  const AstrPassGraph({
+    super.key,
+    required this.altitudes,
+    required this.index,
+    required this.labelForIndex,
+    required this.onChanged,
+  })  : assert(altitudes.length > 1, 'A pass needs at least two samples'),
+        assert(index >= 0 && index < altitudes.length,
+            'Select an available sample');
+
+  final List<double> altitudes;
+  final int index;
+  final String Function(int) labelForIndex;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color clear = AstrGraphColors.ink.withValues(alpha: 0);
+    return AstrGraphFrame(
+      height: AstrSpace.f89,
+      child: SizedBox.expand(
+          child: CustomPaint(
+        painter: _AstrPassPainter(altitudes, index),
+        child: Semantics(
+          label: 'Pass time',
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackShape: const RectangularSliderTrackShape(),
+                trackHeight: 0,
+                thumbShape: SliderComponentShape.noThumb,
+                overlayShape:
+                    const RoundSliderOverlayShape(overlayRadius: AstrSpace.f13),
+                overlayColor:
+                    AstrGraphColors.moonLine.withValues(alpha: Mag.m2),
+                activeTickMarkColor: clear,
+                inactiveTickMarkColor: clear,
+                showValueIndicator: ShowValueIndicator.never,
+              ),
+              child: Slider(
+                max: (altitudes.length - 1).toDouble(),
+                divisions: altitudes.length - 1,
+                value: index.toDouble(),
+                semanticFormatterCallback: (double value) =>
+                    labelForIndex(value.round()),
+                onChanged: (double value) => onChanged(value.round()),
+              ),
+            ),
+          ),
+        ),
+      )),
+    );
+  }
+}
+
+class _AstrPassPainter extends CustomPainter {
+  const _AstrPassPainter(this.altitudes, this.index);
+  final List<double> altitudes;
+  final int index;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    AstrGraph.paintGrid(canvas, size);
+    final Rect plot = (Offset.zero & size).deflate(AstrSpace.f13);
+    Offset sample(int i) => Offset(
+          plot.left + plot.width * i / (altitudes.length - 1),
+          plot.bottom - plot.height * altitudes[i].clamp(0, 90) / 90,
+        );
+    final Offset selected = sample(index);
+    final Paint line = Paint()
+      ..style = PaintingStyle.stroke
+      ..color = AstrGraphColors.moonLine
+      ..strokeWidth = AstrSpace.f2;
+    canvas
+      ..drawPath(
+          Path()
+            ..addPolygon(
+                List<Offset>.generate(altitudes.length, sample), false),
+          line)
+      ..drawLine(
+          Offset(selected.dx, 0),
+          Offset(selected.dx, size.height),
+          line
+            ..strokeWidth = AstrSpace.f1
+            ..color = AstrGraphColors.ink.withValues(alpha: Mag.m2))
+      ..drawCircle(
+          selected, AstrSpace.f5, Paint()..color = AstrGraphColors.ink);
+  }
+
+  @override
+  bool shouldRepaint(_AstrPassPainter oldDelegate) =>
+      oldDelegate.index != index || oldDelegate.altitudes != altitudes;
+}
