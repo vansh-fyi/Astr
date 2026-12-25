@@ -1,0 +1,50 @@
+export const meta = {
+  title: "Scope line", group: "Components",
+  description: "The one line under a search field that names what was searched, with at most one quiet info pill when the whole search is partial, offline or truncated. It names a scope, never a result count and never a claim of completeness.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="scope-line" values={{ scope: "searching" }} /><ComponentPreview name="scope-line" values={{ scope: "searched" }} /><ComponentPreview name="scope-line" values={{ scope: "offline", note: "offline" }} /><ComponentPreview name="scope-line" values={{ scope: "index", note: "partial" }} /><ComponentPreview name="scope-line" values={{ scope: "satellites", note: "truncated" }} /><ComponentPreview name="scope-line" values={{ scope: "long", note: "truncated", large: true, narrow: true }} /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="scope-line" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_search.dart" symbols={["AstrScopeLine"]} />}>
+<ReactExcerpt file="src/components/app/app-search.tsx" symbols={["AppScopeLine"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-scope-line", ".app-scope-line > .app-label-md"]} />
+</CodeTabs>
+The words in the previews are examples of the scope a search can state. Nothing is searched and no provider is called.
+
+The line sits directly under the search field, f8 below it and f8 above the first group. It is the Label step (13) in the muted role, never the smaller label, because it is the one text that must be read. It wraps in full and is never cut. It names the services that were actually asked and nothing else:
+
+<DocTable head={["Situation", "Scope line"]} rows={[
+  ["Typing, the online step not yet run", "Searching Popular objects"],
+  ["The online step ran and every provider answered", "Searched Popular objects and live JPL (only the services asked; a designation that routes to one service names just that one)"],
+  ["Offline", "Popular objects only"],
+  ["The active-satellite copy is on the device", "Searched Popular objects and active satellites"],
+  ["A prefix portion of the name index is loaded", "Searched Popular objects and name index"],
+]} />
+
+When the whole search is partial, truncated or offline, one quiet info [Pill](/components/pill) sits under the line in the same plain words as the groups' pills (see [Search group](/components/search-group)): `Partial results · {reason}`, `Showing the first 50 · Refine your search` or `Offline · Showing saved results`. The groups also carry their own status; the line's pill is the one statement about the whole search. There is no Retry on it, because trying again is a group's action.
+
+An empty query shows nothing: the component draws nothing for empty text. The line is a scope and never a count of results, and it never claims completeness: a missing result under it is not a confirmed miss unless a group says so with its own `No match in {scope}`.
+
+It is one reading for a screen reader, the words and then the pill's spoken words, and it is not a live region. The groups announce their settled results once, so a scope that changes as the user types is never narrated. Under the red night-vision overlay the line reads the same: it is words only, with no hue.
+
+At the narrowest width and at 200 percent text the line and its pill wrap and the pill grows in height. Nothing scrolls sideways. The example with Large text and Narrow column draws that case.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["text", "text (positional)", "The scope in plain words. Empty draws nothing."],
+  ["note", "note", "The one quiet info pill for a partial, offline or truncated search. None draws no pill."],
+  ["spokenNote", "spokenNote", "What assistive technology hears for the pill; the pill's words when omitted."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Type", ".app-label-md, step -1", "AstrText.labelMd", "Not used by a screen yet; the Objects search adopts it in a later Phase 18 plan"],
+  ["Colour", "--c-muted", "AstrRoles.muted", "Not used by a screen yet"],
+  ["Gap to the pill", "--spacing-f8", "AstrSpace.f8", "Not used by a screen yet"],
+  ["The pill", ".app-zone-pill.is-quiet.is-info", "AstrPill(quiet: true, info: true)", "The conditions and Moon cards, the Forecast rows and the sheets"],
+]} /></DocSection>
+
+<DocSection id="timing" title="Timing">
+
+<DocTiming none="The scope line is static: it has no hover, press or focus state and nothing on it moves, and its words change at once when the scope does." />
+
+</DocSection>

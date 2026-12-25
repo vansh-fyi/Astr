@@ -46,6 +46,8 @@ export const DOCS_GROUPS = [
       { href: "/components/choice-group", label: "Choice group" },
       { href: "/components/readout", label: "Readout" },
       { href: "/components/hourly-forecast", label: "Hourly forecast" },
+      { href: "/components/search-group", label: "Search group" },
+      { href: "/components/scope-line", label: "Scope line" },
     ],
   },
   {

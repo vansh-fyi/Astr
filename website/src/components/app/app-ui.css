@@ -624,6 +624,15 @@
 .app-large-text .app-heading { font-size: var(--text-s2); line-height: var(--text-s2--line-height); letter-spacing: var(--text-s2--letter-spacing); }
 .app-large-text .app-title { font-size: var(--text-s3); line-height: var(--text-s3--line-height); letter-spacing: var(--text-s3--letter-spacing); }
 .app-large-text .app-section-header h4 { font-size: var(--text-s2); line-height: var(--text-s2--line-height); letter-spacing: var(--text-s2--letter-spacing); }
+.app-large-text .app-label-md { font-size: var(--text-s1); line-height: var(--text-s1--line-height); letter-spacing: var(--text-s1--letter-spacing); }
+/* Search results (search-group.mdx, scope-line.mdx): a group is a heading, at most one info pill with its Retry, and the rows, f8 apart in one column; the scope line is the muted label under the field. */
+.app-search-group { display: grid; gap: var(--spacing-f8); width: 100%; min-width: 0; }
+.app-search-rows { display: grid; gap: var(--spacing-f8); min-width: 0; }
+.app-search-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-f8) var(--spacing-f13); min-width: 0; }
+.app-search-status > .app-search-pill { min-width: 0; max-width: 100%; }
+.app-search-status:focus-visible { outline: var(--spacing-f2) solid var(--c-accent); outline-offset: var(--spacing-f3); border-radius: var(--radius-f13); }
+.app-scope-line { display: grid; justify-items: start; gap: var(--spacing-f8); min-width: 0; }
+.app-scope-line > .app-label-md { margin: 0; color: var(--c-muted); }
 .app-choice-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-f8); max-width: 100%; }
 .app-choice-group.is-scroll { flex-wrap: nowrap; overflow-x: auto; }
 .app-choice-group.is-scroll > * { flex: none; }

@@ -1,0 +1,78 @@
+export const meta = {
+  title: "Search group", group: "Components",
+  description: "One family of search results: a labelled region with its heading, at most one quiet info pill that says what its provider reported, a small Retry only where trying again can help, and the rows. An outage is never worded as a miss.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="search-group" values={{ status: "none" }} /><ComponentPreview name="search-group" values={{ status: "timed-out" }} /><ComponentPreview name="search-group" values={{ status: "partial" }} /><ComponentPreview name="search-group" values={{ status: "truncated" }} /><ComponentPreview name="search-group" values={{ status: "confirmed-miss", rows: false }} /><ComponentPreview name="search-group" values={{ status: "not-available", rows: false }} /><ComponentPreview name="search-group" values={{ status: "partial", long: true, large: true, narrow: true }} /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="search-group" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_search.dart" symbols={["AstrSearchGroupStatus", "AstrSearchGroup"]} />}>
+<ReactExcerpt file="src/components/app/app-search.tsx" symbols={["SEARCH_STATUS", "AppSearchGroup"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-search-group", ".app-search-rows", ".app-search-status", ".app-search-status > .app-search-pill", ".app-search-status:focus-visible"]} />
+</CodeTabs>
+The rows and the statuses in the previews are made up to show the layout. Nothing is searched, no provider is called and no row is a catalogue answer.
+
+A group is one family of results (Stars, Deep sky, Solar system, Small bodies, Satellites). It is a labelled region, so a screen reader can jump from group to group, and its heading is the [Section header](/components/screen) with the family's name. There is no result count anywhere in it. The order of the groups is fixed by the screen, so groups never jump, and within a group the rows keep the caller's order. The rows are [List rows](/components/list-row), one form everywhere, f8 apart in one column; a row that carries a long designation or aliases passes `subtitleMaxLines` null so no distinguishing suffix is cut.
+
+The status is exactly one quiet info [Pill](/components/pill) directly under the heading, above the rows. With a status and no rows the group is the heading and the pill, never an empty card; with no rows and no status it draws nothing. Rows are kept under a partial or truncated pill. The pill states what the provider reported in short plain words. It names the service (JPL, Sesame, CelesTrak SATCAT) and never says HTTP or a status code. The screen gives the words; only Offline and `Showing the first 50 · Refine your search`, which name no service, have words of their own.
+
+An outage, a timeout, an offline answer, a stop or an adapter that is not available is never worded as a miss and never reads No match. No match appears only for a confirmed miss: a complete, untruncated answer for the scope named in the pill (`No match in {scope}`). A fuzzy scope is never complete. Nothing promises a retry time, and a status never says that an update will lift a stop.
+
+<DocTable head={["Status", "Pill words", "Retry", "Spoken"]} rows={[
+  ["searching", "Searching JPL", "No", "Searching JPL for small bodies"],
+  ["timedOut", "JPL took too long", "Yes", "JPL took too long to answer. Retry"],
+  ["unavailable, an outage", "Couldn’t reach JPL", "Only if recoverable", "Couldn’t reach JPL. This is not a missing result. Retry"],
+  ["offline", "Offline (with saved rows: Offline · Showing saved results)", "No", "Offline. Online results are not available"],
+  ["rateLimited", "JPL is busy · Try again shortly", "No", "JPL is limiting requests. Try again shortly"],
+  ["paused", "Satellite search paused", "No", "Satellite search is paused. No retry time is promised"],
+  ["unsupported", "JPL can’t search this way · Try a designation", "No", "This provider cannot answer a search like this. Try a designation"],
+  ["unavailable, no adapter", "Satellite search not available", "No", "Satellite search is not available in this version"],
+  ["partial", "Partial results · {reason}", "Per reason", "Some sources did not answer"],
+  ["truncated", "Showing the first 50 · Refine your search", "No", "Results were limited to 50. Refine your search"],
+  ["confirmedMiss", "No match in {scope}", "No", "No match in {scope}"],
+]} />
+
+Retry is the small replay icon beside the pill, never inside it and never a labelled button, and it is offered only for a timeout, an outage and a partial answer, and only when the screen passes `onRetry` because trying again can recover. It is in the 55 hit area and named by `retryLabel` (Retry JPL), so it is one control named once. Pressing it is the screen's cue to set `retryBusy`: the group shows its own searching pill (`busyText`), the Retry is gone and cannot be pressed twice, the rows stay, and the answer replaces the status quietly with no toast. On the web the focus that was on the Retry moves to the status line.
+
+A settled status (every status but none and searching) is announced once, politely, when it appears, in the spoken words of the last column, and again only if its words change. The web holds the spoken words in a live region and hides the drawn pill from assistive technology so nothing is read twice; Flutter marks the pill's semantics as a live region. Searching is read in place and never announced, the rows are not live, and typing never narrates anything, so only the online step's outcome is spoken. The scope line does not announce either: the groups do.
+
+Meaning never rests on colour: every state is words in a pill with the info mark. Under the red night-vision overlay, where every hue collapses to one, each status reads the same. There is no glow and no entrance animation: rows appear in place so a list under a moving finger does not shift.
+
+At the narrowest width and at 200 percent text the heading, the pill, the rows and their aliases wrap, the Retry keeps its 55 hit area and wraps under the pill, the group stays one column and nothing scrolls sideways or is cut by an ellipsis that would hide a distinguishing suffix. The example with Large text and Narrow column draws that case.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["label", "label", "The family's name, such as Small bodies. It names the region and is the section header."],
+  ["rows: ReactNode[]", "rows: List<Widget>", "The result rows, usually List rows, in rank order. No count is drawn."],
+  ["status = none", "status = AstrSearchGroupStatus.none", "none, searching, timedOut, offline, rateLimited, unsupported, unavailable, partial, truncated, confirmedMiss or paused (Dart enum AstrSearchGroupStatus)."],
+  ["statusText", "statusText", "The words of the pill. Required for every status except offline and truncated, which have their own; Flutter asserts it."],
+  ["spokenStatus", "spokenStatus", "What assistive technology hears for a settled status; the words when omitted. The Offline and truncated defaults carry their own."],
+  ["onRetry", "onRetry", "Called by the one Retry beside the pill. Absent draws no Retry. Ignored for a status that cannot recover."],
+  ["retryLabel = Retry", "retryLabel = 'Retry'", "The Retry's accessible name, such as Retry JPL. A proposal beyond the first prop list: the Retry must say which service it asks."],
+  ["retryBusy = false", "retryBusy = false", "A Retry is running: the group shows busyText, the Retry is gone, the rows stay."],
+  ["busyText = Searching", "busyText = 'Searching'", "The pill's words while a Retry runs, such as Searching JPL. A proposal beyond the first prop list: the searching state names its service."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Gap between heading, pill and rows", "--spacing-f8", "AstrSpace.f8", "Not used by a screen yet; the Objects search adopts it in a later Phase 18 plan"],
+  ["Gap between the pill and its Retry", "--spacing-f13 across, --spacing-f8 when it wraps", "AstrSpace.f13, f8 (Wrap spacing, runSpacing)", "Not used by a screen yet"],
+  ["Heading", ".app-section-header h4", "AstrSectionHeader (wrap on)", "Section headings on the Objects screen and the object details route"],
+  ["Status", ".app-zone-pill.is-quiet.is-info", "AstrPill(quiet: true, info: true)", "The conditions and Moon cards, the Forecast rows, the object graph and the celestial and Atmospherics sheets"],
+  ["Retry", ".app-busy-action with the replay glyph, in the --spacing-f55 hit target", "AstrBusyAction(icon: TablerIcons.rotate), AstrSize.touchTarget", "Beside the info pill on the conditions and Moon cards, the object graph and the celestial and Atmospherics sheets"],
+  ["Rows", ".app-list-row, --spacing-f55 minimum", "AstrListRow, AstrSize.touchTarget", "Objects, Forecast, settings and places"],
+  ["Focus after a Retry (web)", "--c-accent outline, --spacing-f2, offset --spacing-f3", "The platform keeps focus on the pill region", "Not used by a screen yet"],
+]} /></DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
+
+<DocTiming
+  note="A group is static: its status line and its rows appear in place with no entrance animation, so nothing moves under a finger. A row and the Retry follow [Pressable](/components/pressable):"
+  rows={[
+    { moves: "Hover lift and press squeeze of a row or the Retry, and their release", step: "f13", curve: "orbit-out" },
+    { moves: "Glow, border and fill on hover and press", step: "f21", curve: "orbit-out" },
+  ]}
+  reduced="Reduced motion removes the lift and the squeeze and keeps the glow."
+/>
+
+The searching state after a Retry replaces the status at once and the answer replaces it again at once: neither fades.
+
+</DocSection>

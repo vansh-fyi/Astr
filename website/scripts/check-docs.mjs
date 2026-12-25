@@ -15,8 +15,8 @@ const GLOBALS = join(ROOT, "src/app/globals.css");
 const SCALE = join(ROOT, "src/app/scale.css");
 const EXPECTED_SHA =
   "3e3d60003ee84a7bface6a8ff088f03c592c141c875c80eb0b8cd79e2231ae1c";
-const PAGES = ["/", "/colour-stops", "/opacity-ladder", "/gradients", "/spacing", "/typography", "/layout", "/time", "/components", "/components/icon-tile", "/components/button", "/components/toggle", "/components/text-field", "/components/nav-bar", "/components/night-calendar", "/components/cloud-bar", "/components/sky-hero", "/components/visibility-card", "/components/moon-card", "/components/conditions-card", "/components/highlights", "/components/sky-state", "/components/conditions-graph", "/components/cloud-cover-graph", "/components/object-graph", "/sky-science", "/zone-scale", "/light-pollution", "/sky-brightness", "/sky-states", "/weather-clouds", "/aurora-chance", "/planets-sky", "/graphs", "/offline", "/catalogue-paths", "/components/theme", "/components/pressable", "/components/focus-and-hit-targets", "/components/spinner", "/components/pill", "/components/rating-bars", "/components/screen", "/components/startup", "/components/list-row", "/components/choice-group", "/components/readout", "/components/status", "/components/toast", "/components/sheet", "/components/dialog", "/components/graph-primitives", "/components/graph-legend", "/components/graph-chrome", "/components/hourly-forecast", "/privacy", "/terms", "/accreditation"];
-const LABELS = ["Introduction", "Colour stops", "Opacity ladder", "Gradients", "Spacing", "Typography", "Layout and size", "Time", "Overview", "Icon tile", "Button", "Toggle", "Text field", "Nav bar", "Night calendar", "Cloud bar", "Sky hero", "Visibility card", "Moon card", "Conditions card", "Highlights feed", "Sky state background", "Conditions graph", "Cloud cover graph", "Object visibility graph", "Overview", "Zone scale", "Light pollution data", "Moonlight and sky brightness", "Sky states", "Weather and clouds", "Aurora chance", "Planets and the sky", "Graphs", "Offline and sync", "Catalogue lookup", "Theme", "Pressable", "Focus and hit targets", "Spinner", "Pill", "Rating bars", "Screen", "Startup", "List row", "Choice group", "Readout", "Status", "Toast", "Sheet", "Dialog", "Graph primitives", "Graph legend", "Graph chrome", "Hourly forecast", "Privacy Policy", "Terms of Service", "Accreditation"];
+const PAGES = ["/", "/colour-stops", "/opacity-ladder", "/gradients", "/spacing", "/typography", "/layout", "/time", "/components", "/components/icon-tile", "/components/button", "/components/toggle", "/components/text-field", "/components/nav-bar", "/components/night-calendar", "/components/cloud-bar", "/components/sky-hero", "/components/visibility-card", "/components/moon-card", "/components/conditions-card", "/components/highlights", "/components/sky-state", "/components/conditions-graph", "/components/cloud-cover-graph", "/components/object-graph", "/sky-science", "/zone-scale", "/light-pollution", "/sky-brightness", "/sky-states", "/weather-clouds", "/aurora-chance", "/planets-sky", "/graphs", "/offline", "/catalogue-paths", "/components/theme", "/components/pressable", "/components/focus-and-hit-targets", "/components/spinner", "/components/pill", "/components/rating-bars", "/components/screen", "/components/startup", "/components/list-row", "/components/choice-group", "/components/readout", "/components/status", "/components/toast", "/components/sheet", "/components/dialog", "/components/graph-primitives", "/components/graph-legend", "/components/graph-chrome", "/components/hourly-forecast", "/components/search-group", "/components/scope-line", "/privacy", "/terms", "/accreditation"];
+const LABELS = ["Introduction", "Colour stops", "Opacity ladder", "Gradients", "Spacing", "Typography", "Layout and size", "Time", "Overview", "Icon tile", "Button", "Toggle", "Text field", "Nav bar", "Night calendar", "Cloud bar", "Sky hero", "Visibility card", "Moon card", "Conditions card", "Highlights feed", "Sky state background", "Conditions graph", "Cloud cover graph", "Object visibility graph", "Overview", "Zone scale", "Light pollution data", "Moonlight and sky brightness", "Sky states", "Weather and clouds", "Aurora chance", "Planets and the sky", "Graphs", "Offline and sync", "Catalogue lookup", "Theme", "Pressable", "Focus and hit targets", "Spinner", "Pill", "Rating bars", "Screen", "Startup", "List row", "Choice group", "Readout", "Status", "Toast", "Sheet", "Dialog", "Graph primitives", "Graph legend", "Graph chrome", "Hourly forecast", "Search group", "Scope line", "Privacy Policy", "Terms of Service", "Accreditation"];
 const PHI = (1 + Math.sqrt(5)) / 2;
 
 function fail(message) {
@@ -331,6 +331,32 @@ function observingFamilyChecks() {
   });
   assert(run.status === 0, `check-observing-families.mjs failed:\n${run.stderr}`);
   process.stdout.write(run.stdout);
+}
+
+// The search group and the scope line (plan 18-14): the React and Flutter components keep the same statuses, the same words and
+// one Retry, and the pages state the contract. Additions only; no earlier check was changed.
+function searchComponentChecks() {
+  const tsx = readFileSync(join(ROOT, "src/components/app/app-search.tsx"), "utf8");
+  const dart = readFileSync(join(ROOT, "content/flutter/astr_search.dart"), "utf8");
+  const mirror = join(ROOT, "..", "lib/core/design/astr_search.dart");
+  if (existsSync(mirror)) assert(Buffer.compare(readFileSync(mirror), readFileSync(join(ROOT, "content/flutter/astr_search.dart"))) === 0, "lib/core/design/astr_search.dart differs from content/flutter/astr_search.dart");
+  const tsKeys = [...tsx.matchAll(/^  (\w+): \{ settled:/gm)].map((m) => m[1]);
+  const enumBody = /enum AstrSearchGroupStatus \{([\s\S]*?);\n/.exec(dart)?.[1] ?? "";
+  const dartKeys = [...enumBody.replace(/\/\/\/[^\n]*/g, "").matchAll(/\b([a-z]\w*)\b/g)].map((m) => m[1]);
+  assert(tsKeys.length === 11 && JSON.stringify(tsKeys) === JSON.stringify(dartKeys), `search group: the React statuses (${tsKeys.join(", ")}) and the Dart enum (${dartKeys.join(", ")}) must be the same eleven in the same order`);
+  for (const words of ["Showing the first 50 \\u00b7 Refine your search", "Results were limited to 50. Refine your search", "Offline. Online results are not available"]) {
+    const plain = words.replace("\\u00b7", "\u00b7");
+    assert(tsx.includes(words) && dart.includes(plain), `search group: "${plain}" must be the same words in app-search.tsx and astr_search.dart`);
+  }
+  assert(count(tsx, "<AppBusyAction") === 1 && count(dart, "AstrBusyAction(") === 1, "search group: exactly one Retry in each implementation");
+  assert(!/\bstyle=/.test(tsx) && !/#[0-9a-fA-F]{3,8}\b/.test(tsx), "app-search.tsx: no inline style and no colour literal");
+  const group = readFileSync(join(ROOT, "content/components/search-group.mdx"), "utf8");
+  for (const needle of ["Partial results \u00b7 {reason}", "Showing the first 50 \u00b7 Refine your search", "No match in {scope}", "never worded as a miss", "never an empty card", "55 hit area", "never inside it"])
+    assert(group.includes(needle), `search-group.mdx lacks "${needle}"`);
+  const scope = readFileSync(join(ROOT, "content/components/scope-line.mdx"), "utf8");
+  for (const needle of ["Searching Popular objects", "Searched Popular objects and live JPL", "Popular objects only", "never a count", "not a live region"])
+    assert(scope.includes(needle), `scope-line.mdx lacks "${needle}"`);
+  ok("search group and scope line: same eleven statuses and words in React and Flutter, one Retry, no inline style, the pages state the contract");
 }
 
 // The ISS visibility port and its shared cases are held by their own script.
@@ -793,6 +819,7 @@ function staticChecks() {
   timingPageChecks();
   observingFamilyChecks();
   issVisibilityChecks();
+  searchComponentChecks();
 
   for (const name of ["introduction", "colour-stops", "opacity-ladder", "gradients", "spacing", "typography", "layout", "components", "sky-science", "zone-scale", "light-pollution", "sky-brightness", "sky-states", "weather-clouds", "aurora-chance", "planets-sky", "graphs", "offline", "catalogue-paths"]) {
     const src = readFileSync(join(ROOT, `content/${name}.mdx`), "utf8");

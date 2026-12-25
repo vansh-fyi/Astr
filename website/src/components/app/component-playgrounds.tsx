@@ -9,6 +9,7 @@ import { AppGraphChrome } from "./app-graph-chrome";
 import { AppConditionsGraph, AppLegend, type LegendKind } from "./app-graphs";
 import { AppNightCalendarPreview } from "./app-night-calendar";
 import { AppStartup } from "./app-widgets";
+import { AppScopeLineExample, AppSearchGroupExample, SCOPE_NOTES, SCOPE_WORDS, SEARCH_CASES } from "./search-example";
 import { dartTone, TIME, TONE_LABEL, type PillTone, type Tone } from "./tokens";
 
 const tones = Object.entries(TONE_LABEL).map(([value, label]) => ({ value, label }));
@@ -308,6 +309,43 @@ function ForecastStatusPreview({ values }: { values: Values }) {
   </>;
 }
 
+/** A Dart string literal: single quotes, with any apostrophe escaped. */
+const dartString = (text: string) => `'${text.replace(/'/g, "\\'")}'`;
+const jsString = (text: string) => JSON.stringify(text);
+const searchCase = (v: Values) => SEARCH_CASES[String(v.status)] ?? SEARCH_CASES.none;
+/** The words a status case draws: the long partial answer, the offline words beside saved rows, or the case's own. */
+const searchWords = (v: Values) => {
+  const c = searchCase(v);
+  return v.long && c.status === "partial" ? "Partial results \u00b7 JPL and the name index did not answer in time" : v.rows && c.withRows ? c.withRows : c.text;
+};
+const searchSpoken = (v: Values) => {
+  const c = searchCase(v);
+  return v.rows && c.withRows ? "Offline. Online results are not available" : c.spoken;
+};
+const searchReact = (v: Values) => {
+  const c = searchCase(v);
+  const words = searchWords(v);
+  const spoken = searchSpoken(v);
+  const lines = [`label=${jsString(v.long ? "Small bodies and the comet fragments that share a designation" : c.family)}`, `rows={${v.rows ? "rows" : "[]"}}`];
+  if (c.status !== "none") lines.push(`status="${c.status}"`);
+  if (words) lines.push(`statusText=${jsString(words)}`);
+  if (spoken && spoken !== words) lines.push(`spokenStatus=${jsString(spoken)}`);
+  if (c.retry) lines.push("onRetry={retryJpl}", `retryLabel=${jsString(c.retryLabel ?? "Retry")}`, "retryBusy={retrying}", `busyText=${jsString(c.busyText ?? "Searching")}`);
+  return sizedReact(`<AppSearchGroup\n  ${lines.join("\n  ")}\n/>`, v);
+};
+const searchFlutter = (v: Values) => {
+  const c = searchCase(v);
+  const words = searchWords(v);
+  const spoken = searchSpoken(v);
+  const lines = [`label: ${dartString(v.long ? "Small bodies and the comet fragments that share a designation" : c.family)},`, `rows: ${v.rows ? "rows" : "const <Widget>[]"},`];
+  if (c.status !== "none") lines.push(`status: AstrSearchGroupStatus.${c.status},`);
+  if (words) lines.push(`statusText: ${dartString(words)},`);
+  if (spoken && spoken !== words) lines.push(`spokenStatus: ${dartString(spoken)},`);
+  if (c.retry) lines.push("onRetry: retryJpl,", `retryLabel: ${dartString(c.retryLabel ?? "Retry")},`, "retryBusy: retrying,", `busyText: ${dartString(c.busyText ?? "Searching")},`);
+  return sizedDart(`AstrSearchGroup(\n  ${lines.join("\n  ")}\n)`, v);
+};
+const scopeNote = (v: Values) => SCOPE_NOTES[String(v.note)];
+
 const legendItems: { label: string; kind: LegendKind }[] = [
   { label: "Cloud", kind: "cloud" }, { label: "Moon", kind: "moon" }, { label: "Prime view", kind: "prime" }, { label: "Now", kind: "now" }, { label: "Moon rise", kind: "rise" }, { label: "Object", kind: "object" },
 ];
@@ -373,6 +411,27 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
     preview: (v) => v.disclosure === "off" ? <RowPreview key={`${v.selected}-${v.disabled}-${v.pressable}-${v.selectedLabel}-${v.fullSubtitle}`} values={v} /> : <PassRowPreview key={`${v.disclosure}-${v.expanded}`} values={v} />,
     react: (v) => v.disclosure !== "off" ? passReact(v) : `<AppListRow title="London"${v.subtitle ? ` subtitle="${rowSubtitle(v)}"` : ""}${v.subtitle && v.fullSubtitle ? " subtitleMaxLines={null}" : ""}${v.icon ? ' glyph="pin"' : ""} selected={${v.selected}}${v.selectedLabel ? ' selectedLabel="Selected"' : ""} disabled={${v.disabled}} tone="${v.tone}"${v.pressable ? " onClick={openPlace}" : ""} />`,
     flutter: (v) => v.disclosure !== "off" ? passFlutter(v) : `AstrListRow(title: 'London'${v.subtitle ? `, subtitle: '${rowSubtitle(v)}'` : ""}${v.subtitle && v.fullSubtitle ? ", subtitleMaxLines: null" : ""}${v.icon ? ", icon: TablerIcons.mapPin" : ""}, selected: ${v.selected}${v.selectedLabel ? ", selectedLabel: 'Selected'" : ""}, enabled: ${!v.disabled}, tone: ${dt(v)}${v.pressable ? ", onPressed: openPlace" : ""})`,
+  },
+  "search-group": {
+    controls: [
+      { kind: "segment", key: "status", label: "Status", options: [{ value: "none", label: "None" }, { value: "searching", label: "Searching" }, { value: "timed-out", label: "Timed out" }, { value: "unreachable", label: "Couldn\u2019t reach" }, { value: "offline", label: "Offline" }, { value: "rate-limited", label: "Rate limited" }, { value: "paused", label: "Paused" }, { value: "unsupported", label: "Unsupported" }, { value: "not-available", label: "Not available" }, { value: "partial", label: "Partial" }, { value: "truncated", label: "Truncated" }, { value: "confirmed-miss", label: "Confirmed miss" }] },
+      { kind: "toggle", key: "rows", label: "Rows" }, { kind: "toggle", key: "long", label: "Long text" }, { kind: "toggle", key: "large", label: "Large text" }, { kind: "toggle", key: "narrow", label: "Narrow column" },
+    ],
+    initial: { status: "timed-out", rows: true, long: false, large: false, narrow: false }, column: true,
+    preview: (v) => <AppSearchGroupExample key={`${v.status}-${v.rows}-${v.long}-${v.large}-${v.narrow}`} name={String(v.status)} rows={Boolean(v.rows)} long={Boolean(v.long)} large={Boolean(v.large)} narrow={Boolean(v.narrow)} />,
+    react: searchReact,
+    flutter: searchFlutter,
+  },
+  "scope-line": {
+    controls: [
+      { kind: "segment", key: "scope", label: "Scope", options: [{ value: "searching", label: "Searching" }, { value: "searched", label: "Searched" }, { value: "offline", label: "Offline" }, { value: "satellites", label: "Satellites" }, { value: "index", label: "Name index" }, { value: "long", label: "Long" }] },
+      { kind: "segment", key: "note", label: "Pill", options: [{ value: "none", label: "None" }, { value: "partial", label: "Partial" }, { value: "offline", label: "Offline" }, { value: "truncated", label: "Truncated" }] },
+      { kind: "toggle", key: "large", label: "Large text" }, { kind: "toggle", key: "narrow", label: "Narrow column" },
+    ],
+    initial: { scope: "searched", note: "none", large: false, narrow: false }, column: true,
+    preview: (v) => <AppScopeLineExample key={`${v.scope}-${v.note}-${v.large}-${v.narrow}`} scope={String(v.scope)} note={String(v.note)} large={Boolean(v.large)} narrow={Boolean(v.narrow)} />,
+    react: (v) => sizedReact(`<AppScopeLine\n  text=${jsString(SCOPE_WORDS[String(v.scope)])}${scopeNote(v) ? `\n  note=${jsString(scopeNote(v).text)}\n  spokenNote=${jsString(scopeNote(v).spoken)}` : ""}\n/>`, v),
+    flutter: (v) => sizedDart(`AstrScopeLine(\n  ${dartString(SCOPE_WORDS[String(v.scope)])}${scopeNote(v) ? `,\n  note: ${dartString(scopeNote(v).text)},\n  spokenNote: ${dartString(scopeNote(v).spoken)},` : ","}\n)`, v),
   },
   "choice-group": {
     controls: [toneControl, { kind: "segment", key: "selected", label: "Selected", options: choices }, { kind: "toggle", key: "scroll", label: "Horizontal scroll" }], initial: { tone: "deep-space", selected: "planets", scroll: false }, column: true,
