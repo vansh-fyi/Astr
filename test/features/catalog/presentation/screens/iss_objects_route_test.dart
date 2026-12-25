@@ -22,6 +22,8 @@ import 'package:astr/features/astronomy/presentation/providers/observing_ephemer
 import 'package:astr/features/catalog/data/legacy/legacy_id_table.dart';
 import 'package:astr/features/catalog/data/legacy/natural_satellite_data.dart';
 import 'package:astr/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:astr/features/catalog/data/repositories/catalogue_active_satellites.dart';
+import 'package:astr/features/catalog/data/repositories/celestrak_orbit_client.dart' show CelestrakActiveCopy, ISavedActiveGroup;
 import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
 import 'package:astr/features/catalog/domain/identity/catalog_lookup.dart';
@@ -35,6 +37,7 @@ import 'package:astr/features/catalog/presentation/providers/catalog_repository_
 import 'package:astr/features/catalog/presentation/providers/catalogue_artifacts_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/catalogue_observing_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/catalogue_recents_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/catalogue_search_provider.dart' show catalogueActiveSatellitesSourceProvider;
 import 'package:astr/features/catalog/presentation/providers/iss_tracking_provider.dart';
 import 'package:astr/features/catalog/presentation/screens/catalog_screen.dart';
 import 'package:astr/features/catalog/presentation/screens/object_detail_screen.dart';
@@ -104,21 +107,43 @@ class _RecordingRepository implements ICatalogRepository {
   Future<Either<Failure, CelestialObject>> getObjectById(String id) => _inner.getObjectById(id);
 }
 
-/// A lookup contract that must not be asked by the Objects screen.
+/// The exact lookup contract, recording what it is asked. The Objects search asks it for an explicit
+/// designation only (`NORAD 25544` is `norad:25544`), never for raw text, a name or a bare number; it
+/// answers `unavailable`, so a row can only come from the bundled Popular objects.
 class _CountingLookup implements ICatalogLookup {
-  int calls = 0;
+  final List<String> asked = <String>[];
+
+  /// Everything asked that was not an explicit designation (`NORAD 25544`, `NGC 224`): an ID asked for
+  /// from raw text, a name, or a bare number would show here.
+  List<String> get calls => <String>[
+        for (final String a in asked)
+          if (a.startsWith('id:') || !RegExp(r'^(norad|ngc|messier|ic|pgc|hip|satcat):').hasMatch(a)) a
+      ];
 
   @override
-  Future<CatalogLookup> resolveAlias(NamespacedAlias alias) {
-    calls++;
-    throw StateError('The exact local lookup asks no provider');
+  Future<CatalogLookup> resolveAlias(NamespacedAlias alias) async {
+    asked.add('${alias.namespaceWire}:${alias.key}');
+    return const CatalogUnavailable(FailureReason.persistenceFailure);
   }
 
   @override
-  Future<CatalogLookup> resolveId(ObjectId id) {
-    calls++;
-    throw StateError('The exact local lookup asks no provider');
+  Future<CatalogLookup> resolveId(ObjectId id) async {
+    asked.add('id:${id.value}');
+    return const CatalogUnavailable(FailureReason.persistenceFailure);
   }
+}
+
+/// The Sky Map has saved no active satellites. The Objects search now reads that saved copy (D-08), which
+/// goes through the orbit clients; this test is about the exact local lookup, which builds none, so the
+/// copy is absent here and the orbit-client counter below still proves the lookup asks no provider.
+class _NoSavedActive implements ISavedActiveGroup {
+  const _NoSavedActive();
+
+  @override
+  Future<DateTime?> savedActiveGroupRequestedAt() async => null;
+
+  @override
+  Future<CelestrakActiveCopy?> savedActiveGroup() async => null;
 }
 
 final ObjectId _issId = ObjectId.parse(kIssObjectId);
@@ -247,6 +272,8 @@ void main() {
         startupIntroProvider.overrideWith(_IntroDone.new),
         catalogRepositoryProvider.overrideWithValue(repository),
         catalogLookupProvider.overrideWithValue(lookup),
+        catalogueActiveSatellitesSourceProvider
+            .overrideWithValue(ActiveSatellitesLocalSource(saved: const _NoSavedActive())),
         orbitProviderClientsProvider.overrideWith((Ref ref) {
           orbitClients++;
           throw StateError('The exact local lookup asks no provider');
@@ -327,7 +354,7 @@ void main() {
       expect(detail(tester).objectId, kIssObjectId);
       expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, <ObjectId>[_issId],
           reason: 'a second visit keeps one slot');
-      expect(lookup.calls, 0);
+      expect(lookup.calls, isEmpty);
       expect(orbitClients, 0);
       await finish(tester);
     });
@@ -349,7 +376,7 @@ void main() {
         expect(issRow(), findsOneWidget, reason: name);
       }
       expect(repository.asked.toSet(), <String>{kIssObjectId}, reason: 'the raw text is never asked for');
-      expect(lookup.calls, 0);
+      expect(lookup.calls, isEmpty);
       expect(orbitClients, 0);
       await finish(tester);
     });
@@ -363,7 +390,7 @@ void main() {
         expect(find.text('No match'), findsOneWidget, reason: query);
       }
       expect(repository.asked, isEmpty);
-      expect(lookup.calls, 0);
+      expect(lookup.calls, isEmpty);
       expect(orbitClients, 0);
       expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, isEmpty);
       expect(find.byType(AstrGlassTextField), findsOneWidget);
@@ -417,7 +444,7 @@ void main() {
       expect(container(tester).read(catalogueRecentsStoreProvider)!.recents,
           <ObjectId>[_issId, canonical('andromeda-galaxy')]);
       expect(rowTitles(tester).take(2), <String>['International Space Station', 'Andromeda Galaxy (M31)']);
-      expect(lookup.calls, 0);
+      expect(lookup.calls, isEmpty);
       expect(orbitClients, 0);
       await finish(tester);
     });
@@ -479,7 +506,7 @@ void main() {
       expect(tester.widget<AstrEventTimes>(find.byType(AstrEventTimes)).state, AstrDataState.data);
       expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, <ObjectId>[andromeda],
           reason: 'one route entry is one visit');
-      expect(lookup.calls, 0);
+      expect(lookup.calls, isEmpty);
       expect(orbitClients, 0);
       await finish(tester);
     });

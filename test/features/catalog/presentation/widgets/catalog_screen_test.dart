@@ -20,6 +20,14 @@ Future<void> _open(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Lets the local sources read what they read from the device, then draws it.
+Future<void> _settle(WidgetTester tester) async {
+  for (int i = 0; i < 6; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 void main() {
   testWidgets('the empty field omits Recents and still shows Popular under its families', (WidgetTester tester) async {
     await _open(tester);
@@ -74,6 +82,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'zzzz');
     await tester.pump();
+    await _settle(tester);
     expect(find.text('No match'), findsOneWidget);
     expect(find.textContaining('Nothing matched in Popular objects'), findsOneWidget);
   });

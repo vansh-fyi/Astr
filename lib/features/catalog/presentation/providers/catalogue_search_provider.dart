@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/data/data_envelope.dart' show FailureReason;
+import '../../../../core/design/astr_search.dart' show AstrSearchGroupStatus;
 import '../../data/artifacts/catalogue_manifest.dart' show normaliseAliasKey;
 import '../../data/artifacts/catalogue_prefix_store.dart';
 import '../../data/artifacts/catalogue_release_reader.dart';
@@ -62,6 +63,8 @@ final class CatalogueSearchHit {
     this.designation,
     this.matchedAlias,
     this.rank = CatalogueMatchRank.exact,
+    this.suggestion = false,
+    this.digitChange = false,
   });
 
   /// The route parameter that opens the object: its canonical Astr ID, or the
@@ -89,10 +92,19 @@ final class CatalogueSearchHit {
 
   final CatalogueMatchRank rank;
 
+  /// A possible match shown under "Did you mean": picked by the person, never
+  /// opened by itself.
+  final bool suggestion;
+
+  /// A suggestion that changes the number the person typed.
+  final bool digitChange;
+
   /// The row's second line: the designation that matched (or the first one),
-  /// then the kind.
+  /// then the kind. A suggestion starts `Suggestion` and, when it changes the
+  /// typed number, says so (UI-SPEC section 9).
   String get subtitle {
     final String? lead = matchedAlias ?? designation;
+    if (suggestion) return 'Suggestion · ${lead ?? kind}${digitChange ? ' · Changes the number you typed' : ''}';
     return lead == null ? kind : '$lead · $kind';
   }
 
@@ -100,7 +112,8 @@ final class CatalogueSearchHit {
   String get spoken {
     final String? lead = matchedAlias ?? designation;
     final String mag = magnitude == null ? '' : ', magnitude ${magnitude!.toStringAsFixed(1)}';
-    return '$name, $kind${lead == null ? '' : ', $lead'}$mag';
+    final String note = !suggestion ? '' : digitChange ? ', suggestion, changes the number you typed' : ', suggestion';
+    return '$name, $kind${lead == null ? '' : ', $lead'}$mag$note';
   }
 }
 
@@ -244,6 +257,14 @@ final class CatalogueSearch {
 
   /// The Recents ledger, newest first, up to the ledger's own 40.
   final List<CatalogueSearchHit> recents;
+
+  /// The Popular object (or the station) a route key names, or null.
+  CatalogueSearchHit? hitFor(String routeKey) {
+    for (final _Entry entry in _entries) {
+      if (entry.hit.routeKey == routeKey) return entry.hit;
+    }
+    return null;
+  }
 
   /// The Popular objects in their families, in the fixed group order.
   List<CatalogueSearchGroup> get popular => _group(<CatalogueSearchHit>[
@@ -417,6 +438,18 @@ final Provider<CatalogueSearch> catalogueSearchProvider = Provider<CatalogueSear
   );
 });
 
+/// The same Popular index with no Recents, for the search repository. A visit
+/// writes the Recents ledger, and the repository (and with it the running
+/// search) must not be rebuilt by that write, or opening an object would wipe
+/// the results the person comes back to.
+final Provider<CatalogueSearch> cataloguePopularIndexProvider = Provider<CatalogueSearch>((Ref ref) {
+  final AsyncValue<List<CelestialObject>> popular = ref.watch(cataloguePopularProvider);
+  return popular.when(
+    data: (List<CelestialObject> objects) => CatalogueSearch.ready(popular: objects),
+    loading: CatalogueSearch.loading,
+    error: (Object error, StackTrace _) => CatalogueSearch.failed(error.toString()),
+  );
+});
 
 /// The bundled Popular metadata, through the Objects search that already ranks
 /// it. Synchronous, so it answers on every keystroke. Its scope is a subset of
@@ -638,7 +671,7 @@ final Provider<CatalogueSearchRepository> catalogueSearchRepositoryProvider = Pr
     ],
     remoteTimeout: kFixedSkyRemoteTimeout,
     locals: <CatalogueLocalSource>[
-      PopularLocalSource(ref.watch(catalogueSearchProvider), table: table),
+      PopularLocalSource(ref.watch(cataloguePopularIndexProvider), table: table),
       ExactLookupSource(ref.watch(catalogLookupProvider), table: table),
       ref.watch(catalogueInstalledSourceProvider),
       ref.watch(cataloguePortionsSourceProvider),
@@ -1068,3 +1101,490 @@ final AutoDisposeStateNotifierProvider<CatalogueSearchController, CatalogueSearc
     absence: ref.watch(catalogueAbsenceCacheProvider),
   );
 });
+
+// ---------------------------------------------------------------------------
+// What the Objects screen draws for the text in the field
+// ---------------------------------------------------------------------------
+
+/// A service the search can ask, in the words the screen uses for it.
+final class _Service {
+  const _Service(this.label, this.family);
+
+  final String label;
+
+  /// The family the service answers, or null when the typed query decides.
+  final ObjectFamily? family;
+}
+
+/// The order the services are read in when one family has several.
+const Map<String, _Service> _kServices = <String, _Service>{
+  kSesameSourceId: _Service('Sesame', null),
+  GaiaDr3Discovery.primaryId: _Service('VizieR', ObjectFamily.star),
+  GaiaDr3Discovery.backupId: _Service('the ESA Gaia archive', ObjectFamily.star),
+  kSbdbSourceId: _Service('JPL', ObjectFamily.smallBody),
+  kSatcatSourceId: _Service('CelesTrak SATCAT', ObjectFamily.artificialSatellite),
+};
+
+/// One family's group on screen: its rows, and the one status line that says
+/// how its service answered (docs/catalogue-spec.md section 5, UI-SPEC section 6).
+final class CatalogueGroupView {
+  const CatalogueGroupView({
+    required this.family,
+    required this.hits,
+    this.status = AstrSearchGroupStatus.none,
+    this.statusText,
+    this.spokenStatus,
+    this.retrySourceId,
+    this.retryLabel = 'Retry',
+    this.retryBusy = false,
+  });
+
+  final ObjectFamily family;
+  final List<CatalogueSearchHit> hits;
+  final AstrSearchGroupStatus status;
+
+  /// The words of the status pill; null for a status that has its own words or none.
+  final String? statusText;
+  final String? spokenStatus;
+
+  /// The source a Retry asks again, set only when asking again can recover.
+  final String? retrySourceId;
+  final String retryLabel;
+  final bool retryBusy;
+
+  String get label => catalogueFamilyLabel(family);
+}
+
+/// One namespace a bare number may belong to ("Choose what 25544 is").
+final class CatalogueNamespaceChoice {
+  const CatalogueNamespaceChoice({required this.namespace, required this.title, required this.subtitle});
+
+  final AliasNamespace namespace;
+  final String title;
+  final String subtitle;
+}
+
+/// One "Search online" row: one explicit service for one family.
+final class CatalogueOnlineChoice {
+  const CatalogueOnlineChoice({required this.family, required this.title, required this.subtitle, required this.enabled});
+
+  final ObjectFamily family;
+  final String title;
+  final String subtitle;
+
+  /// False when the adapter is not cleared in this version (the row stays, says so, and does nothing).
+  final bool enabled;
+}
+
+/// The one whole-screen answer, used at most once and only when no row is shown.
+enum CatalogueBodyKind { noMatch, offline, unavailable }
+
+final class CatalogueBody {
+  const CatalogueBody({required this.kind, required this.title, required this.detail});
+
+  final CatalogueBodyKind kind;
+  final String title;
+  final String detail;
+}
+
+/// Everything the Objects screen draws for one search: the scope line, the
+/// groups in their fixed order, the explicit choices, the suggestions and the
+/// one whole-screen answer. It is derived from the typed search state and
+/// invents nothing: a row, a status and a scope all come from what a source
+/// said.
+final class CatalogueSearchView {
+  const CatalogueSearchView({
+    this.scopeText = '',
+    this.scopeNote,
+    this.scopeSpokenNote,
+    this.groups = const <CatalogueGroupView>[],
+    this.choiceNumber,
+    this.namespaceChoices = const <CatalogueNamespaceChoice>[],
+    this.onlineChoices = const <CatalogueOnlineChoice>[],
+    this.suggestions = const <CatalogueSearchHit>[],
+    this.body,
+    this.announcement,
+  });
+
+  static const CatalogueSearchView none = CatalogueSearchView();
+
+  /// What was searched, such as `Searched Popular objects and live JPL`. Empty with no text.
+  final String scopeText;
+
+  /// The one quiet pill under the scope line when the whole search is partial, offline or truncated.
+  final String? scopeNote;
+  final String? scopeSpokenNote;
+  final List<CatalogueGroupView> groups;
+
+  /// The bare number the person must place (`25544`), or null.
+  final String? choiceNumber;
+  final List<CatalogueNamespaceChoice> namespaceChoices;
+  final List<CatalogueOnlineChoice> onlineChoices;
+
+  /// "Did you mean" rows, after every group. A digit change appears only after a validated complete scoped exact miss.
+  final List<CatalogueSearchHit> suggestions;
+  final CatalogueBody? body;
+
+  /// Said once, politely, when the online step settled with rows; null otherwise. Equal text for equal
+  /// answers, so a screen says each settlement once.
+  final String? announcement;
+
+  /// Whether any row is on screen.
+  bool get hasRows => groups.any((CatalogueGroupView g) => g.hits.isNotEmpty) || suggestions.isNotEmpty;
+}
+
+const List<ObjectFamily> _kViewOrder = <ObjectFamily>[
+  ObjectFamily.star,
+  ObjectFamily.deepSky,
+  ObjectFamily.solarSystem,
+  ObjectFamily.smallBody,
+  ObjectFamily.artificialSatellite,
+  ObjectFamily.constellation,
+];
+
+String _lower(String text) => text.toLowerCase();
+
+String _joinWords(List<String> parts) {
+  if (parts.length <= 1) return parts.join();
+  return '${parts.sublist(0, parts.length - 1).join(', ')} and ${parts.last}';
+}
+
+String _searchNoun(ObjectFamily family) => switch (family) {
+      ObjectFamily.star => 'Star',
+      ObjectFamily.deepSky => 'Deep-sky',
+      ObjectFamily.smallBody => 'Small-body',
+      ObjectFamily.artificialSatellite => 'Satellite',
+      _ => catalogueFamilyLabel(family),
+    };
+
+/// A number is a Messier, NGC, IC, PGC, HIP, Gaia, NORAD or SATCAT number
+/// only as the person chooses, so each row names its namespace and its kind.
+CatalogueNamespaceChoice _choice(AliasNamespace ns, String digits) {
+  final (String, String) words = switch (ns) {
+    AliasNamespace.messier => ('M$digits', 'Deep sky'),
+    AliasNamespace.ngc => ('NGC $digits', 'Deep sky'),
+    AliasNamespace.ic => ('IC $digits', 'Deep sky'),
+    AliasNamespace.pgc => ('PGC $digits', 'Galaxy'),
+    AliasNamespace.hip => ('HIP $digits', 'Star'),
+    AliasNamespace.gaiaDr3 => ('Gaia DR3 $digits', 'Star'),
+    AliasNamespace.norad => ('NORAD $digits', 'Satellite'),
+    AliasNamespace.satcat => ('SATCAT $digits', 'Satellite'),
+    _ => ('${ns.wire} $digits', 'Object'),
+  };
+  return CatalogueNamespaceChoice(namespace: ns, title: words.$1, subtitle: words.$2);
+}
+
+CatalogueSearchHit _hitOf(CatalogueSearchRow row, CatalogueSearch popular, {bool suggestion = false, bool digit = false}) {
+  final CatalogueSearchHit? known = popular.hitFor(row.id?.value ?? row.identityKey);
+  final String? matched = row.matchedText != null && (suggestion || _lower(row.matchedText!) != _lower(row.displayName)) ? row.matchedText : null;
+  if (known != null) {
+    return CatalogueSearchHit(
+      routeKey: known.routeKey,
+      name: known.name,
+      family: known.family,
+      kind: known.kind,
+      iconPath: known.iconPath,
+      magnitude: known.magnitude,
+      designation: known.designation,
+      matchedAlias: matched,
+      rank: known.rank,
+      suggestion: suggestion,
+      digitChange: digit,
+    );
+  }
+  return CatalogueSearchHit(
+    routeKey: row.id?.value ?? row.identityKey,
+    name: row.displayName,
+    family: row.family,
+    kind: _familyKind(row.family),
+    matchedAlias: matched,
+    suggestion: suggestion,
+    digitChange: digit,
+  );
+}
+
+/// Derives what the Objects screen draws from the typed search [state].
+///
+/// Rules held here and tested at the screen: a group's status line is worded
+/// from its service's own answer and never reads as a miss unless that answer
+/// was a validated complete one; a digit-changed suggestion needs the exact
+/// identity to be a confirmed miss; the scope line names only what answered;
+/// `onlineAvailable` says which families' adapters may be asked at all.
+CatalogueSearchView buildCatalogueSearchView({
+  required CatalogueSearchState state,
+  required CatalogueSearch popular,
+  required Map<ObjectFamily, bool> onlineAvailable,
+}) {
+  final CatalogueSearchSnapshot? snapshot = state.snapshot;
+  final CatalogueSearchQuery? query = state.query;
+  if (snapshot == null || query == null) return CatalogueSearchView.none;
+  final bool settled = state.phase == CatalogueSearchPhase.settled;
+  final Map<String, CatalogueSearchSourceResult> byId = <String, CatalogueSearchSourceResult>{
+    for (final CatalogueSearchSourceResult r in snapshot.sources) r.sourceId: r,
+  };
+  bool usable(String id) => byId[id]?.isUsable ?? false;
+
+  // The services, by the family each answered for this text.
+  final List<String> serviceOrder = _kServices.keys.toList();
+  final Map<ObjectFamily, List<CatalogueSearchSourceResult>> remotes = <ObjectFamily, List<CatalogueSearchSourceResult>>{};
+  for (final CatalogueSearchSourceResult r in snapshot.sources) {
+    final _Service? service = _kServices[r.sourceId];
+    if (service == null) continue;
+    remotes.putIfAbsent(service.family ?? query.providerFamily ?? ObjectFamily.deepSky, () => <CatalogueSearchSourceResult>[]).add(r);
+  }
+  for (final List<CatalogueSearchSourceResult> list in remotes.values) {
+    list.sort((CatalogueSearchSourceResult a, CatalogueSearchSourceResult b) =>
+        serviceOrder.indexOf(a.sourceId).compareTo(serviceOrder.indexOf(b.sourceId)));
+  }
+  // One answer stands for a family: a usable one, else one still pending, else the first listed.
+  CatalogueSearchSourceResult standing(List<CatalogueSearchSourceResult> list) => list.firstWhere(
+      (CatalogueSearchSourceResult r) => r.isUsable,
+      orElse: () => list.firstWhere((CatalogueSearchSourceResult r) => r.state == CatalogueSourceState.pending, orElse: () => list.first));
+  final List<CatalogueSearchSourceResult> standings = <CatalogueSearchSourceResult>[
+    for (final List<CatalogueSearchSourceResult> list in remotes.values) standing(list),
+  ];
+  bool askedAndFailed(CatalogueSearchSourceResult r) =>
+      !r.isUsable &&
+      r.state != CatalogueSourceState.pending &&
+      !(r.state == CatalogueSourceState.unavailable && r.reason == FailureReason.denied) &&
+      r.state != CatalogueSourceState.unsupported;
+  final bool anyOffline = standings.any((CatalogueSearchSourceResult r) => !r.isUsable && r.reason == FailureReason.offline);
+  // A name the person chose a family for has no declared source group, so while its service is being
+  // asked the repository holds no placeholder for it: the screen says it is searching.
+  final ObjectFamily? chosen = query.route == CatalogueSearchRoute.nameCandidates ? query.onlineFamily : null;
+  final bool chosenPending = chosen != null && !settled && remotes[chosen] == null;
+  final bool remotePending =
+      chosenPending || standings.any((CatalogueSearchSourceResult r) => r.state == CatalogueSourceState.pending);
+  final List<CatalogueSearchHit> hits = <CatalogueSearchHit>[for (final CatalogueSearchRow r in snapshot.rows) _hitOf(r, popular)];
+
+  // Groups, in the fixed order.
+  final List<CatalogueGroupView> groups = <CatalogueGroupView>[];
+  for (final ObjectFamily family in _kViewOrder) {
+    final List<CatalogueSearchHit> rows = <CatalogueSearchHit>[
+      for (final CatalogueSearchHit hit in hits)
+        if (hit.family == family) hit,
+    ];
+    final List<CatalogueSearchSourceResult>? list = remotes[family];
+    CatalogueGroupView group = CatalogueGroupView(family: family, hits: rows);
+    if (list == null && chosenPending && chosen == family) {
+      final String service = _familyService(family);
+      group = CatalogueGroupView(
+          family: family,
+          hits: rows,
+          status: AstrSearchGroupStatus.searching,
+          statusText: 'Searching $service',
+          spokenStatus: 'Searching $service for ${_lower(catalogueFamilyLabel(family))}');
+    }
+    if (list != null) {
+      final CatalogueSearchSourceResult r = standing(list);
+      final String service = _kServices[r.sourceId]!.label;
+      final String noun = _lower(catalogueFamilyLabel(family));
+      final bool retryable = state.retryable.contains(r.sourceId);
+      final bool busy = retryable && state.phase == CatalogueSearchPhase.searching;
+      CatalogueGroupView with_(AstrSearchGroupStatus status, String? text, String? spoken, {bool retry = false}) => CatalogueGroupView(
+            family: family,
+            hits: rows,
+            status: status,
+            statusText: text,
+            spokenStatus: spoken,
+            retrySourceId: retry && retryable ? r.sourceId : null,
+            retryLabel: 'Retry $service',
+            retryBusy: busy,
+          );
+      switch (r.state) {
+        case CatalogueSourceState.pending:
+          group = with_(AstrSearchGroupStatus.searching, 'Searching $service', 'Searching $service for $noun');
+        case CatalogueSourceState.timeout:
+          group = with_(AstrSearchGroupStatus.timedOut, '$service took too long',
+              '$service took too long to answer${retryable ? '. Retry' : ''}',
+              retry: true);
+        case CatalogueSourceState.unavailable:
+          if (r.reason == FailureReason.denied) {
+            group = with_(AstrSearchGroupStatus.unavailable, '${_searchNoun(family)} search not available',
+                '${_searchNoun(family)} search is not available in this version');
+          } else if (r.reason == FailureReason.offline) {
+            group = with_(AstrSearchGroupStatus.offline, rows.isEmpty ? null : 'Offline · Showing saved results', null);
+          } else {
+            group = with_(AstrSearchGroupStatus.unavailable, "Couldn't reach $service",
+                "Couldn't reach $service. This is not a missing result.${retryable ? ' Retry' : ''}",
+                retry: true);
+          }
+        case CatalogueSourceState.rateLimited:
+          group = r.sourceId == kSatcatSourceId
+              ? with_(AstrSearchGroupStatus.paused, 'Satellite search paused', 'Satellite search is paused. No retry time is promised')
+              : with_(AstrSearchGroupStatus.rateLimited, '$service is busy · Try again shortly',
+                  '$service is limiting requests. Try again shortly');
+        case CatalogueSourceState.unsupported:
+          group = with_(AstrSearchGroupStatus.unsupported, "$service can't search this way · Try a designation",
+              'This provider cannot answer a search like this. Try a designation');
+        case CatalogueSourceState.invalidResponse:
+          group = with_(AstrSearchGroupStatus.unavailable, "Couldn't reach $service",
+              "Couldn't reach $service. This is not a missing result.");
+        case CatalogueSourceState.match:
+        case CatalogueSourceState.noMatch:
+          if (r.truncated) {
+            group = with_(AstrSearchGroupStatus.truncated, null, null);
+          } else if (rows.isEmpty && r.isConfirmedMissFor(query)) {
+            group = with_(AstrSearchGroupStatus.confirmedMiss, 'No match in $service', 'No match in $service');
+          }
+      }
+    }
+    if (group.hits.isNotEmpty || group.status != AstrSearchGroupStatus.none) groups.add(group);
+  }
+
+  // The scope: only what answered.
+  // A source with no release on the device searched nothing, so it is not part of the scope.
+  bool searched(String id) => usable(id) && (byId[id]!.release ?? '').isNotEmpty;
+  final List<String> local = <String>[
+    'Popular objects',
+    if (searched(kActiveSatellitesSourceId)) 'active satellites',
+    if (searched(InstalledLocalSource.sourceId)) 'the installed catalogue',
+    if (searched(kCataloguePortionsSourceId)) 'name index',
+  ];
+  final List<String> live = <String>[
+    for (final CatalogueSearchSourceResult r in standings)
+      if (r.isUsable) 'live ${_kServices[r.sourceId]!.label}',
+  ];
+  final String scopeNames = _joinWords(<String>[...local, ...live]);
+  final bool onlyLocal = live.isEmpty && anyOffline;
+  final String scopeText = onlyLocal
+      ? '${_joinWords(local)} only'
+      : '${settled ? 'Searched' : 'Searching'} ${remotePending ? _joinWords(<String>[...local, ...live, 'live ${_pendingService(standings, chosen)}']) : scopeNames}';
+  String? note;
+  String? spokenNote;
+  if (anyOffline && live.isEmpty) {
+    note = 'Offline';
+    spokenNote = 'Offline. Online results are not available';
+  } else if (snapshot.truncated && snapshot.rows.length >= CatalogueSearchLimits.maxResults) {
+    note = AstrSearchGroupStatus.truncated.words;
+    spokenNote = AstrSearchGroupStatus.truncated.spokenWords;
+  } else if (settled && standings.any(askedAndFailed)) {
+    note = 'Partial results · Some sources did not answer';
+    spokenNote = 'Partial results. Some sources did not answer';
+  }
+
+  // Explicit choices: a family for a name, a namespace for a number.
+  final List<CatalogueOnlineChoice> online = <CatalogueOnlineChoice>[];
+  if (query.route == CatalogueSearchRoute.nameCandidates) {
+    final bool activeCopy = searched(kActiveSatellitesSourceId);
+    for (final (ObjectFamily family, String title, String subtitle) row in <(ObjectFamily, String, String)>[
+      (ObjectFamily.star, 'Search stars online', 'Sesame and VizieR'),
+      (ObjectFamily.smallBody, 'Search small bodies online', 'JPL name search'),
+      (
+        ObjectFamily.artificialSatellite,
+        activeCopy ? 'Search SATCAT for more satellites' : 'Search satellites online',
+        'CelesTrak SATCAT',
+      ),
+    ]) {
+      if (query.onlineFamily == row.$1) continue;
+      final bool on = onlineAvailable[row.$1] ?? false;
+      online.add(CatalogueOnlineChoice(family: row.$1, title: row.$2, subtitle: on ? row.$3 : 'Not available', enabled: on));
+    }
+  }
+  final List<CatalogueNamespaceChoice> choices = query.route == CatalogueSearchRoute.chooseNamespace
+      ? <CatalogueNamespaceChoice>[for (final AliasNamespace ns in query.choices) _choice(ns, query.aliasKey)]
+      : const <CatalogueNamespaceChoice>[];
+
+  // Suggestions: never merged into the rows, and a digit change only after a confirmed scoped exact miss.
+  final List<CatalogueSearchHit> suggestions = <CatalogueSearchHit>[
+    for (final CatalogueSearchSuggestion s in snapshot.suggestions)
+      if (!s.digitChange || snapshot.exactState == CatalogueExactState.confirmedMiss)
+        _hitOf(s.row, popular, suggestion: true, digit: s.digitChange),
+  ];
+
+  // The one whole-screen answer, only with nothing to show and nothing still being asked. It names the
+  // scope that ran. A failed service is never a miss: with every asked service failed the answer is
+  // "Search unavailable", offline is its own answer, and a "No match" only ever says what was searched.
+  CatalogueBody? body;
+  final bool nothing = snapshot.rows.isEmpty && suggestions.isEmpty;
+  final bool localPending = snapshot.sources.any((CatalogueSearchSourceResult r) =>
+      r.state == CatalogueSourceState.pending && !_kServices.containsKey(r.sourceId));
+  if (nothing && !remotePending && !localPending) {
+    final String names = _joinWords(<String>[...local, ...live]);
+    if (anyOffline && live.isEmpty) {
+      body = const CatalogueBody(
+          kind: CatalogueBodyKind.offline,
+          title: 'Offline',
+          detail: 'Only Popular objects are searched without a connection. A missing result here is not a confirmed miss.');
+    } else if (standings.isNotEmpty && standings.every(askedAndFailed)) {
+      body = const CatalogueBody(
+          kind: CatalogueBodyKind.unavailable,
+          title: 'Search unavailable',
+          detail: "Couldn't reach the online catalogues. Popular objects were searched.");
+    } else {
+      final bool confirmed = snapshot.isConfirmedMiss && standings.every((CatalogueSearchSourceResult r) => r.isUsable);
+      final bool asks = online.any((CatalogueOnlineChoice c) => c.enabled);
+      body = CatalogueBody(
+          kind: CatalogueBodyKind.noMatch,
+          title: 'No match',
+          detail: confirmed
+              ? 'Nothing matched in $names. Try another spelling or a designation such as M31, NGC 224 or C/2025 R3.'
+              : asks
+                  ? 'Nothing matched in ${_joinWords(local)}. Try a designation, or search online below.'
+                  : 'Nothing matched in $names. Try a designation such as M31, NGC 224 or C/2025 R3.');
+    }
+  }
+
+  // Said once per settlement, only when an online service answered with rows.
+  String? announcement;
+  if (settled) {
+    final List<String> said = <String>[
+      for (final CatalogueGroupView g in groups)
+        if (remotes[g.family]?.any((CatalogueSearchSourceResult r) => r.isUsable) ?? false)
+          if (g.hits.isNotEmpty) '${g.label}: ${g.hits.length} ${g.hits.length == 1 ? 'result' : 'results'}',
+    ];
+    if (said.isNotEmpty) announcement = said.join('. ');
+  }
+
+  return CatalogueSearchView(
+    scopeText: scopeText,
+    scopeNote: note,
+    scopeSpokenNote: spokenNote,
+    groups: groups,
+    choiceNumber: choices.isEmpty ? null : query.aliasKey,
+    namespaceChoices: choices,
+    onlineChoices: online,
+    suggestions: suggestions,
+    body: body,
+    announcement: announcement,
+  );
+}
+
+String _pendingService(List<CatalogueSearchSourceResult> standings, ObjectFamily? chosen) {
+  for (final CatalogueSearchSourceResult r in standings) {
+    if (r.state == CatalogueSourceState.pending) return _kServices[r.sourceId]!.label;
+  }
+  return chosen == null ? '' : _familyService(chosen);
+}
+
+/// The one service that answers a name for [family] (D-06).
+String _familyService(ObjectFamily family) => switch (family) {
+      ObjectFamily.smallBody => 'JPL',
+      ObjectFamily.artificialSatellite => 'CelesTrak SATCAT',
+      _ => 'Sesame',
+    };
+
+/// Which families an explicit online search can be asked for in this version: false while the
+/// owner has cleared nothing (D-07), or on a platform with no live access.
+final Provider<Map<ObjectFamily, bool>> catalogueOnlineAvailabilityProvider = Provider<Map<ObjectFamily, bool>>((Ref ref) {
+  final CatalogueSearchProviderRegistry registry = ref.watch(catalogueSearchProviderRegistryProvider);
+  bool on(CatalogueSearchOperation operation) {
+    final CatalogueSearchAvailability a = registry.availabilityOf(operation);
+    return a != CatalogueSearchAvailability.notCleared && a != CatalogueSearchAvailability.unsupportedPlatform;
+  }
+
+  return <ObjectFamily, bool>{
+    ObjectFamily.star: on(CatalogueSearchProviderRegistry.sesameName),
+    ObjectFamily.smallBody: on(CatalogueSearchProviderRegistry.jplSbdbName),
+    ObjectFamily.artificialSatellite: on(CatalogueSearchProviderRegistry.celestrakSatcatName),
+  };
+});
+
+/// What the Objects screen draws now: the typed search state with the Popular index.
+final AutoDisposeProvider<CatalogueSearchView> catalogueSearchViewProvider = Provider.autoDispose<CatalogueSearchView>(
+  (Ref ref) => buildCatalogueSearchView(
+    state: ref.watch(catalogueSearchControllerProvider),
+    popular: ref.watch(cataloguePopularIndexProvider),
+    onlineAvailable: ref.watch(catalogueOnlineAvailabilityProvider),
+  ),
+);
