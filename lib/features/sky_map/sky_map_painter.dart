@@ -11,12 +11,14 @@ import '../../core/design/astr_spacing.dart';
 import '../../core/design/astr_time.dart';
 import '../astronomy/domain/entities/celestial_body.dart';
 import '../catalog/data/repositories/catalog_repository_impl.dart'
-    show kIssObjectId;
+    show kIssNoradNumber, kIssObjectId;
 import '../catalog/presentation/providers/iss_tracking_provider.dart';
 import 'iss_sky_track.dart';
 import 'sky_catalogue.dart';
 import 'sky_geometry.dart';
 import 'sky_map_controller.dart';
+import 'sky_path.dart';
+import 'sky_satellites.dart';
 
 typedef _StarLabel = ({SkyStar star, Offset at, String name, bool designation});
 
@@ -41,6 +43,8 @@ class SkyMapPainter extends CustomPainter {
   final SkyMapController map;
   final EdgeInsets labelInsets;
   bool showGuidance = true;
+  double headerInset = 0;
+  double get _topInset => math.max(labelInsets.top, headerInset);
   double controlsInset = 0;
   double get _bottomInset => math.max(labelInsets.bottom, controlsInset);
   final List<Float32List> _pointBatches =
@@ -56,7 +60,11 @@ class SkyMapPainter extends CustomPainter {
   Rect? _guidanceHit;
   Rect? _stationHit;
   final Map<int, Offset> _passPoints = <int, Offset>{};
+  final Map<Rect, int> _pathLabels = <Rect, int>{};
   int? passIndexAt(Offset point) {
+    for (final MapEntry<Rect, int> entry in _pathLabels.entries) {
+      if (entry.key.contains(point)) return entry.value;
+    }
     int? index;
     double best = AstrSpace.f21 * AstrSpace.f21;
     for (final MapEntry<int, Offset> hit in _passPoints.entries) {
@@ -79,7 +87,7 @@ class SkyMapPainter extends CustomPainter {
   Size? _skyMeshSize;
 
   Rect _labelBounds(Size size) => labelInsets
-      .copyWith(bottom: _bottomInset)
+      .copyWith(top: _topInset, bottom: _bottomInset)
       .deflateRect(Offset.zero & size);
 
   bool hitsStation(Offset point) => _stationHit?.contains(point) ?? false;
@@ -110,7 +118,9 @@ class SkyMapPainter extends CustomPainter {
     _markerHits.clear();
     _guidanceHit = null;
     _stationHit = null;
+    _satelliteHits.clear();
     _passPoints.clear();
+    _pathLabels.clear();
     _constellationStars.clear();
     final Rect bounds = Offset.zero & size;
     final Paint paint = Paint();
@@ -126,6 +136,9 @@ class SkyMapPainter extends CustomPainter {
     _milkyWay(canvas, view, frame, bounds);
     _horizon(canvas, view, frame);
     _station(canvas, view, frame, bounds);
+    if (map.preview case final SkyPathPreview preview) {
+      _skyPath(canvas, view, frame, bounds, preview);
+    }
     if (map.showArt) {
       for (final MapEntry<String, double> entry in map.reveal.entries) {
         final double alpha = entry.value;
@@ -140,6 +153,7 @@ class SkyMapPainter extends CustomPainter {
     }
     _stars(canvas, view, frame, bounds);
     _bodies(canvas, view, frame, bounds);
+    _satellites(canvas, view, frame, bounds);
     if (showGuidance) _target(canvas, view, bounds);
     canvas.restore();
   }
@@ -771,6 +785,70 @@ class SkyMapPainter extends CustomPainter {
           ]));
   }
 
+  void _skyPath(Canvas canvas, SkyProjection view, SkyFrame frame, Rect bounds,
+      SkyPathPreview preview) {
+    final List<SkyPathSample> samples = preview.path.samples;
+    final Paint line = Paint()
+      ..strokeWidth = AstrSpace.f2
+      ..strokeCap = StrokeCap.round;
+    final Rect clip = bounds.inflate(AstrSpace.f34);
+    final Offset? selected =
+        view.project(frame.toSky(preview.selected.horizontal));
+    final Offset? now = preview.nowIndex == null
+        ? null
+        : view.project(frame.toSky(samples[preview.nowIndex!].horizontal));
+    final Paint dot = Paint()..color = AstrRoles.accentInk;
+    Offset? prior;
+    for (int i = 0; i < samples.length; i++) {
+      final SkyPathSample sample = samples[i];
+      final Offset? point = view.project(frame.toSky(sample.horizontal));
+      if (point != null &&
+          prior != null &&
+          (clip.contains(prior) || clip.contains(point)) &&
+          (i > preview.index || i.isEven)) {
+        line.color = sample.horizontal.z >= 0
+            ? AstrRoles.accent
+            : AstrRoles.accent.withValues(alpha: Mag.m2);
+        canvas.drawLine(prior, point, line);
+      }
+      final Offset? previous = prior;
+      prior = point;
+      if (point == null || !bounds.contains(point)) continue;
+      _passPoints[i] = point;
+      final String? label = preview.labels[i];
+      if (label != null &&
+          (selected == null || (point - selected).distance > AstrSpace.f34) &&
+          (now == null || (point - now).distance > AstrSpace.f34)) {
+        canvas.drawCircle(point, AstrSpace.f3, dot);
+        // Offset the clock perpendicular to the path, even on steep arcs.
+        final Offset tangent =
+            previous == null ? const Offset(1, 0) : point - previous;
+        final Offset normal = tangent.distance < 0.001
+            ? const Offset(0, -1)
+            : Offset(tangent.dy, -tangent.dx) / tangent.distance;
+        final Offset offset = normal *
+            (normal.dy > 0 ? -1 : 1) *
+            (AstrSpace.f13 + normal.dx.abs() * AstrSpace.f13);
+        _text(canvas, label, point + offset, AstrRoles.accentInk,
+            _labelBounds(view.size),
+            pathIndex: i);
+      }
+    }
+    if (now != null &&
+        bounds.contains(now) &&
+        (selected == null || (now - selected).distance > AstrSpace.f21)) {
+      canvas.drawCircle(
+          now,
+          AstrSpace.f5,
+          dot
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = AstrSpace.f2);
+      _text(canvas, 'Now', now + const Offset(AstrSpace.f21, AstrSpace.f13),
+          AstrRoles.accentInk, _labelBounds(view.size),
+          pathIndex: preview.nowIndex);
+    }
+  }
+
   void _station(
       Canvas canvas, SkyProjection view, SkyFrame frame, Rect bounds) {
     final SkyVector? direction = map.stationDirection;
@@ -801,7 +879,8 @@ class SkyMapPainter extends CustomPainter {
             canvas.drawCircle(
                 next, AstrSpace.f3, Paint()..color = AstrRoles.accentInk);
             _text(canvas, label, next + const Offset(0, -AstrSpace.f13),
-                AstrRoles.accentInk, _labelBounds(view.size));
+                AstrRoles.accentInk, _labelBounds(view.size),
+                pathIndex: i);
           }
         }
         if (next != null &&
@@ -817,20 +896,52 @@ class SkyMapPainter extends CustomPainter {
     if (point == null || !bounds.contains(point)) return;
     _stationHit = Rect.fromCenter(
         center: point, width: AstrSpace.f55, height: AstrSpace.f55);
-    final Path diamond = Path()
-      ..moveTo(point.dx, point.dy - AstrSpace.f8)
-      ..relativeLineTo(AstrSpace.f8, AstrSpace.f8)
-      ..relativeLineTo(-AstrSpace.f8, AstrSpace.f8)
-      ..relativeLineTo(-AstrSpace.f8, -AstrSpace.f8)
-      ..close();
-    canvas
-      ..drawPath(diamond, Paint()..color = AstrRoles.ink)
-      ..drawPath(
-          diamond,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = AstrSpace.f2
-            ..color = AstrRoles.accentInk);
+    _diagonal(canvas, point);
+  }
+
+  static void _diagonal(Canvas canvas, Offset point) {
+    const Offset half = Offset(AstrSpace.f3, -AstrSpace.f3);
+    canvas.drawLine(point - half, point + half, _markerPaint);
+  }
+
+  static final Paint _markerPaint = Paint()
+    ..strokeWidth = AstrSpace.f2
+    ..strokeCap = StrokeCap.round
+    ..color = AstrRoles.accentInk;
+
+  List<SatelliteMarker> satellites = const <SatelliteMarker>[];
+  final Map<Offset, SatelliteMarker> _satelliteHits =
+      <Offset, SatelliteMarker>{};
+
+  SatelliteMarker? satelliteAt(Offset point) {
+    SatelliteMarker? best;
+    double nearest = AstrSpace.f13;
+    for (final MapEntry<Offset, SatelliteMarker> entry
+        in _satelliteHits.entries) {
+      final double d = (entry.key - point).distance;
+      if (d < nearest) {
+        nearest = d;
+        best = entry.value;
+      }
+    }
+    return best;
+  }
+
+  void _satellites(
+      Canvas canvas, SkyProjection view, SkyFrame frame, Rect bounds) {
+    final String? selected =
+        map.preview?.path.target.orbit?.identity.providerId;
+    for (final SatelliteMarker satellite in satellites) {
+      final String id = satellite.orbit.identity.providerId;
+      if (id == selected || (map.station != null && id == kIssNoradNumber)) {
+        continue;
+      }
+      final Offset? point = view.project(frame.horizontalDirection(
+          satellite.look.altitude, satellite.look.azimuth));
+      if (point == null || !bounds.contains(point)) continue;
+      _diagonal(canvas, point);
+      _satelliteHits[point] = satellite;
+    }
   }
 
   void _target(Canvas canvas, SkyProjection view, Rect bounds) {
@@ -850,12 +961,16 @@ class SkyMapPainter extends CustomPainter {
     final Offset perpendicular = Offset(-normal.dy, normal.dx);
     final Rect guide = Rect.fromLTRB(
       AstrSpace.f34,
-      labelInsets.top + AstrSpace.f13,
+      _topInset + AstrSpace.f13,
       bounds.right - AstrSpace.f34,
       bounds.bottom - _bottomInset,
     );
     if (point != null && guide.contains(point)) {
       if (map.stationSelected) return;
+      if (map.preview != null) {
+        canvas.drawCircle(point, AstrSpace.f13, paint);
+        return;
+      }
       canvas.drawCircle(point, AstrSpace.f8, paint);
       _guidanceHit = Rect.fromCircle(center: point, radius: AstrSpace.f8);
       return;
@@ -896,7 +1011,7 @@ class SkyMapPainter extends CustomPainter {
   }
 
   void _text(Canvas canvas, String value, Offset at, Color color, Rect clip,
-      {bool pattern = false, Object? target}) {
+      {bool pattern = false, Object? target, int? pathIndex}) {
     final TextPainter label = _label(value, color, pattern: pattern);
     final Rect bounds =
         Rect.fromCenter(center: at, width: label.width, height: label.height);
@@ -907,6 +1022,7 @@ class SkyMapPainter extends CustomPainter {
     }
     _reservedLabels.add(reserved);
     label.paint(canvas, bounds.topLeft);
+    if (pathIndex != null) _pathLabels[reserved] = pathIndex;
     if (target != null) _labelHits.add((area: reserved, target: target));
   }
 

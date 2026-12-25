@@ -14,6 +14,7 @@ import 'gaia_sky_tiles.dart';
 import 'iss_sky_track.dart';
 import 'sky_catalogue.dart';
 import 'sky_geometry.dart';
+import 'sky_path.dart';
 
 enum Pointing { manual, ready, following, unavailable }
 
@@ -91,9 +92,31 @@ class SkyMapController extends ChangeNotifier {
         : frame?.horizontalDirection(p.altitudeDegrees, p.azimuthDegrees);
   }
 
-  SkyVector? get targetDirection => stationSelected
-      ? stationDirection
-      : bodies[selectedBody] ?? selected?.direction ?? _fixedTarget;
+  SkyPathPreview? preview;
+  bool get centered => _lock;
+
+  SkyVector? get targetDirection {
+    if (preview case final SkyPathPreview path) {
+      return frame?.toSky(path.selected.horizontal);
+    }
+    if (stationSelected) return stationDirection;
+    return bodies[selectedBody] ?? selected?.direction ?? _fixedTarget;
+  }
+
+  void alignPreview({required bool aim}) {
+    final SkyPathPreview? path = preview;
+    if (path == null) return;
+    if (aim && path.path.target.canAim) {
+      guidedTargetName = path.path.target.name;
+      _lock = false;
+      follow();
+    } else {
+      guidedTargetName = null;
+      centerSelection();
+    }
+    controls();
+    invalidate();
+  }
 
   /// Phone guidance keeps the user's camera. A centred preview follows the
   /// moving position until a pan releases the lock.
@@ -187,6 +210,7 @@ class SkyMapController extends ChangeNotifier {
   void updatePose(SkyCamera pose, {required bool accurate}) {
     _devicePose = pose;
     _poseAccurate = accurate;
+    if (preview?.path.target.canAim == false) return;
     if (_followRequested && accurate) {
       follow();
       return;
@@ -196,7 +220,7 @@ class SkyMapController extends ChangeNotifier {
       camera = pose;
       invalidate();
     } else {
-      if (altitude < 0.16) {
+      if (altitude < 0.16 && preview == null) {
         _armed = true;
         _raised = null;
       }
@@ -273,7 +297,13 @@ class SkyMapController extends ChangeNotifier {
     }
     if (pointers == 1) {
       if (following) leaveFollow();
+      final bool refresh =
+          preview != null && (_lock || guidedTargetName != null);
       _lock = false;
+      if (refresh) {
+        guidedTargetName = null;
+        controls();
+      }
     }
     if (!following) {
       final SkyVector current =
@@ -303,13 +333,13 @@ class SkyMapController extends ChangeNotifier {
   bool get tracking => _lock || guidedTargetName != null;
 
   /// Returns whether the tapped target should open an object sheet.
-  bool select(Object target) {
+  bool select(Object target, {SkyVector? patternCenter}) {
     if (matchesSelection(target)) {
       clearSelection();
       return false;
     }
     guidedTargetName = null;
-    _fixedTarget = null;
+    _fixedTarget = patternCenter;
     _lock = false;
     stationSelected = false;
     selected = target is SkyStar ? target : null;
@@ -334,12 +364,19 @@ class SkyMapController extends ChangeNotifier {
     selected = star;
     selectedPattern = pattern?.code;
     _fixedTarget = direction;
-    if (!following) follow();
+    if (body == CelestialBody.sun) {
+      leaveFollow();
+      _lock = true;
+      centerSelection();
+    } else if (!following) {
+      follow();
+    }
     controls();
     invalidate();
   }
 
   void clearSelection() {
+    preview = null;
     stationSelected = false;
     guidedTargetName = null;
     _fixedTarget = null;

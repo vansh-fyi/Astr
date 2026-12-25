@@ -1,8 +1,10 @@
 # Session handoff — 2026-10-11
 
-## ISS pass preview on Sky Map — 2026-12-25
+## Sky Map paths and observing nights — 2026-12-25
 
-Open Objects → International Space Station → expand a pass → **Preview on Sky Map**. Tap the path or scrub the altitude curve, choose **Aim phone**, then **Now**. Sky Map also has an opt-in satellite tile and ISS search. See [the runtime contract](runtime-contracts.md#sky-map-runtime). The preview covers one predicted pass. Longer paths for the Moon, planets and stars remain a UX proposal. Check phone pointing and motion on real devices before release. The existing phase acceptance and provisional orbit limits below still apply.
+The calendar beside Back opens a night at the selected site. Tap **Showing Future** or **Showing Past** to return to live time. The satellite tile beside constellation art loads the active group. Tap a diagonal mark to preview a short path directly. The owner approved a provisional ±1 day limit per orbit for map positions only. Check motion and responsiveness of a dense sky on real hardware. Pass lists remain ISS-only.
+
+Open Objects → International Space Station → expand a pass → **Preview on Sky Map**. Tap the path or scrub the altitude curve, choose **Aim phone**, then **Now**. Sky Map also has an opt-in satellite tile and ISS search. See [the runtime contract](runtime-contracts.md#sky-map-runtime). The preview covers one predicted pass. For other Sky Map targets, choose **Show path** from the object sheet or search result. The preview spans local noon to the following noon, with five-minute steps, hourly marks and adjacent-night controls. Check a star, a deep-sky target and a moving body with a real phone, especially across midnight. The Sun is map-only. Check phone pointing and motion on real devices before release. The existing phase acceptance and provisional orbit limits below still apply.
 
 ## Phase 17 ISS tracking acceptance — 2026-12-21 (plan 17-10)
 

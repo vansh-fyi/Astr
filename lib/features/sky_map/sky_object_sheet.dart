@@ -15,6 +15,7 @@ class SkyObjectSheet extends StatelessWidget {
     required this.facts,
     required this.articleTitles,
     this.onTrack,
+    this.pathAction,
     this.client,
   });
 
@@ -23,6 +24,7 @@ class SkyObjectSheet extends StatelessWidget {
   final String facts;
   final List<String> articleTitles;
   final VoidCallback? onTrack;
+  final Widget? pathAction;
   final http.Client? client;
 
   @override
@@ -43,6 +45,7 @@ class SkyObjectSheet extends StatelessWidget {
               ),
         children: <Widget>[
           Text(facts, style: AstrText.body),
+          if (pathAction != null) pathAction!,
           CelestialTriviaCard(
             articleTitles: articleTitles,
             initiallyExpanded: true,

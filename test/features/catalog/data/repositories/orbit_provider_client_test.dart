@@ -728,6 +728,27 @@ void main() {
       sut = restarted();
     });
 
+    test('active layer shares cadence, validates rows and respects the global stop', () async {
+      String row(String id, [String type = '0']) =>
+          _gp(<String, String>{'NORAD_CAT_ID': id, 'EPHEMERIS_TYPE': type}).values.join(',');
+      transport.body(<String>[
+        _gp().keys.join(','), row('25544'), row('999999001'), row('222'), row('222'),
+        row('333', '4'), row('-1'), 'bad',
+      ].join('\n'));
+      final Uint8List body = (await sut.activeGroup())!;
+      expect(await sut.activeGroup(), same(body));
+      expect(await restarted().activeGroup(), isNull);
+      expect(transport.asked.single.toString(), 'https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=CSV');
+      expect(transport.limits.single, 8 * 1024 * 1024);
+      expect(CelestrakParser.active(body, fetchedAt: _start).map((CelestrakSolution o) => o.identity.providerId),
+          <String>['25544', '999999001']);
+      clock.advance(const Duration(hours: 2));
+      transport.status(503);
+      expect(await sut.activeGroup(), isNull);
+      expect((await restarted().fetch(_satellite) as OrbitNotFetched).failure, OrbitFetchFailure.providerStopped);
+      expect(transport.asked, hasLength(2));
+    });
+
     test('asks for one object by number, in CSV', () async {
       transport.body(_csv(_gp()));
 

@@ -53,27 +53,27 @@ class SkySearchIndex {
             icon: TablerIcons.satellite,
           ),
           for (final CelestialBody body in CelestialBody.values)
-            if (body != CelestialBody.pluto)
-              body.name: SkySearchTarget(
-                id: body.name,
-                name: body.displayName,
-                subtitle: switch (body) {
-                  CelestialBody.sun => 'Star',
-                  CelestialBody.moon => 'Natural satellite',
-                  _ => 'Planet',
-                },
-                icon: switch (body) {
-                  CelestialBody.sun => TablerIcons.sun,
-                  CelestialBody.moon => TablerIcons.moon,
-                  _ => TablerIcons.planet,
-                },
-                body: body,
-              ),
+            body.name: SkySearchTarget(
+              id: body.name,
+              name: body.displayName,
+              subtitle: switch (body) {
+                CelestialBody.sun => 'Star',
+                CelestialBody.moon => 'Natural satellite',
+                CelestialBody.pluto => 'Dwarf planet',
+                _ => 'Planet',
+              },
+              icon: switch (body) {
+                CelestialBody.sun => TablerIcons.sun,
+                CelestialBody.moon => TablerIcons.moon,
+                _ => TablerIcons.planet,
+              },
+              body: body,
+            ),
           for (final CelestialObject object in deepSky)
             if (_deepSkyTarget(object) case final SkySearchTarget target)
               target.id: target,
           for (final SkyPattern pattern in catalogue.patterns.values)
-            if (_patternDirection(catalogue, pattern)
+            if (patternDirection(catalogue, pattern)
                 case final SkyVector center)
               pattern.code: SkySearchTarget(
                 id: pattern.code,
@@ -137,7 +137,7 @@ class SkySearchIndex {
     );
   }
 
-  static SkyVector? _patternDirection(
+  static SkyVector? patternDirection(
       SkyCatalogue catalogue, SkyPattern pattern) {
     SkyVector sum = const SkyVector(0, 0, 0);
     final Set<int> stars = pattern.lines

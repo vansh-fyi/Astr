@@ -786,9 +786,7 @@ void defineIssTrackingRouteTests() {
       await tester.tap(find.text('Now'));
       await tester.pump();
       expect(find.byType(AstrPassGraph), findsNothing);
-      expect(painter.map.station!.instantUtc, state.instantUtc);
-      await tester.tap(find.bySemanticsLabel('Show ISS').first);
-      await tester.pump();
+      expect(find.bySemanticsLabel('Show ISS'), findsNothing);
       expect(painter.map.station, isNull);
       expect(painter.map.passTrack, isNull);
       expect(transport.asked, hasLength(1));

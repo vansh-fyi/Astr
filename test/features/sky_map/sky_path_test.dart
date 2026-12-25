@@ -1,0 +1,367 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:astr/core/design/astr_calendar.dart';
+import 'package:astr/core/design/astr_graph.dart';
+import 'package:astr/core/providers/iss_observer_site_provider.dart';
+import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/features/astronomy/data/jpl_astro_engine.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
+import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
+import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
+import 'package:astr/features/catalog/data/repositories/celestrak_orbit_client.dart';
+import 'package:astr/features/catalog/data/repositories/orbit_provider_transport.dart';
+import 'package:astr/features/catalog/data/repositories/orbit_solution_repository.dart';
+import 'package:astr/features/catalog/data/repositories/sbdb_orbit_client.dart';
+import 'package:astr/features/catalog/presentation/providers/catalogue_observing_provider.dart';
+import 'package:astr/features/context/domain/entities/astr_context.dart';
+import 'package:astr/features/context/domain/entities/geo_location.dart';
+import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
+import 'package:astr/features/sky_map/sky_geometry.dart';
+import 'package:astr/features/sky_map/sky_map_painter.dart';
+import 'package:astr/features/sky_map/sky_map_screen.dart';
+import 'package:astr/features/sky_map/sky_path.dart';
+import 'package:astr/features/sky_map/sky_satellites.dart';
+import 'package:astr/features/sky_map/sky_search.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:timezone/data/latest_all.dart' as data;
+import 'package:timezone/timezone.dart' as tz;
+
+final DateTime _now = DateTime.utc(2026, 12, 8, 16, 30);
+const AstronomyObserverSite _site = AstronomyObserverSite(
+    latitudeDegrees: 20, longitudeDegrees: 75, timeZoneId: 'Asia/Kolkata');
+
+// Synthetic orbits distributed in longitude so that several are above
+// the test site's horizon. The two marker kinds use the same calculation.
+Uint8List _feed() => utf8.encode(<String>[
+      'OBJECT_NAME,OBJECT_ID,NORAD_CAT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,BSTAR,EPHEMERIS_TYPE',
+      for (int i = 0; i < 24; i++)
+        'TEST ${i + 1},2099-001A,${i == 0 ? 25544 : 90000 + i},2026-12-08T16:30:00,2.1,.001,2,10,20,${i * 15},0,0',
+    ].join('\n'));
+
+class _Feed implements IOrbitProviderTransport, IProviderPolicyStore {
+  @override
+  bool get isSupported => true;
+  @override
+  Future<String?> read() async => null;
+  @override
+  Future<void> write(String value) async {}
+  @override
+  Future<OrbitHttpResponse> get(Uri uri,
+          {required String userAgent,
+          required Duration timeout,
+          required int maxBytes}) async =>
+      OrbitHttpResponse(200, body: _feed());
+  OrbitProviderClients clients() {
+    final OrbitProviderAccess access = OrbitProviderAccess.from(
+        sourceApproved: true,
+        userAgent: OrbitProviderAccess.userAgentFor('1.0.0'));
+    return OrbitProviderClients(
+        sbdb: SbdbOrbitClient(transport: this, access: access),
+        celestrak:
+            CelestrakOrbitClient(transport: this, access: access, store: this));
+  }
+}
+
+class _Observer extends AstrContextNotifier {
+  @override
+  Future<AstrContext> build() async => AstrContext(
+        selectedDate: _now,
+        location:
+            const GeoLocation(latitude: 20, longitude: 75, name: 'Deccan'),
+      );
+
+  void move() => state = AsyncData<AstrContext>(state.requireValue
+      .copyWith(location: const GeoLocation(latitude: 19, longitude: 74)));
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(data.initializeTimeZones);
+  final JplAstroEngine engine = JplAstroEngine();
+
+  test('ISS and other marker paths clip each sample to one day around epoch',
+      () async {
+    final List<CelestrakSolution> orbits =
+        CelestrakParser.active(_feed(), fetchedAt: _now).toList();
+    for (final CelestrakSolution o in orbits.take(2)) {
+      final SkyPathTarget target = SkyPathTarget.satellite(o);
+      expect(target.name, o == orbits.first ? 'ISS' : 'TEST 2');
+      final SkyPath path = SkyPath.satellite(target, _site, _now)!;
+      expect(path.samples, hasLength(361));
+      expect(path.nearest(_now), 180);
+      for (final int sign in <int>[-1, 1]) {
+        final DateTime edge = _now.add(Duration(days: sign));
+        expect(SkyPath.satellite(target, _site, edge)!.samples, hasLength(181));
+        expect(
+            SkyPath.satellite(
+                target, _site, edge.add(Duration(microseconds: sign))),
+            isNull);
+      }
+    }
+    final Completer<SatellitePositions> result =
+        Completer<SatellitePositions>();
+    final SkySatellites layer = SkySatellites(result.complete,
+        () => result.completeError(StateError('no positions')));
+    addTearDown(layer.dispose);
+    layer.update((site: _site, utc: _now));
+    await layer.start(Future<Uint8List>.value(_feed()));
+    final SatellitePositions positions =
+        await result.future.timeout(const Duration(seconds: 10));
+    expect(positions.markers.length, greaterThan(1));
+    expect(positions.markers.every((SatelliteMarker m) => m.look.altitude >= 0),
+        isTrue);
+  });
+
+  test('the local night spans midnight and both clock changes', () {
+    final tz.Location zone = tz.getLocation('America/New_York');
+    for (final (int month, int day, int length) in <(int, int, int)>[
+      (3, 8, 23),
+      (11, 1, 25)
+    ]) {
+      final (DateTime start, DateTime end) =
+          SkyPath.window(zone, DateTime.utc(2026, month, day, 9));
+      expect(end.difference(start).inHours, length);
+      expect(tz.TZDateTime.from(start, zone).hour, 12);
+      expect(tz.TZDateTime.from(end, zone).hour, 12);
+      expect(tz.TZDateTime.from(end, zone).day, day);
+    }
+  });
+
+  test(
+      'fixed sky directions round trip at every time, including below the horizon',
+      () async {
+    final SkyVector star = SkyVector.radec(100 * degrees, -15 * degrees);
+    final SkyPath path = (await SkyPath.calculate(
+        target: SkyPathTarget.fixed('Star', star),
+        site: _site,
+        anchor: _now,
+        engine: engine,
+        cancelled: () => false))!;
+    expect(path.samples, hasLength(289));
+    expect(path.current(_now), 120);
+    expect(path.current(path.samples.last.utc), isNull);
+    expect(path.altitudes.any((double a) => a < 0), isTrue);
+    expect(path.altitudes.any((double a) => a > 0), isTrue);
+    for (final SkyPathSample p in path.samples) {
+      final SkyFrame frame = SkyFrame.at(p.utc, 20, 75)!;
+      expect(frame.toSky(p.horizontal).dot(star), closeTo(1, 1e-10));
+    }
+  });
+
+  test('every solar-system path agrees with a fresh qualified calculation',
+      () async {
+    for (final CelestialBody body in CelestialBody.values) {
+      final SkyPathTarget target = SkyPathTarget.moving(body.displayName, body);
+      final SkyPath? path = await SkyPath.calculate(
+          target: target,
+          site: _site,
+          anchor: _now,
+          engine: engine,
+          cancelled: () => false);
+      expect(path, isNotNull, reason: body.name);
+      expect(target.canAim, body != CelestialBody.sun);
+      final SkyPathSample p = path!.samples[path.nearest(_now)];
+      final CelestialPosition position =
+          (await engine.getPositionForSite(body: body, site: _site, time: _now))
+              .getOrElse((_) => throw StateError(body.name));
+      expect(p.altitude, closeTo(position.altitude, 1e-8));
+      expect(p.azimuth, closeTo(position.azimuth, 1e-8));
+    }
+  });
+
+  test('cancelled work and unsupported dates never supply partial paths',
+      () async {
+    for (final DateTime date in <DateTime>[_now, DateTime.utc(2030)]) {
+      expect(
+          await SkyPath.calculate(
+              target: const SkyPathTarget.moving('Moon', CelestialBody.moon),
+              site: _site,
+              anchor: date,
+              engine: engine,
+              cancelled: () => date == _now),
+          isNull);
+    }
+  });
+
+  testWidgets(
+      'search, preview, move through midnight, aim, restore live time and change site',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const MethodChannel channel = MethodChannel('astr/sky_orientation');
+    tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (MethodCall _) async => null);
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+    final ProviderContainer container = ProviderContainer(overrides: <Override>[
+      astrContextProvider.overrideWith(_Observer.new),
+      observerClockProvider.overrideWithValue(() => _now),
+      orbitProviderClientsProvider
+          .overrideWith((Ref ref) async => _Feed().clients()),
+      issObserverSiteProvider.overrideWithValue(
+          const CurrentInput<IssObserverSite>.ready(
+              null, IssSiteUnavailable(IssSiteRefusal.elevationUnavailable))),
+    ]);
+    addTearDown(container.dispose);
+    await tester.runAsync(() => container.read(astrContextProvider.future));
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container, child: const MaterialApp(home: SkyMapScreen())));
+    Future<void> waitFor(Finder finder) async {
+      for (int i = 0; i < 120 && finder.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 8)));
+        await tester.pump(const Duration(milliseconds: 30));
+      }
+      expect(finder, findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    final Finder sky = find.byWidgetPredicate(
+        (Widget w) => w is CustomPaint && w.painter is SkyMapPainter);
+    await waitFor(sky);
+    final SkyMapPainter painter =
+        tester.widget<CustomPaint>(sky).painter! as SkyMapPainter;
+    await tester.pump(const Duration(seconds: 3));
+    Future<void> button(String label) async {
+      await tester.tap(find.bySemanticsLabel(label).first);
+      await tester.pump();
+    }
+
+    expect(find.bySemanticsLabel('Show ISS'), findsNothing);
+    await button('Show constellations');
+    expect(find.text('Turning off Constellation art'), findsOneWidget);
+    await button('Show constellations');
+    expect(find.text('Turning on constellation art'), findsOneWidget);
+    await button('Show satellites');
+    expect(find.text('Showing Satellites'), findsOneWidget);
+    for (int i = 0; i < 100 && painter.satellites.isEmpty; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(painter.satellites, isNotEmpty);
+    final SatelliteMarker marker = painter.satellites.first;
+    final SkyFrame frame = painter.map.frame!;
+    final SkyVector target =
+        frame.horizontalDirection(marker.look.altitude, marker.look.azimuth);
+    painter.map.camera = SkyCamera.level(SkyVector(frame.east.dot(target),
+        frame.north.dot(target), frame.zenith.dot(target)));
+    painter.map.invalidate();
+    await tester.pump();
+    expect(painter.satelliteAt(tester.getCenter(sky)), marker);
+    await tester.tapAt(tester.getCenter(sky));
+    await tester.pump();
+    expect(find.byType(AstrPassGraph), findsOneWidget);
+    expect(find.text('Center and track'), findsNothing);
+    expect(painter.map.preview!.path.target.orbit!.identity.providerId,
+        marker.orbit.identity.providerId);
+    await button('Hide satellites');
+    expect(find.text('Hiding Satellites'), findsOneWidget);
+    expect(painter.satellites, isEmpty);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Hiding Satellites'), findsNothing);
+    await tester.tap(find.text('Now'));
+    await tester.pump();
+    for (final int day in <int>[9, 7]) {
+      await button('Choose a night');
+      await waitFor(find.byType(AstrCalendar));
+      await tester.tap(find.text(day.toString()));
+      await tester.pump();
+      final Finder status =
+          find.text(day == 9 ? 'Showing Future' : 'Showing Past');
+      await waitFor(status);
+      await tester.pump(const Duration(seconds: 3));
+      expect(status, findsOneWidget);
+      expect(
+          container.read(astrContextProvider).requireValue.selectedDate, _now);
+      await tester.tap(status);
+      await tester.pump();
+      expect(status, findsNothing);
+    }
+    Future<void> open(String query, String result) async {
+      await tester.tap(find.bySemanticsLabel('Search sky map').first);
+      await waitFor(find.byType(SkySearchSheet));
+      await tester.enterText(find.byType(EditableText), query);
+      await tester.pump();
+      await tester.tap(find.text(result).last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Show path'));
+      await tester.pump();
+      await waitFor(find.byType(AstrPassGraph));
+      await tester.pump();
+    }
+
+    await open('Sirius', 'Sirius');
+    expect(painter.map.preview!.selected.utc, _now);
+    expect(painter.map.preview!.nowIndex, 120);
+    expect(painter.map.centered, isTrue);
+    final SkyPathPreview view = painter.map.preview!;
+    final SkyProjection projection = painter.map.projection!;
+    final int tick = view.labels.keys.firstWhere((int i) {
+      final Offset? p = projection
+          .project(painter.map.frame!.toSky(view.path.samples[i].horizontal));
+      return p != null &&
+          (p.dy - projection.center.dy).abs() < 100 &&
+          (p - projection.center).distance > 45 &&
+          (Offset.zero & projection.size).deflate(40).contains(p);
+    });
+    await tester.tapAt(projection.project(
+        painter.map.frame!.toSky(view.path.samples[tick].horizontal))!);
+    await tester.pump();
+    expect(view.index, tick);
+    await tester.tapAt(tester.getRect(find.byType(AstrPassGraph)).center);
+    await tester.pump();
+    expect(view.selected.utc, DateTime.utc(2026, 12, 8, 18, 30));
+    await tester.tap(find.bySemanticsLabel('Next night').first);
+    await tester.pump();
+    await waitFor(find.byType(AstrPassGraph));
+    expect(
+        painter.map.preview!.selected.utc, DateTime.utc(2026, 12, 9, 18, 30));
+    expect(painter.map.preview!.nowIndex, isNull);
+    final SkyCamera phone = SkyCamera.level(SkyVector.north);
+    painter.map.updatePose(phone, accurate: true);
+    await tester.pump();
+    await tester.tap(find.text('Aim phone'));
+    await tester.pump();
+    final Rect plot = tester.getRect(find.byType(AstrPassGraph));
+    await tester.tapAt(Offset(plot.left + 2, plot.center.dy));
+    await tester.pump();
+    expect(painter.map.camera, same(phone));
+    expect(painter.map.preview!.selected.utc, DateTime.utc(2026, 12, 9, 6, 30));
+    expect(container.read(astrContextProvider).requireValue.selectedDate, _now);
+    await tester.tap(find.text('Now'));
+    await tester.pump();
+    expect(painter.map.preview, isNull);
+    expect(find.byType(AstrPassGraph), findsNothing);
+    await open('Saturn', 'Saturn');
+    expect(painter.map.preview!.path.target.body, CelestialBody.saturn);
+    await tester.tap(find.text('Center'));
+    await tester.pump();
+    expect(painter.map.centered, isTrue);
+    await tester.tap(find.text('Now'));
+    await tester.pump();
+    await open('Ursa Major', 'Ursa Major');
+    expect(painter.map.preview!.path.target.name, 'Ursa Major centre');
+    await tester.tap(find.text('Now'));
+    await tester.pump();
+    await open('Sun', 'Sun');
+    expect(find.text('Aim phone'), findsNothing);
+    expect(painter.map.following, isFalse);
+    await tester.tap(find.text('Now'));
+    await tester.pump();
+    await open('M31', 'Andromeda Galaxy (M31)');
+    expect(painter.map.preview!.path.target.fixed, isNotNull);
+    (container.read(astrContextProvider.notifier) as _Observer).move();
+    await tester.pump();
+    expect(painter.map.preview, isNull);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+}

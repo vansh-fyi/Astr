@@ -544,7 +544,7 @@ class IssTrackingController extends StateNotifier<IssTracking> {
   ({GeoLocation place, DataEnvelope<WeatherForecast> envelope})? _forecast;
   IssResult<IssPredictionWindow>? _window;
 
-  static final NamespacedAlias _alias = NamespacedAlias.tryCreate(
+  static final NamespacedAlias stationAlias = NamespacedAlias.tryCreate(
     namespaceWire: 'norad',
     text: kIssNoradNumber,
     key: normaliseAliasKey('norad', kIssNoradNumber),
@@ -607,7 +607,7 @@ class IssTrackingController extends StateNotifier<IssTracking> {
 
     OrbitLookup? answer;
     try {
-      answer = await iss.resolveOrbit(_alias, inputsCurrent: current);
+      answer = await iss.resolveOrbit(stationAlias, inputsCurrent: current);
     } on Object {
       answer = null;
     }

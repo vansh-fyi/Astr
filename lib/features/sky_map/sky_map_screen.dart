@@ -7,7 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
+import 'package:timezone/timezone.dart' as tz;
 
+import '../../app/router/night_picker_sheet.dart';
 import '../../core/design/astr_feedback.dart';
 import '../../core/design/astr_glass.dart';
 import '../../core/design/astr_graph.dart';
@@ -16,19 +18,27 @@ import '../../core/design/astr_roles.dart';
 import '../../core/design/astr_spacing.dart';
 import '../../core/design/astr_time.dart';
 import '../../core/providers/astronomy_observer_site_provider.dart';
+import '../../core/providers/iss_observer_site_provider.dart';
+import '../../core/providers/observer_input_provider.dart';
 import '../astronomy/domain/entities/astronomy_observer_site.dart';
+import '../astronomy/domain/entities/astronomy_outcome.dart';
 import '../astronomy/domain/entities/celestial_body.dart';
 import '../astronomy/domain/entities/celestial_position.dart';
+import '../astronomy/domain/entities/observing_night.dart';
 import '../astronomy/domain/repositories/i_astro_engine.dart';
 import '../astronomy/presentation/providers/astro_engine_provider.dart';
+import '../astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import '../catalog/data/repositories/catalog_repository_impl.dart'
     show kIssObjectId;
+import '../catalog/data/repositories/celestrak_orbit_client.dart';
+import '../catalog/data/repositories/orbit_solution_repository.dart';
 import '../catalog/domain/entities/celestial_object.dart';
 import '../catalog/presentation/providers/catalog_repository_provider.dart';
 import '../catalog/presentation/providers/catalogue_observing_provider.dart';
 import '../catalog/presentation/providers/iss_tracking_provider.dart';
 import '../catalog/presentation/widgets/iss_tracking_section.dart';
 import '../context/domain/entities/astr_context.dart';
+import '../context/domain/entities/observing_night_date.dart';
 import '../context/presentation/providers/astr_context_provider.dart';
 import '../dashboard/presentation/providers/home_facts_provider.dart';
 import '../dashboard/presentation/widgets/celestial_detail_sheet.dart';
@@ -40,6 +50,9 @@ import 'sky_map_controller.dart';
 import 'sky_map_painter.dart';
 import 'sky_motion.dart';
 import 'sky_object_sheet.dart';
+import 'sky_path.dart';
+import 'sky_path_panel.dart';
+import 'sky_satellites.dart';
 import 'sky_search.dart';
 
 class SkyMapScreen extends ConsumerStatefulWidget {
@@ -85,9 +98,22 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
   DateTime? _lastBodyRequest;
   bool _bodyRequestPending = false;
   int _bodyGeneration = 0;
+  SkySatellites? _satellites;
+  SatelliteFrame? _satelliteFrame;
+  String? _satelliteStatus;
+  NightInterval? _night;
+  DateTime? get _calendarUtc => _night?.start.toUtc();
+  int _nightRequest = 0;
+  int _relative = 0;
   IssSkySession? _iss;
+  SkyPathTarget? _pathTarget;
+  IssLocalTime? _pathTime;
+  bool _pathFailed = false;
+  int _pathRequest = 0;
+  DateTime get _now => ref.read(observerClockProvider)().toUtc();
   ProviderSubscription<IssTracking>? _issSubscription;
   bool _centerWhenReady = false;
+  final GlobalKey _headerControls = GlobalKey();
   final GlobalKey _bottomControls = GlobalKey();
 
   // The card can wrap at larger text sizes. Keep the pointing arrow above it.
@@ -97,8 +123,15 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
     final double inset = height == 0
         ? 0
         : height + MediaQuery.paddingOf(context).bottom + AstrSpace.f34;
-    if (_painter!.controlsInset == inset) return;
-    _painter!.controlsInset = inset;
+    final double header = (_headerControls.currentContext?.size?.height ?? 0) +
+        MediaQuery.paddingOf(context).top +
+        AstrSpace.f21;
+    if (_painter!.controlsInset == inset && _painter!.headerInset == header) {
+      return;
+    }
+    _painter!
+      ..headerInset = header
+      ..controlsInset = inset;
     _map?.invalidate();
   }
 
@@ -106,7 +139,11 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _clock = Timer.periodic(const Duration(seconds: 3), (_) => _syncFrame());
+    _clock = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
+      if (_foreground && (_satellites != null || timer.tick % 3 == 0)) {
+        _syncFrame();
+      }
+    });
   }
 
   @override
@@ -173,13 +210,28 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
         ..passTrack = track
         ..passLabels = labels;
     }
-    final DateTime now = map.station?.instantUtc ?? DateTime.now().toUtc();
+    final SkyPathPreview? preview = map.preview;
+    final DateTime live = _now;
+    if (preview != null) {
+      final int? current = preview.path.current(live);
+      if (current != preview.nowIndex) {
+        setState(() => preview.nowIndex = current);
+      }
+    }
+    final DateTime now = preview?.selected.utc ??
+        map.station?.instantUtc ??
+        _calendarUtc ??
+        live;
     final SkyFrame? frame = site == null
         ? null
         : SkyFrame.at(now, site.latitudeDegrees, site.longitudeDegrees);
     final bool availabilityChanged = (map.frame == null) != (frame == null);
+    final int relative = _previewUtc?.compareTo(live) ?? 0;
+    final bool crossedNow = relative != _relative;
+    _relative = relative;
     map.updateFrame(frame);
-    if (availabilityChanged) setState(() {});
+    _updateSatellites(frame == null ? null : site, now);
+    if (availabilityChanged || crossedNow) setState(() {});
     final bool jumped = _lastBodyRequest != null &&
         now.difference(_lastBodyRequest!).abs() > const Duration(seconds: 15);
     if (_bodySite != site || frame == null || jumped) {
@@ -212,9 +264,7 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
     final IQualifiedAstroEngine engine = ref.read(qualifiedAstroEngineProvider);
     try {
       final List<CelestialPosition?> positions = await Future.wait(
-        CelestialBody.values
-            .where((CelestialBody body) => body != CelestialBody.pluto)
-            .map((CelestialBody body) async {
+        CelestialBody.values.map((CelestialBody body) async {
           return (await engine.getPositionForSite(
                   body: body, time: time, site: site))
               .fold<CelestialPosition?>(
@@ -349,8 +399,26 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
 
   void _openObject(SkyMapController map, Offset point) {
     final SkyMapPainter? painter = _painter;
+    if (_satellites != null && _satelliteFrame != null) {
+      final SatelliteMarker? marker = painter?.satelliteAt(point);
+      if (marker != null && painter!.satellites.contains(marker)) {
+        unawaited(_showPath(
+            map, SkyPathTarget.satellite(marker.orbit), _satelliteFrame!.utc));
+        return;
+      }
+    }
+    if (_pathTarget != null) {
+      if (map.preview == null) return;
+      if (painter?.hitsGuidance(point) ?? false) {
+        map.alignPreview(aim: false);
+        return;
+      }
+      final int? index = painter?.passIndexAt(point);
+      if (index != null) _scrubPath(map, index);
+      return;
+    }
     if (painter?.hitsStation(point) ?? false) {
-      _stationActions(map);
+      _openPass(map);
       return;
     }
     if (map.passTrack != null) {
@@ -372,7 +440,7 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
     }
     final Object? target = painter?.objectAt(point);
     if (target == null) {
-      if (_iss?.previewing ?? false) return;
+      if (_previewUtc != null) return;
       setState(() {
         _controlsVisible = !_controlsVisible;
         _showRaisePrompt = false;
@@ -382,11 +450,16 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
       return;
     }
     if (target == kIssObjectId) {
-      _stationActions(map);
+      _openPass(map);
       return;
     }
     if (_iss?.previewing ?? false) return;
-    if (!map.select(target)) return;
+    if (!map.select(target,
+        patternCenter: target is SkyPattern
+            ? SkySearchIndex.patternDirection(map.catalogue, target)
+            : null)) {
+      return;
+    }
     final SkyStar? star = map.selected;
     final CelestialBody? body = map.selectedBody;
     final SkyPattern? pattern = map.catalogue.patterns[map.selectedPattern];
@@ -425,23 +498,31 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
         switch (body) {
           CelestialBody.sun => 'Star',
           CelestialBody.moon => 'Natural satellite',
+          CelestialBody.pluto => 'Dwarf planet',
           null => 'Constellation',
           _ => 'Planet',
         };
     final AstrContext? observer = ref.read(astrContextProvider).asData?.value;
-    final bool showVisibility = _iss?.position == null &&
+    final bool showVisibility = _night == null &&
+        _iss?.position == null &&
         body != null &&
         observer != null &&
         observerIsToday(observer, DateTime.now());
     unawaited(showAstrSheet<void>(
       context: context,
       builder: (BuildContext context) {
+        final SkyPathTarget? path = _selectedTarget(map);
+        final Widget? action =
+            path == null ? null : _pathAction(map, path, sheet: context);
         if (showVisibility) {
           return CelestialDetailSheet(
             objectId: body.name,
             title: title,
             subtitle: subtitle,
-            details: Text(detail, style: AstrText.body),
+            details: Column(spacing: AstrSpace.f8, children: <Widget>[
+              Text(detail, style: AstrText.body),
+              if (action != null) action,
+            ]),
             expandTrivia: true,
             footer: AstrGlassButton(
               icon: TablerIcons.currentLocation,
@@ -459,9 +540,124 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
           facts: detail,
           articleTitles: articles,
           onTrack: direction == null ? null : map.centerSelection,
+          pathAction: action,
         );
       },
     ));
+  }
+
+  SkyPathTarget? _selectedTarget(SkyMapController map) {
+    if (map.stationSelected) return null;
+    if (map.selectedBody case final CelestialBody body) {
+      return SkyPathTarget.moving(body.displayName, body);
+    }
+    final SkyVector? direction = map.targetDirection;
+    if (direction == null) return null;
+    final SkyStar? star = map.selected;
+    final SkyPattern? pattern = map.catalogue.patterns[map.selectedPattern];
+    final String? name = pattern != null
+        ? '${pattern.name} centre'
+        : star == null
+            ? map.guidedTargetName
+            : map.catalogue.nameOf(star) ?? star.designation;
+    return name == null ? null : SkyPathTarget.fixed(name, direction);
+  }
+
+  Widget _pathAction(SkyMapController map, SkyPathTarget target,
+          {BuildContext? sheet}) =>
+      AstrGlassButton(
+        label: 'Show path',
+        icon: TablerIcons.route,
+        compact: sheet == null,
+        variant: AstrButtonVariant.glass,
+        onPressed: () {
+          if (sheet != null) Navigator.of(sheet).pop();
+          unawaited(_showPath(map, target, _calendarUtc ?? _now));
+        },
+      );
+
+  Future<void> _showPath(
+      SkyMapController map, SkyPathTarget target, DateTime anchor) async {
+    final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
+    final AstrContext? observer = ref.read(astrContextProvider).asData?.value;
+    if (site == null || observer == null) return;
+    if (_iss != null) _disableIss(map);
+    final int request = ++_pathRequest;
+    bool cancelled() =>
+        !mounted ||
+        request != _pathRequest ||
+        site != ref.read(astronomyObserverSiteProvider);
+    setState(() {
+      _pathTarget = target;
+      _pathFailed = false;
+      _showRaisePrompt = false;
+      _controlsVisible = true;
+      _painter?.showGuidance = true;
+      map.preview = null;
+    });
+    _syncFrame();
+    SkyPath? path;
+    try {
+      path = await SkyPath.calculate(
+          target: target,
+          site: target.orbit == null ? site : _satelliteSite(site),
+          anchor: anchor,
+          engine: ref.read(qualifiedAstroEngineProvider),
+          cancelled: cancelled);
+    } on Exception catch (error) {
+      debugPrint('Sky path unavailable: $error');
+    }
+    if (cancelled()) return;
+    if (path == null) {
+      setState(() => _pathFailed = true);
+      return;
+    }
+    final IssLocalTime time =
+        IssLocalTime(observer.location, reference: path.samples.first.utc);
+    final tz.Location zone = tz.getLocation(site.timeZoneId);
+    final Map<int, String> labels = <int, String>{};
+    for (int i = 0; i < path.samples.length; i++) {
+      final DateTime utc = path.samples[i].utc;
+      if (target.orbit == null
+          ? tz.TZDateTime.from(utc, zone).minute == 0
+          : i % 60 == 0) {
+        labels[i] = time.clock(utc);
+      }
+    }
+    _pathTime = time;
+    map.preview = SkyPathPreview(path, anchor, _now, labels);
+    _syncFrame();
+    map.alignPreview(aim: map.following && target.canAim);
+  }
+
+  void _scrubPath(SkyMapController map, int index) {
+    final SkyPathPreview? view = map.preview;
+    if (view == null || index < 0 || index >= view.path.samples.length) return;
+    setState(() => view.index = index);
+    _syncFrame();
+  }
+
+  void _shiftPath(SkyMapController map, int days) {
+    final SkyPathPreview? view = map.preview;
+    if (view == null) return;
+    final tz.Location zone = tz.getLocation(view.path.site.timeZoneId);
+    final tz.TZDateTime local = tz.TZDateTime.from(view.selected.utc, zone);
+    final DateTime next = tz.TZDateTime(zone, local.year, local.month,
+            local.day + days, local.hour, local.minute)
+        .toUtc();
+    // The right endpoint belongs to the displayed window for navigation.
+    final DateTime anchor = view.index == view.path.samples.length - 1
+        ? next.subtract(SkyPath.step)
+        : next;
+    unawaited(_showPath(map, view.path.target, anchor));
+  }
+
+  void _exitPath(SkyMapController map) {
+    _pathRequest++;
+    _pathTarget = null;
+    _pathTime = null;
+    map.clearSelection();
+    _syncFrame();
   }
 
   Future<SkySearchIndex> _buildSearch(SkyCatalogue catalogue) async {
@@ -484,7 +680,7 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
       );
       if (!mounted || target == null) return;
       if (target.id == kIssObjectId) {
-        _enableIss(map);
+        await _searchStation(map);
         await index.remember(target);
         return;
       }
@@ -515,22 +711,179 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
     }
   }
 
-  void _toggleIss(SkyMapController map) {
-    if (_iss == null) {
-      _enableIss(map);
+  void _toast(String text) =>
+      showAstrToast(context, text, duration: const Duration(seconds: 2));
+
+  void _toggleArt(SkyMapController map) {
+    map.setArt(value: !map.showArt);
+    _toast(map.showArt
+        ? 'Turning on constellation art'
+        : 'Turning off Constellation art');
+  }
+
+  AstronomyObserverSite _satelliteSite(AstronomyObserverSite base) {
+    final IssObserverSite? height = ref.read(issObserverSiteProvider).value;
+    if (height is IssSiteQualified &&
+        height.site.latitudeDegrees == base.latitudeDegrees &&
+        height.site.longitudeDegrees == base.longitudeDegrees &&
+        height.site.timeZoneId == base.timeZoneId) {
+      return height.site;
+    }
+    return base;
+  }
+
+  void _toggleSatellites(SkyMapController map) {
+    final bool enable = _satellites == null;
+    _toast(enable ? 'Showing Satellites' : 'Hiding Satellites');
+    _satellites?.dispose();
+    _satellites = null;
+    _satelliteFrame = null;
+    _painter!.satellites = const <SatelliteMarker>[];
+    setState(() => _satelliteStatus = enable ? 'Loading satellites…' : null);
+    map.invalidate();
+    if (!enable) return;
+    final SkySatellites layer = SkySatellites((SatellitePositions positions) {
+      if (!mounted || _satelliteFrame != positions.frame) return;
+      _painter!.satellites = positions.markers;
+      final String? status =
+          positions.hasData ? null : 'No satellite positions for this time';
+      if (_satelliteStatus != status) setState(() => _satelliteStatus = status);
+      map.invalidate();
+    }, () {
+      if (!mounted) return;
+      _painter!.satellites = const <SatelliteMarker>[];
+      setState(() => _satelliteStatus = 'Satellite data unavailable');
+      map.invalidate();
+    });
+    _satellites = layer;
+    _syncFrame();
+    unawaited(layer.start(ref.read(orbitProviderClientsProvider.future).then(
+        (OrbitProviderClients clients) => clients.celestrak.activeGroup())));
+  }
+
+  void _updateSatellites(AstronomyObserverSite? site, DateTime instant) {
+    final SkySatellites? layer = _satellites;
+    if (layer == null || !_foreground) return;
+    final SatelliteFrame? frame =
+        site == null ? null : (site: _satelliteSite(site), utc: instant);
+    final SatelliteFrame? prior = _satelliteFrame;
+    if (frame == prior) return;
+    if (frame == null ||
+        frame.site != prior?.site ||
+        _previewUtc != null ||
+        frame.utc.difference(prior!.utc).abs() > const Duration(seconds: 2)) {
+      _painter!.satellites = const <SatelliteMarker>[];
+      _map!.invalidate();
+    }
+    _satelliteFrame = frame;
+    if (frame != null) layer.update(frame);
+  }
+
+  Future<void> _searchStation(SkyMapController map) async {
+    final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
+    if (site == null) return;
+    final int request = ++_pathRequest;
+    bool current() =>
+        mounted &&
+        request == _pathRequest &&
+        site == ref.read(astronomyObserverSiteProvider);
+    final DateTime? selected = _calendarUtc ?? map.station?.instantUtc;
+    try {
+      final OrbitLookup result = await ref
+          .read(issObservingProvider)
+          .resolveOrbit(IssTrackingController.stationAlias,
+              inputsCurrent: current);
+      if (!current()) return;
+      if (result
+          case OrbitSolutionFound(orbit: final CelestrakSolution orbit)) {
+        await ref.read(issObserverSiteResultProvider.future);
+        if (!current()) return;
+        await _showPath(map, SkyPathTarget.satellite(orbit), selected ?? _now);
+        return;
+      }
+    } on Object catch (error) {
+      debugPrint('ISS orbit unavailable: $error');
+    }
+    if (current()) _toast('ISS orbit unavailable');
+  }
+
+  DateTime? get _previewUtc =>
+      _map?.preview?.selected.utc ??
+      ((_iss?.previewing ?? false) || !(_iss?.tracking.isLive ?? true)
+          ? _map?.station?.instantUtc
+          : null) ??
+      _calendarUtc;
+
+  void _live(SkyMapController map) {
+    _nightRequest++;
+    _night = null;
+    if (_iss != null) _disableIss(map);
+    _exitPath(map);
+  }
+
+  Future<void> _chooseNight(
+      SkyMapController map, AstronomyObserverSite site) async {
+    final tz.Location zone = tz.getLocation(site.timeZoneId);
+    final DateTime today = tz.TZDateTime.from(_now, zone);
+    final DateTime selected =
+        observingFrameOf(tz.TZDateTime.from(_previewUtc ?? _now, zone));
+    final DateTime? picked = await showAstrSheet<DateTime>(
+      context: context,
+      builder: (BuildContext sheet) => NightPickerSheet(
+        selected: selected,
+        first: DateTime(today.year, today.month, today.day - 10),
+        last: DateTime(today.year, today.month, today.day + 10),
+        today: today,
+        closeIcon: TablerIcons.x,
+        onSelect: (DateTime day) => Navigator.pop(sheet, day),
+      ),
+    );
+    if (!mounted ||
+        picked == null ||
+        site != ref.read(astronomyObserverSiteProvider)) {
+      return;
+    }
+    final int request = ++_nightRequest;
+    AstronomyOutcome<ObservingNight>? result;
+    try {
+      result = await ref
+          .read(qualifiedObservingEphemerisProvider)
+          .observingNightForSite(
+              civilDate: observingFrameOf(picked), site: site);
+    } on Exception catch (error) {
+      debugPrint('Night unavailable: $error');
+    }
+    if (!mounted ||
+        request != _nightRequest ||
+        site != ref.read(astronomyObserverSiteProvider)) {
+      return;
+    }
+    if (result
+        case AstronomyComputed<ObservingNight>(
+          value: final NightInterval night
+        )) {
+      final SkyPathTarget? target = _pathTarget;
+      if (_iss != null) _disableIss(map);
+      setState(() {
+        _night = night;
+        _showRaisePrompt = false;
+        _controlsVisible = true;
+      });
+      if (target != null && target.orbit == null) {
+        await _showPath(map, target, night.start.toUtc());
+      } else {
+        _exitPath(map);
+      }
     } else {
-      _disableIss(map);
+      _toast(result is AstronomyComputed<ObservingNight>
+          ? 'The sun does not set on this date'
+          : 'Night unavailable for this date');
     }
   }
 
   void _enableIss(SkyMapController map, {int? passId}) {
     _showRaisePrompt = false;
     _centerWhenReady = true;
-    if (_iss != null) {
-      _iss!.exitPreview();
-      _refreshStation(map);
-      return;
-    }
     final IssSkySession session = IssSkySession(passId: passId);
     _iss = session;
     _issSubscription = ref.listenManual<IssTracking>(
@@ -562,89 +915,16 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
     setState(() {});
   }
 
-  void _stationActions(SkyMapController map) {
+  void _openPass(SkyMapController map) {
     final IssSkySession? session = _iss;
-    if (session == null || session.position == null) return;
-    unawaited(showAstrSheet<void>(
-      context: context,
-      builder: (BuildContext sheet) => Consumer(
-        builder: (BuildContext context, WidgetRef ref, _) {
-          final IssTracking tracking =
-              ref.watch(issTrackingProvider(IssObserving.objectId));
-          final IssPositionReading? p = session.position;
-          final IssPredictionWindow? window = session.window;
-          final IssNextPass? next = p == null || window == null
-              ? null
-              : issNextPass(
-                  window.passes, tracking.instantUtc ?? window.fromUtc);
-          void select({required bool guide}) {
-            Navigator.of(sheet).pop();
-            map.selectStation(guide: guide);
-          }
-
-          return AstrSheet(
-            title: 'International Space Station',
-            subtitle: 'NORAD 25544',
-            expand: false,
-            closeIcon: TablerIcons.x,
-            onClose: () => Navigator.of(sheet).pop(),
-            children: <Widget>[
-              if (p != null) ...<Widget>[
-                Text(
-                    '${IssWords.degrees(p.altitudeDegrees)} altitude · '
-                    '${IssWords.compass(p.azimuthDegrees)} · ${IssWords.kilometres(p.rangeKm)}',
-                    style: AstrText.body),
-                AstrGlassButton(
-                  label: 'Center and track',
-                  wrapLabel: true,
-                  onPressed: () => select(guide: false),
-                ),
-                if (map.pointing != Pointing.unavailable)
-                  AstrGlassButton(
-                    label: 'Guide with phone',
-                    wrapLabel: true,
-                    variant: AstrButtonVariant.outline,
-                    onPressed: () => select(guide: true),
-                  ),
-                if (!session.previewing && session.track != null)
-                  AstrGlassButton(
-                    label: 'Preview this pass',
-                    wrapLabel: true,
-                    variant: AstrButtonVariant.outline,
-                    onPressed: () {
-                      Navigator.of(sheet).pop();
-                      session.scrub(session.track!.peakIndex);
-                      _centerWhenReady = true;
-                      _refreshStation(map);
-                    },
-                  ),
-                if (!session.previewing &&
-                    next is IssNextPassFound &&
-                    next.pass.id != session.track?.id)
-                  AstrGlassButton(
-                    label: 'Preview next likely visible pass',
-                    wrapLabel: true,
-                    variant: AstrButtonVariant.outline,
-                    onPressed: () {
-                      Navigator.of(sheet).pop();
-                      session.preview(next.pass.id);
-                      _centerWhenReady = true;
-                      _refreshStation(map);
-                    },
-                  ),
-                if (next is IssNextPassNone)
-                  Text('No likely visible pass in this prediction window',
-                      style: AstrText.labelMd),
-                if (next is IssNextPassUnchecked)
-                  Text('Visibility could not be checked',
-                      style: AstrText.labelMd),
-              ] else
-                Text(_stationStatus(session), style: AstrText.body),
-            ],
-          );
-        },
-      ),
-    ));
+    final IssSkyTrack? track = session?.track;
+    if (session == null || session.previewing) return;
+    if (track == null) {
+      unawaited(_searchStation(map));
+      return;
+    }
+    session.scrub(track.peakIndex);
+    _refreshStation(map);
   }
 
   String _stationStatus(IssSkySession session) {
@@ -723,22 +1003,19 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
                 )),
                 Expanded(
                     child: AstrGlassButton(
-                  label: session.tracking.isLive ? 'Now' : 'Exit preview',
+                  label: 'Now',
                   wrapLabel: true,
                   onPressed: () {
-                    session.exitPreview();
-                    _centerWhenReady = true;
-                    _refreshStation(map);
+                    _live(map);
                   },
                 )),
               ]),
-            ] else if (p != null)
-              AstrGlassButton(
-                label: label,
-                wrapLabel: true,
-                variant: AstrButtonVariant.glass,
-                onPressed: () => _stationActions(map),
-              ),
+            ] else ...<Widget>[
+              if (p != null)
+                Text(label,
+                    style: AstrText.labelMd, textAlign: TextAlign.center),
+              AstrGlassButton(label: 'Now', onPressed: () => _live(map)),
+            ],
             if (status.isNotEmpty)
               Text(status,
                   textAlign: TextAlign.center, style: AstrText.labelSm),
@@ -756,17 +1033,50 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
         ref.watch(astronomyObserverSiteProvider);
     ref.listen<AstronomyObserverSite?>(astronomyObserverSiteProvider,
         (AstronomyObserverSite? previous, AstronomyObserverSite? next) {
-      _syncFrame();
+      if (previous != next) {
+        _nightRequest++;
+        _night = null;
+      }
+      if (_pathTarget != null && previous != next && _map != null) {
+        _exitPath(_map!);
+      } else {
+        _syncFrame();
+      }
       if (previous?.latitudeDegrees != next?.latitudeDegrees ||
           previous?.longitudeDegrees != next?.longitudeDegrees) {
         unawaited(_syncSensors());
       }
     });
     final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
-    final String? place =
-        observer?.location.placeName ?? observer?.location.name;
     final SkyMapController? map = _map;
-    if (_iss != null || (_painter?.controlsInset ?? 0) > 0) {
+    if (_satellites != null) {
+      ref.listen(issObserverSiteProvider,
+          (_, CurrentInput<IssObserverSite> next) => _syncFrame());
+    }
+    final DateTime? shown = _previewUtc;
+    final Duration tolerance =
+        map?.preview == null ? Duration.zero : map!.preview!.path.interval ~/ 2;
+    final Duration offset = shown?.difference(_now) ?? Duration.zero;
+    final bool future = offset > tolerance;
+    final bool past = offset < -tolerance;
+    final bool narrow = MediaQuery.sizeOf(context).width < AstrLayout.w377;
+    String? place = observer?.location.placeName ?? observer?.location.name;
+    if (shown != null && observer != null) {
+      final IssLocalTime local =
+          IssLocalTime(observer.location, reference: shown);
+      final NightInterval? night = _night;
+      if (night != null && map?.preview == null) {
+        final String range = !night.hasSunset && !night.hasSunrise
+            ? 'Polar night'
+            : '${local.clock(night.start)}–${local.clock(night.end)}';
+        final String separator = narrow ? '\n' : ' · ';
+        place = '${local.day(night.frameStart)}$separator$range';
+      } else {
+        place = local.dayClock(shown);
+      }
+    }
+    final bool hasPanel = _iss != null || _pathTarget != null;
+    if (map != null) {
       WidgetsBinding.instance.addPostFrameCallback(_measureControls);
     }
     return Scaffold(
@@ -816,69 +1126,106 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
           if (_controlsVisible || map?.frame == null)
             SafeArea(
               child: Padding(
-                padding: const EdgeInsets.all(AstrSpace.f13),
+                padding: EdgeInsets.symmetric(
+                    horizontal: narrow ? AstrSpace.f5 : AstrSpace.f13,
+                    vertical: AstrSpace.f13),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    Row(children: <Widget>[
-                      AstrGlassTile(
-                        icon: TablerIcons.chevronLeft,
-                        label: 'Back to previous screen',
-                        size: AstrTileSize.sm,
-                        onPressed: _close,
-                      ),
-                      if (map != null)
+                    Column(key: _headerControls, children: <Widget>[
+                      Row(children: <Widget>[
                         AstrHitTarget(
-                          onPressed: () => _toggleIss(map),
+                          onPressed: _close,
                           child: AstrGlassTile(
-                            icon: TablerIcons.satellite,
-                            label: 'Show ISS',
+                            icon: TablerIcons.chevronLeft,
+                            label: 'Back to previous screen',
                             size: AstrTileSize.sm,
-                            selected: _iss != null,
-                            onPressed: () => _toggleIss(map),
+                            onPressed: _close,
                           ),
                         ),
-                      Expanded(
-                        child: Semantics(
-                          customSemanticsActions: <CustomSemanticsAction,
-                              VoidCallback>{
-                            const CustomSemanticsAction(
-                                label: 'Sky map credits'): _credits,
-                          },
-                          child: GestureDetector(
-                            onLongPress: _credits,
-                            child: Column(children: <Widget>[
-                              Text('Sky Map', style: AstrText.title),
-                              if (place != null)
-                                Text(place,
-                                    style: AstrText.labelSm,
-                                    textAlign: TextAlign.center,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis),
-                            ]),
+                        if (map != null && site != null)
+                          AstrHitTarget(
+                            onPressed: () => _chooseNight(map, site),
+                            child: AstrGlassTile(
+                              icon: future
+                                  ? TablerIcons.calendarFilled
+                                  : TablerIcons.calendar,
+                              label: 'Choose a night',
+                              size: AstrTileSize.sm,
+                              onPressed: () => _chooseNight(map, site),
+                            ),
+                          ),
+                        Expanded(
+                          child: Semantics(
+                            customSemanticsActions: <CustomSemanticsAction,
+                                VoidCallback>{
+                              const CustomSemanticsAction(
+                                  label: 'Sky map credits'): _credits,
+                            },
+                            child: GestureDetector(
+                              onLongPress: _credits,
+                              child: Column(children: <Widget>[
+                                Text('Sky Map',
+                                    style: AstrText.title,
+                                    textAlign: TextAlign.center),
+                                if (place != null)
+                                  Text(place,
+                                      style: AstrText.labelSm,
+                                      textAlign: TextAlign.center,
+                                      maxLines: shown == null ? 1 : 2,
+                                      overflow: TextOverflow.ellipsis),
+                              ]),
+                            ),
                           ),
                         ),
-                      ),
-                      SizedBox(
-                          width: map == null ? AstrSpace.f13 : AstrSpace.f55),
-                      AstrGlassTile(
-                        icon: TablerIcons.hierarchy,
-                        label: 'Show constellations',
-                        size: AstrTileSize.sm,
-                        selected: map?.showArt ?? false,
-                        onPressed: map == null
-                            ? null
-                            : () => map.setArt(value: !map.showArt),
-                      ),
+                        if (map != null) ...<Widget>[
+                          AstrHitTarget(
+                            onPressed: () => _toggleSatellites(map),
+                            child: AstrGlassTile(
+                              icon: TablerIcons.satellite,
+                              label: _satellites == null
+                                  ? 'Show satellites'
+                                  : 'Hide satellites',
+                              size: AstrTileSize.sm,
+                              selected: _satellites != null,
+                              onPressed: () => _toggleSatellites(map),
+                            ),
+                          ),
+                          AstrHitTarget(
+                            onPressed: () => _toggleArt(map),
+                            child: AstrGlassTile(
+                              icon: TablerIcons.hierarchy,
+                              label: 'Show constellations',
+                              size: AstrTileSize.sm,
+                              selected: map.showArt,
+                              onPressed: () => _toggleArt(map),
+                            ),
+                          ),
+                        ],
+                      ]),
+                      if (map != null && (future || past))
+                        Center(
+                            child: Semantics(
+                                button: true,
+                                hint: 'Return to now',
+                                child: AstrToast(
+                                    message: future
+                                        ? 'Showing Future'
+                                        : 'Showing Past',
+                                    onDismiss: () => _live(map)))),
+                      if (_satelliteStatus case final String status)
+                        Text(status,
+                            style: AstrText.labelSm,
+                            textAlign: TextAlign.center),
                     ]),
                     if (map != null && site != null)
                       Expanded(
                           child: Align(
                         alignment: Alignment.bottomCenter,
                         child: ConstrainedBox(
-                            key: _iss != null ? _bottomControls : null,
+                            key: hasPanel ? _bottomControls : null,
                             constraints: BoxConstraints(
-                              maxHeight: _iss == null
+                              maxHeight: !hasPanel
                                   ? double.infinity
                                   : math.max(
                                       AstrSpace.f89,
@@ -891,6 +1238,31 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
                               child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: <Widget>[
+                                    if (_pathTarget
+                                        case final SkyPathTarget target)
+                                      SkyPathPanel(
+                                        target: target,
+                                        preview: map.preview,
+                                        time: _pathTime,
+                                        failed: _pathFailed,
+                                        onShift: (int days) =>
+                                            _shiftPath(map, days),
+                                        onScrub: (int index) =>
+                                            _scrubPath(map, index),
+                                        onNow: () => _live(map),
+                                        centered: map.centered,
+                                        onCenter: () =>
+                                            map.alignPreview(aim: false),
+                                        onAim: target.canAim &&
+                                                map.pointing !=
+                                                    Pointing.unavailable
+                                            ? () => map.alignPreview(aim: true)
+                                            : null,
+                                      )
+                                    else if (_iss == null &&
+                                        map.guidedTargetName != null &&
+                                        _selectedTarget(map) != null)
+                                      _pathAction(map, _selectedTarget(map)!),
                                     if (_iss case final IssSkySession session)
                                       _stationPanel(map, session, observer),
                                     if (_pointingHint(map)
@@ -905,7 +1277,8 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
                                               textAlign: TextAlign.center),
                                         ),
                                       ),
-                                    if (!(_iss?.previewing ?? false))
+                                    if (_pathTarget == null &&
+                                        !(_iss?.previewing ?? false))
                                       Center(
                                         child: _SkySearchCompass(
                                           map: map,
@@ -930,6 +1303,11 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
   }
 
   String? _pointingHint(SkyMapController map) {
+    if (_pathTarget != null &&
+        (map.preview == null || map.guidedTargetName == null)) {
+      return null;
+    }
+    if (map.selectedBody == CelestialBody.sun) return null;
     if (map.stationSelected && map.guidedTargetName == null) return null;
     if (map.pointing == Pointing.unavailable) {
       final String? target = map.guidedTargetName;
@@ -952,6 +1330,7 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _issSubscription?.close();
+    _satellites?.dispose();
     _clock?.cancel();
     unawaited(_sensor?.cancel());
     _map?.dispose();
