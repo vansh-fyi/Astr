@@ -6,7 +6,8 @@ import '../../domain/identity/identity_redirects.dart';
 import '../../domain/identity/namespaced_alias.dart';
 import '../../domain/identity/object_id.dart';
 import '../../domain/repositories/i_catalog_lookup.dart';
-import '../artifacts/catalogue_manifest.dart' show kCatalogueNormaliserVersion;
+import '../artifacts/catalogue_manifest.dart' show kCatalogueNormaliserVersion, normaliseAliasKey;
+import '../artifacts/catalogue_prefix_store.dart';
 import '../artifacts/catalogue_release_reader.dart';
 import '../legacy/legacy_id_table.dart';
 
@@ -61,6 +62,26 @@ abstract class CatalogueLocalSource implements CatalogueSearchSource {
     required bool Function() isCurrent,
   }) async =>
       const <CatalogueSearchCandidate>[];
+
+  /// The id of a local source whose exact answer this source may stand in for, or
+  /// null. A source named here joins that source's exact group: either one proving a
+  /// complete miss for the same namespace and release is enough, so a published
+  /// identifier route can settle a designation that a partial installed index cannot.
+  String? exactAlternativeTo(CatalogueSearchQuery query) => null;
+}
+
+/// A local source that spends the network on its own reads (a static bucket, not a
+/// provider) and so must know what the rest of the search has already used.
+abstract interface class CatalogueTransferAware {
+  /// Like [CatalogueLocalSource.enrich], with [usedBytes] already spent by the other
+  /// sources and by this source's earlier pages, so that the whole search stays under
+  /// [CatalogueSearchLimits.maxTransferBytes].
+  Future<CatalogueSearchSourceResult> enrichWithin(
+    CatalogueSearchQuery query, {
+    String? cursorToken,
+    required bool Function() isCurrent,
+    required int usedBytes,
+  });
 }
 
 /// A source that asks another service. The fixed-sky adapters (Sesame, VizieR
@@ -586,6 +607,336 @@ final class _CachedRange {
 }
 
 // ---------------------------------------------------------------------------
+// Name portions and the exact identifier route
+// ---------------------------------------------------------------------------
+
+/// The source id of the name portions and the identifier route in a search snapshot.
+const String kCataloguePortionsSourceId = 'catalogue_portions';
+
+/// Name and identifier portions of a published prefix release, read through
+/// [CataloguePrefixStore] (docs/catalogue-search-feasibility.md, plan 18-08, D-10, D-11).
+///
+/// * A name typed in the field is answered from the portions already on the device and, when
+///   an origin is enrolled, from at most three more small reads. The words that match the
+///   start of a name are prefix rows; only when none does and the release serves one-edit
+///   recovery, "Did you mean" candidates are read, labelled as possible spellings, never an
+///   identity and never a reason to say the object is absent.
+/// * An explicit M, NGC, IC or PGC designation is looked up on the release's sorted identifier
+///   fences: one index read (once, then cached) and one block read. A namespace the manifest
+///   declares covered answers a complete miss for its upstream release; an alias-only one
+///   (PGC) can confirm a hit and never an absence; one it does not list is unsupported.
+/// * A portion that is corrupt, truncated, for another release or beyond a limit is a visible
+///   state (`invalidResponse`, `unavailable`, or a truncated answer), never a miss.
+/// * It never starts a connection by itself. With no origin enrolled, as in production until the
+///   cost and rights gates are cleared, nothing is read at all: with no release on the device the
+///   answer carries no claim.
+final class CataloguePrefixLocalSource extends CatalogueLocalSource implements CatalogueTransferAware {
+  CataloguePrefixLocalSource({required CataloguePrefixStore store, int rememberedAnswers = 32})
+      : _store = store,
+        _remembered = rememberedAnswers;
+
+  static const String sourceId = kCataloguePortionsSourceId;
+
+  /// The namespaces the identifier route can carry.
+  static const Set<AliasNamespace> routeNamespaces = <AliasNamespace>{
+    AliasNamespace.messier,
+    AliasNamespace.ngc,
+    AliasNamespace.ic,
+    AliasNamespace.pgc,
+  };
+
+  final CataloguePrefixStore _store;
+  final int _remembered;
+
+  bool _looked = false;
+  String? _release;
+  Future<void>? _warming;
+  final Map<String, CatalogueSearchSourceResult> _answers = <String, CatalogueSearchSourceResult>{};
+  final Map<String, ({List<CatalogueSearchCandidate> rows, bool truncated})> _prefixes =
+      <String, ({List<CatalogueSearchCandidate> rows, bool truncated})>{};
+
+  @override
+  String get id => sourceId;
+
+  /// The release id now served, or null before the first look or with none on the device.
+  @override
+  String? get releaseKey => _release;
+
+  /// Optional scope: it never makes a search wait and an absent release is not a miss.
+  @override
+  bool requiredFor(CatalogueSearchQuery query) => false;
+
+  @override
+  String? exactAlternativeTo(CatalogueSearchQuery query) =>
+      _isDesignation(query) && query.namespace != AliasNamespace.pgc ? ExactLookupSource.sourceId : null;
+
+  /// Looks at the release on the device, cleans what an interrupted update left and, when an origin is
+  /// enrolled, asks the bucket whether a newer release exists. The Objects screen runs it once when it
+  /// opens, never from a keystroke. A failed check leaves the release already held serving.
+  Future<void> warm() => _warming ??= _warm().whenComplete(() => _warming = null);
+
+  Future<void> _warm() async {
+    try {
+      await _store.recover();
+      if (_store.isEnrolled) {
+        try {
+          await _store.refresh();
+        } on Object {
+          // the release already held keeps serving
+        }
+      }
+      _adopt(await _store.activeReleaseId());
+    } on Object {
+      _adopt(null);
+    }
+    _looked = true;
+  }
+
+  void _adopt(String? release) {
+    if (_release != release) {
+      _answers.clear();
+      _prefixes.clear();
+    }
+    _release = release;
+  }
+
+  bool _isDesignation(CatalogueSearchQuery query) =>
+      query.route == CatalogueSearchRoute.fixedCatalogue && query.isExplicitDesignation && routeNamespaces.contains(query.namespace);
+
+  bool _isName(CatalogueSearchQuery query) => query.route == CatalogueSearchRoute.nameCandidates && query.aliasKey.isNotEmpty;
+
+  String _memo(CatalogueSearchQuery query) => '${_release ?? ''}|${query.mode.name}|${query.namespace?.wire ?? ''}|${query.aliasKey}';
+
+  CatalogueSearchSourceResult _status(CatalogueSearchQuery query, CatalogueSourceState state, {FailureReason? reason}) =>
+      catalogueSourceStatus(id, query, state, reason: reason);
+
+  /// A remembered answer replayed from memory: no transfer.
+  CatalogueSearchSourceResult _replay(CatalogueSearchSourceResult r) => CatalogueSearchSourceResult(
+        sourceId: r.sourceId,
+        state: r.state,
+        mode: r.mode,
+        queryKey: r.queryKey,
+        namespace: r.namespace,
+        release: r.release,
+        complete: r.complete,
+        truncated: r.truncated,
+        cursor: r.cursor,
+        reason: r.reason,
+        candidates: r.candidates,
+      );
+
+  @override
+  CatalogueSearchSourceResult project(CatalogueSearchQuery query) {
+    final bool name = _isName(query);
+    if (!name && !_isDesignation(query)) return _status(query, CatalogueSourceState.noMatch);
+    if (!_looked) return _status(query, CatalogueSourceState.pending);
+    // No release on the device: no scope and no claim.
+    if (_release == null) return _status(query, CatalogueSourceState.noMatch);
+    final CatalogueSearchSourceResult? held = _answers[_memo(query)];
+    if (held != null) return _replay(held);
+    if (name) {
+      // A whole prefix answer already read holds every longer key that extends it.
+      for (final MapEntry<String, ({List<CatalogueSearchCandidate> rows, bool truncated})> e in _prefixes.entries) {
+        final List<String> parts = e.key.split('|');
+        if (parts.first != _release || parts.length != 2 || e.value.truncated || !query.aliasKey.startsWith(parts.last)) continue;
+        final List<CatalogueSearchCandidate> rows = <CatalogueSearchCandidate>[
+          for (final CatalogueSearchCandidate c in e.value.rows)
+            if ((c.matchedText == null ? '' : normaliseAliasKey('name', c.matchedText!)).startsWith(query.aliasKey)) c,
+        ];
+        return CatalogueSearchSourceResult(
+          sourceId: id,
+          state: rows.isEmpty ? CatalogueSourceState.noMatch : CatalogueSourceState.match,
+          mode: query.mode,
+          queryKey: query.aliasKey,
+          release: _release,
+          candidates: rows,
+        );
+      }
+    }
+    return _status(query, CatalogueSourceState.pending);
+  }
+
+  @override
+  Future<CatalogueSearchSourceResult> enrich(
+    CatalogueSearchQuery query, {
+    String? cursorToken,
+    required bool Function() isCurrent,
+  }) =>
+      enrichWithin(query, cursorToken: cursorToken, isCurrent: isCurrent, usedBytes: 0);
+
+  @override
+  Future<CatalogueSearchSourceResult> enrichWithin(
+    CatalogueSearchQuery query, {
+    String? cursorToken,
+    required bool Function() isCurrent,
+    required int usedBytes,
+  }) async {
+    final bool name = _isName(query);
+    if (!name && !_isDesignation(query)) return _status(query, CatalogueSourceState.noMatch);
+    if (!_looked) await warm();
+    if (!isCurrent()) return _status(query, CatalogueSourceState.pending);
+    final String? release = _release;
+    if (release == null) return _status(query, CatalogueSourceState.noMatch);
+    final CatalogueSearchSourceResult? held = cursorToken == null ? _answers[_memo(query)] : null;
+    if (held != null) return _replay(held);
+    final CataloguePrefixBudget budget = CataloguePrefixBudget(usedBytes: usedBytes);
+    try {
+      final CatalogueSearchSourceResult result =
+          name ? await _readName(query, cursorToken, release, budget, isCurrent) : await _readDesignation(query, release, budget, isCurrent);
+      if (!isCurrent()) return _status(query, CatalogueSourceState.pending);
+      _remember(query, result, name);
+      return result;
+    } on CataloguePrefixException catch (e) {
+      if (e.reason == CataloguePrefixReason.cursorInvalid) {
+        throw const CatalogueSearchCursorException(CatalogueSearchCursorReason.malformed, 'cursor position');
+      }
+      return switch (e.reason) {
+        CataloguePrefixReason.sourceFailed => _status(query, CatalogueSourceState.unavailable, reason: FailureReason.providerUnavailable),
+        _ => _status(query, CatalogueSourceState.invalidResponse, reason: FailureReason.malformedResponse),
+      };
+    }
+  }
+
+  void _remember(CatalogueSearchQuery query, CatalogueSearchSourceResult result, bool name) {
+    // Only a settled answer is remembered: a cut, failed or pending one would later read as an answer.
+    if (!result.isUsable || result.truncated || result.cursor != null) return;
+    _answers.remove(_memo(query));
+    _answers[_memo(query)] = result;
+    while (_answers.length > _remembered) {
+      _answers.remove(_answers.keys.first);
+    }
+    if (name) {
+      final List<CatalogueSearchCandidate> rows = <CatalogueSearchCandidate>[
+        for (final CatalogueSearchCandidate c in result.candidates)
+          if (c.kind != CatalogueMatchKind.typo) c,
+      ];
+      _prefixes.remove('$_release|${query.aliasKey}');
+      _prefixes['$_release|${query.aliasKey}'] = (rows: rows, truncated: false);
+      while (_prefixes.length > _remembered) {
+        _prefixes.remove(_prefixes.keys.first);
+      }
+    }
+  }
+
+  CatalogueSearchCandidate _candidate(CataloguePrefixRow row, CatalogueMatchKind kind, AliasNamespace namespace, String provenance) =>
+      CatalogueSearchCandidate(
+        identityKey: row.id.value,
+        id: row.id,
+        displayName: row.name,
+        family: row.family,
+        kind: kind,
+        sourceId: id,
+        matchedText: row.text,
+        namespace: namespace,
+        provenance: provenance,
+      );
+
+  Future<CatalogueSearchSourceResult> _readName(
+    CatalogueSearchQuery query,
+    String? cursorToken,
+    String release,
+    CataloguePrefixBudget budget,
+    bool Function() isCurrent,
+  ) async {
+    final CatalogueSearchScopeKey scope = CatalogueSearchScopeKey(
+      queryKey: query.aliasKey,
+      release: release,
+      mode: query.mode,
+      namespace: AliasNamespace.name.wire,
+      normaliserVersion: kCatalogueNormaliserVersion,
+    );
+    ({int page, int row})? resume;
+    if (cursorToken != null) {
+      // Thrown to the caller on purpose: a replayed cursor is refused, not repaired.
+      final CatalogueSearchCursor decoded = CatalogueSearchCursor.decode(cursorToken, expected: scope);
+      final List<String> parts = decoded.position.split(':');
+      final int? page = parts.length == 2 ? int.tryParse(parts[0]) : null;
+      final int? row = parts.length == 2 ? int.tryParse(parts[1]) : null;
+      if (page == null || row == null) throw const CatalogueSearchCursorException(CatalogueSearchCursorReason.malformed, 'cursor position');
+      resume = (page: page, row: row);
+    }
+    final CataloguePrefixRead read =
+        await _store.readPrefix(query.aliasKey, budget: budget, resume: resume, isCurrent: isCurrent);
+    if (read.unsupported) return _status(query, CatalogueSourceState.unsupported, reason: FailureReason.unsupportedRequest);
+    if (!isCurrent()) return _status(query, CatalogueSourceState.pending);
+    final String label = 'Name index (${read.sourceLabel})';
+    final List<CatalogueSearchCandidate> candidates = <CatalogueSearchCandidate>[
+      for (final CataloguePrefixRow r in read.rows)
+        _candidate(r, r.key == query.aliasKey ? CatalogueMatchKind.exact : CatalogueMatchKind.prefix, AliasNamespace.name, label),
+    ];
+    bool truncated = read.truncated;
+    // Exact identity first: spelling candidates are read only when the start of no name matches.
+    if (cursorToken == null && read.rows.isEmpty && !read.truncated) {
+      final CataloguePrefixRead typo = await _store.readTypo(query.aliasKey, budget: budget, isCurrent: isCurrent);
+      if (!isCurrent()) return _status(query, CatalogueSourceState.pending);
+      if (!typo.unsupported) {
+        candidates.addAll(<CatalogueSearchCandidate>[
+          for (final CataloguePrefixRow r in typo.rows) _candidate(r, CatalogueMatchKind.typo, AliasNamespace.name, label),
+        ]);
+        truncated = truncated || typo.truncated;
+      }
+    }
+    CatalogueSearchCursor? next;
+    final ({int page, int row})? position = read.next;
+    if (position != null && read.truncated) {
+      next = CatalogueSearchCursor(scope: scope, sourceId: id, position: '${position.page}:${position.row}');
+    }
+    return CatalogueSearchSourceResult(
+      sourceId: id,
+      state: candidates.isEmpty ? CatalogueSourceState.noMatch : CatalogueSourceState.match,
+      mode: query.mode,
+      queryKey: query.aliasKey,
+      release: read.sourceLabel,
+      // A name portion is never the whole catalogue: a miss here proves nothing.
+      truncated: truncated,
+      cursor: next,
+      candidates: candidates,
+      bytes: budget.bytes,
+    );
+  }
+
+  Future<CatalogueSearchSourceResult> _readDesignation(
+    CatalogueSearchQuery query,
+    String release,
+    CataloguePrefixBudget budget,
+    bool Function() isCurrent,
+  ) async {
+    final AliasNamespace namespace = query.namespace!;
+    final CataloguePrefixIdentifierRead read =
+        await _store.readIdentifier(namespace.wire, query.aliasKey, budget: budget, isCurrent: isCurrent);
+    if (!isCurrent()) return _status(query, CatalogueSourceState.pending);
+    CatalogueSearchSourceResult build(CatalogueSourceState state, {List<CatalogueSearchCandidate> rows = const <CatalogueSearchCandidate>[], bool truncated = false}) =>
+        CatalogueSearchSourceResult(
+          sourceId: id,
+          state: state,
+          mode: query.mode,
+          queryKey: query.aliasKey,
+          namespace: namespace,
+          release: read.upstream,
+          complete: read.complete && !truncated,
+          truncated: truncated,
+          candidates: rows,
+          bytes: budget.bytes,
+        );
+    switch (read.state) {
+      case CataloguePrefixIdentifierState.unsupported:
+        // The release does not list this namespace: no scope, which is not a miss.
+        return _status(query, CatalogueSourceState.unsupported, reason: FailureReason.unsupportedRequest);
+      case CataloguePrefixIdentifierState.truncated:
+        return build(CatalogueSourceState.noMatch, truncated: true);
+      case CataloguePrefixIdentifierState.noMatch:
+        return build(CatalogueSourceState.noMatch);
+      case CataloguePrefixIdentifierState.match:
+        final String label = 'Published ${read.upstream} identifiers';
+        return build(
+          CatalogueSourceState.match,
+          rows: <CatalogueSearchCandidate>[for (final CataloguePrefixRow r in read.rows) _candidate(r, CatalogueMatchKind.exact, namespace, label)],
+        );
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Bounds, retry and absence
 // ---------------------------------------------------------------------------
 
@@ -886,18 +1237,34 @@ final class CatalogueSearchRepository {
 
     // Local sources first, together, then the services. A source reads disk only
     // for this generation; a superseded one returns a pending answer that is dropped.
+    Future<CatalogueSearchSourceResult> enrichLocal(CatalogueLocalSource source) {
+      final String? resume = resumeSource == source.id ? cursorToken : null;
+      if (source is! CatalogueTransferAware) return source.enrich(query, cursorToken: resume, isCurrent: live);
+      // What the other sources and this source's earlier pages already transferred is not this source's to spend.
+      final int others = <int>[
+        for (final MapEntry<String, CatalogueSearchSourceResult> e in answers.entries)
+          if (e.key != source.id) e.value.bytes,
+      ].fold<int>(0, (int a, int b) => a + b);
+      final int own = resume == null ? 0 : (earlier[source.id]?.bytes ?? 0);
+      return (source as CatalogueTransferAware).enrichWithin(query, cursorToken: resume, isCurrent: live, usedBytes: others + own);
+    }
+
+    bool asked(CatalogueLocalSource source) =>
+        cursorToken != null ? resumeSource == source.id : (only != null ? only.contains(source.id) : base == null);
+    Future<void> askLocal(CatalogueLocalSource source) => enrichLocal(source).then((CatalogueSearchSourceResult r) {
+          if (!live()) return;
+          answers[source.id] = settle(source.id, r);
+          publish();
+        });
+    // The sources that spend the network on their own reads go second, so they know what the rest already used.
     await Future.wait(<Future<void>>[
       for (final CatalogueLocalSource source in _locals)
-        if (cursorToken != null
-            ? resumeSource == source.id
-            : (only != null ? only.contains(source.id) : base == null))
-          source
-              .enrich(query, cursorToken: resumeSource == source.id ? cursorToken : null, isCurrent: live)
-              .then((CatalogueSearchSourceResult r) {
-            if (!live()) return;
-            answers[source.id] = settle(source.id, r);
-            publish();
-          }),
+        if (asked(source) && source is! CatalogueTransferAware) askLocal(source),
+    ]);
+    if (!live()) return null;
+    await Future.wait(<Future<void>>[
+      for (final CatalogueLocalSource source in _locals)
+        if (asked(source) && source is CatalogueTransferAware) askLocal(source),
     ]);
     if (!live()) return null;
 
@@ -1018,6 +1385,13 @@ final class CatalogueSearchRepository {
     final List<Set<String>> exactGroups = <Set<String>>[];
     for (final CatalogueLocalSource s in _locals) {
       if (s.decidesExact(query)) exactGroups.add(<String>{s.id});
+    }
+    // A local source that stands in for another's exact answer joins that source's group.
+    for (final CatalogueLocalSource s in _locals) {
+      final String? peer = s.exactAlternativeTo(query);
+      if (peer == null) continue;
+      final int at = exactGroups.indexWhere((Set<String> g) => g.contains(peer));
+      if (at >= 0) exactGroups[at] = <String>{...exactGroups[at], s.id};
     }
     final bool localExact = _localExact(results);
     for (final Set<String> group in _remoteGroups(query)) {

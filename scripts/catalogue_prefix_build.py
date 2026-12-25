@@ -950,7 +950,7 @@ FIXTURE_WORDS = ("Alder", "Boreal", "Cinder", "Dusk", "Ember", "Fjord", "Garnet"
 FIXTURE_KINDS = ("Cluster", "Nebula", "Galaxy", "Group", "Ring")
 
 
-def fixture_prefix_objects(count=240):
+def fixture_prefix_objects(count=240, pgc=True):
     """Deterministic synthetic deep-sky objects with NGC, IC and M aliases, a PGC cross-identifier on a few of them
     and name aliases built from the word list. Nothing here is real catalogue data."""
     objects = []
@@ -968,7 +968,7 @@ def fixture_prefix_objects(count=240):
             pairs.append(("name", f"{second} {first} Object"))
         if index < 12:
             pairs.append(("messier", f"M{index + 1}"))
-        if index % 25 == 0:
+        if pgc and index % 25 == 0:
             pairs.append(("pgc", f"PGC {50000 + index}"))
         objects.append({"id": ident, "family": "deepSky", "name": name, "pack": None,
                         "aliases": release._aliases(pairs), "detail": {"type": "galaxy", "magnitude": 10.0 + index % 5,
@@ -977,12 +977,12 @@ def fixture_prefix_objects(count=240):
 
 
 def build_fixture(out_dir, release_id=DEFAULT_RELEASE_ID, created_at=DEFAULT_CREATED_AT, *, count=240, name_width=None,
-                  scopes=None, source_out=None):
+                  scopes=None, source_out=None, pgc=True):
     """Build the synthetic core release and the prefix release made from it. Returns the prefix manifest."""
     out_dir = Path(out_dir)
     with tempfile.TemporaryDirectory() as scratch:
         source = Path(source_out) if source_out else Path(scratch) / "core"
-        release.build_release(source, fixture_prefix_objects(count), "fixture-prefix-core-1", created_at,
+        release.build_release(source, fixture_prefix_objects(count, pgc), "fixture-prefix-core-1", created_at,
                               rows_per_block={"detail": 32, "alias": 64})
         return build_prefix_release(source, out_dir, release_id, created_at, name_width=name_width,
                                     scopes=scopes if scopes is not None else {"messier": "complete", "ngc": "complete",
@@ -1150,6 +1150,7 @@ def main(argv=None):
     fixture.add_argument("--count", type=int, default=240)
     fixture.add_argument("--name-width", type=int)
     fixture.add_argument("--source-out", help="also keep the synthetic core release here")
+    fixture.add_argument("--no-pgc", action="store_true", help="leave the PGC cross-identifiers out, so the release does not list pgc")
     check = commands.add_parser("verify", help="verify a prefix release directory")
     check.add_argument("--release", required=True)
     exp = commands.add_parser("experiment", help="print the shard-width experiment for a core release")
@@ -1177,7 +1178,8 @@ def main(argv=None):
                               "layout": manifest["layout"]}, indent=2, sort_keys=True))
         elif args.command == "build-fixture":
             manifest = build_fixture(args.out, args.release_id, args.created_at, count=args.count, name_width=args.name_width,
-                                     source_out=args.source_out)
+                                     source_out=args.source_out, pgc=not args.no_pgc,
+                                     scopes={"messier": "complete", "ngc": "complete", "ic": "complete"} if args.no_pgc else None)
             print(json.dumps({"release_id": manifest["release_id"], "sizes": manifest["sizes"],
                               "layout": manifest["layout"]}, indent=2, sort_keys=True))
         elif args.command == "verify":
