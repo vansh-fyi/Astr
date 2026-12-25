@@ -102,7 +102,7 @@ export function AppNavBar({
       </nav>
       {action && (
         <button type="button" className="app-ui app-tile is-round app-navbar-action" aria-label="Sky map">
-          <Glyph name="map" />
+          <Glyph name="map-star" />
         </button>
       )}
     </div>
