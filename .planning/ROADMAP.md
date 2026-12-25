@@ -530,7 +530,7 @@ Plans:
 **Existing-plan mapping:** D5 / D6 catalogue acceptance; final C4
 **Depends on:** Phases 12, 15, 16 and 17; zone/sky inputs from Phases 13–14 for final guidance acceptance
 **Requirements:** CAT-03, CAT-04, CAT-08
-**Plans:** 2/17 plans executed in 17 verified waves. Execution follows the dependencies and qualification gates above.
+**Plans:** 3/17 plans executed in 17 verified waves. Execution follows the dependencies and qualification gates above.
 
 Plans:
 **Wave 1**
@@ -540,7 +540,7 @@ Plans:
 - [x] 18-02-PLAN.md — Add production routing, exact preference and indexed local candidates
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 18-03-PLAN.md — Document and mirror keyboard Search on the shared text field
+- [x] 18-03-PLAN.md — Document and mirror keyboard Search on the shared text field
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 18-14-PLAN.md — Document and mirror search scope and family group components
