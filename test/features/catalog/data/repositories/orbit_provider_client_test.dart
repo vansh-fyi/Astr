@@ -13,12 +13,15 @@ import 'package:astr/core/engine/ephemeris/spk_type2.dart';
 import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
+import 'package:astr/features/catalog/data/repositories/catalogue_search_provider_registry.dart';
+import 'package:astr/features/catalog/data/repositories/catalogue_search_repository.dart';
 import 'package:astr/features/catalog/data/repositories/celestrak_orbit_client.dart';
 import 'package:astr/features/catalog/data/repositories/orbit_provider_transport.dart';
 import 'package:astr/features/catalog/data/repositories/sbdb_orbit_client.dart';
 import 'package:astr/features/catalog/data/services/satellite_observing.dart';
 import 'package:astr/features/catalog/data/services/small_body_observing.dart';
 import 'package:astr/features/catalog/domain/identity/catalog_object.dart';
+import 'package:astr/features/catalog/domain/identity/catalogue_search.dart';
 import 'package:astr/features/catalog/domain/identity/namespaced_alias.dart';
 import 'package:astr/features/catalog/domain/identity/object_id.dart';
 import 'package:astr/features/catalog/domain/services/i_catalogue_observing.dart';
@@ -219,6 +222,68 @@ final NoradCatalogNumber _second = NoradCatalogNumber.tryParse('999999002')!;
 CelestrakSolution _elementSet(OrbitFetchResult result) {
   expect(result, isA<OrbitFetched>(), reason: '$result');
   return (result as OrbitFetched).orbit as CelestrakSolution;
+}
+
+/// A discovery transport that records what it is asked and answers from a handler.
+class _FakeDiscovery implements IDiscoveryProviderTransport {
+  bool supported = true;
+  final List<Uri> asked = <Uri>[];
+  final List<String> agents = <String>[];
+  int open = 0;
+  int mostOpen = 0;
+
+  /// Answers a request. Defaults to an empty 200.
+  Future<OrbitHttpResponse> Function(Uri uri, void Function(int status) onStatus, Future<void> abort)? handler;
+
+  @override
+  bool get isSupported => supported;
+
+  @override
+  Future<OrbitHttpResponse> discover(
+    Uri uri, {
+    required String userAgent,
+    required Duration timeout,
+    required int maxBytes,
+    required Future<void> abortTrigger,
+    void Function(int status)? onStatus,
+  }) async {
+    asked.add(uri);
+    agents.add(userAgent);
+    open++;
+    if (open > mostOpen) mostOpen = open;
+    try {
+      final Future<OrbitHttpResponse> Function(Uri, void Function(int), Future<void>)? run = handler;
+      if (run == null) return OrbitHttpResponse(200, body: Uint8List.fromList(<int>[111, 107]));
+      return await run(uri, onStatus ?? (_) {}, abortTrigger);
+    } finally {
+      open--;
+    }
+  }
+}
+
+/// Waits for [gate], or throws [DiscoveryCancelled] when [abort] completes first.
+Future<OrbitHttpResponse> _waitOrAbort(Completer<OrbitHttpResponse> gate, Future<void> abort, {int? seen}) =>
+    Future.any<OrbitHttpResponse>(<Future<OrbitHttpResponse>>[
+      gate.future,
+      abort.then<OrbitHttpResponse>((_) => throw DiscoveryCancelled(observedStatus: seen)),
+    ]);
+
+/// A client that records its requests and whether it was closed.
+class _RecordingClient extends http.BaseClient {
+  _RecordingClient(this.handler);
+
+  final Future<http.StreamedResponse> Function(http.BaseRequest request) handler;
+  final List<http.BaseRequest> sent = <http.BaseRequest>[];
+  bool closed = false;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    sent.add(request);
+    return handler(request);
+  }
+
+  @override
+  void close() => closed = true;
 }
 
 void main() {
@@ -697,6 +762,501 @@ void main() {
         await expectLater(get(sut, uri: Uri.parse(address)), fault(OrbitTransportFault.unsupported));
       }
       expect(sent, 0);
+    });
+  });
+
+  group('catalogue discovery operations', () {
+    final CatalogueSearchQuery satQuery = CatalogueSearchQuery.parse('NORAD 25544');
+    final DateTime t0 = DateTime.utc(2026, 12, 25, 12);
+    late _FakeDiscovery transport;
+    DateTime clock = t0;
+
+    setUp(() {
+      transport = _FakeDiscovery();
+      clock = t0;
+    });
+
+    CatalogueSearchProviderRegistry registry({
+      Iterable<String> cleared = const <String>[],
+      String? userAgent = _agent,
+    }) =>
+        CatalogueSearchProviderRegistry(
+          transport: transport,
+          clearance: CatalogueSearchClearance.of(cleared),
+          userAgent: userAgent,
+          now: () => clock,
+        );
+
+    final Iterable<String> every = CatalogueSearchProviderRegistry.operations.map((CatalogueSearchOperation o) => o.id);
+    CatalogueSearchCancellation fresh() => CatalogueSearchCancellation();
+
+    Map<String, String> sample(CatalogueSearchOperation op) => <String, String>{
+          for (final String key in op.requiredParameters.isEmpty ? <String>{op.allowedParameters.first} : op.requiredParameters)
+            key: 'x',
+        };
+
+    test('registers only fixed HTTPS hosts, paths and parameters', () {
+      final Set<String> ids = <String>{};
+      for (final CatalogueSearchOperation op in CatalogueSearchProviderRegistry.operations) {
+        expect(ids.add(op.id), isTrue, reason: 'unique id ${op.id}');
+        expect(HttpOrbitProviderTransport.discoveryHosts, contains(op.host), reason: op.id);
+        expect(op.path, startsWith('/'), reason: op.id);
+        expect(op.port, 443);
+        expect(op.allowedParameters, containsAll(op.requiredParameters), reason: op.id);
+        expect(op.allowedParameters, isNotEmpty, reason: op.id);
+        final Uri uri = op.uriFor(sample(op))!;
+        expect(uri.scheme, 'https');
+        expect(uri.host, op.host);
+        expect(uri.port, 443);
+        expect(uri.path, op.path);
+        expect(uri.userInfo, isEmpty);
+      }
+      // Every source a declared exact group names has an operation behind it.
+      final Set<String> sources = <String>{
+        for (final CatalogueSearchOperation op in CatalogueSearchProviderRegistry.operations) op.sourceId,
+      };
+      for (final List<Set<String>> groups in kCatalogueDeclaredExactRemotes.values) {
+        for (final Set<String> group in groups) {
+          expect(sources, containsAll(group));
+        }
+      }
+      expect(CatalogueSearchProviderRegistry.operation('jpl_sbdb_name'), CatalogueSearchProviderRegistry.jplSbdbName);
+      expect(CatalogueSearchProviderRegistry.operation('nothing'), isNull);
+    });
+
+    test('nothing is cleared by default: refused, visibly unavailable, no connection', () async {
+      final CatalogueSearchProviderRegistry sut = registry();
+      for (final CatalogueSearchOperation op in CatalogueSearchProviderRegistry.operations) {
+        final CatalogueSearchExchange answer = await sut.exchange(op, sample(op), cancellation: fresh());
+        expect(answer.outcome, CatalogueSearchExchangeOutcome.notCleared, reason: op.id);
+        expect(answer.dispatched, isFalse);
+        expect(sut.availabilityOf(op), CatalogueSearchAvailability.notCleared);
+        final CatalogueSearchSourceResult shown = sut.unavailableResult(op, satQuery)!;
+        expect((shown.state, shown.reason), (CatalogueSourceState.unavailable, FailureReason.denied));
+        expect(shown.isConfirmedMissFor(satQuery), isFalse);
+        expect(answer.statusResult(op.sourceId, satQuery), shown);
+      }
+      expect(transport.asked, isEmpty);
+    });
+
+    test('clearing one operation clears no other, not even one of the same service', () async {
+      final CatalogueSearchProviderRegistry sut = registry(cleared: <String>['sesame_name']);
+
+      expect(sut.availabilityOf(CatalogueSearchProviderRegistry.sesameName), CatalogueSearchAvailability.available);
+      expect(sut.availabilityOf(CatalogueSearchProviderRegistry.sesameDesignation), CatalogueSearchAvailability.notCleared);
+      expect(sut.availabilityOf(CatalogueSearchProviderRegistry.jplSbdbName), CatalogueSearchAvailability.notCleared);
+      expect((await sut.exchange(CatalogueSearchProviderRegistry.sesameDesignation, <String, String>{'text': 'NGC 224'}, cancellation: fresh())).outcome,
+          CatalogueSearchExchangeOutcome.notCleared);
+      expect(transport.asked, isEmpty);
+    });
+
+    test('a missing or malformed contact string clears nothing', () async {
+      for (final String? agent in <String?>[null, '', 'Astr/1.0.0 (mailto:someone@example.com)']) {
+        final CatalogueSearchProviderRegistry sut = registry(cleared: every, userAgent: agent);
+        final CatalogueSearchExchange answer =
+            await sut.exchange(CatalogueSearchProviderRegistry.jplSbdbName, <String, String>{'sstr': 'halley'}, cancellation: fresh());
+        expect(answer.outcome, CatalogueSearchExchangeOutcome.notCleared, reason: '$agent');
+      }
+      expect(transport.asked, isEmpty);
+    });
+
+    test('a cleared operation sends its fixed address with the contact and nothing else', () async {
+      final CatalogueSearchProviderRegistry sut = registry(cleared: every);
+      final CatalogueSearchExchange named = await sut.exchange(
+          CatalogueSearchProviderRegistry.jplSbdbName, <String, String>{'sstr': 'C/2025 R3'}, cancellation: fresh());
+      await sut.exchange(CatalogueSearchProviderRegistry.sesameName, <String, String>{'text': 'M31'}, cancellation: fresh());
+
+      expect(named.outcome, CatalogueSearchExchangeOutcome.answered);
+      expect(named.dispatched, isTrue);
+      expect(named.statusResult('jpl_sbdb', satQuery), isNull);
+      expect(transport.asked[0], Uri.https('ssd-api.jpl.nasa.gov', '/sbdb.api', <String, String>{'sstr': 'C/2025 R3'}));
+      expect(transport.asked[1].toString(), 'https://cds.unistra.fr/cgi-bin/nph-sesame/-oI/SNV?M31');
+      expect(transport.agents, <String>[_agent, _agent]);
+    });
+
+    test('an unlisted parameter, a missing one, a bad value or a forged operation dispatches zero', () async {
+      final CatalogueSearchProviderRegistry sut = registry(cleared: every);
+      const CatalogueSearchOperation forged = CatalogueSearchOperation(
+        id: 'jpl_sbdb_name',
+        sourceId: 'jpl_sbdb',
+        label: 'JPL',
+        host: 'evil.example',
+        path: '/sbdb.api',
+        families: <ObjectFamily>{ObjectFamily.smallBody},
+        allowedParameters: <String>{'sstr'},
+      );
+      final List<(CatalogueSearchOperation, Map<String, String>)> bad = <(CatalogueSearchOperation, Map<String, String>)>[
+        (CatalogueSearchProviderRegistry.jplSbdbName, <String, String>{'sstr': 'a', 'callback': 'x'}),
+        (CatalogueSearchProviderRegistry.jplSbdbName, <String, String>{'full-prec': 'true'}),
+        (CatalogueSearchProviderRegistry.jplSbdbName, <String, String>{'sstr': ''}),
+        (CatalogueSearchProviderRegistry.jplSbdbName, <String, String>{'sstr': 'a\nb'}),
+        (CatalogueSearchProviderRegistry.jplSbdbName, <String, String>{'sstr': 'a' * (kCatalogueDiscoveryValueMaxChars + 1)}),
+        (CatalogueSearchProviderRegistry.jplSbdbName, <String, String>{}),
+        (CatalogueSearchProviderRegistry.sesameName, <String, String>{'sstr': 'M31'}),
+        (forged, <String, String>{'sstr': 'halley'}),
+      ];
+      for (final (CatalogueSearchOperation op, Map<String, String> parameters) in bad) {
+        final CatalogueSearchExchange answer = await sut.exchange(op, parameters, cancellation: fresh());
+        expect(answer.outcome, CatalogueSearchExchangeOutcome.invalidRequest, reason: '${op.host} $parameters');
+        expect(answer.dispatched, isFalse);
+      }
+      expect(transport.asked, isEmpty);
+    });
+
+    test('a platform without live access refuses before any connection', () async {
+      transport.supported = false;
+      final CatalogueSearchProviderRegistry sut = registry(cleared: every);
+      final CatalogueSearchExchange answer =
+          await sut.exchange(CatalogueSearchProviderRegistry.jplSbdbName, <String, String>{'sstr': 'halley'}, cancellation: fresh());
+
+      expect(answer.outcome, CatalogueSearchExchangeOutcome.unsupportedPlatform);
+      expect(answer.dispatched, isFalse);
+      expect(answer.statusResult('jpl_sbdb', satQuery)!.state, CatalogueSourceState.unsupported);
+      expect(transport.asked, isEmpty);
+    });
+
+    test('a cancellation before the call, or while queued, sends nothing; one request is open per service', () async {
+      final Completer<OrbitHttpResponse> gate = Completer<OrbitHttpResponse>();
+      transport.handler = (Uri uri, void Function(int) onStatus, Future<void> abort) => uri.queryParameters['sstr'] == 'first'
+          ? _waitOrAbort(gate, abort)
+          : Future<OrbitHttpResponse>.value(const OrbitHttpResponse(200));
+      final CatalogueSearchProviderRegistry sut = registry(cleared: every);
+      final CatalogueSearchCancellation queued = fresh();
+      final CatalogueSearchCancellation before = fresh()..cancel();
+
+      final Future<CatalogueSearchExchange> first =
+          sut.exchange(CatalogueSearchProviderRegistry.jplSbdbName, <String, String>{'sstr': 'first'}, cancellation: fresh());
+      final Future<CatalogueSearchExchange> second =
+          sut.exchange(CatalogueSearchProviderRegistry.jplSbdbName, <String, String>{'sstr': 'second'}, cancellation: queued);
+      final Future<CatalogueSearchExchange> third =
+          sut.exchange(CatalogueSearchProviderRegistry.jplSbdbName, <String, String>{'sstr': 'third'}, cancellation: fresh());
+      final CatalogueSearchExchange never =
+          await sut.exchange(CatalogueSearchProviderRegistry.jplSbdbName, <String, String>{'sstr': 'never'}, cancellation: before);
+      await Future<void>.delayed(Duration.zero);
+      expect(transport.asked.map((Uri u) => u.queryParameters['sstr']), <String?>['first']);
+
+      queued.cancel();
+      final CatalogueSearchExchange cancelled = await second;
+      gate.complete(const OrbitHttpResponse(200));
+      expect((await first).outcome, CatalogueSearchExchangeOutcome.answered);
+      expect((await third).outcome, CatalogueSearchExchangeOutcome.answered);
+
+      expect((cancelled.outcome, cancelled.dispatched), (CatalogueSearchExchangeOutcome.cancelled, false));
+      expect((never.outcome, never.dispatched), (CatalogueSearchExchangeOutcome.cancelled, false));
+      expect(transport.asked.map((Uri u) => u.queryParameters['sstr']), <String?>['first', 'third']);
+      expect(transport.mostOpen, 1);
+    });
+
+    test('aborting the active exchange ends only its own; another service carries on', () async {
+      final Completer<OrbitHttpResponse> jpl = Completer<OrbitHttpResponse>();
+      final Completer<OrbitHttpResponse> celestrak = Completer<OrbitHttpResponse>();
+      transport.handler = (Uri uri, void Function(int) onStatus, Future<void> abort) =>
+          _waitOrAbort(uri.host == 'celestrak.org' ? celestrak : jpl, abort);
+      final CatalogueSearchProviderRegistry sut = registry(cleared: every);
+      final CatalogueSearchCancellation owner = fresh();
+
+      final Future<CatalogueSearchExchange> aborted =
+          sut.exchange(CatalogueSearchProviderRegistry.jplSbdbName, <String, String>{'sstr': 'a'}, cancellation: owner);
+      final Future<CatalogueSearchExchange> other = sut.exchange(
+          CatalogueSearchProviderRegistry.celestrakSatcatName, <String, String>{'NAME': 'ISS', 'FORMAT': 'CSV'},
+          cancellation: fresh());
+      await Future<void>.delayed(Duration.zero);
+      expect(transport.mostOpen, 2);
+
+      owner.cancel();
+      final CatalogueSearchExchange result = await aborted;
+      expect((result.outcome, result.dispatched), (CatalogueSearchExchangeOutcome.cancelled, true));
+      expect(transport.open, 1);
+      celestrak.complete(const OrbitHttpResponse(200));
+      expect((await other).outcome, CatalogueSearchExchangeOutcome.answered);
+    });
+
+    test('a status that was seen counts for the stop even when the exchange is then cancelled', () async {
+      final Completer<OrbitHttpResponse> gate = Completer<OrbitHttpResponse>();
+      transport.handler = (Uri uri, void Function(int) onStatus, Future<void> abort) {
+        onStatus(503);
+        return _waitOrAbort(gate, abort, seen: 503);
+      };
+      final List<String> seen = <String>[];
+      final CatalogueSearchProviderRegistry sut = CatalogueSearchProviderRegistry(
+        transport: transport,
+        clearance: CatalogueSearchClearance.of(every),
+        userAgent: _agent,
+        now: () => clock,
+        onStatus: (String source, int status) => seen.add('$source $status'),
+      );
+      final CatalogueSearchCancellation owner = fresh();
+      final Future<CatalogueSearchExchange> first = sut.exchange(
+          CatalogueSearchProviderRegistry.celestrakSatcatExact, <String, String>{'CATNR': '25544', 'FORMAT': 'CSV'},
+          cancellation: owner);
+      final Future<CatalogueSearchExchange> queued = sut.exchange(
+          CatalogueSearchProviderRegistry.celestrakSatcatName, <String, String>{'NAME': 'ISS', 'FORMAT': 'CSV'},
+          cancellation: fresh());
+      await Future<void>.delayed(Duration.zero);
+
+      owner.cancel();
+      final CatalogueSearchExchange cancelled = await first;
+      // The one behind it never leaves: the stop applies to every request, queued ones included.
+      final CatalogueSearchExchange behind = await queued;
+
+      expect((cancelled.outcome, cancelled.status, cancelled.dispatched), (CatalogueSearchExchangeOutcome.cancelled, 503, true));
+      expect((behind.outcome, behind.dispatched), (CatalogueSearchExchangeOutcome.stopped, false));
+      expect(transport.asked, hasLength(1));
+      expect(seen, <String>['celestrak_satcat 503']);
+      expect(sut.stoppedStatusOf('celestrak_satcat'), 503);
+      expect(sut.availabilityOf(CatalogueSearchProviderRegistry.celestrakSatcatExact), CatalogueSearchAvailability.stopped);
+      // No time lifts it, and it shows as limited with no Retry state.
+      clock = clock.add(const Duration(days: 3));
+      expect(sut.availabilityOf(CatalogueSearchProviderRegistry.celestrakSatcatName), CatalogueSearchAvailability.stopped);
+      expect(sut.unavailableResult(CatalogueSearchProviderRegistry.celestrakSatcatName, satQuery)!.state,
+          CatalogueSourceState.rateLimited);
+    });
+
+    test('a status carried only by the cancellation still counts', () async {
+      transport.handler = (Uri uri, void Function(int) onStatus, Future<void> abort) =>
+          throw const DiscoveryCancelled(observedStatus: 503);
+      final CatalogueSearchProviderRegistry sut = registry(cleared: every);
+
+      final CatalogueSearchExchange answer = await sut.exchange(
+          CatalogueSearchProviderRegistry.celestrakSatcatExact, <String, String>{'CATNR': '25544', 'FORMAT': 'CSV'},
+          cancellation: fresh());
+
+      expect((answer.outcome, answer.status), (CatalogueSearchExchangeOutcome.cancelled, 503));
+      expect(sut.stoppedStatusOf('celestrak_satcat'), 503);
+    });
+
+    test('a status on another service starts a wait of 1, 2, 4 minutes; a 200 ends it', () async {
+      int status = 429;
+      transport.handler = (Uri uri, void Function(int) onStatus, Future<void> abort) async {
+        onStatus(status);
+        return OrbitHttpResponse(status);
+      };
+      final CatalogueSearchProviderRegistry sut = registry(cleared: every);
+      Future<CatalogueSearchExchange> ask() =>
+          sut.exchange(CatalogueSearchProviderRegistry.jplSbdbName, <String, String>{'sstr': 'a'}, cancellation: fresh());
+
+      expect((await ask()).outcome, CatalogueSearchExchangeOutcome.answered);
+      expect((await ask()).outcome, CatalogueSearchExchangeOutcome.backingOff);
+      expect(transport.asked, hasLength(1));
+      clock = clock.add(const Duration(seconds: 61));
+      expect((await ask()).outcome, CatalogueSearchExchangeOutcome.answered);
+      clock = clock.add(const Duration(seconds: 61));
+      expect((await ask()).outcome, CatalogueSearchExchangeOutcome.backingOff, reason: 'the second wait is 2 minutes');
+      clock = clock.add(const Duration(minutes: 2));
+      status = 200;
+      expect((await ask()).outcome, CatalogueSearchExchangeOutcome.answered);
+      expect((await ask()).outcome, CatalogueSearchExchangeOutcome.answered);
+      expect(sut.stoppedStatusOf('jpl_sbdb'), isNull);
+    });
+
+    test('a failure with no status waits 5 seconds, then 10, and says what happened', () async {
+      transport.handler = (Uri uri, void Function(int) onStatus, Future<void> abort) =>
+          throw const OrbitTransportException(OrbitTransportFault.offline);
+      final CatalogueSearchProviderRegistry sut = registry(cleared: every);
+      Future<CatalogueSearchExchange> ask() =>
+          sut.exchange(CatalogueSearchProviderRegistry.jplSbdbName, <String, String>{'sstr': 'a'}, cancellation: fresh());
+
+      final CatalogueSearchExchange first = await ask();
+      expect(first.outcome, CatalogueSearchExchangeOutcome.offline);
+      expect(first.statusResult('jpl_sbdb', satQuery)!.reason, FailureReason.offline);
+      expect((await ask()).outcome, CatalogueSearchExchangeOutcome.backingOff);
+      clock = clock.add(const Duration(seconds: 5));
+      expect((await ask()).outcome, CatalogueSearchExchangeOutcome.offline);
+      clock = clock.add(const Duration(seconds: 6));
+      expect((await ask()).outcome, CatalogueSearchExchangeOutcome.backingOff, reason: 'the second wait is 10 seconds');
+      clock = clock.add(const Duration(seconds: 5));
+      expect((await ask()).outcome, CatalogueSearchExchangeOutcome.offline);
+    });
+
+    test('maps every failure to a state that is never a miss, and its text holds no address', () async {
+      final CatalogueSearchProviderRegistry sut = registry(cleared: every);
+      for (final (OrbitTransportFault, CatalogueSourceState) pair in <(OrbitTransportFault, CatalogueSourceState)>[
+        (OrbitTransportFault.timeout, CatalogueSourceState.timeout),
+        (OrbitTransportFault.offline, CatalogueSourceState.unavailable),
+        (OrbitTransportFault.interrupted, CatalogueSourceState.unavailable),
+        (OrbitTransportFault.tooLarge, CatalogueSourceState.invalidResponse),
+      ]) {
+        clock = clock.add(const Duration(hours: 2));
+        transport.handler = (Uri uri, void Function(int) onStatus, Future<void> abort) => throw OrbitTransportException(pair.$1);
+        final CatalogueSearchExchange answer = await sut.exchange(
+            CatalogueSearchProviderRegistry.jplSbdbName, <String, String>{'sstr': 'secret name'}, cancellation: fresh());
+        final CatalogueSearchSourceResult shown = answer.statusResult('jpl_sbdb', satQuery)!;
+
+        expect(shown.state, pair.$2, reason: pair.$1.name);
+        expect(shown.isConfirmedMissFor(satQuery), isFalse);
+        expect('$answer', isNot(contains('ssd-api')));
+        expect('$answer', isNot(contains('secret')));
+      }
+    });
+  });
+
+  group('discovery transport', () {
+    final Uri target = Uri.https('ssd-api.jpl.nasa.gov', '/sbdb.api', <String, String>{'sstr': 'halley'});
+
+    HttpOrbitProviderTransport transportOf(_RecordingClient client, [List<_RecordingClient>? made]) =>
+        HttpOrbitProviderTransport(createClient: () {
+          made?.add(client);
+          return client;
+        });
+
+    Future<OrbitHttpResponse> discover(HttpOrbitProviderTransport sut,
+            {Uri? uri,
+            int maxBytes = 8,
+            Duration timeout = const Duration(seconds: 5),
+            Future<void>? abort,
+            void Function(int)? onStatus}) =>
+        sut.discover(uri ?? target,
+            userAgent: _agent,
+            timeout: timeout,
+            maxBytes: maxBytes,
+            abortTrigger: abort ?? Completer<void>().future,
+            onStatus: onStatus);
+
+    Matcher fault(OrbitTransportFault expected) => throwsA(
+        isA<OrbitTransportException>().having((OrbitTransportException e) => e.fault, 'fault', expected));
+
+    http.StreamedResponse chunks(int status, List<String> parts, {Map<String, String>? headers, int? length}) =>
+        http.StreamedResponse(Stream<List<int>>.fromIterable(parts.map(utf8.encode)), status,
+            headers: headers ?? const <String, String>{}, contentLength: length);
+
+    test('sends one abortable GET with the contact, no redirect, and reports the status', () async {
+      final _RecordingClient client = _RecordingClient((_) async => chunks(200, <String>['ab', 'cd']));
+      final List<int> statuses = <int>[];
+
+      final OrbitHttpResponse response = await discover(transportOf(client), onStatus: statuses.add);
+
+      expect(utf8.decode(response.body!), 'abcd');
+      expect(statuses, <int>[200]);
+      expect(client.sent.single, isA<http.Abortable>());
+      expect(client.sent.single.followRedirects, isFalse);
+      expect(client.sent.single.url, target);
+      expect(client.sent.single.headers, <String, String>{'User-Agent': _agent});
+      expect(client.closed, isTrue);
+    });
+
+    test('drops the body of any other status, never follows a redirect, and keeps the stated wait', () async {
+      for (final int status in <int>[301, 403, 429, 503]) {
+        final List<int> statuses = <int>[];
+        final _RecordingClient client = _RecordingClient(
+            (_) async => chunks(status, <String>['x' * 100], headers: <String, String>{'retry-after': '30'}));
+
+        final OrbitHttpResponse response = await discover(transportOf(client), onStatus: statuses.add);
+
+        expect((response.status, response.body, response.retryAfter), (status, null, const Duration(seconds: 30)));
+        expect(statuses, <int>[status]);
+      }
+    });
+
+    test('stops at the byte limit, whether declared or streamed', () async {
+      await expectLater(
+          discover(transportOf(_RecordingClient((_) async => chunks(200, <String>['abcde', 'fghi'])))),
+          fault(OrbitTransportFault.tooLarge));
+      await expectLater(discover(transportOf(_RecordingClient((_) async => chunks(200, <String>['a'], length: 9)))),
+          fault(OrbitTransportFault.tooLarge));
+    });
+
+    test('tells a timeout, an outage and a broken answer apart, and keeps the address out of the error', () async {
+      await expectLater(
+          discover(transportOf(_RecordingClient((_) => Completer<http.StreamedResponse>().future)),
+              timeout: const Duration(milliseconds: 20)),
+          fault(OrbitTransportFault.timeout));
+      await expectLater(
+          discover(transportOf(_RecordingClient((_) async => throw http.ClientException('unreachable ${target.host}')))),
+          fault(OrbitTransportFault.offline));
+      await expectLater(
+          discover(transportOf(_RecordingClient((_) async =>
+              http.StreamedResponse(Stream<List<int>>.error(http.ClientException('reset')), 200)))),
+          throwsA(isA<OrbitTransportException>()
+              .having((OrbitTransportException e) => e.fault, 'fault', OrbitTransportFault.interrupted)
+              .having((OrbitTransportException e) => e.observedStatus, 'status', 200)
+              .having((OrbitTransportException e) => '$e', 'text', 'OrbitTransportException: interrupted')));
+    });
+
+    test('refuses any address but https, port 443, no user information and a discovery host', () async {
+      final List<_RecordingClient> made = <_RecordingClient>[];
+      final HttpOrbitProviderTransport sut = transportOf(_RecordingClient((_) async => chunks(200, <String>[])), made);
+      for (final String address in <String>[
+        'http://ssd-api.jpl.nasa.gov/sbdb.api',
+        'https://ssd-api.jpl.nasa.gov.example.com/sbdb.api',
+        'https://example.com/',
+        'https://user@celestrak.org/satcat/records.php',
+        'https://celestrak.org:8443/satcat/records.php',
+        'https://cds.unistra.fr:80/cgi-bin/nph-sesame/-oI/SNV?M31',
+      ]) {
+        await expectLater(discover(sut, uri: Uri.parse(address)), fault(OrbitTransportFault.unsupported), reason: address);
+      }
+      expect(made, isEmpty);
+    });
+
+    test('an abort closes its own connection and carries no body', () async {
+      final Completer<void> abort = Completer<void>();
+      final _RecordingClient client = _RecordingClient((_) => Completer<http.StreamedResponse>().future);
+
+      final Future<OrbitHttpResponse> pending = discover(transportOf(client), abort: abort.future);
+      await Future<void>.delayed(Duration.zero);
+      abort.complete();
+
+      await expectLater(pending, throwsA(isA<DiscoveryCancelled>().having((DiscoveryCancelled e) => e.observedStatus, 'status', isNull)));
+      expect(client.closed, isTrue);
+    });
+
+    test('an abort after the status was seen still carries that status', () async {
+      final Completer<void> abort = Completer<void>();
+      final StreamController<List<int>> body = StreamController<List<int>>();
+      final _RecordingClient client = _RecordingClient((_) async => http.StreamedResponse(body.stream, 200));
+      final List<int> statuses = <int>[];
+
+      final Future<OrbitHttpResponse> pending = discover(transportOf(client), abort: abort.future, onStatus: statuses.add);
+      await Future<void>.delayed(Duration.zero);
+      body.add(<int>[1, 2]);
+      await Future<void>.delayed(Duration.zero);
+      abort.complete();
+
+      await expectLater(pending, throwsA(isA<DiscoveryCancelled>().having((DiscoveryCancelled e) => e.observedStatus, 'status', 200)));
+      expect(statuses, <int>[200]);
+      await body.close();
+    });
+
+    test('aborting a discovery request closes no other connection, such as an orbit request', () async {
+      final List<_RecordingClient> clients = <_RecordingClient>[];
+      final Completer<http.StreamedResponse> orbitAnswer = Completer<http.StreamedResponse>();
+      final HttpOrbitProviderTransport sut = HttpOrbitProviderTransport(createClient: () {
+        final _RecordingClient client = _RecordingClient(
+            (http.BaseRequest request) => request.url.host == 'celestrak.org' && request.url.path.contains('NORAD')
+                ? orbitAnswer.future
+                : Completer<http.StreamedResponse>().future);
+        clients.add(client);
+        return client;
+      });
+      final Completer<void> abort = Completer<void>();
+
+      final Future<OrbitHttpResponse> orbit = sut.get(
+          Uri.https('celestrak.org', '/NORAD/elements/gp.php', <String, String>{'CATNR': '25544', 'FORMAT': 'CSV'}),
+          userAgent: _agent,
+          timeout: const Duration(seconds: 5),
+          maxBytes: 64);
+      final Future<OrbitHttpResponse> discovery = discover(sut, abort: abort.future);
+      await Future<void>.delayed(Duration.zero);
+      expect(clients, hasLength(2));
+
+      abort.complete();
+      await expectLater(discovery, throwsA(isA<DiscoveryCancelled>()));
+      expect(clients[1].closed, isTrue);
+      expect(clients[0].closed, isFalse, reason: 'the orbit request is unrelated');
+
+      orbitAnswer.complete(chunks(200, <String>['ok']));
+      expect(utf8.decode((await orbit).body!), 'ok');
+    });
+
+    test('the web and an unsupported platform refuse every discovery request', () async {
+      const UnsupportedOrbitProviderTransport web = UnsupportedOrbitProviderTransport();
+
+      expect(web.isSupported, isFalse);
+      await expectLater(
+          web.discover(target, userAgent: _agent, timeout: const Duration(seconds: 1), maxBytes: 1, abortTrigger: Completer<void>().future),
+          fault(OrbitTransportFault.unsupported));
+      expect(createDiscoveryProviderTransport(isWeb: true).isSupported, isFalse);
+      expect(createDiscoveryProviderTransport(isWeb: false).isSupported, isTrue);
     });
   });
 

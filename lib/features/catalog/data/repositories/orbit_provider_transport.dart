@@ -1,6 +1,8 @@
 // The device's only route to the two orbit providers, and the typed outcomes
-// both clients return (docs/orbit-provider-contracts.md). Nothing here hosts,
-// mirrors or relays provider data.
+// both clients return (docs/orbit-provider-contracts.md). The same native
+// transport also carries the catalogue discovery operations, which reach their
+// own fixed hosts through [IDiscoveryProviderTransport] and can be aborted.
+// Nothing here hosts, mirrors or relays provider data.
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -56,9 +58,14 @@ enum OrbitTransportFault {
 }
 
 final class OrbitTransportException implements Exception {
-  const OrbitTransportException(this.fault);
+  const OrbitTransportException(this.fault, {this.observedStatus});
 
   final OrbitTransportFault fault;
+
+  /// The HTTP status the service had already sent when the exchange ended
+  /// without a usable answer, or null. A status that was seen still counts for
+  /// a service's stop and cadence, however the exchange ended.
+  final int? observedStatus;
 
   @override
   String toString() => 'OrbitTransportException: ${fault.name}';
@@ -90,7 +97,7 @@ abstract interface class IOrbitProviderTransport {
 }
 
 /// The web boundary: there is no live provider access in a browser.
-final class UnsupportedOrbitProviderTransport implements IOrbitProviderTransport {
+final class UnsupportedOrbitProviderTransport implements IOrbitProviderTransport, IDiscoveryProviderTransport {
   const UnsupportedOrbitProviderTransport();
 
   @override
@@ -100,17 +107,75 @@ final class UnsupportedOrbitProviderTransport implements IOrbitProviderTransport
   Future<OrbitHttpResponse> get(Uri uri,
           {required String userAgent, required Duration timeout, required int maxBytes}) async =>
       throw const OrbitTransportException(OrbitTransportFault.unsupported);
+
+  @override
+  Future<OrbitHttpResponse> discover(
+    Uri uri, {
+    required String userAgent,
+    required Duration timeout,
+    required int maxBytes,
+    required Future<void> abortTrigger,
+    void Function(int status)? onStatus,
+  }) async =>
+      throw const OrbitTransportException(OrbitTransportFault.unsupported);
+}
+
+/// The exchange was aborted by its owner. Nothing it received is kept; only the
+/// status the service had already sent, if any, is carried so that the service's
+/// stop and cadence accounting still sees it.
+final class DiscoveryCancelled implements Exception {
+  const DiscoveryCancelled({this.observedStatus});
+
+  final int? observedStatus;
+
+  @override
+  String toString() => 'DiscoveryCancelled';
+}
+
+/// One bounded, abortable GET for a catalogue discovery operation. The address
+/// is one the discovery registry built from a registered operation; the
+/// transport still refuses any other scheme, port, user information or host.
+/// Aborting closes only the connection this call opened.
+abstract interface class IDiscoveryProviderTransport {
+  /// False where live provider access does not exist, such as on the web.
+  bool get isSupported;
+
+  /// [abortTrigger] completes when the owner cancels. [onStatus] is called once
+  /// with the HTTP status as soon as the service has sent it, before the body
+  /// is read, so a status that was seen is accounted for even if the exchange
+  /// is then aborted. Throws [DiscoveryCancelled] on abort and
+  /// [OrbitTransportException] for every other failure; neither carries the
+  /// address, a header or a body.
+  Future<OrbitHttpResponse> discover(
+    Uri uri, {
+    required String userAgent,
+    required Duration timeout,
+    required int maxBytes,
+    required Future<void> abortTrigger,
+    void Function(int status)? onStatus,
+  });
 }
 
 /// The native transport: HTTPS to the two provider hosts only, one connection
 /// per request, closed afterwards. `dart:io` asks for gzip and unpacks it, so
 /// [get]'s byte limit counts unpacked bytes; a declared packed length over the
 /// limit is refused before reading.
-final class HttpOrbitProviderTransport implements IOrbitProviderTransport {
+final class HttpOrbitProviderTransport implements IOrbitProviderTransport, IDiscoveryProviderTransport {
   HttpOrbitProviderTransport({http.Client Function()? createClient})
       : _createClient = createClient ?? http.Client.new;
 
   static const Set<String> hosts = <String>{'ssd-api.jpl.nasa.gov', 'celestrak.org'};
+
+  /// The hosts of the catalogue discovery operations (docs/catalogue-spec.md
+  /// section 5). The registry holds the exact host, path and query of each
+  /// operation; this is only the transport's own last line of refusal.
+  static const Set<String> discoveryHosts = <String>{
+    'cds.unistra.fr',
+    'tapvizier.cds.unistra.fr',
+    'gea.esac.esa.int',
+    'ssd-api.jpl.nasa.gov',
+    'celestrak.org',
+  };
 
   final http.Client Function() _createClient;
 
@@ -162,11 +227,90 @@ final class HttpOrbitProviderTransport implements IOrbitProviderTransport {
       client.close();
     }
   }
+
+  @override
+  Future<OrbitHttpResponse> discover(
+    Uri uri, {
+    required String userAgent,
+    required Duration timeout,
+    required int maxBytes,
+    required Future<void> abortTrigger,
+    void Function(int status)? onStatus,
+  }) async {
+    if (uri.scheme != 'https' || !discoveryHosts.contains(uri.host) || uri.userInfo.isNotEmpty || uri.port != 443) {
+      throw const OrbitTransportException(OrbitTransportFault.unsupported);
+    }
+    // One client per exchange: closing it can only end this exchange's own connection.
+    final http.Client client = _createClient();
+    int? observed;
+    bool aborted = false;
+    final Completer<OrbitHttpResponse> done = Completer<OrbitHttpResponse>();
+    Future<OrbitHttpResponse> exchange() async {
+      final http.AbortableRequest request = http.AbortableRequest('GET', uri, abortTrigger: abortTrigger)
+        ..followRedirects = false
+        ..headers['User-Agent'] = userAgent;
+      final http.StreamedResponse response = await client.send(request);
+      observed = response.statusCode;
+      onStatus?.call(response.statusCode);
+      final int? seconds = int.tryParse(response.headers['retry-after'] ?? '');
+      final Duration? retryAfter = seconds == null || seconds < 0 ? null : Duration(seconds: seconds);
+      if (response.statusCode != 200) return OrbitHttpResponse(response.statusCode, retryAfter: retryAfter);
+      if ((response.contentLength ?? 0) > maxBytes) {
+        throw OrbitTransportException(OrbitTransportFault.tooLarge, observedStatus: observed);
+      }
+      final BytesBuilder body = BytesBuilder(copy: false);
+      await for (final List<int> chunk in response.stream) {
+        body.add(chunk);
+        if (body.length > maxBytes) throw OrbitTransportException(OrbitTransportFault.tooLarge, observedStatus: observed);
+      }
+      return OrbitHttpResponse(response.statusCode, body: body.takeBytes(), retryAfter: retryAfter);
+    }
+
+    unawaited(abortTrigger.then<void>((_) {
+      aborted = true;
+      if (!done.isCompleted) done.completeError(DiscoveryCancelled(observedStatus: observed));
+    }));
+    unawaited(exchange().then<void>((OrbitHttpResponse response) {
+      if (!done.isCompleted) done.complete(response);
+    }, onError: (Object error, StackTrace stack) {
+      if (done.isCompleted) return;
+      if (aborted) {
+        done.completeError(DiscoveryCancelled(observedStatus: observed));
+      } else {
+        done.completeError(error, stack);
+      }
+    }));
+
+    try {
+      return await done.future.timeout(timeout);
+    } on DiscoveryCancelled {
+      rethrow;
+    } on OrbitTransportException {
+      rethrow;
+    } on TimeoutException {
+      throw OrbitTransportException(OrbitTransportFault.timeout, observedStatus: observed);
+    } on Object {
+      // The error may carry the address and headers, so only its kind is kept.
+      throw OrbitTransportException(
+          observed != null ? OrbitTransportFault.interrupted : OrbitTransportFault.offline,
+          observedStatus: observed);
+    } finally {
+      client.close();
+    }
+  }
 }
 
 /// The transport of this platform.
-IOrbitProviderTransport createOrbitProviderTransport({bool isWeb = kIsWeb}) =>
-    isWeb ? const UnsupportedOrbitProviderTransport() : HttpOrbitProviderTransport();
+IOrbitProviderTransport createOrbitProviderTransport({bool isWeb = kIsWeb}) {
+  if (isWeb) return const UnsupportedOrbitProviderTransport();
+  return HttpOrbitProviderTransport();
+}
+
+/// The discovery transport of this platform: unsupported on the web.
+IDiscoveryProviderTransport createDiscoveryProviderTransport({bool isWeb = kIsWeb}) {
+  if (isWeb) return const UnsupportedOrbitProviderTransport();
+  return HttpOrbitProviderTransport();
+}
 
 /// Why no orbit came back. Only [noRecord] is the provider's own statement
 /// that it holds nothing under the identifier, and even that says nothing

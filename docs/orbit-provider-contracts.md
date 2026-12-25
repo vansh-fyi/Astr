@@ -184,6 +184,29 @@ A saved element set is served through a refusal with its original fetch time, an
 - **No route in the app calls `resumeAfterInvestigation`.** As built, one refused request on a person's device stops satellite fetching there for good. The owner has decided what should happen (D-04); whether CelesTrak's policy allows it is open ([Recovery after a refusal](#recovery-after-a-refusal-d-04-test-injection-only)).
 - **Shared addresses.** The limits are kept per device. CelesTrak counts per network address, so many devices behind one address can still be blocked. Astr runs no relay, and this stays unmeasured.
 
+## Catalogue discovery operations (Phase 18, plan 04)
+
+The Objects search can ask the same services for an object that is not on the device. Each request is one **registered operation** with a fixed host, port 443, a fixed path and a short list of query parameters (`lib/features/catalog/data/repositories/catalogue_search_provider_registry.dart`). An adapter names an operation and passes parameters; it never builds an address. The table is a proposal: each adapter plan (18-05 to 18-07) confirms its operation against the service's own documentation and this table changes with it.
+
+| Operation | Service queue | Host and path | Parameters | Stops on any non-200 |
+| --- | --- | --- | --- | --- |
+| `sesame_name` | `sesame` | `cds.unistra.fr/cgi-bin/nph-sesame/-oI/SNV` | the text, as the whole query | no |
+| `sesame_designation` | `sesame` | same | the text, as the whole query | no |
+| `vizier_gaia_dr3` | `vizier_gaia_dr3` | `tapvizier.cds.unistra.fr/TAPVizieR/tap/sync` | `request`, `lang`, `format`, `query` | no |
+| `esa_gaia_dr3` | `esa_gaia_dr3` | `gea.esac.esa.int/tap-server/tap/sync` | `REQUEST`, `LANG`, `FORMAT`, `QUERY` | no |
+| `jpl_sbdb_exact` | `jpl_sbdb` | `ssd-api.jpl.nasa.gov/sbdb.api` | `des`, `spk`, `full-prec`, `alt-des` | no |
+| `jpl_sbdb_name` | `jpl_sbdb` | same | `sstr`, `full-prec`, `alt-des` | no |
+| `celestrak_satcat_exact` | `celestrak_satcat` | `celestrak.org/satcat/records.php` | `CATNR`, `FORMAT` | yes |
+| `celestrak_satcat_name` | `celestrak_satcat` | same | `NAME`, `FORMAT`, `MAX` | yes |
+
+**Clearance.** Every operation is off until the owner clears that one operation by name (`CatalogueSearchClearance`). Clearing `sesame_name` clears nothing else, and nothing here follows from the orbit providers' approval above. The app's composition clears none. An uncleared operation is visibly unavailable (source state `unavailable`, reason `denied`), makes no request and opens no connection. A missing or malformed contact string (the same `Astr/<version> (https://github.com/vansh-fyi/Astr)` form as above) counts as not cleared. On the web every operation is unsupported.
+
+**One request at a time per service.** Exchanges of one service wait in a queue. A search that is superseded, cleared or disposed cancels its exchanges: one still waiting is removed and **never sent**; one on the wire is aborted, which closes only the connection that exchange opened (each exchange has its own client, so an orbit request in flight is unaffected). The query text and the device's network address reach a service the moment its request leaves; a cancelled request may therefore already have been seen.
+
+**Accounting survives cancellation.** The status a service sent is recorded as soon as it is seen, before the body is read, and counts whatever happens next (cancelled, interrupted, over the byte limit). For CelesTrak operations any status but 200 stops every discovery request of that service for the rest of the run, queued ones included, and a screen offers no Retry. For the others a status starts a wait of 1, 2, 4 minutes up to an hour (a 403 waits an hour; a stated `Retry-After` is honoured up to a day); a failure with no status waits 5, 10, 20 seconds up to 15 minutes. These are the numbers of the orbit clients above, held in memory; the registry reports each status through `onStatus` and `recordStatus`, so the adapter plans can join them to the durable orbit records (the CelesTrak stop record, the SBDB wait). **Until an adapter plan does that, a stop here and a stop in the CelesTrak orbit client are two records.**
+
+**Limits.** HTTPS, no redirect followed, no retry, 10 seconds, at most 100 KB per response (the whole search is also bounded at 100 KB), a declared length over the limit refused before reading, a streamed body cut at the limit. A parameter value is 1 to 1024 characters with no control character. Failures keep only their kind: no address, header, query or payload reaches a result, a log or an error text.
+
 ## Evidence
 
 `test/features/catalog/data/repositories/orbit_provider_client_test.dart`, with made-up payloads and fake transports; the recovery cases there and in `test/features/catalog/data/services/catalogue_orbit_integration_test.dart` use an injected clock, and no live request has exercised them. Two groups read real captures from the git-ignored cache and are skipped where they are absent: the seven SBDB responses of plan 16-03 (made without `nv-fmt=jd`; they state no validity limit) and every row of the two CelesTrak element snapshots of plan 16-09. No SATCAT or empty-answer capture exists.
