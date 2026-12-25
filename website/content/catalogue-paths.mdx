@@ -446,6 +446,59 @@ The source interfaces and the exact groups a namespace declares, cut out of the 
 
 </DocSection>
 
+<DocSection id="portions" title="Name portions and the exact identifier route">
+
+The installed core holds only what a phone can keep. Two further paths serve names and designations that the core does not hold, from immutable files a phone fetches a few at a time. Both are built from one verified core release by `scripts/catalogue_prefix_build.py` and read by `catalogue_prefix_store.dart`. They come from cleared open-licence sources only: OpenNGC v20260501 is pinned with its CC BY-SA 4.0 licence, share-alike and credit, AT-HYG is a candidate that is not adopted (a release that names it is refused and only synthetic rows exercise the format), and PGC2003 is never read. Nothing was published and no provider or bucket was contacted: every check ran on synthetic rows through a local fake bucket.
+
+<DocTable
+  head={["Part", "What it holds", "What an answer means"]}
+  rows={[
+    ["`name/` shards", "`name` aliases sharded by the first 2 to 4 characters of the key: the smallest width whose largest shard fits one 24 KiB page, otherwise 4, with pages found by their first key", "a prefix search reads one page; the answer is never complete, so a miss proves nothing"],
+    ["`typo/` shards", "each name sits in the shard of every prefix its one-deletion neighbourhood reaches; width at most 2, so a query reads at most 3 shards", "one-edit candidates only when no name starts with the text; a labelled spelling suggestion the person taps, never an identity and never a reason to say an object is absent"],
+    ["`identifiers/<ns>`", "sorted, fenced designation keys of Messier, NGC, IC and the PGC cross-identifiers the source itself lists: one index read, cached once read, then one block read", "a covered namespace (Messier, NGC, IC) answers a complete miss for its upstream release; an alias-only one (PGC) confirms a hit and never an absence; a namespace the manifest does not list is unsupported"],
+    ["`directory.json` and `manifest.json`", "every page with its length and SHA-256; versions, bounds, per-namespace coverage, declared query modes, exclusions that reconcile with the source rows, source stamps and obligations", "the pointer names the manifest, the manifest names the directory and the identifier files, the directory names every page and a fence names every block"],
+  ]}
+/>
+
+A search spends at most 3 reads and 100 KB (less what the rest of the search already transferred) and shows at most 50 rows. When a limit stops it, the answer is truncated and carries a cursor bound to the release, normaliser, namespace and key. A page already on the device costs no read. Every number here is a provisional implementation limit; none is measured on a phone, and none becomes a budget until the owner locks one.
+
+<DocTable
+  head={["Failure", "What it does"]}
+  rows={[
+    ["Wrong release, schema, path, length, hash, page or row; a damaged or truncated portion", "a typed refusal shown as an invalid response, never a miss; a damaged cached page is dropped and read again"],
+    ["Reads or bytes exhausted; a low disk; a storage ceiling reached", "a truncated answer with a cursor; a page that does not fit is served and not kept; an update that does not fit is refused"],
+    ["An update that is interrupted, fails or does not verify", "the pointer moves last, so the previous release keeps serving; a release that stops verifying hands over to the retained previous one"],
+    ["The installed pack, saved metadata and Recents", "never touched: the store owns one folder and a separate 8 MiB ceiling with least-recently-used eviction"],
+    ["No origin enrolled (production until the cost and rights gates are cleared)", "nothing is read; a device with no release sends nothing and claims nothing"],
+  ]}
+/>
+
+<SourceExcerpt file="lib/features/catalog/data/artifacts/catalogue_prefix_store.dart" symbols={["CataloguePrefixLimits", "CataloguePrefixBudget", "cataloguePrefixWithinOneEdit", "CataloguePrefixIdentifierRead"]} />
+
+<SourceExcerpt file="lib/features/catalog/data/repositories/catalogue_search_repository.dart" symbols={["CatalogueTransferAware", "CataloguePrefixLocalSource"]} />
+
+<SourceExcerpt file="scripts/catalogue_prefix_build.py" symbols={["deletion_keys", "within_one_edit", "choose_name_width", "indexable_names", "query_identifier"]} />
+
+Rehearsed with 240 synthetic objects through a local fake bucket (fixture behaviour, not a calculation parity check and not a device measurement):
+
+<DocTable
+  head={["Mode", "Query", "Reads", "Bytes", "Result"]}
+  rows={[
+    ["prefix", "`alder d`", "1", "2,206", "10 rows, never complete"],
+    ["typo", "`alder dusk cluser`", "3", "6,618", "2 candidates, never complete"],
+    ["exact, covered", "`NGC1005`", "2", "5,457", "a hit with its canonical ID"],
+    ["exact, covered, empty", "`NGC7000`", "2", "4,826", "a complete miss for that release"],
+    ["exact, alias only", "`PGC50000` and `PGC99999`", "2", "1,371", "a hit, and a miss that proves nothing"],
+    ["exact, not listed", "`HIP1`", "0", "0", "unsupported"],
+  ]}
+/>
+
+The same rules on the real OpenNGC v20260501 rows, built from the local reference copy on a laptop and never published (aggregate numbers only): 54,692 name aliases, of which 12,819 designation-only names are left out because the identifier route carries them; a release of 18.4 MB in 1,119 shard pages at name width 4 and typo width 2; a 172 KB directory and a 4 KB manifest. A prefix read is one page, from 275 bytes for `andromeda` to 24.5 KB for a crowded survey prefix such as `ugc 12` (truncated at 50 rows). A typo read is up to 3 pages: `andromeda galxy` finds `andromeda galaxy` in 1.1 KB, while a name beginning `2m`, `sdss` or `mcg ` truncates because its shard needs more pages than the read limit. `NGC224` costs 2 reads and 27.6 KB because the NGC fence index is 23 KB.
+
+**Not established:** reads or bytes on a named device, latency, a real bucket's behaviour, the cost of 18 MB of release traffic, an HTTP compression ratio (bytes are counted as delivered), recall on names a person actually types, a PGC route beyond the cross-identifiers OpenNGC lists, and any real AT-HYG or Hipparcos portion. A phone keeps only the pages it fetched. This is logic with no visible component, so there is no React and TypeScript port and no screenshot; the Python builder and the Dart reader are checked against each other by the tests.
+
+</DocSection>
+
 <DocSection id="measured" title="What was measured">
 
 <DocTable

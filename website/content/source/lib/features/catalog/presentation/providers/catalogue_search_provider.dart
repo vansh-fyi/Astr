@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/data/data_envelope.dart' show FailureReason;
 import '../../data/artifacts/catalogue_manifest.dart' show normaliseAliasKey;
+import '../../data/artifacts/catalogue_prefix_store.dart';
 import '../../data/artifacts/catalogue_release_reader.dart';
 import '../../data/legacy/legacy_id_table.dart';
 import '../../data/owned_cache/catalogue_recents_store.dart';
@@ -602,6 +603,21 @@ final Provider<ActiveSatellitesLocalSource> catalogueActiveSatellitesSourceProvi
           now: ref.watch(orbitClockProvider),
         ));
 
+/// The name portions and the exact identifier route of a published prefix release (plan 18-08, D-11). The store
+/// owns a folder of its own and a separate storage ceiling, and no origin is enrolled: it reads only what is already
+/// on the device, so with no release there it sends nothing and claims nothing. Enrolling a production origin
+/// follows the cost and rights gates (docs/catalogue-search-feasibility.md), never this provider.
+final Provider<CataloguePrefixStore> cataloguePrefixStoreProvider = Provider<CataloguePrefixStore>(
+  (Ref ref) => CataloguePrefixStore(
+    rootResolver: ref.watch(catalogueRootResolverProvider),
+    diskSpace: ref.watch(catalogueDiskSpaceProvider),
+  ),
+);
+
+/// The portions as a search source, its own provider so the answers it remembers outlive a rebuild of Popular.
+final Provider<CataloguePrefixLocalSource> cataloguePortionsSourceProvider =
+    Provider<CataloguePrefixLocalSource>((Ref ref) => CataloguePrefixLocalSource(store: ref.watch(cataloguePrefixStoreProvider)));
+
 /// The Objects search repository: Popular, the exact lookup (installed first,
 /// legacy fallback) and the installed index, merged by stable identity.
 ///
@@ -625,6 +641,7 @@ final Provider<CatalogueSearchRepository> catalogueSearchRepositoryProvider = Pr
       PopularLocalSource(ref.watch(catalogueSearchProvider), table: table),
       ExactLookupSource(ref.watch(catalogLookupProvider), table: table),
       ref.watch(catalogueInstalledSourceProvider),
+      ref.watch(cataloguePortionsSourceProvider),
       ref.watch(catalogueActiveSatellitesSourceProvider),
     ],
     legacySlugs: <String>{

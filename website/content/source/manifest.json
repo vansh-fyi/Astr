@@ -14,6 +14,8 @@
     "lib/core/data/data_envelope.dart",
     "lib/features/catalog/data/artifacts/catalogue_installer.dart",
     "lib/features/catalog/data/artifacts/catalogue_manifest.dart",
+    "scripts/catalogue_prefix_build.py",
+    "lib/features/catalog/data/artifacts/catalogue_prefix_store.dart",
     "scripts/astr_sky.py",
     "scripts/astr_aurora.py",
     "scripts/build_solar_cycle_table.py",
