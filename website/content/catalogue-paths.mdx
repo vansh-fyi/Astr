@@ -35,7 +35,7 @@ The launch catalogue has to be broad and cost nothing to run. So the app has no 
 
 All three return the same thing to the screen: a list of stable object identifiers, plus a state that says how complete the answer is. Local results show at once. Remote results merge in when they arrive.
 
-This page is a prototype of the logic and a record of measurements taken on a laptop. **Of the three paths, only an installable release of the local index exists in the app, and it has been built and tested on a host with a synthetic fixture release only: no real catalogue is installed, and nothing was measured on a phone.** Path 2 is not built. Of path 3, the app has an exact orbit lookup at JPL SBDB and CelesTrak, tested with made-up answers: no screen calls it and no live data request has been made from it. The search's own discovery operations for the same services and Sesame, VizieR and ESA Gaia are registered behind a per-operation gate that clears none of them, so none can send a request yet. A Sesame adapter reads its answers from fixtures only. The state vocabulary on object detail is described under [Identity and states](#identity), and what the person sees when the device is offline or an update fails is under [Offline and recovery states](#recovery).
+This page is a prototype of the logic and a record of measurements taken on a laptop. **Of the three paths, only an installable release of the local index exists in the app, and it has been built and tested on a host with a synthetic fixture release only: no real catalogue is installed, and nothing was measured on a phone.** Path 2 is not built. Of path 3, the app has an exact orbit lookup at JPL SBDB and CelesTrak, tested with made-up answers: no screen calls it and no live data request has been made from it. The search's own discovery operations for the same services and Sesame, VizieR and ESA Gaia are registered behind a per-operation gate that clears none of them, so none can send a request yet. The Sesame and Gaia adapters read their answers from fixtures only. The state vocabulary on object detail is described under [Identity and states](#identity), and what the person sees when the device is offline or an update fails is under [Offline and recovery states](#recovery).
 
 </DocSection>
 
@@ -354,9 +354,26 @@ The pause, the 15-minute memory, the retry rule and the bounds are proposals che
   ]}
 />
 
+**Gaia DR3, with a backup.** `Gaia DR3 <id>` asks VizieR (`I/355/gaiadr3`) for that one source, and asks the ESA archive (`gaiadr3.gaia_source`) only after a recoverable VizieR failure. The two operations are cleared separately, and neither is cleared in the app.
+
+<DocTable
+  head={["Case", "Result"]}
+  rows={[
+    ["A full 19-digit identifier", "kept as text from the typed query to the row, so no digit is lost; the identity is `gaia_dr3:<id>` whichever service answered"],
+    ["VizieR answers, row or empty", "the answer stands as a complete scoped result in `gaia-dr3-2022-06-13`; the backup is never asked"],
+    ["VizieR times out, is rate limited, answers 5xx, is cut, or sends an error document", "the backup is asked once, if the search is not cancelled and the 100 KB transfer budget has room"],
+    ["VizieR is not cleared, offline, answers 4xx, or the search is cancelled", "no backup, and the source reads as not available or pending, never a miss"],
+    ["The backup has the same schema and the same identifier", "it completes the query; the row names the ESA archive as its source"],
+    ["The backup has another schema, another identifier, lost digits or two rows", "it is dropped; the VizieR failure stands and the identity stays unresolved"],
+    ["A short, long or padded number, `Gaia DR2`, a bare number", "not handled; nothing is sent"],
+  ]}
+/>
+
+The response carries no release marker. The release is pinned by the table named in the query and by the schema, identifier and photometry checks, so that the two services answer the same release is a fixture-level claim and its launch evidence stays open.
+
 A local or approved published exact answer has priority over the network, so a designation the installed release already holds is not sent, while a name search the person chose to run online always is. The answers on this page are written from the documented plain-text format and read through a fake transport and the real gate; none is a recorded Sesame capture, and until one is made a real answer that differs from the documented form reads as `invalidResponse`, never as a miss.
 
-<SourceExcerpt file="lib/features/catalog/data/repositories/fixed_sky_discovery.dart" symbols={["SesameEnvelopeKind", "parseSesameResponse", "SesameDiscovery", "fixedSkyDiscoverySources"]} />
+<SourceExcerpt file="lib/features/catalog/data/repositories/fixed_sky_discovery.dart" symbols={["SesameEnvelopeKind", "parseSesameResponse", "SesameDiscovery", "GaiaFallbackCondition", "gaiaDr3IdValid", "parseGaiaCsv", "GaiaDr3Discovery", "fixedSkyDiscoverySources"]} />
 
 This is logic and has no visible component, so there is no React and TypeScript port and no screenshot: the grammar is checked by the shared vectors, and the screens that show it are documented on the [text field](/components/text-field#objects-lookup) page. No provider was contacted; every check ran against fixtures and fake sources.
 
