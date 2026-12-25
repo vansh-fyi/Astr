@@ -13,7 +13,7 @@ import { AppGraphFrame } from "./app-graph-chrome";
 import { AppBusyAction } from "./app-feedback";
 import { AppListRow, AppPill } from "./app-foundations";
 import { MOON_RISE_MINUTES } from "@/lib/viz-data";
-import { AppObjectGraph, PassGraphExample, isPlotted, objectGraphNotes, objectGraphStatuses, type ObjectGraphState } from "./app-object-graph";
+import { AppObjectGraph, PassGraphExample, SkyPathExample, isPlotted, objectGraphNotes, objectGraphStatuses, type ObjectGraphState } from "./app-object-graph";
 import { AppStage, AppCloudBar, type AppCloudAqi, AppConditionsCard, AppEventTimes, AppFrame, AppHeroRegion, AppHighlights, type AppHighlightItem, type AppHighlightsState, AppMoonCard, AppSkyHero, type AppHeroState, AppSkyState, AppVisibilityCard, type AppDataState, type AppTimeValue, type SkyStateKey, moonPhase } from "./app-widgets";
 
 type Opt = { value: string; label?: string };
@@ -754,9 +754,9 @@ const CONFIGS: Record<string, Config> = {
     flutter: graphFlutter,
   },
   "object-graph": {
-    showControl: (key, v) => v.variant !== "pass" || key === "variant",
+    showControl: (key, v) => (v.variant !== "pass" && v.variant !== "path") || key === "variant",
     controls: [
-      { kind: "segment", key: "variant", label: "Variant", options: [{ value: "visibility", label: "Visibility" }, { value: "altitude", label: "Altitude" }, { value: "pass", label: "Pass preview" }] },
+      { kind: "segment", key: "variant", label: "Variant", options: [{ value: "visibility", label: "Visibility" }, { value: "altitude", label: "Altitude" }, { value: "pass", label: "Pass preview" }, { value: "path", label: "Sky path" }] },
       { kind: "segment", key: "object", label: "Object", options: [{ value: "high", label: "High object" }, { value: "low", label: "Low object" }, { value: "late", label: "Late riser" }] },
       { kind: "segment", key: "tone", label: "Highlight", options: TONES },
       { kind: "toggle", key: "horizon", label: "Horizon view" },
@@ -766,9 +766,9 @@ const CONFIGS: Record<string, Config> = {
     initial: { variant: "visibility", object: "high", tone: "deep-space", horizon: false, times: "data", graph: "data" },
     column: true,
     // A new choice starts a fresh example, so a pressed Retry does not carry over.
-    preview: (v) => v.variant === "pass" ? <PassGraphExample /> : <ObjectGraphPreview key={`${v.times}-${v.graph}`} v={v} />,
-    react: (v) => v.variant === "pass" ? "<AppPassGraph altitudes={altitudes} index={index} label={label} onChange={setIndex} />" : `${objectTimesReact(v)}\n<AppObjectGraph${attrs([["variant", v.variant, "visibility"], ["objectId", v.object, "high"], ["tone", v.tone, "deep-space"], ["horizon", v.horizon], ["state", v.graph, "data"]])}${v.graph === "failed" || v.graph === "moon-failed" ? " onRetry={retryGraph}" : ""} />`,
-    flutter: (v) => v.variant === "pass" ? "AstrPassGraph(altitudes: altitudes, index: index, labelForIndex: describeSample, onChanged: selectTime)" : `${objectTimesFlutter(v)}\n${objectGraphFlutter(v)}`,
+    preview: (v) => v.variant === "path" ? <SkyPathExample /> : v.variant === "pass" ? <PassGraphExample /> : <ObjectGraphPreview key={`${v.times}-${v.graph}`} v={v} />,
+    react: (v) => v.variant === "path" ? "<AppPassGraph wholeSky nowIndex={nowIndex} altitudes={altitudes} index={index} label={label} onChange={setIndex} />" : v.variant === "pass" ? "<AppPassGraph altitudes={altitudes} index={index} label={label} onChange={setIndex} />" : `${objectTimesReact(v)}\n<AppObjectGraph${attrs([["variant", v.variant, "visibility"], ["objectId", v.object, "high"], ["tone", v.tone, "deep-space"], ["horizon", v.horizon], ["state", v.graph, "data"]])}${v.graph === "failed" || v.graph === "moon-failed" ? " onRetry={retryGraph}" : ""} />`,
+    flutter: (v) => v.variant === "path" ? "AstrPassGraph(wholeSky: true, nowIndex: nowIndex, altitudes: altitudes, index: index, labelForIndex: describeSample, onChanged: selectTime)" : v.variant === "pass" ? "AstrPassGraph(altitudes: altitudes, index: index, labelForIndex: describeSample, onChanged: selectTime)" : `${objectTimesFlutter(v)}\n${objectGraphFlutter(v)}`,
   },
   "cloud-cover-graph": {
     controls: [{ kind: "segment", key: "night", label: "Forecast", options: [{ value: "night", label: "Night" }, { value: "overcast", label: "Overcast" }, { value: "clear", label: "Clear" }] }],

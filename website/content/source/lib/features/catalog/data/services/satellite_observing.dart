@@ -78,7 +78,8 @@ final class _Refused implements Exception {
 /// measured for any orbit class, so no class has one. The single exception is
 /// the International Space Station's provisional limit
 /// ([provisionalElementAge]), enabled by the owner's decision of 2026-12-25 and
-/// not qualified. Every other request is refused.
+/// not qualified. The independent [mapMarker] allowance supplies points
+/// for the optional Sky Map layer only.
 final class SatelliteObserving {
   SatelliteObserving({JplOperationCoverage coverage = const JplOperationCoverage()})
       : _coverage = coverage,
@@ -284,6 +285,45 @@ final class SatelliteObserving {
         AstronomyComputed<Never>() => throw StateError('A refusal holds no value'),
       };
 
+  static Sgp4Propagator _propagator(SatelliteMeanElements el, DateTime epoch) => Sgp4Propagator(
+        epochUtc: epoch,
+        meanMotionRevolutionsPerDay: el.meanMotionRevolutionsPerDay,
+        eccentricity: el.eccentricity,
+        inclinationDegrees: el.inclinationDegrees,
+        ascendingNodeDegrees: el.ascendingNodeDegrees,
+        argumentOfPericenterDegrees: el.argumentOfPericenterDegrees,
+        meanAnomalyDegrees: el.meanAnomalyDegrees,
+        bstar: el.bstar,
+      );
+
+  /// Provisional map positions only, including individual points along a
+  /// tapped marker's trace. Never supplies a pass window or catalogue result.
+  SatelliteLook? Function(DateTime)? mapMarker(
+      AstronomyObserverSite site, DateTime epoch, SatelliteMeanElements elements) {
+    if (!site.hasValidCoordinates || epoch.isBefore(_anyEpoch)) return null;
+    try {
+      final Sgp4Propagator propagator = _propagator(elements, epoch);
+      final _Geometry geometry = _observer(propagator, epoch, site, _height(propagator, site));
+      return (DateTime utc) {
+        final Duration offset = utc.difference(epoch);
+        if (offset.abs() > const Duration(days: 1) || _coverage.topocentricTimeLimit(utc) != null) return null;
+        try {
+          if (propagator.meanPerigeeAltitudeKmAt(offset.inMicroseconds / Duration.microsecondsPerMinute) < 0) {
+            return null;
+          }
+          final SatelliteLook p = geometry.look(utc);
+          return p.altitude.isFinite && p.azimuth.isFinite && p.rangeKm.isFinite ? p : null;
+        } on Sgp4Exception {
+          return null;
+        }
+      };
+    } on _Refused {
+      return null;
+    } on Sgp4Exception {
+      return null;
+    }
+  }
+
   /// Every check for the interval from [from] to [to], cheapest first.
   _Prepared _prepare(CatalogueObservationRequest request, SatelliteOrbitInput orbit, DateTime from, DateTime to) {
     const _Refused rejected = _Refused.unsupported(CatalogueUnsupportedCause.orbitSolutionRejected,
@@ -294,16 +334,7 @@ final class SatelliteObserving {
     final SatelliteMeanElements el = orbit.elements;
     final Sgp4Propagator propagator;
     try {
-      propagator = Sgp4Propagator(
-        epochUtc: orbit.epoch,
-        meanMotionRevolutionsPerDay: el.meanMotionRevolutionsPerDay,
-        eccentricity: el.eccentricity,
-        inclinationDegrees: el.inclinationDegrees,
-        ascendingNodeDegrees: el.ascendingNodeDegrees,
-        argumentOfPericenterDegrees: el.argumentOfPericenterDegrees,
-        meanAnomalyDegrees: el.meanAnomalyDegrees,
-        bstar: el.bstar,
-      );
+      propagator = _propagator(el, orbit.epoch);
     } on Sgp4Exception catch (error) {
       if (error.failure == Sgp4Failure.invalidElements) throw rejected;
       rethrow;
@@ -382,8 +413,8 @@ final class SatelliteObserving {
     List<double> positionKm(DateTime utc) {
       final List<double> teme =
           propagator.propagate(utc.difference(epoch).inMicroseconds / Duration.microsecondsPerMinute).positionKm;
-      final double angle = greenwichMeanSiderealTime1982(
-          2451545 + utc.difference(_j2000).inMicroseconds / Duration.microsecondsPerDay);
+      final double angle =
+          greenwichMeanSiderealTime1982(2451545 + utc.difference(_j2000).inMicroseconds / Duration.microsecondsPerDay);
       final double c = math.cos(angle);
       final double s = math.sin(angle);
       return <double>[c * teme[0] + s * teme[1], -s * teme[0] + c * teme[1], teme[2]];

@@ -261,22 +261,26 @@ export function AppObjectGraph({
 }
 
 /** A controlled, uniformly sampled altitude curve for one pass. */
-export function AppPassGraph({ altitudes, index, label, onChange }: {
+export function AppPassGraph({ altitudes, index, label, onChange, wholeSky = false, nowIndex }: {
+  wholeSky?: boolean; nowIndex?: number;
   altitudes: number[]; index: number; label: string; onChange: (index: number) => void;
 }) {
   const [ref, width] = useElementWidth<HTMLDivElement>(377);
   const height = F.f89;
   const x = (i: number) => F.f13 + (width - 2 * F.f13) * i / (altitudes.length - 1);
-  const y = (i: number) => height - F.f13 - (height - 2 * F.f13) * Math.max(0, Math.min(90, altitudes[i])) / 90;
+  const floor = wholeSky ? -90 : 0;
+  const y = (i: number) => height - F.f13 - (height - 2 * F.f13) * (Math.max(floor, Math.min(90, altitudes[i])) - floor) / (90 - floor);
   return <div className="app-ui app-pass-plot" ref={ref}>
     <AppGraphFrame height={height}>
       <svg viewBox={`0 0 ${width} ${height}`} height={height} aria-hidden="true">
         {[1, 2, 3].map(i => <path key={i} d={`M0 ${height*i/4}h${width} M${width*i/4} 0v${height}`} stroke={stop(GRAPH.ink, 6)} />)}
+        {wholeSky && <path d={`M0 ${height / 2}h${width}`} stroke={stop(GRAPH.ink, 2)} />}
         <polyline points={altitudes.map((_, i) => `${x(i)},${y(i)}`).join(" ")} fill="none" stroke={stop(GRAPH.moonLine)} strokeWidth={F.f2} />
+        {nowIndex !== undefined && <circle cx={x(nowIndex)} cy={y(nowIndex)} r={F.f5} fill="none" stroke={stop(GRAPH.ink)} strokeWidth={F.f2} />}
         <path d={`M${x(index)} 0v${height}`} stroke={stop(GRAPH.ink, 2)} />
         <circle cx={x(index)} cy={y(index)} r={F.f5} fill={stop(GRAPH.ink)} />
       </svg>
-      <input type="range" aria-label="Pass time" aria-valuetext={label} min={0} max={altitudes.length - 1}
+      <input type="range" aria-label={wholeSky ? "Sky path time" : "Pass time"} aria-valuetext={label} min={0} max={altitudes.length - 1}
         value={index} onChange={event => onChange(event.currentTarget.valueAsNumber)} />
     </AppGraphFrame>
   </div>;
@@ -290,5 +294,16 @@ export function PassGraphExample() {
   return <div className="app-ui app-og">
     <AppPassGraph altitudes={altitudes} index={index} label={label} onChange={setIndex} />
     <AppGraphAxis labels={["20:00", label, "20:08"]} />
+  </div>;
+}
+
+/** Illustrative hourly samples from noon to the following noon. */
+export function SkyPathExample() {
+  const [index, setIndex] = useState(12);
+  const altitudes = [-48,-45,-38,-30,-21,-10,1,13,25,36,47,54,58,56,50,41,30,18,6,-6,-18,-29,-38,-45,-48];
+  const label = `${String((index + 12) % 24).padStart(2, "0")}:00 · ${altitudes[index]}°`;
+  return <div className="app-ui app-og">
+    <AppPassGraph wholeSky nowIndex={9} altitudes={altitudes} index={index} label={label} onChange={setIndex} />
+    <AppGraphAxis labels={["Noon", label, "Noon"]} />
   </div>;
 }

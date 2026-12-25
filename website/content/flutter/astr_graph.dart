@@ -534,7 +534,7 @@ class AstrGraphTooltip extends StatelessWidget {
           ]));
 }
 
-/// One pass, in time order. The whole plot is an adjustable time control.
+/// One sky path or pass, in time order. The whole plot is an adjustable time control.
 class AstrPassGraph extends StatelessWidget {
   const AstrPassGraph({
     super.key,
@@ -542,12 +542,19 @@ class AstrPassGraph extends StatelessWidget {
     required this.index,
     required this.labelForIndex,
     required this.onChanged,
-  })  : assert(altitudes.length > 1, 'A pass needs at least two samples'),
+    this.wholeSky = false,
+    this.nowIndex,
+  })  : assert(altitudes.length > 1, 'A path needs at least two samples'),
+        assert(
+            nowIndex == null || (nowIndex >= 0 && nowIndex < altitudes.length),
+            'The present must be inside the plot'),
         assert(index >= 0 && index < altitudes.length,
             'Select an available sample');
 
   final List<double> altitudes;
   final int index;
+  final bool wholeSky;
+  final int? nowIndex;
   final String Function(int) labelForIndex;
   final ValueChanged<int> onChanged;
 
@@ -558,9 +565,9 @@ class AstrPassGraph extends StatelessWidget {
       height: AstrSpace.f89,
       child: SizedBox.expand(
           child: CustomPaint(
-        painter: _AstrPassPainter(altitudes, index),
+        painter: _AstrPassPainter(altitudes, index, nowIndex, wholeSky: wholeSky),
         child: Semantics(
-          label: 'Pass time',
+          label: wholeSky ? 'Sky path time' : 'Pass time',
           child: Directionality(
             textDirection: TextDirection.ltr,
             child: SliderTheme(
@@ -593,18 +600,42 @@ class AstrPassGraph extends StatelessWidget {
 }
 
 class _AstrPassPainter extends CustomPainter {
-  const _AstrPassPainter(this.altitudes, this.index);
+  const _AstrPassPainter(
+      this.altitudes, this.index, this.nowIndex, {required this.wholeSky});
   final List<double> altitudes;
   final int index;
+  final bool wholeSky;
+  final int? nowIndex;
 
   @override
   void paint(Canvas canvas, Size size) {
     AstrGraph.paintGrid(canvas, size);
     final Rect plot = (Offset.zero & size).deflate(AstrSpace.f13);
+    final double floor = wholeSky ? -90 : 0;
     Offset sample(int i) => Offset(
           plot.left + plot.width * i / (altitudes.length - 1),
-          plot.bottom - plot.height * altitudes[i].clamp(0, 90) / 90,
+          plot.bottom -
+              plot.height *
+                  (altitudes[i].clamp(floor, 90) - floor) /
+                  (90 - floor),
         );
+    if (wholeSky) {
+      canvas.drawLine(
+          Offset(0, plot.center.dy),
+          Offset(size.width, plot.center.dy),
+          Paint()
+            ..color = AstrGraphColors.ink.withValues(alpha: Mag.m2)
+            ..strokeWidth = AstrSpace.f1);
+    }
+    if (nowIndex case final int current) {
+      canvas.drawCircle(
+          sample(current),
+          AstrSpace.f5,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = AstrSpace.f2
+            ..color = AstrGraphColors.ink);
+    }
     final Offset selected = sample(index);
     final Paint line = Paint()
       ..style = PaintingStyle.stroke
@@ -628,5 +659,8 @@ class _AstrPassPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_AstrPassPainter oldDelegate) =>
-      oldDelegate.index != index || oldDelegate.altitudes != altitudes;
+      oldDelegate.index != index ||
+      oldDelegate.altitudes != altitudes ||
+      oldDelegate.wholeSky != wholeSky ||
+      oldDelegate.nowIndex != nowIndex;
 }
