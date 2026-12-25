@@ -203,6 +203,20 @@ An empty designation answer is a scoped miss only when a release with proof is d
 
 These rules are exercised with synthetic answers written from the documented format, a fake transport and the real gate. No answer is a recorded Sesame capture, and no Sesame request was made.
 
+**Gaia DR3 discovery as built (Phase 18, plan 05).** `GaiaDr3Discovery` answers `Gaia DR3 <id>` through the registered `vizier_gaia_dr3` operation (VizieR `I/355/gaiadr3`) and, only after a recoverable failure, through `esa_gaia_dr3` (the ESA archive `gaiadr3.gaia_source`). The two are cleared separately: an uncleared primary is not a failure, so it never opens the backup, and an uncleared backup is simply not asked.
+
+| Step | Rule |
+| --- | --- |
+| Identifier | Ten to nineteen digits, no leading zero, at most 2^63 - 1, sent and compared as text so no digit is lost. Anything else is not handled and sends nothing; a bare number never picks Gaia |
+| Primary answer | One CSV header exactly as selected (`Source,RA_ICRS,DE_ICRS,Gmag`) and no row (a validated empty answer: a complete scoped miss in `gaia-dr3-2022-06-13`) or one row whose identifier equals the requested text, a right ascension in [0, 360), a declination in [-90, 90] and a G magnitude that is finite or empty |
+| HTTP 200 carrying markup | A service error, `unavailable`; unreadable, short, long, reordered, padded or lossy answers are `invalidResponse` |
+| Recoverable | A timeout, a rate limit or pause, a 5xx or 408, an interrupted answer, a malformed answer, or an error document. Not recoverable: an uncleared or unsupported operation, offline, a cancelled search, a 4xx other than 408 or 429 |
+| Backup runs only if | the failure is one of the configured conditions (`fallbackOn`), the search is not cancelled, and at least 256 bytes of the 100 KB transfer budget remain (the backup's own limit is what remains) |
+| Backup completes the query only if | it passes the same checks against the backup's own columns (`source_id,ra,dec,phot_g_mean_mag`) for the same identifier. The row names `esa_gaia_dr3` as its source and the same canonical identity `gaia_dr3:<id>` |
+| Anything else | The backup answer is dropped and the primary's own failure stands, so the query stays unresolved, no digit change is suggested, and nothing is a miss |
+
+The response carries no release marker. The release is pinned by the query text (the table name) and the schema, identifier and photometry checks, so the claim that the two services answer the same release is a fixture-level claim: it is not measured against live answers, and the launch evidence for it stays open.
+
 Not built here: the JPL and SATCAT adapters (18-06, 18-07), the prefix index portions (18-08) and the screen wiring (18-09). The repository, its sources, the controller and the cursor binding are exercised by fake bounded readers and scripted services only.
 
 ## 6. Architecture: no catalogue server

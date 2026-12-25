@@ -9,21 +9,29 @@ import '../../domain/identity/namespaced_alias.dart' show AliasNamespace;
 import 'catalogue_search_provider_registry.dart';
 import 'catalogue_search_repository.dart';
 
-// Fixed-sky discovery: Sesame name and designation resolution (docs/catalogue-spec.md
+// Fixed-sky discovery: Sesame name and designation resolution, and exact Gaia
+// DR3 identifiers through VizieR with a validated ESA backup (docs/catalogue-spec.md
 // section 5, plan 18-05).
 //
-// The adapter asks only through the provider gate in
+// Both adapters ask only through the provider gate in
 // catalogue_search_provider_registry.dart. They name a registered operation and
 // pass parameters; they never build an address, and an operation the owner has
 // not cleared opens no connection and reads as visibly unavailable, never a miss.
 //
-// What it claims, and no more: Sesame resolves one typed name or one explicit
-// M, NGC, IC, PGC or HIP designation to the objects its resolvers (Simbad, NED,
-// VizieR) name. It is a resolver, not a candidate search: a prefix, a wildcard,
-// a typo guess and an exhaustive listing are unsupported, and a name answer is
-// never a complete scope. An empty designation answer is a scoped miss only when
-// a release with proof has been declared for the designation operation, and none
-// is declared by the app.
+// What each adapter claims, and no more:
+//
+// * Sesame resolves one typed name or one explicit M, NGC, IC, PGC or HIP
+//   designation to the objects its resolvers (Simbad, NED, VizieR) name. It is a
+//   resolver, not a candidate search: a prefix, a wildcard, a typo guess and an
+//   exhaustive listing are unsupported, and a name answer is never a complete
+//   scope. An empty designation answer is a scoped miss only when a release with
+//   proof has been declared for the designation operation, and none is declared
+//   by the app.
+// * Gaia DR3 asks VizieR I/355/gaiadr3 for one source id and asks the ESA
+//   archive only after a configured recoverable failure, while the cancellation
+//   and the byte budget allow it. An answer completes the query only when it
+//   passes the same schema, identifier and photometry checks for the same
+//   release; anything else stays unavailable.
 //
 // Nothing here logs, stores or returns a query or a payload beyond the one
 // result handed back to the repository.
@@ -31,10 +39,16 @@ import 'catalogue_search_repository.dart';
 /// The source id of both Sesame operations.
 const String kSesameSourceId = 'sesame';
 
-/// The longest wait for one adapter: the gate's own 10 seconds for a request,
-/// with a margin. A proposal; the repository's own backstop must not cut a
-/// request short.
-const Duration kFixedSkyRemoteTimeout = Duration(seconds: 12);
+/// The release every validated Gaia DR3 answer names. The table is pinned by the
+/// query text (VizieR `I/355/gaiadr3`, ESA `gaiadr3.gaia_source`); the response
+/// itself carries no release marker, so equivalence rests on the schema, the
+/// identifier and the photometry checks below (docs/catalogue-d0-report.md).
+const String kGaiaDr3Release = 'gaia-dr3-2022-06-13';
+
+/// The longest wait for one adapter: a primary and a backup request of the
+/// gate's 10 seconds each, with a margin. A proposal; the repository's own
+/// backstop must not cut a backup short.
+const Duration kFixedSkyRemoteTimeout = Duration(seconds: 25);
 
 /// The most distinct objects one Sesame answer is allowed to name.
 const int kSesameMaxRecords = 8;
@@ -444,6 +458,366 @@ final class SesameDiscovery implements CatalogueRemoteSource, CatalogueRemoteSou
 }
 
 // ---------------------------------------------------------------------------
+// Gaia DR3 response
+// ---------------------------------------------------------------------------
+
+/// Why an exact Gaia answer could not be used, in the terms the fallback policy
+/// is configured with.
+enum GaiaFallbackCondition { timeout, rateLimited, serverError, interrupted, malformedResponse, serviceError }
+
+/// What a read Gaia CSV answer came to.
+enum GaiaRowKind { hit, empty, serviceError, malformed }
+
+/// A read Gaia answer. [id] is the identifier exactly as the service wrote it.
+final class GaiaRow {
+  const GaiaRow(this.kind, {this.id, this.raDegrees, this.decDegrees, this.gMagnitude});
+
+  final GaiaRowKind kind;
+  final String? id;
+  final double? raDegrees;
+  final double? decDegrees;
+
+  /// The mean G magnitude, or null when the service left it empty.
+  final double? gMagnitude;
+}
+
+/// The columns an exact Gaia query selects, in order, per service. The header of
+/// an answer must be exactly these (compared case-insensitively), so a changed
+/// schema, a different release's table or an extra column is refused.
+const List<String> kVizierGaiaColumns = <String>['source', 'ra_icrs', 'de_icrs', 'gmag'];
+const List<String> kEsaGaiaColumns = <String>['source_id', 'ra', 'dec', 'phot_g_mean_mag'];
+
+final RegExp _kGaiaDigits = RegExp(r'^[1-9][0-9]{9,18}$');
+final BigInt _kGaiaMax = BigInt.parse('9223372036854775807');
+
+/// Whether [digits] is a whole Gaia DR3 source id: ten to nineteen digits, no
+/// leading zero, at most 2^63 - 1. Kept as text so no digit is lost.
+bool gaiaDr3IdValid(String digits) => _kGaiaDigits.hasMatch(digits) && BigInt.parse(digits) <= _kGaiaMax;
+
+/// The least read budget a backup request needs: an exact answer is one header
+/// and one row. Less than this left over, and the backup is not asked.
+const int kGaiaMinimumReadBytes = 256;
+
+const int _kCsvMaxRows = 4;
+const int _kCsvMaxFieldChars = 96;
+
+List<List<String>>? _csvRows(String text) {
+  final List<List<String>> rows = <List<String>>[];
+  List<String> row = <String>[];
+  final StringBuffer field = StringBuffer();
+  bool quoted = false;
+  bool wasQuoted = false;
+  void endField() {
+    row.add(field.toString());
+    field.clear();
+    wasQuoted = false;
+  }
+
+  void endRow() {
+    endField();
+    if (!(row.length == 1 && row.first.isEmpty && !wasQuoted)) rows.add(row);
+    row = <String>[];
+  }
+
+  for (int i = 0; i < text.length; i++) {
+    final String c = text[i];
+    if (quoted) {
+      if (c == '"') {
+        if (i + 1 < text.length && text[i + 1] == '"') {
+          field.write('"');
+          i++;
+        } else {
+          quoted = false;
+        }
+      } else {
+        field.write(c);
+      }
+    } else if (c == '"' && field.isEmpty) {
+      quoted = true;
+      wasQuoted = true;
+    } else if (c == ',') {
+      endField();
+    } else if (c == '\n' || c == '\r') {
+      if (c == '\r' && i + 1 < text.length && text[i + 1] == '\n') i++;
+      endRow();
+    } else {
+      field.write(c);
+    }
+    if (field.length > _kCsvMaxFieldChars || rows.length > _kCsvMaxRows) return null;
+  }
+  if (quoted) return null;
+  if (field.isNotEmpty || row.isNotEmpty) endRow();
+  return rows;
+}
+
+/// Reads an exact Gaia answer in CSV for [requestedId] against [columns].
+///
+/// A document that starts like markup is a service error carried by HTTP 200.
+/// Otherwise the header must be exactly [columns]; no data row is a valid empty
+/// answer; one row must carry exactly [requestedId] as digits (never a number
+/// that lost digits), a right ascension in [0, 360), a declination in
+/// [-90, 90] and a finite G magnitude or none; anything else is malformed.
+GaiaRow parseGaiaCsv(Uint8List body, {required String requestedId, required List<String> columns}) {
+  final String text;
+  try {
+    text = utf8.decode(body);
+  } on FormatException {
+    return const GaiaRow(GaiaRowKind.malformed);
+  }
+  final String trimmed = text.replaceFirst('\u{feff}', '').trim();
+  if (trimmed.startsWith('<')) return const GaiaRow(GaiaRowKind.serviceError);
+  final List<List<String>>? rows = _csvRows(trimmed);
+  if (rows == null || rows.isEmpty) return const GaiaRow(GaiaRowKind.malformed);
+  final List<String> header = <String>[for (final String name in rows.first) name.trim().toLowerCase()];
+  if (header.length != columns.length) return const GaiaRow(GaiaRowKind.malformed);
+  for (int i = 0; i < columns.length; i++) {
+    if (header[i] != columns[i]) return const GaiaRow(GaiaRowKind.malformed);
+  }
+  if (rows.length == 1) return const GaiaRow(GaiaRowKind.empty);
+  if (rows.length > 2) return const GaiaRow(GaiaRowKind.malformed); // an exact id names one source
+  final List<String> data = rows[1];
+  if (data.length != columns.length) return const GaiaRow(GaiaRowKind.malformed);
+  final String id = data[0].trim();
+  if (id != requestedId || !gaiaDr3IdValid(id)) return const GaiaRow(GaiaRowKind.malformed);
+  final double? ra = double.tryParse(data[1].trim());
+  final double? dec = double.tryParse(data[2].trim());
+  if (ra == null || dec == null || !ra.isFinite || !dec.isFinite || ra < 0 || ra >= 360 || dec < -90 || dec > 90) {
+    return const GaiaRow(GaiaRowKind.malformed);
+  }
+  final String gText = data[3].trim();
+  double? g;
+  if (gText.isNotEmpty) {
+    g = double.tryParse(gText);
+    // Compatible photometry: the G band mean magnitude, a finite number a real source can have.
+    if (g == null || !g.isFinite || g < -5 || g > 30) return const GaiaRow(GaiaRowKind.malformed);
+  }
+  return GaiaRow(GaiaRowKind.hit, id: id, raDegrees: ra, decDegrees: dec, gMagnitude: g);
+}
+
+// ---------------------------------------------------------------------------
+// Gaia DR3 adapter
+// ---------------------------------------------------------------------------
+
+/// The recoverable failures after which the ESA backup may be asked.
+const Set<GaiaFallbackCondition> kGaiaDefaultFallbackOn = <GaiaFallbackCondition>{
+  GaiaFallbackCondition.timeout,
+  GaiaFallbackCondition.rateLimited,
+  GaiaFallbackCondition.serverError,
+  GaiaFallbackCondition.interrupted,
+  GaiaFallbackCondition.malformedResponse,
+  GaiaFallbackCondition.serviceError,
+};
+
+final class _Attempt {
+  const _Attempt(this.result, this.condition, this.bytes);
+
+  /// The settled result of this one service.
+  final CatalogueSearchSourceResult result;
+
+  /// Why it cannot stand, when that is a failure the fallback policy knows.
+  final GaiaFallbackCondition? condition;
+  final int bytes;
+}
+
+/// Exact Gaia DR3 source ids through VizieR (`I/355/gaiadr3`), with the ESA
+/// archive (`gaiadr3.gaia_source`) as a backup.
+///
+/// The two services are cleared separately. The backup is asked only after a
+/// recoverable failure of the primary that [fallbackOn] names, while the search
+/// is not cancelled and the 100 KB transfer budget has room, and its answer
+/// completes the query only if it passes the same checks for the same release.
+/// An incomplete or mismatched backup answer is dropped: the primary's own
+/// failure stands, so the query stays unresolved and nothing is a miss.
+final class GaiaDr3Discovery implements CatalogueRemoteSource, CatalogueRemoteSourcePolicy {
+  GaiaDr3Discovery({
+    required CatalogueSearchProviderRegistry registry,
+    this.fallbackOn = kGaiaDefaultFallbackOn,
+  }) : _registry = registry;
+
+  final CatalogueSearchProviderRegistry _registry;
+
+  /// The conditions after which the backup is asked.
+  final Set<GaiaFallbackCondition> fallbackOn;
+
+  /// The primary's id, which the repository keys this adapter by.
+  static const String primaryId = 'vizier_gaia_dr3';
+
+  /// The backup's id: an answer from it names this as its source.
+  static const String backupId = 'esa_gaia_dr3';
+
+  @override
+  String get id => primaryId;
+
+  @override
+  Set<String> get memberIds => <String>{primaryId, backupId};
+
+  @override
+  bool yieldsToLocalExact(CatalogueSearchQuery query) => false;
+
+  @override
+  bool handles(CatalogueSearchQuery query) => query.route == CatalogueSearchRoute.gaiaDr3 && query.isExplicitDesignation;
+
+  @override
+  Future<CatalogueSearchSourceResult> search(
+    CatalogueSearchQuery query, {
+    required CatalogueCancelToken cancel,
+    String? cursorToken,
+  }) async {
+    final String? digits = query.designation;
+    if (cursorToken != null || digits == null || !gaiaDr3IdValid(digits)) {
+      return catalogueSourceStatus(id, query, CatalogueSourceState.unsupported, reason: FailureReason.unsupportedRequest);
+    }
+    final _Attempt primary = await _ask(query, digits, cancel, backup: false, budget: CatalogueSearchLimits.maxTransferBytes);
+    final GaiaFallbackCondition? condition = primary.condition;
+    if (condition == null) return primary.result;
+    final int remaining = CatalogueSearchLimits.maxTransferBytes - primary.bytes;
+    if (!fallbackOn.contains(condition) || cancel.isCancelled || remaining < kGaiaMinimumReadBytes) return primary.result;
+    final _Attempt backup = await _ask(query, digits, cancel, backup: true, budget: remaining);
+    if (!backup.result.isUsable) return primary.result; // a refused, failed or mismatched backup changes nothing
+    final CatalogueSearchSourceResult used = backup.result;
+    return CatalogueSearchSourceResult(
+      sourceId: used.sourceId,
+      state: used.state,
+      mode: used.mode,
+      queryKey: used.queryKey,
+      namespace: used.namespace,
+      release: used.release,
+      complete: used.complete,
+      truncated: used.truncated,
+      candidates: used.candidates,
+      bytes: primary.bytes + backup.bytes,
+    );
+  }
+
+  Future<_Attempt> _ask(
+    CatalogueSearchQuery query,
+    String digits,
+    CatalogueCancelToken cancel, {
+    required bool backup,
+    required int budget,
+  }) async {
+    final String sourceId = backup ? backupId : primaryId;
+    final CatalogueSearchOperation operation =
+        backup ? CatalogueSearchProviderRegistry.esaGaiaDr3 : CatalogueSearchProviderRegistry.vizierGaiaDr3;
+    final Map<String, String> parameters = backup
+        ? <String, String>{
+            'REQUEST': 'doQuery',
+            'LANG': 'ADQL',
+            'FORMAT': 'csv',
+            'QUERY': 'SELECT source_id,ra,dec,phot_g_mean_mag FROM gaiadr3.gaia_source WHERE source_id=$digits',
+          }
+        : <String, String>{
+            'request': 'doQuery',
+            'lang': 'ADQL',
+            'format': 'csv',
+            'query': 'SELECT "Source","RA_ICRS","DE_ICRS","Gmag" FROM "I/355/gaiadr3" WHERE "Source"=$digits',
+          };
+    final CatalogueSearchExchange exchange = await _registry.exchange(
+      operation,
+      parameters,
+      cancellation: CatalogueSearchCancellation.of(cancel),
+      maxBytes: budget,
+    );
+    final CatalogueSearchSourceResult? status = exchange.statusResult(sourceId, query);
+    if (status != null) return _Attempt(status, _conditionOf(exchange), exchange.bytes);
+    final Uint8List? body = exchange.body;
+    CatalogueSearchSourceResult failed(CatalogueSourceState state, FailureReason reason) => CatalogueSearchSourceResult(
+          sourceId: sourceId,
+          state: state,
+          mode: query.mode,
+          queryKey: query.aliasKey,
+          namespace: query.namespace,
+          reason: reason,
+          bytes: exchange.bytes,
+        );
+    if (body == null) {
+      return _Attempt(
+          failed(CatalogueSourceState.invalidResponse, FailureReason.malformedResponse), GaiaFallbackCondition.malformedResponse, 0);
+    }
+    final GaiaRow row = parseGaiaCsv(body, requestedId: digits, columns: backup ? kEsaGaiaColumns : kVizierGaiaColumns);
+    switch (row.kind) {
+      case GaiaRowKind.malformed:
+        return _Attempt(failed(CatalogueSourceState.invalidResponse, FailureReason.malformedResponse),
+            GaiaFallbackCondition.malformedResponse, body.length);
+      case GaiaRowKind.serviceError:
+        return _Attempt(failed(CatalogueSourceState.unavailable, FailureReason.providerUnavailable),
+            GaiaFallbackCondition.serviceError, body.length);
+      case GaiaRowKind.empty:
+        return _Attempt(
+          CatalogueSearchSourceResult(
+            sourceId: sourceId,
+            state: CatalogueSourceState.noMatch,
+            mode: query.mode,
+            queryKey: query.aliasKey,
+            namespace: query.namespace,
+            release: kGaiaDr3Release,
+            complete: true,
+            bytes: body.length,
+          ),
+          null,
+          body.length,
+        );
+      case GaiaRowKind.hit:
+        return _Attempt(
+          CatalogueSearchSourceResult(
+            sourceId: sourceId,
+            state: CatalogueSourceState.match,
+            mode: query.mode,
+            queryKey: query.aliasKey,
+            namespace: query.namespace,
+            release: kGaiaDr3Release,
+            complete: true,
+            bytes: body.length,
+            candidates: <CatalogueSearchCandidate>[
+              CatalogueSearchCandidate(
+                identityKey: '${AliasNamespace.gaiaDr3.wire}:$digits',
+                displayName: 'Gaia DR3 $digits',
+                family: ObjectFamily.star,
+                kind: CatalogueMatchKind.exact,
+                sourceId: sourceId,
+                matchedText: digits,
+                namespace: AliasNamespace.gaiaDr3,
+                provenance: backup ? 'ESA Gaia archive gaiadr3.gaia_source (backup)' : 'VizieR I/355/gaiadr3',
+              ),
+            ],
+          ),
+          null,
+          body.length,
+        );
+    }
+  }
+
+  /// The configured failure a refused or failed exchange stands for, or null
+  /// when the fallback must not run: an uncleared, offline, unsupported,
+  /// cancelled or invalid exchange and a client error say nothing the backup
+  /// could mend.
+  GaiaFallbackCondition? _conditionOf(CatalogueSearchExchange exchange) {
+    switch (exchange.outcome) {
+      case CatalogueSearchExchangeOutcome.timeout:
+        return GaiaFallbackCondition.timeout;
+      case CatalogueSearchExchangeOutcome.interrupted:
+        return GaiaFallbackCondition.interrupted;
+      case CatalogueSearchExchangeOutcome.tooLarge:
+        return GaiaFallbackCondition.malformedResponse;
+      case CatalogueSearchExchangeOutcome.stopped:
+      case CatalogueSearchExchangeOutcome.backingOff:
+        return GaiaFallbackCondition.rateLimited;
+      case CatalogueSearchExchangeOutcome.answered:
+        final int status = exchange.status ?? 0;
+        if (status == 429) return GaiaFallbackCondition.rateLimited;
+        if (status >= 500 || status == 408) return GaiaFallbackCondition.serverError;
+        return null;
+      case CatalogueSearchExchangeOutcome.notCleared:
+      case CatalogueSearchExchangeOutcome.invalidRequest:
+      case CatalogueSearchExchangeOutcome.unsupportedPlatform:
+      case CatalogueSearchExchangeOutcome.offline:
+      case CatalogueSearchExchangeOutcome.cancelled:
+        return null;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // The factory
 // ---------------------------------------------------------------------------
 
@@ -457,4 +831,5 @@ List<CatalogueRemoteSource> fixedSkyDiscoverySources(
 }) =>
     <CatalogueRemoteSource>[
       SesameDiscovery(registry: registry, designationRelease: designationRelease),
+      GaiaDr3Discovery(registry: registry),
     ];

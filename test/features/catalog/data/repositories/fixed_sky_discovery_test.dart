@@ -1,13 +1,15 @@
-// What this tests: the fixed-sky discovery adapter (docs/catalogue-spec.md
-// section 5, plan 18-05): Sesame name and designation resolution. Every answer is a
+// What this tests: the fixed-sky discovery adapters (docs/catalogue-spec.md
+// section 5, plan 18-05): Sesame name and designation resolution, and exact Gaia
+// DR3 identifiers through VizieR with a validated ESA backup. Every answer is a
 // synthetic fixture written from the documented formats and read through a fake
 // discovery transport and the real provider gate. Nothing here touches the
 // network, the disk or a real timer, and no fixture is a recorded service answer.
 //
 // It proves that the resolver keeps ambiguity and source provenance, that an
 // uncleared operation sends nothing, that an unbundled PGC designation reaches
-// one bounded exact operation and an unsupported mode reaches none, and that a
-// local exact answer has priority over the network.
+// one bounded exact operation and an unsupported mode reaches none, that a
+// local exact answer has priority over the network, and that a backup answer
+// completes a Gaia query only for the same release and schema.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -59,6 +61,20 @@ final String _siriusSimbad = _block('S',
     type: '*',
     coordinates: '101.28715533 -16.71611586 = 06:45:08.92 -16:42:58.0');
 
+/// An exact Gaia answer in CSV, VizieR's column names.
+String _vizierCsv(String id, {String ra = '56.9432', String dec = '27.1081', String g = '12.345', bool quoted = false}) => quoted
+    ? '"Source","RA_ICRS","DE_ICRS","Gmag"\r\n"$id","$ra","$dec","$g"\r\n'
+    : 'Source,RA_ICRS,DE_ICRS,Gmag\r\n$id,$ra,$dec,$g\r\n';
+
+String _esaCsv(String id, {String ra = '56.9432', String dec = '27.1081', String g = '12.345'}) =>
+    'source_id,ra,dec,phot_g_mean_mag\n$id,$ra,$dec,$g\n';
+
+const String _vizierEmpty = 'Source,RA_ICRS,DE_ICRS,Gmag\r\n';
+const String _esaEmpty = 'source_id,ra,dec,phot_g_mean_mag\n';
+
+const String _gaiaId = '242301477657992064';
+const String _bigGaiaId = '4295806720038565632'; // 19 digits, past a double's exact range
+
 // ---------------------------------------------------------------------------
 // Fakes
 // ---------------------------------------------------------------------------
@@ -96,6 +112,9 @@ final class _Transport implements IDiscoveryProviderTransport {
 }
 
 OrbitHttpResponse _ok(String body) => OrbitHttpResponse(200, body: _bytes(body));
+
+Future<OrbitHttpResponse> Function(Uri) _byHost(Map<String, Future<OrbitHttpResponse> Function(Uri)> hosts) =>
+    (Uri uri) => (hosts[uri.host] ?? (Uri _) => throw StateError('unexpected ${uri.host}'))(uri);
 
 Future<OrbitHttpResponse> _timeout(Uri _) async => throw const OrbitTransportException(OrbitTransportFault.timeout);
 
@@ -332,6 +351,7 @@ void main() {
       expect(source.handles(stars), isTrue);
       expect(source.handles(CatalogueSearchQuery.parse('PGC 2557')), isTrue);
       expect(source.handles(CatalogueSearchQuery.parse('NORAD 25544')), isFalse);
+      expect(source.handles(CatalogueSearchQuery.parse('Gaia DR3 $_gaiaId')), isFalse);
       expect(source.handles(CatalogueSearchQuery.parse('NGC 99999')), isFalse); // out of range sends nothing
     });
 
@@ -500,14 +520,366 @@ void main() {
     });
   });
 
+  group('the Gaia answer', () {
+    GaiaRow vizier(String text, {String id = _gaiaId}) =>
+        parseGaiaCsv(_bytes(text), requestedId: id, columns: kVizierGaiaColumns);
+    GaiaRow esa(String text, {String id = _gaiaId}) => parseGaiaCsv(_bytes(text), requestedId: id, columns: kEsaGaiaColumns);
+
+    test('an exact row keeps the whole decimal identifier as text, quoted or not', () {
+      expect(vizier(_vizierCsv(_gaiaId)).kind, GaiaRowKind.hit);
+      expect(vizier(_vizierCsv(_gaiaId, quoted: true)).id, _gaiaId);
+      final GaiaRow big = vizier(_vizierCsv(_bigGaiaId), id: _bigGaiaId);
+      expect(big.id, _bigGaiaId);
+      expect(big.id, isNot(BigInt.parse(_bigGaiaId).toDouble().toStringAsFixed(0)));
+      expect(esa(_esaCsv(_bigGaiaId), id: _bigGaiaId).id, _bigGaiaId);
+      expect(vizier(_vizierCsv(_gaiaId, g: '')).gMagnitude, isNull);
+    });
+
+    test('a header with no row is a valid empty answer', () {
+      expect(vizier(_vizierEmpty).kind, GaiaRowKind.empty);
+      expect(esa(_esaEmpty).kind, GaiaRowKind.empty);
+    });
+
+    test('markup carried by HTTP 200 is a service error', () {
+      expect(vizier('<?xml version="1.0"?><VOTABLE><INFO name="QUERY_STATUS" value="ERROR">x</INFO></VOTABLE>').kind,
+          GaiaRowKind.serviceError);
+    });
+
+    test('a changed schema, identifier, position or magnitude is malformed', () {
+      final List<String> bad = <String>[
+        'source_id,ra,dec,phot_g_mean_mag\n$_gaiaId,1,2,3\n', // the other service's columns
+        'Source,RA_ICRS,DE_ICRS\n$_gaiaId,1,2\n', // a column missing
+        'Source,RA_ICRS,DE_ICRS,Gmag,extra\n$_gaiaId,1,2,3,4\n', // a column added
+        'Source,DE_ICRS,RA_ICRS,Gmag\n$_gaiaId,1,2,3\n', // reordered
+        _vizierCsv('242301477657992065'), // a different source
+        _vizierCsv('2.42301477657992e17'), // lost digits
+        _vizierCsv('0242301477657992064'), // padded
+        _vizierCsv(_gaiaId, ra: '360'),
+        _vizierCsv(_gaiaId, dec: '91'),
+        _vizierCsv(_gaiaId, ra: 'NaN'),
+        _vizierCsv(_gaiaId, g: 'inf'),
+        _vizierCsv(_gaiaId, g: '99'),
+        '${_vizierCsv(_gaiaId)}$_gaiaId,1,2,3\n', // two rows for one identifier
+        'Source,RA_ICRS,DE_ICRS,Gmag\n$_gaiaId,1,2\n', // a short row
+        '',
+        '"Source,RA_ICRS', // an open quote
+      ];
+      for (final String text in bad) {
+        expect(vizier(text).kind, GaiaRowKind.malformed, reason: text);
+      }
+      expect(parseGaiaCsv(Uint8List.fromList(<int>[0xff, 0xfe]), requestedId: _gaiaId, columns: kVizierGaiaColumns).kind, GaiaRowKind.malformed);
+    });
+
+    test('an identifier is whole: ten to nineteen digits, no zero lead, at most 2^63 - 1', () {
+      expect(gaiaDr3IdValid(_gaiaId), isTrue);
+      expect(gaiaDr3IdValid('9223372036854775807'), isTrue);
+      for (final String id in <String>['9223372036854775808', '123456789', '0123456789012', '12345678901234567890', '12a4567890123', '']) {
+        expect(gaiaDr3IdValid(id), isFalse, reason: id);
+      }
+    });
+  });
+
+  group('Gaia DR3 through VizieR with an ESA backup', () {
+    late _Transport transport;
+    setUp(() => transport = _Transport());
+
+    final CatalogueSearchQuery query = CatalogueSearchQuery.parse('Gaia DR3 $_gaiaId');
+    const String vizierHost = 'tapvizier.cds.unistra.fr';
+    const String esaHost = 'gea.esac.esa.int';
+
+    GaiaDr3Discovery gaia({
+      Iterable<String> cleared = const <String>['vizier_gaia_dr3', 'esa_gaia_dr3'],
+      Set<GaiaFallbackCondition> fallbackOn = kGaiaDefaultFallbackOn,
+    }) =>
+        GaiaDr3Discovery(registry: _registry(transport, cleared: cleared), fallbackOn: fallbackOn);
+
+    void script({
+      Future<OrbitHttpResponse> Function(Uri)? primary,
+      Future<OrbitHttpResponse> Function(Uri)? backup,
+    }) {
+      transport.handler = _byHost(<String, Future<OrbitHttpResponse> Function(Uri)>{
+        vizierHost: primary ?? (Uri _) async => _ok(_vizierCsv(_gaiaId)),
+        esaHost: backup ?? (Uri _) async => _ok(_esaCsv(_gaiaId)),
+      });
+    }
+
+    test('the primary answers one exact query and the backup is never asked', () async {
+      script();
+      final CatalogueSearchSourceResult result = await _ask(gaia(), query);
+      expect(transport.asked, hasLength(1));
+      final Uri sent = transport.asked.single;
+      expect(sent.host, vizierHost);
+      expect(sent.path, '/TAPVizieR/tap/sync');
+      expect(sent.queryParameters['query'], 'SELECT "Source","RA_ICRS","DE_ICRS","Gmag" FROM "I/355/gaiadr3" WHERE "Source"=$_gaiaId');
+      expect(result.sourceId, 'vizier_gaia_dr3');
+      expect(result.state, CatalogueSourceState.match);
+      expect(result.complete, isTrue);
+      expect(result.release, kGaiaDr3Release);
+      final CatalogueSearchCandidate row = result.candidates.single;
+      expect(row.identityKey, 'gaia_dr3:$_gaiaId');
+      expect(row.displayName, 'Gaia DR3 $_gaiaId');
+      expect(row.provenance, 'VizieR I/355/gaiadr3');
+      expect(row.kind, CatalogueMatchKind.exact);
+    });
+
+    test('a nineteen digit identifier survives every step as text', () async {
+      script(primary: (Uri _) async => _ok(_vizierCsv(_bigGaiaId)));
+      final CatalogueSearchSourceResult result = await _ask(gaia(), CatalogueSearchQuery.parse('Gaia DR3 $_bigGaiaId'));
+      expect(transport.asked.single.queryParameters['query'], endsWith('=$_bigGaiaId'));
+      expect(result.candidates.single.identityKey, 'gaia_dr3:$_bigGaiaId');
+    });
+
+    test('a validated empty primary answer is a complete miss in the release and asks no backup', () async {
+      script(primary: (Uri _) async => _ok(_vizierEmpty));
+      final CatalogueSearchSourceResult result = await _ask(gaia(), query);
+      expect(result.state, CatalogueSourceState.noMatch);
+      expect(result.isConfirmedMissFor(query), isTrue);
+      expect(result.release, kGaiaDr3Release);
+      expect(transport.asked, hasLength(1));
+    });
+
+    test('after a recoverable failure the same-release backup completes the query', () async {
+      for (final Future<OrbitHttpResponse> Function(Uri) failure in <Future<OrbitHttpResponse> Function(Uri)>[
+        _timeout,
+        (Uri _) async => const OrbitHttpResponse(503),
+        (Uri _) async => const OrbitHttpResponse(429),
+        (Uri _) async => throw const OrbitTransportException(OrbitTransportFault.interrupted),
+        (Uri _) async => _ok('<VOTABLE><INFO name="QUERY_STATUS" value="ERROR"/></VOTABLE>'),
+        (Uri _) async => _ok('not a table'),
+      ]) {
+        transport.asked.clear();
+        script(primary: failure);
+        final CatalogueSearchSourceResult result = await _ask(gaia(), query);
+        expect(transport.to(vizierHost), hasLength(1));
+        expect(transport.to(esaHost), hasLength(1));
+        final Uri sent = transport.to(esaHost).single;
+        expect(sent.queryParameters['QUERY'], 'SELECT source_id,ra,dec,phot_g_mean_mag FROM gaiadr3.gaia_source WHERE source_id=$_gaiaId');
+        expect(result.sourceId, 'esa_gaia_dr3');
+        expect(result.state, CatalogueSourceState.match);
+        expect(result.complete, isTrue);
+        expect(result.release, kGaiaDr3Release);
+        expect(result.candidates.single.identityKey, 'gaia_dr3:$_gaiaId'); // one identity, whichever service answered
+        expect(result.candidates.single.provenance, 'ESA Gaia archive gaiadr3.gaia_source (backup)');
+      }
+    });
+
+    test('a same-release backup that finds nothing is a complete miss too', () async {
+      script(primary: _timeout, backup: (Uri _) async => _ok(_esaEmpty));
+      final CatalogueSearchSourceResult result = await _ask(gaia(), query);
+      expect(result.sourceId, 'esa_gaia_dr3');
+      expect(result.isConfirmedMissFor(query), isTrue);
+    });
+
+    test('a mismatched backup is dropped and the primary failure stands', () async {
+      final List<String> mismatched = <String>[
+        'source_id,ra,dec,phot_g_mean_mag\n242301477657992065,1,2,3\n', // another identifier
+        'designation,ra,dec,g\nGaia DR2 $_gaiaId,1,2,3\n', // another release's schema
+        'source_id,ra,dec,phot_g_mean_mag,extra\n$_gaiaId,1,2,3,4\n',
+        _esaCsv(_gaiaId, g: 'NaN'),
+        _esaCsv(_gaiaId, ra: '400'),
+        '${_esaCsv(_gaiaId)}$_gaiaId,1,2,3\n',
+        '<VOTABLE/>',
+        _vizierCsv(_gaiaId), // the other service's columns
+      ];
+      for (final String text in mismatched) {
+        transport.asked.clear();
+        script(primary: _timeout, backup: (Uri _) async => _ok(text));
+        final CatalogueSearchSourceResult result = await _ask(gaia(), query);
+        expect(transport.to(esaHost), hasLength(1), reason: text);
+        expect(result.sourceId, 'vizier_gaia_dr3', reason: text);
+        expect(result.state, CatalogueSourceState.timeout, reason: text);
+        expect(result.isUsable, isFalse, reason: text);
+        expect(result.complete, isFalse, reason: text);
+        expect(result.candidates, isEmpty, reason: text);
+      }
+    });
+
+    test('a refused or failed backup also leaves the primary failure', () async {
+      script(primary: _timeout);
+      final CatalogueSearchSourceResult unclear = await _ask(gaia(cleared: const <String>['vizier_gaia_dr3']), query);
+      expect(unclear.state, CatalogueSourceState.timeout);
+      expect(transport.to(esaHost), isEmpty); // not cleared: nothing sent
+      script(primary: _timeout, backup: _timeout);
+      expect((await _ask(gaia(), query)).state, CatalogueSourceState.timeout);
+      script(primary: _timeout, backup: (Uri _) async => const OrbitHttpResponse(500));
+      expect((await _ask(gaia(), query)).isUsable, isFalse);
+    });
+
+    test('no backup after a failure that is not configured as recoverable', () async {
+      final Map<String, Future<OrbitHttpResponse> Function(Uri)> failures = <String, Future<OrbitHttpResponse> Function(Uri)>{
+        'a client error': (Uri _) async => const OrbitHttpResponse(400),
+        'not found': (Uri _) async => const OrbitHttpResponse(404),
+        'forbidden': (Uri _) async => const OrbitHttpResponse(403),
+        'offline': (Uri _) async => throw const OrbitTransportException(OrbitTransportFault.offline),
+      };
+      for (final MapEntry<String, Future<OrbitHttpResponse> Function(Uri)> failure in failures.entries) {
+        transport.asked.clear();
+        script(primary: failure.value);
+        final CatalogueSearchSourceResult result = await _ask(gaia(), query);
+        expect(transport.to(esaHost), isEmpty, reason: failure.key);
+        expect(result.isUsable, isFalse, reason: failure.key);
+      }
+      // An uncleared primary is not a failure: the backup is not an alternative to it.
+      transport.asked.clear();
+      script();
+      final CatalogueSearchSourceResult denied = await _ask(gaia(cleared: const <String>['esa_gaia_dr3']), query);
+      expect(transport.asked, isEmpty);
+      expect(denied.reason, FailureReason.denied);
+    });
+
+    test('the conditions are configurable', () async {
+      script(primary: _timeout);
+      final CatalogueSearchSourceResult result =
+          await _ask(gaia(fallbackOn: const <GaiaFallbackCondition>{GaiaFallbackCondition.serverError}), query);
+      expect(transport.to(esaHost), isEmpty);
+      expect(result.state, CatalogueSourceState.timeout);
+      script(primary: (Uri _) async => const OrbitHttpResponse(502));
+      await _ask(gaia(fallbackOn: const <GaiaFallbackCondition>{GaiaFallbackCondition.serverError}), query);
+      expect(transport.to(esaHost), hasLength(1));
+    });
+
+    test('a cancelled search never asks the backup', () async {
+      final CatalogueCancelToken cancel = CatalogueCancelToken();
+      script(primary: (Uri _) async {
+        cancel.cancel();
+        throw const OrbitTransportException(OrbitTransportFault.timeout);
+      });
+      final CatalogueSearchSourceResult result = await _ask(gaia(), query, cancel: cancel);
+      expect(transport.to(esaHost), isEmpty);
+      expect(result.isUsable, isFalse);
+      // Cancelled before the first request: nothing at all is sent.
+      transport.asked.clear();
+      final CatalogueCancelToken early = CatalogueCancelToken()..cancel();
+      expect((await _ask(gaia(), query, cancel: early)).state, CatalogueSourceState.pending);
+      expect(transport.asked, isEmpty);
+    });
+
+    test('a primary that used the whole read budget leaves no room for the backup', () async {
+      const String head = 'Source,RA_ICRS,DE_ICRS,Gmag\n';
+      // Leaves less than the 256 bytes an exact answer needs.
+      final String full = '$head${'x' * (CatalogueSearchLimits.maxTransferBytes - head.length - 100)}';
+      script(primary: (Uri _) async => _ok(full));
+      final CatalogueSearchSourceResult result = await _ask(gaia(), query);
+      expect(transport.to(esaHost), isEmpty);
+      expect(result.state, CatalogueSourceState.invalidResponse);
+      // A smaller failed answer leaves the rest of the budget for the backup, and bounds it.
+      transport.asked.clear();
+      transport.limits.clear();
+      final String half = 'Source,RA_ICRS,DE_ICRS,Gmag\n${'x' * 40000}\n';
+      script(primary: (Uri _) async => _ok(half));
+      final CatalogueSearchSourceResult backed = await _ask(gaia(), query);
+      expect(backed.sourceId, 'esa_gaia_dr3');
+      expect(transport.limits.last, lessThan(CatalogueSearchLimits.maxTransferBytes - 40000 + 1));
+      expect(backed.bytes, greaterThan(40000));
+    });
+
+    test('an unsupported prefix or a short, long or padded number sends nothing', () async {
+      script();
+      final GaiaDr3Discovery source = gaia();
+      for (final String text in <String>['Gaia DR3 2423014', 'Gaia DR3 123', 'Gaia DR3 12345678901234567890', 'Gaia DR2 $_gaiaId', 'Gaia 123']) {
+        expect(source.handles(CatalogueSearchQuery.parse(text)), isFalse, reason: text);
+      }
+      expect(source.handles(CatalogueSearchQuery.parse(_gaiaId)), isFalse); // a bare number picks no namespace
+      expect(source.handles(query), isTrue);
+      expect(transport.asked, isEmpty);
+      expect((await source.search(query, cancel: CatalogueCancelToken(), cursorToken: 'x')).state, CatalogueSourceState.unsupported);
+      expect(transport.asked, isEmpty);
+    });
+
+    test('an uncleared pair dispatches zero and is visibly unavailable', () async {
+      script();
+      final CatalogueSearchSourceResult result = await _ask(gaia(cleared: const <String>[]), query);
+      expect(transport.asked, isEmpty);
+      expect(result.state, CatalogueSourceState.unavailable);
+      expect(result.reason, FailureReason.denied);
+    });
+  });
+
+  group('Gaia DR3 in the repository', () {
+    late _Transport transport;
+    setUp(() => transport = _Transport());
+    final CatalogueSearchQuery query = CatalogueSearchQuery.parse('Gaia DR3 $_gaiaId');
+
+    void script({Future<OrbitHttpResponse> Function(Uri)? primary, Future<OrbitHttpResponse> Function(Uri)? backup}) {
+      transport.handler = _byHost(<String, Future<OrbitHttpResponse> Function(Uri)>{
+        'tapvizier.cds.unistra.fr': primary ?? (Uri _) async => _ok(_vizierCsv(_gaiaId)),
+        'gea.esac.esa.int': backup ?? (Uri _) async => _ok(_esaCsv(_gaiaId)),
+      });
+    }
+
+    DateTime clock = DateTime.utc(2026, 12, 25, 12);
+
+    CatalogueSearchRepository repository([Iterable<String>? cleared]) =>
+        _repository(_registry(transport, cleared: cleared ?? _every, now: () => clock));
+
+    test('a hit resolves the identity and completes the declared group', () async {
+      script();
+      final CatalogueSearchSnapshot snapshot = await _search(repository(), query);
+      expect(snapshot.rows.single.identityKey, 'gaia_dr3:$_gaiaId');
+      expect(snapshot.exactState, CatalogueExactState.resolved);
+      expect(snapshot.completeness, CatalogueCompleteness.complete);
+      expect(snapshot.releases, contains(kGaiaDr3Release));
+    });
+
+    test('a validated backup stands in for a failed primary, with no stale pending source', () async {
+      script(primary: _timeout, backup: (Uri _) async => _ok(_esaEmpty));
+      final CatalogueSearchSnapshot snapshot = await _search(repository(), query);
+      expect(snapshot.exactState, CatalogueExactState.confirmedMiss);
+      expect(snapshot.completeness, CatalogueCompleteness.complete);
+      expect(snapshot.isConfirmedMiss, isTrue);
+      expect(snapshot.sources.map((CatalogueSearchSourceResult r) => r.sourceId), contains('esa_gaia_dr3'));
+      expect(snapshot.sources.any((CatalogueSearchSourceResult r) => r.state == CatalogueSourceState.pending), isFalse);
+      expect(snapshot.sources.any((CatalogueSearchSourceResult r) => r.sourceId == 'vizier_gaia_dr3'), isFalse);
+    });
+
+    test('an incomplete or mismatched backup leaves the exact identity unresolved and suggests no digit change', () async {
+      script(primary: _timeout, backup: (Uri _) async => _ok('source_id,ra,dec,phot_g_mean_mag\n1,2,3,4\n'));
+      final CatalogueSearchSnapshot snapshot = await _search(repository(), query);
+      expect(snapshot.exactState, CatalogueExactState.unresolved);
+      expect(snapshot.isConfirmedMiss, isFalse);
+      expect(snapshot.completeness, isNot(CatalogueCompleteness.complete));
+      expect(_source(snapshot, 'vizier_gaia_dr3').state, CatalogueSourceState.timeout);
+      expect(snapshot.suppressedDigitChanges, 0);
+      expect(snapshot.suggestions, isEmpty);
+    });
+
+    test('an uncleared pair shows the primary as not available and nothing is sent', () async {
+      script();
+      final CatalogueSearchSnapshot snapshot = await _search(repository(const <String>[]), query);
+      expect(transport.asked, isEmpty);
+      expect(_source(snapshot, 'vizier_gaia_dr3').reason, FailureReason.denied);
+      expect(snapshot.exactState, CatalogueExactState.unresolved);
+    });
+
+    test('a retry named for the backup reaches the adapter', () async {
+      script(primary: _timeout, backup: _timeout);
+      final CatalogueSearchRepository sut = repository();
+      final CatalogueSearchSnapshot first = await _search(sut, query);
+      expect(_source(first, 'vizier_gaia_dr3').state, CatalogueSourceState.timeout);
+      transport.asked.clear();
+      clock = clock.add(const Duration(minutes: 5)); // the gate's short wait after a failure has passed
+      script(primary: _timeout, backup: (Uri _) async => _ok(_esaEmpty));
+      final CatalogueSearchSnapshot? again = await sut.search(
+        query,
+        isCurrent: () => true,
+        resumeFrom: first,
+        only: <String>{'esa_gaia_dr3'},
+      );
+      expect(transport.asked, isNotEmpty);
+      expect(again!.exactState, CatalogueExactState.confirmedMiss);
+    });
+  });
+
   group('the factory and the production wiring', () {
-    test('it builds the Sesame adapter on one gate', () {
+    test('it builds the two adapters on one gate and registers no operation twice', () {
       final CatalogueSearchProviderRegistry registry = _registry(_Transport());
       final List<CatalogueRemoteSource> sources = fixedSkyDiscoverySources(registry);
-      expect(sources.map((CatalogueRemoteSource s) => s.id), <String>['sesame']);
-      // Every id a declared group names for these namespaces is answered by it.
+      expect(sources.map((CatalogueRemoteSource s) => s.id), <String>['sesame', 'vizier_gaia_dr3']);
+      expect(
+          (sources.last as CatalogueRemoteSourcePolicy).memberIds, <String>{'vizier_gaia_dr3', 'esa_gaia_dr3'});
+      // Every id a declared group names for these namespaces is answered by one of them.
       final Set<String> answered = <String>{for (final CatalogueRemoteSource s in sources) ...(s as CatalogueRemoteSourcePolicy).memberIds};
-      for (final AliasNamespace namespace in <AliasNamespace>[AliasNamespace.pgc, AliasNamespace.hip]) {
+      for (final AliasNamespace namespace in <AliasNamespace>[AliasNamespace.gaiaDr3, AliasNamespace.pgc, AliasNamespace.hip]) {
         for (final Set<String> group in kCatalogueDeclaredExactRemotes[namespace]!) {
           expect(group.every(answered.contains), isTrue, reason: namespace.wire);
         }
@@ -520,6 +892,7 @@ void main() {
       for (final CatalogueSearchQuery query in <CatalogueSearchQuery>[
         CatalogueSearchQuery.parse('PGC 2557'),
         CatalogueSearchQuery.parse('HIP 32349'),
+        CatalogueSearchQuery.parse('Gaia DR3 $_gaiaId'),
         CatalogueSearchQuery.parse('Sirius').withFamily(ObjectFamily.star),
       ]) {
         await _search(repository, query);
