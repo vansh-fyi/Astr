@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 18
 current_phase_name: Extensive catalogue discovery and observing details
-current_plan: 14
+current_plan: 15
 status: executing
-stopped_at: Completed 18-11-PLAN.md
-last_updated: "2026-12-25T21:56:58.123Z"
+stopped_at: Completed 18-17-PLAN.md
+last_updated: "2026-12-25T22:14:18.359Z"
 last_activity: 2026-12-25
 last_activity_desc: Phase 18 execution started
-state_head: 4bdeeea0dc9d04f2b03540ff330fbaf045e91b0a
+state_head: d031c3ea5220cb032658051d9759033b6d5e6a49
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 146
-  completed_plans: 142
+  completed_plans: 143
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 14
+Current Plan: 15
 Total Plans in Phase: 17
 Phase: 18 (Extensive catalogue discovery and observing details) — EXECUTING
-Plan: 14 of 17
+Plan: 15 of 17
 Status: Ready to execute
 Last activity: 2026-12-25 — Phase 18 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
@@ -194,6 +194,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 18 P10 | about 4 h | 2 tasks | 26 files |
 | Phase 18 P16 | about 35 min | 2 tasks | 17 files |
 | Phase 18 P11 | n/a | 1 tasks | 11 files |
+| Phase 18 P17 | not clock-measured | 1 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -427,6 +428,7 @@ Recent decisions affecting current work:
 - [Phase 18]: 18-16: sky samples are a projection of the verdict's own hours (forecast and clear-sky baseline differ in cloud alone); cloud never withholds them and an unavailable hour is a named omission, never clear — D-15; the set records its own model sky-samples-1 and the verdict model it reproduces
 - [Phase 18]: 18-16: a visibility trajectory is a whole-night claim from the one qualified operation of its family and carries its own step (15 min engine curves, 5 min small bodies); a small body is qualified once and sighted inside its solution validity, one orbit read per exact identity — D-12, D-14; validated against night, site, spacing and validity before exposure
 - [Phase 18]: 18-11: usable needs a dark hour, margin >= 0, altitude > 10, cloud <= 0.70; strong margin >= 1.0, altitude > 30, cloud <= 0.50; precedence rated, Too cloudy, ended, Not visible; extended sources and non-visual magnitudes get no naked-eye verdict; the scorer reads each trajectory's own step
+- [Phase 18]: 18-17: the list-row visibility slot sits on its own full-width line under the identity (indented past the leading mark), not inside the copy column; the tag takes no tone and the row hears label, window and note once
 
 ### Pending Todos
 
@@ -490,8 +492,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-25T21:56:57.959Z
-Stopped at: Completed 18-11-PLAN.md
+Last session: 2026-12-25T22:14:18.209Z
+Stopped at: Completed 18-17-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.

@@ -530,7 +530,7 @@ Plans:
 **Existing-plan mapping:** D5 / D6 catalogue acceptance; final C4
 **Depends on:** Phases 12, 15, 16 and 17; zone/sky inputs from Phases 13–14 for final guidance acceptance
 **Requirements:** CAT-03, CAT-04, CAT-08
-**Plans:** 13/17 plans executed in 17 verified waves. Execution follows the dependencies and qualification gates above.
+**Plans:** 14/17 plans executed in 17 verified waves. Execution follows the dependencies and qualification gates above.
 
 Plans:
 **Wave 1**
@@ -573,7 +573,7 @@ Plans:
 - [x] 18-11-PLAN.md — Score shared observing windows and five visibility tiers
 
 **Wave 14** *(blocked on Wave 13 completion)*
-- [ ] 18-17-PLAN.md — Document and mirror the Objects visibility tag slot
+- [x] 18-17-PLAN.md — Document and mirror the Objects visibility tag slot
 
 **Wave 15** *(blocked on Wave 14 completion)*
 - [ ] 18-15-PLAN.md — Document and mirror the reusable detail guidance card
