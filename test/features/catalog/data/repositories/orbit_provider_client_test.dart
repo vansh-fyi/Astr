@@ -735,18 +735,59 @@ void main() {
         _gp().keys.join(','), row('25544'), row('999999001'), row('222'), row('222'),
         row('333', '4'), row('-1'), 'bad',
       ].join('\n'));
-      final Uint8List body = (await sut.activeGroup())!;
-      expect(await sut.activeGroup(), same(body));
-      expect(await restarted().activeGroup(), isNull);
+      final Uint8List body = (await sut.activeGroup()).body!;
+      expect((await sut.activeGroup()).body, same(body));
+      final CelestrakResponse missing = await restarted().activeGroup();
+      expect(missing.failure!.failure, OrbitFetchFailure.cadenceWait);
+      expect(missing.failure!.retryAt, _start.add(const Duration(hours: 2)));
       expect(transport.asked.single.toString(), 'https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=CSV');
       expect(transport.limits.single, 8 * 1024 * 1024);
       expect(CelestrakParser.active(body, fetchedAt: _start).map((CelestrakSolution o) => o.identity.providerId),
           <String>['25544', '999999001']);
       clock.advance(const Duration(hours: 2));
       transport.status(503);
-      expect(await sut.activeGroup(), isNull);
+      expect((await sut.activeGroup()).failure!.failure, OrbitFetchFailure.providerStopped);
       expect((await restarted().fetch(_satellite) as OrbitNotFetched).failure, OrbitFetchFailure.providerStopped);
       expect(transport.asked, hasLength(2));
+    });
+
+    test('the active map group survives a process restart and expires with its request', () async {
+      final Directory directory = Directory.systemTemp.createTempSync('astr_active_map');
+      addTearDown(() async {
+        await Hive.close();
+        directory.deleteSync(recursive: true);
+      });
+      Hive.init(directory.path);
+      Future<CelestrakOrbitClient> open() async => CelestrakOrbitClient(
+          transport: transport,
+          access: _cleared,
+          store: HiveProviderPolicyStore(await Hive.openBox<String>('provider_policy')),
+          groupCache: const HiveActiveGroupCache(),
+          now: clock.call);
+
+      transport.body(_csv(_gp()));
+      final Uint8List first = (await (await open()).activeGroup()).body!;
+      await Hive.close();
+      clock.advance(const Duration(minutes: 119));
+      expect((await (await open()).activeGroup()).body, orderedEquals(first));
+      expect(transport.asked, hasLength(1));
+      await Hive.close();
+
+      // A timeout consumes a new slot. Never pair the previous response
+      // with the new request timestamp.
+      clock.advance(const Duration(minutes: 1));
+      transport.answers.add(OrbitTransportFault.timeout);
+      expect((await (await open()).activeGroup()).failure!.failure, OrbitFetchFailure.timeout);
+      await Hive.close();
+      expect((await (await open()).activeGroup()).failure!.failure, OrbitFetchFailure.cadenceWait);
+      expect(transport.asked, hasLength(2));
+      clock.advance(const Duration(hours: 2));
+      final String replacement = _csv(_gp(<String, String>{'OBJECT_NAME': 'NEW'}));
+      transport.body(replacement);
+      expect((await (await open()).activeGroup()).body, orderedEquals(utf8.encode(replacement)));
+      await Hive.close();
+      expect((await (await open()).activeGroup()).body, orderedEquals(utf8.encode(replacement)));
+      expect(transport.asked, hasLength(3));
     });
 
     test('asks for one object by number, in CSV', () async {

@@ -939,7 +939,14 @@ class SkyMapPainter extends CustomPainter {
       final Offset? point = view.project(frame.horizontalDirection(
           satellite.look.altitude, satellite.look.azimuth));
       if (point == null || !bounds.contains(point)) continue;
-      _diagonal(canvas, point);
+      if (majorSatelliteIds.contains(id)) {
+        _diagonal(canvas, point);
+      } else {
+        canvas.drawRect(
+            Rect.fromCenter(
+                center: point, width: AstrSpace.f3, height: AstrSpace.f3),
+            _markerPaint);
+      }
       _satelliteHits[point] = satellite;
     }
   }

@@ -31,6 +31,7 @@ import '../astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import '../catalog/data/repositories/catalog_repository_impl.dart'
     show kIssObjectId;
 import '../catalog/data/repositories/celestrak_orbit_client.dart';
+import '../catalog/data/repositories/orbit_provider_transport.dart';
 import '../catalog/data/repositories/orbit_solution_repository.dart';
 import '../catalog/domain/entities/celestial_object.dart';
 import '../catalog/presentation/providers/catalog_repository_provider.dart';
@@ -101,6 +102,7 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
   SkySatellites? _satellites;
   SatelliteFrame? _satelliteFrame;
   String? _satelliteStatus;
+  DateTime? _satelliteRetry;
   NightInterval? _night;
   DateTime? get _calendarUtc => _night?.start.toUtc();
   int _nightRequest = 0;
@@ -737,6 +739,7 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
     _toast(enable ? 'Showing Satellites' : 'Hiding Satellites');
     _satellites?.dispose();
     _satellites = null;
+    _satelliteRetry = null;
     _satelliteFrame = null;
     _painter!.satellites = const <SatelliteMarker>[];
     setState(() => _satelliteStatus = enable ? 'Loading satellites…' : null);
@@ -752,18 +755,73 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
     }, () {
       if (!mounted) return;
       _painter!.satellites = const <SatelliteMarker>[];
-      setState(() => _satelliteStatus = 'Satellite data unavailable');
+      setState(() => _satelliteStatus = 'Could not read satellite positions');
       map.invalidate();
     });
     _satellites = layer;
     _syncFrame();
-    unawaited(layer.start(ref.read(orbitProviderClientsProvider.future).then(
-        (OrbitProviderClients clients) => clients.celestrak.activeGroup())));
+    unawaited(_loadSatellites(layer));
+  }
+
+  Future<void> _loadSatellites(SkySatellites layer) async {
+    bool current() => mounted && identical(layer, _satellites);
+    try {
+      final OrbitProviderClients clients =
+          await ref.read(orbitProviderClientsProvider.future);
+      if (!current()) return;
+      final CelestrakResponse response = await clients.celestrak.activeGroup();
+      if (!mounted || !current()) return;
+      if (response.body case final Uint8List bytes) {
+        await layer.start(bytes);
+        return;
+      }
+      final OrbitNotFetched failure = response.failure!;
+      String status;
+      if (failure.failure == OrbitFetchFailure.cadenceWait &&
+          failure.retryAt != null) {
+        _satelliteRetry = failure.retryAt;
+        // Round up to the first full minute when a request is allowed.
+        final DateTime local = failure.retryAt!.toLocal().add(
+            const Duration(microseconds: Duration.microsecondsPerMinute - 1));
+        final String time = TimeOfDay.fromDateTime(local).format(context);
+        status = 'Satellite update due at $time (device time)';
+      } else {
+        status = switch (failure.failure) {
+          OrbitFetchFailure.providerStopped =>
+            'Satellite updates paused by provider',
+          OrbitFetchFailure.offline => 'Offline · No saved satellite data',
+          OrbitFetchFailure.timeout => 'Satellite download timed out',
+          OrbitFetchFailure.backingOff => 'Satellite connection interrupted',
+          OrbitFetchFailure.policyStateUnavailable =>
+            'Cannot read satellite request history',
+          OrbitFetchFailure.unsupportedPlatform ||
+          OrbitFetchFailure.notApproved =>
+            'Satellite updates unavailable on this device',
+          _ => 'Could not read satellite data',
+        };
+      }
+      setState(() => _satelliteStatus = status);
+    } on Object {
+      if (current()) {
+        setState(() => _satelliteStatus = 'Could not load satellite data');
+      }
+    }
   }
 
   void _updateSatellites(AstronomyObserverSite? site, DateTime instant) {
     final SkySatellites? layer = _satellites;
     if (layer == null || !_foreground) return;
+    // A restart without a copy can leave a request pending. Only finish
+    // that request while the layer is visible, using the real provider clock.
+    final DateTime? retry = _satelliteRetry;
+    if (retry != null &&
+        site != null &&
+        !ref.read(orbitClockProvider)().isBefore(retry) &&
+        (ModalRoute.of(context)?.isCurrent ?? true)) {
+      _satelliteRetry = null;
+      setState(() => _satelliteStatus = 'Loading satellites…');
+      unawaited(_loadSatellites(layer));
+    }
     final SatelliteFrame? frame =
         site == null ? null : (site: _satelliteSite(site), utc: instant);
     final SatelliteFrame? prior = _satelliteFrame;

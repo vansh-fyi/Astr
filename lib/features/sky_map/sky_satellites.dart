@@ -16,6 +16,14 @@ typedef SatellitePositions = ({
   bool hasData
 });
 
+/// Stable catalogue identities keep the map symbol independent of provider
+/// spelling and zoom level. This is a visual distinction only.
+const Set<String> majorSatelliteIds = <String>{
+  kIssNoradNumber,
+  '48274', // Tiangong (Tianhe)
+  '20580', // Hubble Space Telescope
+};
+
 String satelliteName(CelestrakSolution orbit) =>
     orbit.identity.providerId == kIssNoradNumber ? 'ISS' : orbit.identity.name;
 
@@ -33,14 +41,9 @@ class SkySatellites {
   bool _busy = false;
   bool _closed = false;
 
-  Future<void> start(Future<Uint8List?> data) async {
+  Future<void> start(Uint8List body) async {
+    if (_closed) return;
     try {
-      final Uint8List? body = await data;
-      if (_closed) return;
-      if (body == null || body.isEmpty) {
-        onFailure();
-        return;
-      }
       _results.listen((dynamic message) {
         if (_closed) return;
         if (message is SendPort) {
@@ -94,6 +97,10 @@ class SkySatellites {
     final List<CelestrakSolution> orbits =
         CelestrakParser.active(bytes, fetchedAt: DateTime.now().toUtc())
             .toList();
+    if (orbits.isEmpty) {
+      results.send(null);
+      return;
+    }
     final SatelliteObserving model = SatelliteObserving();
     final Map<CelestrakSolution, SatelliteLook? Function(DateTime)> samplers =
         <CelestrakSolution, SatelliteLook? Function(DateTime)>{};

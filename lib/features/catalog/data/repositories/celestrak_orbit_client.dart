@@ -152,6 +152,34 @@ final class HiveProviderPolicyStore implements IProviderPolicyStore {
   }
 }
 
+/// One disposable, device-local response. The request time lives separately
+/// in the policy box, so losing the cache cannot cause a duplicate download.
+/// A lazy box keeps the bulk payload out of app startup and the Recents store.
+final class HiveActiveGroupCache {
+  const HiveActiveGroupCache();
+
+  Future<LazyBox<Uint8List>> _open() => Hive.openLazyBox<Uint8List>('skyMapActiveGpV1');
+
+  Future<Uint8List?> read(DateTime requestedAt) async {
+    try {
+      return await (await _open()).get(requestedAt.toIso8601String());
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<void> write(DateTime requestedAt, Uint8List bytes) async {
+    try {
+      final LazyBox<Uint8List> box = await _open();
+      await box.clear();
+      await box.put(requestedAt.toIso8601String(), bytes);
+      await box.flush();
+    } on Object {
+      // The in-memory response is still usable for this process.
+    }
+  }
+}
+
 /// The exact reading of CelesTrak's CSV answers. The owned cache uses [gp]
 /// again on the stored bytes.
 abstract final class CelestrakParser {
@@ -447,7 +475,7 @@ final class _Policy {
 /// element set, so the catalogue may still be asked.
 typedef _Memo = ({OrbitFetchResult? result});
 
-typedef _Answer = ({Uint8List? body, OrbitNotFetched? failure});
+typedef CelestrakResponse = ({Uint8List? body, OrbitNotFetched? failure});
 
 /// Fetches one element set. One request is open at a time, equal requests
 /// share one answer, an object is asked for at most once per update interval,
@@ -456,14 +484,14 @@ typedef _Answer = ({Uint8List? body, OrbitNotFetched? failure});
 /// request is allowed to try once. Nothing is retried on a timer: a request
 /// leaves only when a caller asks.
 ///
-/// The app must hold one instance per store. Its answers in memory are only
-/// for repeating inside the update interval; retention belongs to the owned
-/// cache.
+/// The app holds one instance per store. Recents owns individual object
+/// retention. The active map group has one separate response cache.
 final class CelestrakOrbitClient {
   CelestrakOrbitClient({
     required IOrbitProviderTransport transport,
     required OrbitProviderAccess access,
     required IProviderPolicyStore store,
+    this.groupCache,
     DateTime Function()? now,
     CelestrakRecoveryPolicy recovery = CelestrakRecoveryPolicy.investigationOnly,
   })  : _transport = transport,
@@ -495,6 +523,7 @@ final class CelestrakOrbitClient {
   final IOrbitProviderTransport _transport;
   final OrbitProviderAccess _access;
   final IProviderPolicyStore _store;
+  final HiveActiveGroupCache? groupCache;
   final DateTime Function() _now;
   final CelestrakRecoveryPolicy _recovery;
 
@@ -509,25 +538,43 @@ final class CelestrakOrbitClient {
   int _transportFailures = 0;
 
   static const String _activeKey = 'gp:active';
+  static const int _groupBytes = 8 * 1024 * 1024;
   Uint8List? _active;
 
-  /// One bulk request on explicit opt-in. Same durable cadence and global
-  /// stop as individual GP requests. Group data stays in process memory.
-  Future<Uint8List?> activeGroup() => _serial(() async {
+  /// A map request uses the same durable cadence and stop as the catalogue.
+  /// Only the response corresponding to the recorded request can be reused.
+  Future<CelestrakResponse> activeGroup() => _serial(() async {
+        CelestrakResponse refused(OrbitFetchFailure cause, {DateTime? retryAt}) =>
+            (body: null, failure: OrbitNotFetched(cause, retryAt: retryAt));
+
         final String? agent = _access.userAgent;
-        if (!_transport.isSupported || agent == null || _stop != null) return null;
+        if (!_transport.isSupported) return refused(OrbitFetchFailure.unsupportedPlatform);
+        if (agent == null) return refused(OrbitFetchFailure.notApproved);
         final _Policy policy;
         try {
           policy = await _load();
         } on Object {
-          return null;
+          return refused(OrbitFetchFailure.policyStateUnavailable);
         }
-        if (policy.stop != null) return null;
+        final CelestrakStop? stop = _stop ?? policy.stop;
+        if (stop != null) return (body: null, failure: _stopped(stop));
         final DateTime? sent = policy.sent[_activeKey];
-        if (sent != null && _within(sent, _now().toUtc(), CelestrakDataset.gp.cadence)) return _active;
+        if (sent != null && _within(sent, _now().toUtc(), CelestrakDataset.gp.cadence)) {
+          _active ??= await groupCache?.read(sent);
+          final Uint8List? bytes = _active;
+          if (bytes != null && bytes.isNotEmpty && bytes.length <= _groupBytes) {
+            return (body: bytes, failure: null);
+          }
+          return refused(OrbitFetchFailure.cadenceWait, retryAt: sent.add(CelestrakDataset.gp.cadence));
+        }
         _active = null;
-        final _Answer answer = await _send(policy, CelestrakDataset.gp, null, agent);
-        return _active = answer.body;
+        final CelestrakResponse answer = await _send(policy, CelestrakDataset.gp, null, agent);
+        final Uint8List? body = answer.body;
+        if (body == null) return answer;
+        if (body.isEmpty) return refused(OrbitFetchFailure.malformed);
+        _active = body;
+        await groupCache?.write(policy.sent[_activeKey]!, body);
+        return answer;
       });
 
   Future<OrbitFetchResult> fetch(NoradCatalogNumber number) {
@@ -669,7 +716,7 @@ final class CelestrakOrbitClient {
       if (result != null) return result;
     } else {
       _elements.remove(number);
-      final _Answer answer = await _send(policy, CelestrakDataset.gp, number, userAgent);
+      final CelestrakResponse answer = await _send(policy, CelestrakDataset.gp, number, userAgent);
       if (answer.failure != null) return answer.failure!;
       final OrbitFetchResult result = CelestrakParser.gp(answer.body!, number, fetchedAt: _now());
       final bool empty = result is OrbitNotFetched && result.failure == OrbitFetchFailure.noCurrentElements;
@@ -690,7 +737,7 @@ final class CelestrakOrbitClient {
       return _entries[number]?.result ?? withoutDetail;
     }
     _entries.remove(number);
-    final _Answer answer = await _send(policy, CelestrakDataset.satcat, number, userAgent);
+    final CelestrakResponse answer = await _send(policy, CelestrakDataset.satcat, number, userAgent);
     if (answer.failure != null) return withoutDetail;
     OrbitNotFetched result = CelestrakParser.satcat(answer.body!, number);
     if (!_catalogueStatements.contains(result.failure)) result = withoutDetail;
@@ -701,8 +748,9 @@ final class CelestrakOrbitClient {
   /// The one place a request leaves. Its time is stored first, so that a
   /// request the app does not live to see answered is still counted. A stop
   /// left in [policy] here is one [_mayResume] allowed.
-  Future<_Answer> _send(_Policy policy, CelestrakDataset dataset, NoradCatalogNumber? number, String userAgent) async {
-    _Answer failed(OrbitFetchFailure failure, {DateTime? retryAt}) =>
+  Future<CelestrakResponse> _send(
+      _Policy policy, CelestrakDataset dataset, NoradCatalogNumber? number, String userAgent) async {
+    CelestrakResponse failed(OrbitFetchFailure failure, {DateTime? retryAt}) =>
         (body: null, failure: OrbitNotFetched(failure, retryAt: retryAt));
 
     final DateTime? wait = _offlineUntil;
@@ -742,7 +790,7 @@ final class CelestrakOrbitClient {
           ? Uri.https('celestrak.org', dataset.path, <String, String>{'GROUP': 'active', 'FORMAT': 'CSV'})
           : dataset.uri(number);
       response = await _transport.get(uri,
-          userAgent: userAgent, timeout: timeout, maxBytes: number == null ? 8 * 1024 * 1024 : maxBytes);
+          userAgent: userAgent, timeout: timeout, maxBytes: number == null ? _groupBytes : maxBytes);
     } on OrbitTransportException catch (error) {
       if (attempted != null) {
         // No complete answer: the stop stands and waits again from here.

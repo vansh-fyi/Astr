@@ -67,6 +67,7 @@ final FutureProvider<OrbitProviderClients> orbitProviderClientsProvider =
     celestrak: CelestrakOrbitClient(
       transport: transport,
       access: access(sourceApproved: approved.celestrak),
+      groupCache: const HiveActiveGroupCache(),
       store: policy == null ? const _NoPolicyStore() : HiveProviderPolicyStore(policy),
       now: now,
     ),

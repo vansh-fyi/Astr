@@ -45,24 +45,33 @@ Uint8List _feed() => utf8.encode(<String>[
 class _Feed implements IOrbitProviderTransport, IProviderPolicyStore {
   @override
   bool get isSupported => true;
+  int requests = 0;
+  DateTime clock = _now;
+  String? policy = jsonEncode(<String, Object>{
+    'v': 1,
+    'sent': <String, String>{'gp:active': _now.toIso8601String()},
+  });
   @override
-  Future<String?> read() async => null;
+  Future<String?> read() async => policy;
   @override
-  Future<void> write(String value) async {}
+  Future<void> write(String value) async => policy = value;
   @override
   Future<OrbitHttpResponse> get(Uri uri,
-          {required String userAgent,
-          required Duration timeout,
-          required int maxBytes}) async =>
-      OrbitHttpResponse(200, body: _feed());
+      {required String userAgent,
+      required Duration timeout,
+      required int maxBytes}) async {
+    requests++;
+    return OrbitHttpResponse(200, body: _feed());
+  }
+
   OrbitProviderClients clients() {
     final OrbitProviderAccess access = OrbitProviderAccess.from(
         sourceApproved: true,
         userAgent: OrbitProviderAccess.userAgentFor('1.0.0'));
     return OrbitProviderClients(
         sbdb: SbdbOrbitClient(transport: this, access: access),
-        celestrak:
-            CelestrakOrbitClient(transport: this, access: access, store: this));
+        celestrak: CelestrakOrbitClient(
+            transport: this, access: access, store: this, now: () => clock));
   }
 }
 
@@ -82,6 +91,11 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(data.initializeTimeZones);
   final JplAstroEngine engine = JplAstroEngine();
+
+  test('only major satellite identities use the diagonal marker', () {
+    expect(majorSatelliteIds, containsAll(<String>['25544', '48274', '20580']));
+    expect(majorSatelliteIds, isNot(contains('90001')));
+  });
 
   test('ISS and other marker paths clip each sample to one day around epoch',
       () async {
@@ -108,7 +122,7 @@ void main() {
         () => result.completeError(StateError('no positions')));
     addTearDown(layer.dispose);
     layer.update((site: _site, utc: _now));
-    await layer.start(Future<Uint8List>.value(_feed()));
+    await layer.start(_feed());
     final SatellitePositions positions =
         await result.future.timeout(const Duration(seconds: 10));
     expect(positions.markers.length, greaterThan(1));
@@ -198,11 +212,13 @@ void main() {
         .setMockMethodCallHandler(channel, (MethodCall _) async => null);
     addTearDown(() => tester.binding.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null));
+    final _Feed feed = _Feed();
     final ProviderContainer container = ProviderContainer(overrides: <Override>[
+      orbitClockProvider.overrideWithValue(() => feed.clock),
       astrContextProvider.overrideWith(_Observer.new),
       observerClockProvider.overrideWithValue(() => _now),
       orbitProviderClientsProvider
-          .overrideWith((Ref ref) async => _Feed().clients()),
+          .overrideWith((Ref ref) async => feed.clients()),
       issObserverSiteProvider.overrideWithValue(
           const CurrentInput<IssObserverSite>.ready(
               null, IssSiteUnavailable(IssSiteRefusal.elevationUnavailable))),
@@ -239,6 +255,13 @@ void main() {
     expect(find.text('Turning on constellation art'), findsOneWidget);
     await button('Show satellites');
     expect(find.text('Showing Satellites'), findsOneWidget);
+    expect(find.textContaining('Satellite update due'), findsOneWidget);
+    feed.clock = _now.add(const Duration(minutes: 119));
+    await tester.pump(const Duration(seconds: 2));
+    expect(feed.requests, 0);
+    feed.clock = _now.add(const Duration(hours: 2));
+    await tester.pump(const Duration(seconds: 2));
+    expect(feed.requests, 1);
     for (int i = 0; i < 100 && painter.satellites.isEmpty; i++) {
       await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 10)));
@@ -253,8 +276,18 @@ void main() {
         frame.north.dot(target), frame.zenith.dot(target)));
     painter.map.invalidate();
     await tester.pump();
-    expect(painter.satelliteAt(tester.getCenter(sky)), marker);
-    await tester.tapAt(tester.getCenter(sky));
+    final Offset center = tester.getCenter(sky);
+    expect(painter.satelliteAt(center), marker);
+    final double originalFov = painter.map.fov;
+    painter.map.startGesture(center);
+    painter.map.moveGesture(center, 2, 2);
+    await tester.pump();
+    expect(painter.map.fov, originalFov / 2);
+    expect(painter.satelliteAt(center), marker);
+    expect(feed.requests, 1);
+    painter.map.moveGesture(center, 1, 2);
+    await tester.pump();
+    await tester.tapAt(center);
     await tester.pump();
     expect(find.byType(AstrPassGraph), findsOneWidget);
     expect(find.text('Center and track'), findsNothing);

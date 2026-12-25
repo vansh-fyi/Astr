@@ -96,7 +96,7 @@ The contact string, the platform rule and the transport are those of SBDB above.
 - `GET https://celestrak.org/NORAD/elements/gp.php?CATNR=<n>&FORMAT=CSV`
 - `GET https://celestrak.org/satcat/records.php?CATNR=<n>&FORMAT=CSV`, only when the first one holds no element set.
 
-`<n>` is one catalogue number of 1 to 9 digits, kept as text. The Sky Map satellite layer also requests `GET https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=CSV` on explicit opt-in. It shares the serial queue, contact, transport, two-hour GP cadence per query and global stop. The active group is capped at 8 MiB and held in memory for reuse within that interval. A restart during the interval waits until the next permitted request. The app sends no observer coordinates. It excludes duplicate numbers and malformed rows and does not publish the response.
+`<n>` is one catalogue number of 1 to 9 digits, kept as text. The Sky Map satellite layer also requests `GET https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=CSV` on explicit opt-in. It shares the serial queue, contact, transport, two-hour GP cadence per query and global stop. The active group is capped at 8 MiB. One on-device copy in the lazy Hive box `skyMapActiveGpV1` is keyed by the UTC request timestamp. A restart inside the interval reuses only the matching copy. If it is missing, Sky Map shows the next update time on the device clock and completes the pending request once eligible while the layer is visible. A stop still blocks requests. The app sends no observer coordinates. It excludes duplicate numbers and malformed rows and does not publish the response.
 
 ### What is accepted
 
