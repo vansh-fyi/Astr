@@ -222,7 +222,7 @@ class ScaffoldWithNavBar extends ConsumerWidget {
             index,
             initialLocation: index == navigationShell.currentIndex,
           ),
-          actionIcon: TablerIcons.map,
+          actionIcon: TablerIcons.mapStar,
           actionLabel: 'Sky Map',
           onAction: () => context.push<void>('/sky-map'),
         ),
