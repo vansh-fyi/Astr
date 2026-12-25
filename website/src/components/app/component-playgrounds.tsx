@@ -2,8 +2,8 @@
 
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Config, Values } from "./playground";
-import { AppButton, AppIconTile } from "./app-icons";
-import { AppChoiceGroup, AppDisclosureRow, AppHitTarget, AppFocusRing, AppHourlyList, AppListRow, AppPill, AppPressable, AppRatingBars, AppReadout, AppReadoutGrid, AppScreen, AppScreenHeader, AppSectionHeader, AppSpinner, AppTheme, type AppHour, type ReadoutState, type SpinnerShape } from "./app-foundations";
+import { AppButton, AppIconTile, Glyph } from "./app-icons";
+import { AppChoiceGroup, AppDisclosureRow, AppHitTarget, AppFocusRing, AppHourlyList, AppListRow, AppPill, AppPressable, AppRatingBars, AppReadout, AppReadoutGrid, AppScreen, AppScreenHeader, AppSectionHeader, AppSpinner, AppTheme, type AppHour, type ReadoutState, type RowVisibility, type SpinnerShape } from "./app-foundations";
 import { AppDialog, AppSheet, AppStatus, AppToast, type StatusKind } from "./app-feedback";
 import { AppGraphChrome } from "./app-graph-chrome";
 import { AppConditionsGraph, AppLegend, type LegendKind } from "./app-graphs";
@@ -44,8 +44,43 @@ function PressPreview({ values }: { values: Values }) {
 /** The list-row playground's subtitle: a place name, or with Full subtitle a sentence long enough to need more than two lines. */
 const rowSubtitle = (v: Values) => v.fullSubtitle ? "US AQI is a health index, shown for information only. The sky state uses haze (aerosols), which dims stars and scatters moonlight. At high sites the haze value can read too high." : "Saved observing place";
 
+/**
+ * Made-up values for the visibility slot: no object, place, weather or ephemeris is behind them. The preview and both code tabs
+ * are built from this one table, so they cannot disagree. Clock times are the observer's local time.
+ */
+const ROW_VISIBILITY: Record<string, RowVisibility> = {
+  excellent: { label: "Excellent", window: "from 21:40" },
+  good: { label: "Good", window: "from 21:40" },
+  fair: { label: "Fair", window: "until 04:02" },
+  poor: { label: "Poor", window: "from 03:15" },
+  "very-poor": { label: "Very poor", window: "until 05:10" },
+  "not-visible": { label: "Not visible" },
+  "too-cloudy": { label: "Too cloudy" },
+  "no-clouds": { label: "Good", window: "from 21:40", note: "Clouds not included" },
+  pending: { label: "Checking visibility", quiet: true },
+  unavailable: { label: "Brightness unknown", quiet: true },
+};
+const visibilityOptions = [{ value: "off", label: "Off" }, { value: "excellent", label: "Excellent" }, { value: "good", label: "Good" }, { value: "fair", label: "Fair" }, { value: "poor", label: "Poor" }, { value: "very-poor", label: "Very poor" }, { value: "not-visible", label: "Not visible" }, { value: "too-cloudy", label: "Too cloudy" }, { value: "no-clouds", label: "Clouds not included" }, { value: "pending", label: "Pending" }, { value: "unavailable", label: "Unavailable" }];
+const visibilityOf = (v: Values) => ROW_VISIBILITY[String(v.visibility)];
+const visibilityReact = (v: Values) => {
+  const slot = visibilityOf(v);
+  const fields = [`label: ${JSON.stringify(slot.label)}`, slot.window && `window: ${JSON.stringify(slot.window)}`, slot.note && `note: ${JSON.stringify(slot.note)}`, slot.quiet && "quiet: true"].filter(Boolean).join(", ");
+  const trailing = v.trail ? `\n  trailing={<><AppPill text="Mag 3.4" quiet /><Glyph name="chevron-right" /></>}` : "";
+  return `// Made-up values, not a prediction.\n${sizedReact(`<AppListRow\n  title="Andromeda Galaxy"\n  subtitle="NGC 224 \u00b7 Galaxy"\n  visibility={{ ${fields} }}${trailing}\n  tone="${v.tone}"${v.disabled ? "\n  disabled" : ""}${v.pressable ? "\n  onClick={openObject}" : ""}\n/>`, v)}`;
+};
+const visibilityFlutter = (v: Values) => {
+  const slot = visibilityOf(v);
+  const fields = [dartString(slot.label), slot.window && `window: ${dartString(slot.window)}`, slot.note && `note: ${dartString(slot.note)}`, slot.quiet && "quiet: true"].filter(Boolean).join(", ");
+  const trailing = v.trail ? "\n  trailing: const AstrPill('Mag 3.4', quiet: true),\n  trailingIcon: TablerIcons.chevronRight," : "";
+  return `// Made-up values, not a prediction.\n${sizedDart(`AstrListRow(\n  title: 'Andromeda Galaxy',\n  subtitle: 'NGC 224 \u00b7 Galaxy',\n  visibility: const AstrRowVisibility(${fields}),${trailing}\n  tone: ${dt(v)},${v.disabled ? "\n  enabled: false," : ""}${v.pressable ? "\n  onPressed: openObject," : ""}\n)`, v)}`;
+};
+
 function RowPreview({ values }: { values: Values }) {
   const [selected, setSelected] = useState(Boolean(values.selected));
+  if (values.visibility !== "off") return sized(<div className="app-ui app-disclosure">
+    <p className="app-label-sm">Made-up values, not a prediction</p>
+    <AppListRow title="Andromeda Galaxy" subtitle={"NGC 224 \u00b7 Galaxy"} visibility={visibilityOf(values)} trailing={values.trail ? <><AppPill text="Mag 3.4" quiet /><Glyph name="chevron-right" /></> : undefined} disabled={Boolean(values.disabled)} tone={tone(values)} onClick={values.pressable ? () => setSelected((current) => !current) : undefined} />
+  </div>, values);
   return <AppListRow title="London" subtitle={values.subtitle ? rowSubtitle(values) : undefined} subtitleMaxLines={values.fullSubtitle ? null : undefined} glyph={values.icon ? "pin" : undefined} selected={selected} selectedLabel={values.selectedLabel ? "Selected" : undefined} disabled={Boolean(values.disabled)} tone={tone(values)} onClick={values.pressable ? () => setSelected((current) => !current) : undefined} />;
 }
 
@@ -407,10 +442,10 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
     flutter: (v) => v.state === "error" ? `AstrStartup(logo: const AssetImage('assets/icons/astr/astr-mark.png'), failure: '${startupFailure(v)}'${v.retry ? ", onRetry: retry" : ""}, ready: appReady, onLeaving: showLoader, onFinished: showHome)` : v.state === "loading" ? `AstrStartup(logo: const AssetImage('assets/icons/astr/astr-mark.png'), status: '${startupStatus(v)}', ready: appReady, onLeaving: showLoader, onFinished: showHome)` : "AstrStartup(logo: const AssetImage('assets/icons/astr/astr-mark.png'), ready: appReady, onLeaving: showLoader, onFinished: showHome)",
   },
   "list-row": {
-    controls: [toneControl, { kind: "toggle", key: "selected", label: "Selected" }, { kind: "toggle", key: "disabled", label: "Disabled" }, { kind: "toggle", key: "pressable", label: "Pressable" }, { kind: "toggle", key: "subtitle", label: "Subtitle" }, { kind: "toggle", key: "icon", label: "Icon" }, { kind: "toggle", key: "selectedLabel", label: "Selected label" }, { kind: "toggle", key: "fullSubtitle", label: "Full subtitle" }, { kind: "segment", key: "disclosure", label: "Disclosure", options: [{ value: "off", label: "Off" }, { value: "qualified", label: "Likely visible" }, { value: "shadow", label: "Partly in shadow" }, { value: "low", label: "Very low" }, { value: "clipped", label: "Clipped" }, { value: "unknown", label: "Visibility unknown" }] }, { kind: "toggle", key: "expanded", label: "Starts open (disclosure)" }, { kind: "toggle", key: "large", label: "Large text (disclosure)" }, { kind: "toggle", key: "narrow", label: "Narrow column (disclosure)" }], initial: { tone: "deep-space", selected: false, disabled: false, pressable: true, subtitle: true, icon: true, selectedLabel: false, fullSubtitle: false, disclosure: "off", expanded: false, large: false, narrow: false }, column: true,
-    preview: (v) => v.disclosure === "off" ? <RowPreview key={`${v.selected}-${v.disabled}-${v.pressable}-${v.selectedLabel}-${v.fullSubtitle}`} values={v} /> : <PassRowPreview key={`${v.disclosure}-${v.expanded}`} values={v} />,
-    react: (v) => v.disclosure !== "off" ? passReact(v) : `<AppListRow title="London"${v.subtitle ? ` subtitle="${rowSubtitle(v)}"` : ""}${v.subtitle && v.fullSubtitle ? " subtitleMaxLines={null}" : ""}${v.icon ? ' glyph="pin"' : ""} selected={${v.selected}}${v.selectedLabel ? ' selectedLabel="Selected"' : ""} disabled={${v.disabled}} tone="${v.tone}"${v.pressable ? " onClick={openPlace}" : ""} />`,
-    flutter: (v) => v.disclosure !== "off" ? passFlutter(v) : `AstrListRow(title: 'London'${v.subtitle ? `, subtitle: '${rowSubtitle(v)}'` : ""}${v.subtitle && v.fullSubtitle ? ", subtitleMaxLines: null" : ""}${v.icon ? ", icon: TablerIcons.mapPin" : ""}, selected: ${v.selected}${v.selectedLabel ? ", selectedLabel: 'Selected'" : ""}, enabled: ${!v.disabled}, tone: ${dt(v)}${v.pressable ? ", onPressed: openPlace" : ""})`,
+    controls: [toneControl, { kind: "toggle", key: "selected", label: "Selected" }, { kind: "toggle", key: "disabled", label: "Disabled" }, { kind: "toggle", key: "pressable", label: "Pressable" }, { kind: "toggle", key: "subtitle", label: "Subtitle" }, { kind: "toggle", key: "icon", label: "Icon" }, { kind: "toggle", key: "selectedLabel", label: "Selected label" }, { kind: "toggle", key: "fullSubtitle", label: "Full subtitle" }, { kind: "segment", key: "disclosure", label: "Disclosure", options: [{ value: "off", label: "Off" }, { value: "qualified", label: "Likely visible" }, { value: "shadow", label: "Partly in shadow" }, { value: "low", label: "Very low" }, { value: "clipped", label: "Clipped" }, { value: "unknown", label: "Visibility unknown" }] }, { kind: "toggle", key: "expanded", label: "Starts open (disclosure)" }, { kind: "segment", key: "visibility", label: "Visibility tag", options: visibilityOptions }, { kind: "toggle", key: "trail", label: "Magnitude and chevron (visibility)" }, { kind: "toggle", key: "large", label: "Large text (disclosure, visibility)" }, { kind: "toggle", key: "narrow", label: "Narrow column (disclosure, visibility)" }], initial: { tone: "deep-space", selected: false, disabled: false, pressable: true, subtitle: true, icon: true, selectedLabel: false, fullSubtitle: false, disclosure: "off", expanded: false, visibility: "off", trail: true, large: false, narrow: false }, column: true,
+    preview: (v) => v.disclosure === "off" ? <RowPreview key={`${v.selected}-${v.disabled}-${v.pressable}-${v.selectedLabel}-${v.fullSubtitle}-${v.visibility}-${v.trail}-${v.large}-${v.narrow}`} values={v} /> : <PassRowPreview key={`${v.disclosure}-${v.expanded}`} values={v} />,
+    react: (v) => v.disclosure !== "off" ? passReact(v) : v.visibility !== "off" ? visibilityReact(v) : `<AppListRow title="London"${v.subtitle ? ` subtitle="${rowSubtitle(v)}"` : ""}${v.subtitle && v.fullSubtitle ? " subtitleMaxLines={null}" : ""}${v.icon ? ' glyph="pin"' : ""} selected={${v.selected}}${v.selectedLabel ? ' selectedLabel="Selected"' : ""} disabled={${v.disabled}} tone="${v.tone}"${v.pressable ? " onClick={openPlace}" : ""} />`,
+    flutter: (v) => v.disclosure !== "off" ? passFlutter(v) : v.visibility !== "off" ? visibilityFlutter(v) : `AstrListRow(title: 'London'${v.subtitle ? `, subtitle: '${rowSubtitle(v)}'` : ""}${v.subtitle && v.fullSubtitle ? ", subtitleMaxLines: null" : ""}${v.icon ? ", icon: TablerIcons.mapPin" : ""}, selected: ${v.selected}${v.selectedLabel ? ", selectedLabel: 'Selected'" : ""}, enabled: ${!v.disabled}, tone: ${dt(v)}${v.pressable ? ", onPressed: openPlace" : ""})`,
   },
   "search-group": {
     controls: [

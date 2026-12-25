@@ -610,6 +610,11 @@
 /* The subtitle shows two lines by default (--subtitle-lines sets another count); .is-full lifts the clamp so every line shows. */
 .app-row-copy > .app-label-sm { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--subtitle-lines, 2); overflow: hidden; }
 .app-row-copy > .app-label-sm.is-full { display: block; overflow: visible; }
+/* The visibility slot (AstrListRow.visibility), on a line of its own under the identity: one tag pill, then the local window and an optional note as small labels. The line is as wide as the row, indented past the leading mark, so the magnitude and chevron never narrow it, and it wraps at large text without cutting a word. */
+.app-list-row.has-visibility { flex-wrap: wrap; row-gap: 0; }
+.app-row-visibility { display: block; flex: 0 0 100%; box-sizing: border-box; margin-top: var(--spacing-f3); }
+.app-row-visibility.is-indented { padding-inline-start: calc(var(--spacing-f55) + var(--spacing-f13)); }
+.app-row-visibility-words { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-f3) var(--spacing-f8); }
 .app-row-end { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--spacing-f5) var(--spacing-f13); max-width: calc(100% * var(--phi-inverse)); }
 /* A trailing glyph, such as a chevron: the small icon in the muted role (AstrListRow.trailingIcon). */
 .app-row-end > .app-glyph { width: var(--spacing-f13); height: var(--spacing-f13); stroke: var(--c-muted); }
