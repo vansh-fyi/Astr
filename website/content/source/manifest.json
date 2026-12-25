@@ -68,6 +68,7 @@
     "lib/features/dashboard/data/models/weather_cache_key.dart",
     "lib/features/dashboard/data/services/weather_cache_pruning_service.dart",
     "lib/features/dashboard/presentation/providers/weather_provider.dart",
+    "lib/features/dashboard/domain/logic/sky_verdict.dart",
     "lib/features/dashboard/presentation/providers/sky_verdict_provider.dart",
     "lib/features/dashboard/presentation/providers/visibility_provider.dart",
     "lib/features/dashboard/presentation/providers/home_facts_provider.dart",

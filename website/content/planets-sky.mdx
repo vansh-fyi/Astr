@@ -125,6 +125,14 @@ Against IAU SOFA with refraction off, directions agree within 0.029″ and rise 
 
 The curves add no new reference comparison. Body samples come from the position chain checked above, and fixed directions use the path whose crossings the event check covers. A listed star's curve with its motion applied is compared with SOFA in 49 samples, within 0.1″. Every screen reads these typed curves: the coordinate-only curve calls and their compatibility projections were removed in 11-07.
 
+### Sky samples for visibility
+
+An object is visible only when the sky lets it be. The same selected night that gives Home its verdict is also kept hour by hour, so an object's row and its detail page read the sky from one place. Each sample covers `[time, time + 1 h)` and holds the Sun's and the Moon's real altitude at the middle of the hour, the limiting magnitude and the sky brightness as numbers, the aerosol depth used and whether it was the clear-air default, and the cloud with the time that forecast hour was last saved. It holds no category, and a state is never turned back into a number.
+
+Every hour is computed twice by the same model as the verdict: with the forecast cloud, and with no cloud as the clear-sky baseline. The two share the zone's radiance, the Moon, the aerosol, the height and the natural term, so they differ in the cloud alone. Cloud never enters the limiting magnitude, so that number is the same in both; the cloud limit decides only whether the hour is usable.
+
+Cloud is the one input that does not withhold the samples. An hour with no usable forecast keeps its baseline and says why: not covered, outside the retained weather window, invalid values, or no forecast at all. It is never assumed clear. The zone, the night, the Moon's phase and the two altitude curves withhold exactly as they do for the verdict. When every hour has a cloud, the forecast hours are the verdict's hours, so the state and the window equal the verdict's; six shared cases check this. The projection adds no limit for any object and no physical claim: scoring an object against these hours is a later step. The science is in [the sky synthesis](/sky-brightness) and its record is `docs/astr_sky_synthesis.md`.
+
 ### Supported dates and heights
 
 Each operation answers only inside its qualified domain. Outside it the result is an unsupported date or a request for a verified height, never an estimate. The upper dates are excluded.
@@ -426,6 +434,8 @@ Excerpts of the real files, cut out by name, copied into the site and checked ag
 <SourceExcerpt file="lib/features/astronomy/presentation/providers/observing_ephemeris_provider.dart" symbols={["observingEphemerisProvider", "qualifiedObservingEphemerisProvider"]} />
 <SourceExcerpt file="lib/features/astronomy/data/jpl_observing_ephemeris.dart" symbols={["naifId", "_ready", "altitudeTrajectory", "fixedTrajectory", "dailyEvents", "fixedDailyEvents", "observingNightAtSite", "observingNightForSite"]} />
 <SourceExcerpt file="lib/core/providers/observer_input_provider.dart" symbols={["ObserverInputKey"]} />
+<SourceExcerpt file="lib/features/dashboard/domain/logic/sky_verdict.dart" symbols={["SkyCloudOmission", "SkyCloud", "SkySample", "SkySampleSet"]} />
+<SourceExcerpt file="lib/features/dashboard/presentation/providers/sky_verdict_provider.dart" symbols={["skySamplesResultProvider"]} />
 <SourceExcerpt file="lib/features/dashboard/presentation/providers/home_facts_provider.dart" symbols={["nightPlotMoonResultProvider"]} />
 <SourceExcerpt file="lib/features/dashboard/presentation/providers/darkness_provider.dart" symbols={["darknessResultProvider"]} />
 <SourceExcerpt file="lib/features/dashboard/presentation/widgets/celestial_detail_sheet.dart" symbols={["CelestialDetailSheet"]} />
