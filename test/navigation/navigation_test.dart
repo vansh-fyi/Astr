@@ -333,7 +333,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     // Verify Catalog Screen is displayed
-    expect(find.text('Celestial Objects'), findsOneWidget);
+    // The screen's own subtitle and its search field label both say so.
+    expect(find.text('Search the catalogue'), findsWidgets);
+    expect(find.text('Celestial Objects'), findsNothing);
 
     // Navigate to Forecast
     await tester.tap(find.bySemanticsLabel('Forecast').first);

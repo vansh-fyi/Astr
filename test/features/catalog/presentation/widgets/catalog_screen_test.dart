@@ -1,71 +1,80 @@
+// Phase 18 plan 01: the Objects screen with no stored Recents. The empty field
+// lists the bundled Popular objects under their families, there is no category
+// browse, and the Recents heading is omitted while Popular still shows.
+import 'package:astr/core/design/astr_list.dart';
+import 'package:astr/core/design/astr_screen.dart';
 import 'package:astr/features/catalog/presentation/screens/catalog_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// A group heading, not a row subtitle that happens to use the same word.
+Finder _heading(String label) =>
+    find.descendant(of: find.byType(AstrSectionHeader), matching: find.text(label));
+
+Future<void> _open(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(390, 5000);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(const ProviderScope(child: MaterialApp(home: CatalogScreen())));
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  testWidgets('CatalogScreen displays category filter chips',
-      (WidgetTester tester) async {
-    // Arrange
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(
-          home: CatalogScreen(),
-        ),
-      ),
-    );
+  testWidgets('the empty field omits Recents and still shows Popular under its families', (WidgetTester tester) async {
+    await _open(tester);
 
-    // Allow async operations to complete
-    await tester.pumpAndSettle();
-
-    // Assert: All category chips are displayed
-    expect(find.text('Planets'), findsOneWidget);
-    expect(find.text('Stars'), findsOneWidget);
-    expect(find.text('Constellations'), findsOneWidget);
-    expect(find.text('Galaxies'), findsOneWidget);
+    expect(_heading('Recents'), findsNothing, reason: 'no heading and no placeholder card for an empty ledger');
+    expect(_heading('Popular'), findsOneWidget);
+    expect(_heading('Stars'), findsOneWidget);
+    expect(find.text('Sirius'), findsOneWidget);
+    expect(_heading('Solar system'), findsOneWidget);
+    expect(find.text('Mars'), findsOneWidget);
   });
 
-  testWidgets('Tapping category chip switches filter',
+  testWidgets('the category browse is gone', (WidgetTester tester) async {
+    await _open(tester);
+
+    // The old chips named the categories; the families are headings now.
+    expect(find.text('Planets'), findsNothing);
+    expect(find.text('Galaxies'), findsNothing);
+    expect(find.text('Objects'), findsOneWidget);
+    expect(find.text('Search the catalogue'), findsWidgets);
+  });
+
+  testWidgets('the Popular groups follow the fixed family order', (WidgetTester tester) async {
+    await _open(tester);
+
+    double top(String heading) => tester.getTopLeft(_heading(heading)).dy;
+    expect(top('Stars'), lessThan(top('Solar system')));
+    // Deep sky sits between them and Constellations follows the five families.
+    expect(top('Stars'), lessThan(top('Deep sky')));
+    expect(top('Deep sky'), lessThan(top('Solar system')));
+    expect(top('Solar system'), lessThan(top('Constellations')));
+  });
+
+  testWidgets('typing replaces the Popular list with the matching rows and clearing brings it back',
       (WidgetTester tester) async {
-    // Arrange
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(
-          home: CatalogScreen(),
-        ),
-      ),
-    );
+    await _open(tester);
 
-    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'mars');
+    await tester.pump();
+    expect(find.widgetWithText(AstrListRow, 'Mars'), findsOneWidget);
+    expect(find.text('Sirius'), findsNothing);
+    expect(_heading('Popular'), findsNothing);
 
-    // Assert initial state: Should show planets (Mars should be visible)
-    expect(find.text('Mars'), findsOneWidget);
-
-    // Act: Tap on "Stars" chip
-    await tester.tap(find.text('Stars'));
-    await tester.pumpAndSettle();
-
-    // Assert: Stars should now be displayed (Mars should not be visible, Sirius should be)
-    expect(find.text('Mars'), findsNothing);
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump();
+    expect(_heading('Popular'), findsOneWidget);
     expect(find.text('Sirius'), findsOneWidget);
   });
 
-  testWidgets('List displays objects after loading',
-      (WidgetTester tester) async {
-    // Arrange
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(
-          home: CatalogScreen(),
-        ),
-      ),
-    );
+  testWidgets('a query that matches nothing says so inside its scope', (WidgetTester tester) async {
+    await _open(tester);
 
-    // Wait for loading to complete
-    await tester.pumpAndSettle();
-
-    // Assert: Objects are displayed (default is planets)
-    // Should see at least one planet name (e.g., Mars, Jupiter)
-    expect(find.text('Mars'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'zzzz');
+    await tester.pump();
+    expect(find.text('No match'), findsOneWidget);
+    expect(find.textContaining('Nothing matched in Popular objects'), findsOneWidget);
   });
 }

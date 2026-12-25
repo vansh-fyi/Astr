@@ -13,6 +13,7 @@ import 'package:astr/app/router/app_router.dart';
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_list.dart';
+import 'package:astr/core/design/astr_screen.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/services/location_service_provider.dart';
@@ -366,6 +367,78 @@ void main() {
       expect(orbitClients, 0);
       expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, isEmpty);
       expect(find.byType(AstrGlassTextField), findsOneWidget);
+      await finish(tester);
+    });
+
+    /// The titles of the rows on screen, top to bottom.
+    List<String> rowTitles(WidgetTester tester) =>
+        tester.widgetList<AstrListRow>(find.byType(AstrListRow)).map((AstrListRow row) => row.title).toList();
+
+    Finder heading(String label) => find.descendant(of: find.byType(AstrSectionHeader), matching: find.text(label));
+
+    /// Opens [name] from its row for [query], then comes back to the list.
+    Future<void> visit(WidgetTester tester, String query, String name) async {
+      await type(tester, query);
+      await tester.tap(find.widgetWithText(AstrListRow, name));
+      await settleIo(tester);
+      expect(find.byType(ObjectDetailScreen), findsOneWidget, reason: query);
+      await back(tester);
+    }
+
+    testWidgets('an empty field lists Recents, newest first, before Popular; nothing before the first visit',
+        (WidgetTester tester) async {
+      await app(tester);
+      // UI considerations: the section is omitted while the ledger is empty, and Popular still shows.
+      expect(heading('Recents'), findsNothing);
+      expect(heading('Popular'), findsOneWidget);
+      expect(heading('Stars'), findsOneWidget);
+      expect(rowTitles(tester).first, 'Sirius', reason: 'the first Popular row, with no Recents above it');
+
+      await visit(tester, 'ISS', 'International Space Station');
+      await visit(tester, 'NGC 224', 'Andromeda Galaxy (M31)');
+      expect(container(tester).read(catalogueRecentsStoreProvider)!.recents,
+          <ObjectId>[canonical('andromeda-galaxy'), _issId]);
+
+      // Clearing the field returns the empty state: Recents, newest first, then Popular.
+      await type(tester, '');
+      expect(heading('Recents'), findsOneWidget);
+      expect(tester.getTopLeft(heading('Recents')).dy, lessThan(tester.getTopLeft(heading('Popular')).dy));
+      expect(rowTitles(tester).take(2), <String>['Andromeda Galaxy (M31)', 'International Space Station']);
+      expect(find.text('Sirius'), findsOneWidget);
+      expect(find.byType(ObjectDetailScreen), findsNothing, reason: 'clearing is not a visit');
+      expect(container(tester).read(catalogueRecentsStoreProvider)!.recents,
+          <ObjectId>[canonical('andromeda-galaxy'), _issId]);
+
+      // A Recents row opens its object and moves it to the top: one slot each.
+      await tester.tap(find.widgetWithText(AstrListRow, 'International Space Station').first);
+      await settleIo(tester);
+      expect(detail(tester).objectId, kIssObjectId);
+      await back(tester);
+      expect(container(tester).read(catalogueRecentsStoreProvider)!.recents,
+          <ObjectId>[_issId, canonical('andromeda-galaxy')]);
+      expect(rowTitles(tester).take(2), <String>['International Space Station', 'Andromeda Galaxy (M31)']);
+      expect(lookup.calls, 0);
+      expect(orbitClients, 0);
+      await finish(tester);
+    });
+
+    testWidgets('the three station names are one Recent that survives a restart', (WidgetTester tester) async {
+      await app(tester);
+      for (final String name in <String>['ISS', 'International Space Station', 'NORAD 25544']) {
+        await visit(tester, name, 'International Space Station');
+      }
+      await visit(tester, 'M42', 'Orion Nebula (M42)');
+      expect(container(tester).read(catalogueRecentsStoreProvider)!.recents,
+          <ObjectId>[canonical('orion-nebula'), _issId], reason: 'three aliases, one slot');
+      await finish(tester);
+
+      // A new run over the same storage lists them again before Popular.
+      await app(tester);
+      expect(heading('Recents'), findsOneWidget);
+      expect(rowTitles(tester).take(2), <String>['Orion Nebula (M42)', 'International Space Station']);
+      expect(tester.getTopLeft(heading('Recents')).dy, lessThan(tester.getTopLeft(heading('Popular')).dy));
+      expect(container(tester).read(catalogueRecentsStoreProvider)!.recents,
+          <ObjectId>[canonical('orion-nebula'), _issId]);
       await finish(tester);
     });
 
