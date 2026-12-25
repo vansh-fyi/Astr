@@ -51,12 +51,12 @@ Current-baseline scope confirmed in conversation; these requirements supersede t
 
 - [ ] **CAT-01**: A per-family coverage/search/source-rights matrix and measured phone/storage/read budgets establish the declared extensive corpus and enforceable zero-operating-cost delivery before production adoption/publication.
 - [x] **CAT-02**: Objects use one local/remote repository with stable identities, namespaced aliases, provenance and legacy-ID migration that preserves saved references and distinguishes ambiguity from identity.
-- [ ] **CAT-03**: People can search exact IDs/designations, names, aliases, prefixes and typos across the declared online corpus; numeric suggestions require explicit selection, and outages never count as confirmed misses.
-- [ ] **CAT-04**: Search combines bundled popular metadata, cleared online providers and bounded on-demand index portions, showing scope/completeness, truncation, offline limitations and provider failures.
+- [x] **CAT-03**: People can search exact IDs/designations, names, aliases, prefixes and typos across the declared online corpus; numeric suggestions require explicit selection, and outages never count as confirmed misses.
+- [x] **CAT-04**: Search combines bundled popular metadata, cleared online providers and bounded on-demand index portions, showing scope/completeness, truncation, offline limitations and provider failures.
 - [x] **CAT-05**: Restartable builds and versioned manifests produce permitted core/index/pack artifacts with integrity checks and coverage reconciliation; interrupted publication and upgrades preserve the last usable version.
 - [x] **CAT-06**: Popular and at most 40 distinct opened Recents work across aliases and restart; opening the 41st evicts owned temporary details/orbits/calculations without deleting installed packs, saved metadata or discoverability.
 - [ ] **CAT-07**: Supported launch families provide independently validated positions/events and capability-specific validity: stars/deep-sky, planets/natural satellites, small bodies including hyperbolic cases, and public artificial satellites; unsupported data stays discoverable with explicit capability limits.
-- [ ] **CAT-08**: Object details load identity immediately and progressively show observer/time-specific position, events and naked-eye observing guidance using real inputs; supported Objects rows show the same local visibility guidance as detail, in a compact rating and viewing window. Verified no window, cloud-blocked windows and missing inputs have distinct states.
+- [x] **CAT-08**: Object details load identity immediately and progressively show observer/time-specific position, events and naked-eye observing guidance using real inputs; supported Objects rows show the same local visibility guidance as detail, in a compact rating and viewing window. Verified no window, cloud-blocked windows and missing inputs have distinct states.
 
 ### ISS tracking
 
@@ -141,12 +141,12 @@ Requirements approved 2026-10-31. Approved roadmap maps every requirement to exa
 | AUR-03 | Phase 14.1 | Complete |
 | CAT-01 | Phase 12 | Partial (SC2 owner-accepted deferral: device probe, O3, O4 open) |
 | CAT-02 | Phase 12 | Complete |
-| CAT-03 | Phase 18 | Pending |
-| CAT-04 | Phase 18 | Pending |
+| CAT-03 | Phase 18 | Complete |
+| CAT-04 | Phase 18 | Complete |
 | CAT-05 | Phase 15 | Complete |
 | CAT-06 | Phase 15 | Complete |
 | CAT-07 | Phase 16 | Pending (satellites deferred, backlog 999.2) |
-| CAT-08 | Phase 18 | Pending |
+| CAT-08 | Phase 18 | Complete |
 | ISS-01 | Phase 17 | Pending |
 | ISS-02 | Phase 17 | Pending |
 | ISS-03 | Phase 17 | Pending |

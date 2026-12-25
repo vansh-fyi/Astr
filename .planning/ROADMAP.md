@@ -530,7 +530,7 @@ Plans:
 **Existing-plan mapping:** D5 / D6 catalogue acceptance; final C4
 **Depends on:** Phases 12, 15, 16 and 17; zone/sky inputs from Phases 13–14 for final guidance acceptance
 **Requirements:** CAT-03, CAT-04, CAT-08
-**Plans:** 16/17 plans executed in 17 verified waves. Execution follows the dependencies and qualification gates above.
+**Plans:** 17/17 plans executed in 17 verified waves. Execution follows the dependencies and qualification gates above.
 
 Plans:
 **Wave 1**
@@ -582,7 +582,7 @@ Plans:
 - [x] 18-12-PLAN.md — Show shared visibility progressively in Objects rows and detail
 
 **Wave 17** *(blocked on Wave 16 completion)*
-- [ ] 18-13-PLAN.md — Reconcile coverage, integrated evidence and owner gates
+- [x] 18-13-PLAN.md — Reconcile coverage, integrated evidence and owner gates
 
 **Success criteria:**
 

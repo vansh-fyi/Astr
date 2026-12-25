@@ -4,17 +4,17 @@ milestone: v1.1
 current_phase: 18
 current_phase_name: Extensive catalogue discovery and observing details
 current_plan: 17
-status: executing
-stopped_at: Completed 18-12-PLAN.md
-last_updated: "2026-12-25T23:13:25.053Z"
+status: verifying
+stopped_at: Completed 18-13-PLAN.md
+last_updated: "2026-12-25T23:40:53.831Z"
 last_activity: 2026-12-25
 last_activity_desc: Phase 18 execution started
-state_head: 7482131353bd3a310a024ebe76d2ccfd6a2113a2
+state_head: 2d65d63cdcbbf1d9bed41bda0201487fffdaf694
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 146
-  completed_plans: 145
+  completed_plans: 146
 milestone_name: Launch Completion
 ---
 
@@ -35,7 +35,7 @@ Current Plan: 17
 Total Plans in Phase: 17
 Phase: 18 (Extensive catalogue discovery and observing details) — EXECUTING
 Plan: 17 of 17
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-25 — Phase 18 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
 
@@ -197,6 +197,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 18 P17 | not clock-measured | 1 tasks | 8 files |
 | Phase 18 P15 | not clock-measured | 1 tasks | 14 files |
 | Phase 18 P12 | not clock-measured | 1 tasks | 15 files |
+| Phase 18 P13 | not clock-measured | 2 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -433,6 +434,8 @@ Recent decisions affecting current work:
 - [Phase 18]: 18-17: the list-row visibility slot sits on its own full-width line under the identity (indented past the leading mark), not inside the copy column; the tag takes no tone and the row hears label, window and note once
 - [Phase 18]: 18-15: the guidance card takes typed states (loading, rated, noWindow, cloudOnly, unavailable, unknownBrightness) and never computes; Not observable and Too cloudy have different words and marks (eye-off, cloud), and it uses only the wrapping info pill
 - [Phase 18]: 18-12: the visibility result is classified once per scientific key (object, photometry, observer with height, civil night, sky fingerprint) and only reprojected at the observer clock; rows and detail share it through a bounded scheduler (4 active, LRU 64, detail first)
+- [Phase 18]: 18-13: a family and mode cell takes the weakest state of the parts its sources need; 14 cells are gated on an owner step, 26 open, none built for its whole scope — D-14 — Fixtures and a rights status are not a clearance or a capture; the checker refuses a cell promoted past its evidence
+- [Phase 18]: 18-13: production eligibility needs the owner's permission for the exact operation and a representative live capture, recorded separately; no operation has either, and the satellite limit is checked as not extended — D-07, D-09 — Earlier probes, rights rows and fixtures are none of these
 
 ### Pending Todos
 
@@ -463,6 +466,7 @@ Recent decisions affecting current work:
 - 17-07 halted at D-02: no bound on the NASA ISS reference uncertainty, 1 of 3 element sets, and the held set exceeds the 0.25 degree limit in the 1-day window before uncertainty is added. Owner hold recorded; ISS predictions stay unavailable. Resume steps in 17-07-SUMMARY.md. Blocks 17-08 to 17-10.
 - 18-10: chosen comets and asteroids cannot resolve an orbit on the detail page; SBDB candidates carry a designation, not the SPK ID an exact orbit needs
 - 18-16: a chosen comet or asteroid cannot get a trajectory until an SPK ID decision exists (smallBody needs an exact sbdb alias; SBDB candidates carry a designation); 18-11 must read each trajectory's step (15 min for engine curves) and not assume five minutes
+- 18-13: bare flutter analyze exits 1 (4195 errors in website/content mirrors and archive/, none in lib or test); non-ISS satellite detail shows two pills against D-09 and the detail graph title wraps mid-word at 320 wide 200% text - both for verify-work
 
 ### Quick Tasks Completed
 
@@ -496,8 +500,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-25T23:13:24.898Z
-Stopped at: Completed 18-12-PLAN.md
+Last session: 2026-12-25T23:40:53.684Z
+Stopped at: Completed 18-13-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
