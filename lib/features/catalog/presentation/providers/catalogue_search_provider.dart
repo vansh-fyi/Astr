@@ -1,16 +1,22 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/data/data_envelope.dart' show FailureReason;
 import '../../data/artifacts/catalogue_manifest.dart' show normaliseAliasKey;
+import '../../data/artifacts/catalogue_release_reader.dart';
 import '../../data/legacy/legacy_id_table.dart';
 import '../../data/owned_cache/catalogue_recents_store.dart';
 import '../../data/repositories/catalog_repository_impl.dart'
     show exactIssMatch, kIssName, kIssNoradNumber, kIssObject, kIssObjectId;
+import '../../data/repositories/catalogue_search_repository.dart';
 import '../../domain/entities/celestial_object.dart';
 import '../../domain/entities/celestial_type.dart';
 import '../../domain/identity/catalog_object.dart' show ObjectFamily;
+import '../../domain/identity/catalogue_search.dart';
 import '../../domain/identity/identity_record.dart';
 import '../../domain/identity/namespaced_alias.dart';
 import '../../domain/identity/object_id.dart';
+import 'catalog_lookup_provider.dart';
+import 'catalogue_artifacts_provider.dart';
 import 'catalogue_recents_provider.dart';
 
 /// The most rows one group of results holds (the 50-result budget of the
@@ -397,4 +403,213 @@ final Provider<CatalogueSearch> catalogueSearchProvider = Provider<CatalogueSear
     loading: CatalogueSearch.loading,
     error: (Object error, StackTrace _) => CatalogueSearch.failed(error.toString()),
   );
+});
+
+
+/// The bundled Popular metadata, through the Objects search that already ranks
+/// it. Synchronous, so it answers on every keystroke. Its scope is a subset of
+/// the catalogue, so it is never complete and its silence is never absence.
+final class PopularLocalSource extends CatalogueLocalSource {
+  PopularLocalSource(this._search, {LegacyIdTable? table}) : _table = table ?? LegacyIdTable.genesis {
+    int i = 0;
+    for (final CatalogueSearchGroup group in _search.popular) {
+      for (final CatalogueSearchHit hit in group.hits) {
+        _order.putIfAbsent(hit.routeKey, () => i++);
+        _names.add((hit: hit, key: normaliseAliasKey('name', hit.name)));
+      }
+    }
+  }
+
+  static const String sourceId = 'popular';
+  static const String release = 'bundled-popular';
+
+  final CatalogueSearch _search;
+  final LegacyIdTable _table;
+  final Map<String, int> _order = <String, int>{};
+  final List<({CatalogueSearchHit hit, String key})> _names = <({CatalogueSearchHit hit, String key})>[];
+
+  @override
+  String get id => sourceId;
+
+  @override
+  bool requiredFor(CatalogueSearchQuery query) => false;
+
+  @override
+  CatalogueSearchSourceResult project(CatalogueSearchQuery query) {
+    switch (_search.state) {
+      case CataloguePopularState.loading:
+        return catalogueSourceStatus(id, query, CatalogueSourceState.pending);
+      case CataloguePopularState.failed:
+        return catalogueSourceStatus(id, query, CatalogueSourceState.unavailable, reason: FailureReason.persistenceFailure);
+      case CataloguePopularState.ready:
+        break;
+    }
+    final List<CatalogueSearchCandidate> found = _candidates(query);
+    final bool anyMatch = found.any((CatalogueSearchCandidate c) => c.kind != CatalogueMatchKind.typo);
+    return CatalogueSearchSourceResult(
+      sourceId: id,
+      state: anyMatch ? CatalogueSourceState.match : CatalogueSourceState.noMatch,
+      mode: query.mode,
+      queryKey: query.aliasKey,
+      namespace: query.namespace,
+      release: release,
+      candidates: found,
+    );
+  }
+
+  @override
+  Future<CatalogueSearchSourceResult> enrich(
+    CatalogueSearchQuery query, {
+    String? cursorToken,
+    required bool Function() isCurrent,
+  }) async =>
+      project(query);
+
+  CatalogueSearchCandidate _candidate(CatalogueSearchHit hit, CatalogueMatchKind kind, CatalogueSearchQuery query,
+          {bool digit = false, String? matched}) =>
+      CatalogueSearchCandidate(
+        identityKey: hit.routeKey,
+        id: ObjectId.tryParse(hit.routeKey),
+        displayName: hit.name,
+        family: hit.family,
+        kind: kind,
+        sourceId: id,
+        matchedText: matched ?? hit.matchedAlias,
+        namespace: query.namespace,
+        popularity: _order[hit.routeKey],
+        digitChange: digit,
+      );
+
+  List<CatalogueSearchHit> _hitsFor(String text) => <CatalogueSearchHit>[
+        for (final CatalogueSearchGroup group in _search.search(text)) ...group.hits,
+      ];
+
+  List<CatalogueSearchCandidate> _candidates(CatalogueSearchQuery query) {
+    switch (query.route) {
+      case CatalogueSearchRoute.empty:
+      case CatalogueSearchRoute.chooseNamespace:
+        return const <CatalogueSearchCandidate>[];
+      case CatalogueSearchRoute.canonicalId:
+        return <CatalogueSearchCandidate>[
+          for (final ({CatalogueSearchHit hit, String key}) entry in _names)
+            if (entry.hit.routeKey == query.key) _candidate(entry.hit, CatalogueMatchKind.exact, query),
+        ];
+      case CatalogueSearchRoute.legacyRoute:
+        final String? canonical = _table.canonicalFor(AliasNamespace.legacySeed, query.key)?.value;
+        return <CatalogueSearchCandidate>[
+          for (final ({CatalogueSearchHit hit, String key}) entry in _names)
+            if (entry.hit.routeKey == canonical || entry.hit.routeKey == query.key)
+              _candidate(entry.hit, CatalogueMatchKind.exact, query),
+        ];
+      case CatalogueSearchRoute.gaiaDr3:
+      case CatalogueSearchRoute.satcat:
+      case CatalogueSearchRoute.smallBody:
+      case CatalogueSearchRoute.fixedCatalogue:
+      case CatalogueSearchRoute.nameCandidates:
+        final List<CatalogueSearchCandidate> hits = <CatalogueSearchCandidate>[
+          for (final CatalogueSearchHit hit in _hitsFor(query.input))
+            _candidate(hit, hit.rank == CatalogueMatchRank.exact ? CatalogueMatchKind.exact : CatalogueMatchKind.prefix, query),
+        ];
+        if (hits.any((CatalogueSearchCandidate c) => c.kind == CatalogueMatchKind.exact)) return hits;
+        return <CatalogueSearchCandidate>[...hits, if (query.route == CatalogueSearchRoute.nameCandidates) ..._spelling(query, hits)];
+    }
+  }
+
+  /// Possible spellings of a name: close to a whole name or one of its words.
+  /// A proposal: four letters or more, one change, or two from eight letters.
+  List<CatalogueSearchCandidate> _spelling(CatalogueSearchQuery query, List<CatalogueSearchCandidate> already) {
+    final String typed = query.aliasKey;
+    if (typed.length < 4) return const <CatalogueSearchCandidate>[];
+    final int allowed = typed.length >= 8 ? 2 : 1;
+    final Set<String> seen = <String>{for (final CatalogueSearchCandidate c in already) c.identityKey};
+    final List<CatalogueSearchCandidate> out = <CatalogueSearchCandidate>[];
+    for (final ({CatalogueSearchHit hit, String key}) entry in _names) {
+      if (seen.contains(entry.hit.routeKey)) continue;
+      final List<String> pieces = <String>[
+        entry.key,
+        ...entry.key.split(' '),
+        if (entry.key.length > typed.length) entry.key.substring(0, typed.length),
+      ];
+      int best = allowed + 1;
+      for (final String piece in pieces) {
+        final int d = catalogueEditDistance(typed, piece, max: allowed);
+        if (d < best) best = d;
+      }
+      if (best >= 1 && best <= allowed) {
+        seen.add(entry.hit.routeKey);
+        out.add(_candidate(entry.hit, CatalogueMatchKind.typo, query));
+      }
+    }
+    return out;
+  }
+
+  @override
+  Future<List<CatalogueSearchCandidate>> digitSuggestions(
+    CatalogueSearchQuery query, {
+    required bool Function() isCurrent,
+  }) async {
+    final AliasNamespace? ns = query.namespace;
+    if (!query.isExplicitDesignation || ns == null || ns == AliasNamespace.sbdb || ns == AliasNamespace.gaiaDr3) {
+      return const <CatalogueSearchCandidate>[];
+    }
+    final String prefix = switch (ns) {
+      AliasNamespace.hip => 'HIP ',
+      AliasNamespace.norad => 'NORAD ',
+      AliasNamespace.satcat => 'SATCAT ',
+      _ => '',
+    };
+    final List<CatalogueSearchCandidate> out = <CatalogueSearchCandidate>[];
+    for (final String variant in catalogueDigitVariants(query.aliasKey)) {
+      if (!isCurrent()) break;
+      final String text = '$prefix$variant';
+      final bool station = (ns == AliasNamespace.norad || ns == AliasNamespace.satcat) && exactIssMatch(text) != null;
+      for (final CatalogueSearchHit hit in _hitsFor(text)) {
+        if (hit.rank != CatalogueMatchRank.exact && !station) continue;
+        out.add(_candidate(hit, CatalogueMatchKind.typo, query, digit: true, matched: text));
+      }
+    }
+    return out;
+  }
+}
+
+/// The installed catalogue release, read through bounded indexed ranges. It is
+/// its own provider so its cached ranges outlive a rebuild of the Popular search.
+final Provider<InstalledLocalSource> catalogueInstalledSourceProvider = Provider<InstalledLocalSource>((Ref ref) {
+  final InstalledCatalogue installed = ref.watch(installedCatalogueProvider);
+  return InstalledLocalSource(
+    access: <T>(Future<T?> Function(CatalogueAliasIndex index) body) => installed.withReader<T>(body),
+  );
+});
+
+/// The Objects search repository: Popular, the exact lookup (installed first,
+/// legacy fallback) and the installed index, merged by stable identity.
+///
+/// No live provider is registered here, so a route that needs one reports it
+/// unsupported and its exact identity stays unresolved; nothing is a miss.
+final Provider<CatalogueSearchRepository> catalogueSearchRepositoryProvider = Provider<CatalogueSearchRepository>((Ref ref) {
+  final LegacyIdTable table = LegacyIdTable.genesis;
+  return CatalogueSearchRepository(
+    locals: <CatalogueLocalSource>[
+      PopularLocalSource(ref.watch(catalogueSearchProvider), table: table),
+      ExactLookupSource(ref.watch(catalogLookupProvider), table: table),
+      ref.watch(catalogueInstalledSourceProvider),
+    ],
+    legacySlugs: <String>{
+      for (final LegacyIdEntry entry in table.entries)
+        for (final LegacyKey key in entry.keys)
+          if (key.namespace == AliasNamespace.legacySeed) key.key,
+    },
+    canonicalise: catalogueCanonicaliser(table: table),
+  );
+});
+
+/// The full answer for the text in the field, classified once: the typed
+/// repository state. A newer text disposes this one, so its late answer is
+/// dropped, and a bare number or a name reaches no provider.
+final AutoDisposeFutureProviderFamily<CatalogueSearchSnapshot?, String> catalogueSearchSnapshotProvider =
+    FutureProvider.autoDispose.family<CatalogueSearchSnapshot?, String>((Ref ref, String text) async {
+  bool current = true;
+  ref.onDispose(() => current = false);
+  final CatalogueSearchRepository repository = ref.watch(catalogueSearchRepositoryProvider);
+  return repository.search(repository.parse(text), isCurrent: () => current);
 });

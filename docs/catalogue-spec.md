@@ -159,6 +159,21 @@ An exact identity is `resolved` when any source finds it, `confirmed_miss` only 
 
 A cursor is bound to the query key, release, mode, namespace and normaliser version, and is refused anywhere else (`wrong_release`, `wrong_normaliser`, `wrong_mode`, `wrong_namespace`, `wrong_query`, or `malformed`).
 
+**Search repository as built (Phase 18).** `lib/features/catalog/data/repositories/catalogue_search_repository.dart` answers one typed query from independent sources and merges them with the snapshot rules above. Nothing in it calls the network, and no live adapter is registered yet.
+
+| Source | Role | Needed for completeness | Decides the exact identity |
+| --- | --- | --- | --- |
+| `popular` | The bundled Popular metadata, through the Objects search already on screen. Synchronous. Its scope is a subset, so it is never complete | no | no, but any exact hit it finds counts |
+| `exact_lookup` | The existing installed-first lookup with its legacy fallback, unchanged. A canonical ID, a legacy key or an explicit designation is resolved here and nowhere else | for an explicit designation or a route entry | yes |
+| `installed` | One bounded prefix range of the installed alias index per query (`findAliasPrefix`): the exact key first, then longer keys, at most 50 rows and one response of block bytes | for a name or an explicit designation | no |
+| declared remote groups | Gaia DR3 (VizieR, ESA backup), NORAD and SATCAT (SATCAT), small bodies (JPL), PGC and HIP (Sesame). Messier, NGC and IC are answered by the installed release alone | per group, by one validated member | yes |
+
+An edit never reads disk: the keystroke projection answers from rows already read and says `pending` and incomplete for what is not, and the disk read that follows is run for the same query generation only. A release change drops every cached range. A source that is declared but has no adapter reports `unsupported`, which keeps the exact identity unresolved, so until an adapter exists no digit change is suggested for that namespace. A source that fails, times out, is rate limited, is offline or returns an unreadable payload keeps that status and reason; none of them is a miss. A release that declares itself incomplete (a fixture, a partial install) can never confirm one.
+
+The digit probes run only after the snapshot says `confirmed_miss`, at most 24 variants, nearest first, and every hit is a labelled suggestion the person taps. Spelling candidates for a name come from the bundled names: four letters or more, one change (two from eight letters). A name typo is distinct from the numeric gate. Names inside the installed index are not spell-checked yet; that needs the prefix shards of plan 18-08.
+
+Not built here: the live adapters (18-04 to 18-07), the prefix index portions (18-08) and the screen wiring (18-09). The repository, its sources and the cursor binding are exercised by fake bounded readers and scripted services only.
+
 ## 6. Architecture: no catalogue server
 
 ```mermaid

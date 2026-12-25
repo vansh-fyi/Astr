@@ -824,6 +824,38 @@ void main() {
       expect(miss.entries, isEmpty);
       expect(await reader.readIdentity('3ZZZZZZZZZZZZ'), isNull);
     });
+
+    test('a prefix range reads only the blocks that can hold it, exact key first, and refuses a foreign cursor', () async {
+      final ProviderContainer container = world.container();
+      await container.read(installedCatalogueProvider).install(world.source, packIds: <String>{kPackId});
+      final CatalogueReleaseReader reader = (await container.read(installedCatalogueProvider).activeReader())!;
+      expect(reader.complete, isFalse, reason: 'the fixture release declares itself incomplete');
+      expect(reader.releaseId, world.releaseId);
+
+      final int before = reader.blockReads;
+      final CatalogueAliasPage names = await reader.findAliasPrefix('name', 's');
+      expect(names.entries.map((CatalogueAliasEntry e) => e.id), <String>[kSiriusId]);
+      expect(names.truncated, isFalse);
+      expect(names.bytesRead, greaterThan(0));
+      expect(names.bytesRead, lessThanOrEqualTo(CatalogueReleaseLimits.lookupResponseMaxBytes));
+      expect(reader.blockReads - before, lessThanOrEqualTo(2), reason: 'a bounded range, not a scan');
+
+      expect((await reader.findAliasPrefix('name', 'fixture')).entries.single.id, kPackObjectId);
+      expect((await reader.findAliasPrefix('ngc', 'NGC9')).entries.single.text, 'NGC 99999');
+      expect((await reader.findAliasPrefix('name', 'zzz')).entries, isEmpty, reason: 'a valid empty range is a miss in this release only');
+      expect((await reader.findAliasPrefix('hip', 'a')).entries, isEmpty);
+      expect(() => reader.findAliasPrefix('name', ''), throwsA(isA<CatalogueReadException>()));
+
+      Matcher refusedAs(CatalogueCursorReason reason) =>
+          throwsA(isA<CatalogueCursorException>().having((CatalogueCursorException e) => e.reason, 'reason', reason));
+      expect(() => reader.findAliasPrefix('name', 's', cursor: reader.cursorAt('name', 'v', 0, 0)),
+          refusedAs(CatalogueCursorReason.wrongScope));
+      expect(() => reader.findAliasPrefix('ngc', 's', cursor: reader.cursorAt('name', 's', 0, 0)),
+          refusedAs(CatalogueCursorReason.wrongScope));
+      final CatalogueCursor foreign = CatalogueCursor(
+          releaseId: 'another-release', normaliserVersion: 'alias-1', namespace: 'name', key: 's', blockIndex: 0, rowIndex: 0);
+      expect(() => reader.findAliasPrefix('name', 's', cursor: foreign), refusedAs(CatalogueCursorReason.wrongRelease));
+    });
   });
 
   group('an unreadable active pointer never costs an installed release (CR-01)', () {

@@ -1084,6 +1084,23 @@ final class CatalogueSearchCursor extends Equatable {
     return CatalogueSearchCursor(scope: expected, sourceId: source, position: position);
   }
 
+  /// The source that issued [token], read without checking its scope, or null
+  /// when [token] is not a canonical cursor. Used only to route the token to its
+  /// source, which then checks the whole scope.
+  static String? peekSourceId(String token) {
+    if (!RegExp('^[A-Za-z0-9_-]{1,${CatalogueSearchLimits.cursorTokenMaxChars}}\$').hasMatch(token)) return null;
+    try {
+      final List<int> raw = base64Url.decode(base64Url.normalize(token));
+      final Object? payload = jsonDecode(utf8.decode(raw));
+      if (payload is! Map<String, Object?> || payload['v'] != 1) return null;
+      if (base64Url.encode(raw).replaceAll('=', '') != token) return null;
+      final Object? source = payload['source'];
+      return source is String ? source : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
   final CatalogueSearchScopeKey scope;
 
   /// The source that issued the cursor.

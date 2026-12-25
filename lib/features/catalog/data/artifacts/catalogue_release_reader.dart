@@ -184,9 +184,13 @@ final class CatalogueCursor {
 
 /// A bounded page of alias matches.
 final class CatalogueAliasPage {
-  const CatalogueAliasPage({required this.entries, required this.nextCursor, required this.truncated});
+  const CatalogueAliasPage({required this.entries, required this.nextCursor, required this.truncated, this.bytesRead = 0});
 
   final List<CatalogueAliasEntry> entries;
+
+  /// Block bytes read from disk to build this page (never more than
+  /// [CatalogueReleaseLimits.lookupResponseMaxBytes]).
+  final int bytesRead;
 
   /// Set when more matches exist than this page returned.
   final CatalogueCursor? nextCursor;
@@ -210,13 +214,41 @@ final class _Fences {
   final List<_FenceBlock> blocks;
 }
 
+/// What search reads from one installed release: bounded alias reads and the
+/// identity record of a hit. [CatalogueReleaseReader] is the real one; tests
+/// supply fakes that count their reads.
+abstract interface class CatalogueAliasIndex {
+  /// The release this index belongs to.
+  String get releaseId;
+
+  /// The normaliser version its keys were made with.
+  String get normaliserVersion;
+
+  /// Whether the release declares its scope complete. A fixture or partial
+  /// release never is, so its silence is never absence.
+  bool get complete;
+
+  /// Block reads made so far, so a test can bound the work.
+  int get blockReads;
+
+  /// The rows whose key equals [key] inside [namespace].
+  Future<CatalogueAliasPage> findAliases(String namespace, String key, {CatalogueCursor? cursor, int limit});
+
+  /// The rows whose key starts with [keyPrefix] inside [namespace], exact key
+  /// first, in key order. Bounded: at most [limit] rows and one response of block bytes.
+  Future<CatalogueAliasPage> findAliasPrefix(String namespace, String keyPrefix, {CatalogueCursor? cursor, int limit});
+
+  /// The identity record for [id], or null when the release does not list it.
+  Future<CatalogueIdentityRecord?> readIdentity(String id);
+}
+
 /// Reads one installed release with bounded, hash-checked reads.
 ///
 /// [open] checks the manifest against the pointer's hash, every file's length,
 /// every fence file's hash, and performs one probe read of the first core
 /// block. After that a lookup reads only the blocks it needs, and each block's
 /// hash is checked before it is decoded. The whole catalogue is never decoded.
-final class CatalogueReleaseReader {
+final class CatalogueReleaseReader implements CatalogueAliasIndex {
   CatalogueReleaseReader._(
       this.manifest, this._directory, this.installedAt, this._core, this._alias, this._packs, this.staleReason);
 
@@ -287,8 +319,18 @@ final class CatalogueReleaseReader {
   final String? staleReason;
   int _blockReads = 0;
 
+  @override
+  String get releaseId => manifest.releaseId;
+
+  @override
+  String get normaliserVersion => manifest.normaliserVersion;
+
+  @override
+  bool get complete => manifest.coverage.complete;
+
   /// How many blocks this reader has read and hashed since it opened. A lookup
   /// reads the blocks it needs and no others, so tests can bound it.
+  @override
   int get blockReads => _blockReads;
 
   /// True when [packId]'s files are installed and verified.
@@ -316,6 +358,7 @@ final class CatalogueReleaseReader {
       rowIndex: rowIndex);
 
   /// The identity record for [id], or null when this release does not list it.
+  @override
   Future<CatalogueIdentityRecord?> readIdentity(String id) async {
     final int index = _lastAtOrBefore(_core.blocks, <String>[id]);
     if (index < 0) return null;
@@ -351,6 +394,7 @@ final class CatalogueReleaseReader {
   /// A [cursor] resumes a truncated page. It must have been issued by this
   /// release, normaliser and (namespace, key) scope, or a
   /// [CatalogueCursorException] is thrown.
+  @override
   Future<CatalogueAliasPage> findAliases(
     String namespace,
     String key, {
@@ -408,8 +452,90 @@ final class CatalogueReleaseReader {
       rowIndex = 0;
     }
     return CatalogueAliasPage(
-        entries: List<CatalogueAliasEntry>.unmodifiable(entries), nextCursor: next, truncated: next != null);
+        entries: List<CatalogueAliasEntry>.unmodifiable(entries),
+        nextCursor: next,
+        truncated: next != null,
+        bytesRead: bytesRead);
   }
+
+  /// The alias rows whose key starts with [keyPrefix] inside [namespace], exact
+  /// key first, at most [limit] and at most
+  /// [CatalogueReleaseLimits.lookupResponseMaxBytes] of block bytes: a bounded
+  /// range read of the sorted index, never a scan of it.
+  ///
+  /// A [cursor] resumes a truncated page. It must have been issued by this
+  /// release, normaliser and (namespace, prefix) scope, or a
+  /// [CatalogueCursorException] is thrown. An empty prefix is refused so a
+  /// caller cannot walk a whole namespace.
+  @override
+  Future<CatalogueAliasPage> findAliasPrefix(
+    String namespace,
+    String keyPrefix, {
+    CatalogueCursor? cursor,
+    int limit = CatalogueLimits.lookupCandidateCap,
+  }) async {
+    if (keyPrefix.isEmpty) throw const CatalogueReadException('a prefix lookup needs at least one character');
+    final List<String> target = <String>[namespace, keyPrefix];
+    int blockIndex;
+    int rowIndex = 0;
+    if (cursor == null) {
+      final int before = _lastBefore(_alias.blocks, target);
+      blockIndex = before < 0 ? 0 : before;
+    } else {
+      if (cursor.releaseId != manifest.releaseId) {
+        throw const CatalogueCursorException(CatalogueCursorReason.wrongRelease);
+      }
+      if (cursor.normaliserVersion != manifest.normaliserVersion) {
+        throw const CatalogueCursorException(CatalogueCursorReason.wrongNormaliser);
+      }
+      if (cursor.namespace != namespace || cursor.key != keyPrefix) {
+        throw const CatalogueCursorException(CatalogueCursorReason.wrongScope);
+      }
+      if (cursor.blockIndex < 0 || cursor.blockIndex >= _alias.blocks.length || cursor.rowIndex < 0) {
+        throw const CatalogueCursorException(CatalogueCursorReason.malformed, 'cursor points outside this index');
+      }
+      blockIndex = cursor.blockIndex;
+      rowIndex = cursor.rowIndex;
+    }
+    final int cap =
+        limit < 1 ? 1 : (limit > CatalogueLimits.lookupCandidateCap ? CatalogueLimits.lookupCandidateCap : limit);
+    final List<CatalogueAliasEntry> entries = <CatalogueAliasEntry>[];
+    int bytesRead = 0;
+    CatalogueCursor? next;
+    scan:
+    while (blockIndex < _alias.blocks.length) {
+      final _FenceBlock block = _alias.blocks[blockIndex];
+      // Keys that start with the prefix are contiguous from the prefix itself; a block that
+      // opens past the last of them ends the range.
+      if (compareKeyParts(block.first, target) > 0 && !_startsWith(block.first, namespace, keyPrefix)) break;
+      if (bytesRead + block.length > CatalogueReleaseLimits.lookupResponseMaxBytes) {
+        next = cursorAt(namespace, keyPrefix, blockIndex, rowIndex);
+        break;
+      }
+      final List<Map<String, Object?>> rows = await _rows(CatalogueFileRole.aliasBlocks, null, block);
+      bytesRead += block.length;
+      for (int r = rowIndex; r < rows.length; r++) {
+        final CatalogueAliasEntry entry = _aliasEntry(rows[r]);
+        if (compareKeyParts(<String>[entry.namespace, entry.key], target) < 0) continue;
+        if (entry.namespace != namespace || !entry.key.startsWith(keyPrefix)) break scan;
+        if (entries.length >= cap) {
+          next = cursorAt(namespace, keyPrefix, blockIndex, r);
+          break scan;
+        }
+        entries.add(entry);
+      }
+      blockIndex++;
+      rowIndex = 0;
+    }
+    return CatalogueAliasPage(
+        entries: List<CatalogueAliasEntry>.unmodifiable(entries),
+        nextCursor: next,
+        truncated: next != null,
+        bytesRead: bytesRead);
+  }
+
+  static bool _startsWith(List<String> first, String namespace, String prefix) =>
+      first.length == 2 && first[0] == namespace && first[1].startsWith(prefix);
 
   Future<List<Map<String, Object?>>> _rows(CatalogueFileRole role, String? pack, _FenceBlock block) async {
     if (block.length > CatalogueReleaseLimits.blockMaxBytes)
