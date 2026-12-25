@@ -67,6 +67,35 @@ python3 scripts/catalogue_search_feasibility.py --inputs /tmp/astr-d0 --output /
 
 Input download URLs/hashes are recorded in the [D0 report](catalogue-d0-report.md). Do not rerun live probes as unit tests. No raw catalogues or published index shards were added to the repository.
 
+## Name portions and the exact identifier route (Phase 18, plan 08)
+
+The offline experiment above showed that a hash-sharded index is too wide for one search. [The prefix builder](../scripts/catalogue_prefix_build.py) replaces it with release-keyed portions that a phone fetches a few at a time. It reads one verified core release (Phase 15), so it adds no source of its own, and it writes nothing outside a directory or a local fake bucket. Nothing was published and no production request was made.
+
+**What a prefix release holds.** `name/` shards the `name` aliases by the first `name_width` characters of the alias-1 key; `typo/` holds the same aliases for one-edit recovery, each in the shard of every prefix its one-deletion neighbourhood reaches (at most `typo_width + 1` shards a query needs); `identifiers/<ns>.index.json` and `.blocks` hold the sorted designation keys of Messier, NGC, IC and the PGC cross-identifiers the source itself lists; `directory.json` lists every shard page with its length and SHA-256; `manifest.json` carries versions, bounds, coverage per namespace, declared query modes and the source stamps. A page is at most 24 KiB. A prefix with more rows than a page is split into pages ordered by key, and the directory's first key per page finds the page a query starts in. A designation-only name such as `ngc 224` is left out of the shards when the identifier route carries its namespace, and the manifest counts it as excluded so that source rows equal indexed plus excluded.
+
+**Provisional limits, none measured on a phone.** At most 3 reads and 100 KB of delivered bytes for one search, 50 rows, 24 KiB per page, a shard width chosen by an experiment rule (the smallest width from 2 to 4 whose largest shard fits one page, otherwise 4 with pages) and a typo width capped at 2 because a character deleted among the first `w` moves a name to another shard and `w + 1` shards would pass the 3-read limit. Bytes are counted as delivered (the encoding is `identity`); no HTTP compression is assumed or measured. The reads and bytes of the shared search snapshot are subtracted before a portion read, so a portion never adds to a search that is already near the cap.
+
+**What an answer means.** A name or typo answer is never complete: the release says `coverage.complete: false`, a miss proves nothing and a result that stopped on a limit is `truncated` with a deterministic cursor (release, normaliser, namespace and key bound). A one-edit candidate is a labelled spelling suggestion the person must tap. The identifier route is different: a namespace the manifest declares `covered` (messier, ngc and ic from OpenNGC v20260501) answers a complete miss for that upstream release, a namespace declared `alias_only` (pgc) can confirm a hit and never an absence, and a namespace the manifest does not list is unsupported and reads nothing. PGC2003 is not read; `pgc` holds exactly the PGC cross-identifiers OpenNGC itself lists. AT-HYG stays a candidate that is not adopted: a release naming it is refused and the format is exercised with synthetic rows only.
+
+**Rights.** The builder reads `docs/data/catalogue-source-matrix.json` itself, not the stamps in the core manifest, and a source-built release also needs the pipeline's acknowledged reconciliation. OpenNGC v20260501 is pinned with its stated licence (CC BY-SA 4.0), the share-alike and credit obligations and the matrix attribution text; a release derived from it records them. Only the synthetic fixture registry can reach the fake bucket without the matrix.
+
+### Rehearsal on the fake bucket
+
+Synthetic rows (240 objects, 590 name aliases), built, published to a local fake bucket and read back through the reference reader. This is fixture behaviour, not a calculation parity check and not a device measurement.
+
+| Mode | Query | Reads | Bytes | Result |
+| --- | --- | --- | --- | --- |
+| prefix | `alder d` | 1 | 2,206 | 10 rows, not truncated, never complete |
+| typo | `alder dusk cluser` | 3 | 6,618 | 2 candidates, not truncated, never complete |
+| exact (covered) | `NGC1005` | 2 | 5,457 | hit, release `synthetic-fixture-fixture-1` |
+| exact (covered, empty) | `NGC7000` | 2 | 4,826 | complete miss for that release |
+| exact (alias only) | `PGC50000` / `PGC99999` | 2 / 2 | 1,371 | hit / miss that proves nothing |
+| exact (uncovered) | `HIP1` | 0 | 0 | unsupported |
+
+The same rules on the real OpenNGC v20260501 rows, built from the local reference copy on a laptop and never published (aggregate numbers only): 54,692 name aliases of which 12,819 designation-only names are left out, a release of 18.4 MB in 1,119 shard pages (name width 4, typo width 2), a 172 KB directory and a 4 KB manifest. A prefix read is one page (275 B for `andromeda`, up to 24.5 KB for a crowded survey prefix such as `ugc 12`, which is truncated at 50 rows); a typo read is up to 3 pages (`andromeda galxy` finds `andromeda galaxy` in 1.1 KB; a name beginning `2m`, `sdss` or `mcg ` truncates because its shard needs more pages than the 3-read limit); `NGC224` costs 2 reads and 27.6 KB because the NGC fence index is 23 KB. The identifier index sizes and the page counts are the unmeasured proposals to confirm on a phone.
+
+**Not established.** Reads or bytes on a named device, latency, a real bucket's behaviour, the cost of 18 MB of release traffic, an HTTP compression ratio, recall on names a person actually types, a PGC route for any catalogue but the cross-identifiers OpenNGC lists, and any real AT-HYG or Hipparcos portion. A phone keeps only the pages it fetched, under its own 8 MiB ceiling; the whole 18 MB is never installed.
+
 ## Options for the next decision
 
 | Option | Meets the current search ambition? | Cost/reliability tradeoff |

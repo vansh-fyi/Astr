@@ -704,7 +704,7 @@
           "source_refs": [
             "openngc"
           ],
-          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, OpenNGC core: local alias lookup (laptop prototype on the v20260501 inputs, not a phone)"
+          "evidence_ref": "docs/catalogue-search-feasibility.md section Name portions and the exact identifier route (plan 18-08): one fence index and one block per M, NGC or IC designation, with the PGC cross-identifiers OpenNGC lists declared alias-only; built from the v20260501 rows and rehearsed on a local fake bucket on a laptop, nothing published, no phone measurement"
         },
         "name": {
           "route": "core",
@@ -731,7 +731,7 @@
           "source_refs": [
             "openngc"
           ],
-          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, OpenNGC core: local indexed prefix (laptop prototype, not a phone)"
+          "evidence_ref": "docs/catalogue-search-feasibility.md section Name portions and the exact identifier route (plan 18-08): release-keyed name shards, one page of at most 24 KiB per prefix search; built from the v20260501 rows and rehearsed on a local fake bucket on a laptop, nothing published, no phone measurement"
         },
         "typo": {
           "route": "core",
@@ -740,7 +740,7 @@
           "source_refs": [
             "openngc"
           ],
-          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, OpenNGC core: one-edit local prototype passes tested cases; 68 comparisons against an independent edit-distance implementation"
+          "evidence_ref": "docs/catalogue-search-feasibility.md section Name portions and the exact identifier route (plan 18-08): one-edit neighbour shards read in at most 3 reads and reported truncated when the limit stops them, never complete; checked against an independent edit-distance scan on synthetic rows and rehearsed on the v20260501 rows on a laptop, nothing published, no phone measurement"
         }
       }
     },
