@@ -9,6 +9,8 @@
 // choices. Part 2 is the hand-over from the Sky Map: the text, once, with no
 // keyboard.
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:astr/core/data/data_envelope.dart' show FailureReason;
 import 'package:astr/core/design/astr_feedback.dart';
@@ -16,6 +18,8 @@ import 'package:astr/core/design/astr_list.dart';
 import 'package:astr/core/design/astr_screen.dart';
 import 'package:astr/core/design/astr_search.dart';
 import 'package:astr/core/design/astr_widgets.dart';
+import 'package:astr/core/widgets/red_mode_overlay.dart';
+import 'package:astr/features/catalog/data/repositories/catalog_repository_impl.dart' show kIssObjectId;
 import 'package:astr/features/catalog/data/repositories/catalogue_search_repository.dart';
 import 'package:astr/features/catalog/domain/identity/catalog_object.dart' show ObjectFamily;
 import 'package:astr/features/catalog/domain/identity/catalogue_search.dart';
@@ -23,6 +27,7 @@ import 'package:astr/features/catalog/domain/identity/object_id.dart';
 import 'package:astr/features/catalog/presentation/providers/catalogue_search_provider.dart';
 import 'package:astr/features/catalog/presentation/screens/catalog_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -219,6 +224,9 @@ const Map<ObjectFamily, bool> _allCleared = <ObjectFamily, bool>{
   ObjectFamily.artificialSatellite: true,
 };
 
+/// The whole drawn screen, for the opt-in evidence captures at the end of this file.
+final GlobalKey _frame = GlobalKey();
+
 final class _App {
   _App({required this.container, required this.router, required this.clock, required this.remotes});
 
@@ -257,6 +265,7 @@ Future<_App> _mount(
   bool announces = false,
   bool useProductionRepository = false,
   Duration remoteTimeout = const Duration(seconds: 8),
+  bool red = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -294,9 +303,15 @@ Future<_App> _mount(
     container: container,
     child: MaterialApp.router(
       routerConfig: router,
-      builder: (BuildContext context, Widget? child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale), supportsAnnounce: announces),
-        child: child!,
+      builder: (BuildContext context, Widget? child) => RepaintBoundary(
+        key: _frame,
+        child: RedModeOverlay(
+          enabled: red,
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale), supportsAnnounce: announces),
+            child: child!,
+          ),
+        ),
       ),
     ),
   ));
@@ -654,7 +669,7 @@ void main() {
         (WidgetTester tester) async {
       final _Remote satcat = _Remote('celestrak_satcat', handles: (CatalogueSearchQuery q) => q.route == CatalogueSearchRoute.satcat);
       satcat.then((CatalogueSearchQuery q) => _result('celestrak_satcat', q, CatalogueSourceState.match, release: 'sat-1', rows: <CatalogueSearchCandidate>[
-            _cand('norad:25544', 'ISS (ZARYA)', ObjectFamily.artificialSatellite, source: 'celestrak_satcat'),
+            _cand(kIssObjectId, 'International Space Station', ObjectFamily.artificialSatellite, source: 'celestrak_satcat'),
           ]));
       final _Remote sesame = _Remote('sesame');
       final _App app = await _mount(tester, remotes: <CatalogueRemoteSource>[satcat, sesame], locals: <CatalogueLocalSource>[_Exact()]);
@@ -676,7 +691,7 @@ void main() {
       await _flush(tester);
       expect(satcat.asked, <String>['25544'], reason: 'the person chose: one request to the one service');
       expect(sesame.asked, isEmpty);
-      expect(_inGroup('Satellites', _row('ISS (ZARYA)')), findsOneWidget);
+      expect(_inGroup('Satellites', _row('International Space Station')), findsOneWidget);
       expect(_heading('Choose what 25544 is'), findsNothing);
     });
 
@@ -965,7 +980,7 @@ void main() {
         (WidgetTester tester) async {
       final _Remote satcat = _Remote('celestrak_satcat', handles: (CatalogueSearchQuery q) => q.route == CatalogueSearchRoute.satcat);
       satcat.then((CatalogueSearchQuery q) => _result('celestrak_satcat', q, CatalogueSourceState.match, release: 'sat-1', rows: <CatalogueSearchCandidate>[
-            _cand('norad:25544', 'ISS (ZARYA)', ObjectFamily.artificialSatellite, source: 'celestrak_satcat'),
+            _cand(kIssObjectId, 'International Space Station', ObjectFamily.artificialSatellite, source: 'celestrak_satcat'),
           ]));
       final _App app = await _mount(tester,
           remotes: <CatalogueRemoteSource>[satcat],
@@ -979,7 +994,7 @@ void main() {
       app.clock.advance(const Duration(seconds: 5));
       await _flush(tester);
       expect(satcat.asked, hasLength(1));
-      expect(_inGroup('Satellites', _row('ISS (ZARYA)')), findsOneWidget);
+      expect(_inGroup('Satellites', _row('International Space Station')), findsOneWidget);
     });
 
     testWidgets('a bare name is prefilled and shows local rows, but nothing is sent until a family is chosen',
@@ -1034,5 +1049,144 @@ void main() {
       expect(_heading('Popular'), findsOneWidget);
       expect(keyboardRaised(tester), isFalse);
     });
+  });
+
+  // ---- Evidence captures (opt-in) -------------------------------------------------
+  //
+  // Not a check. With ASTR_CAPTURE_DIR set, the real screen is drawn in each named state at the usual and the
+  // narrowest width, once under the Red Mode overlay, and written as PNG files with the real fonts, so the
+  // states can be looked at. They are fixtures through the fake sources above, not a device.
+  final String? captureDir = Platform.environment['ASTR_CAPTURE_DIR'];
+  group('evidence captures', skip: captureDir == null ? 'set ASTR_CAPTURE_DIR to write the screenshots' : false, () {
+    Future<void> fonts(WidgetTester tester) async {
+      Future<void> load(String family, List<String> assets) async {
+        final FontLoader loader = FontLoader(family);
+        for (final String a in assets) {
+          loader.addFont(rootBundle.load(a));
+        }
+        await loader.load();
+      }
+
+      await tester.runAsync(() async {
+        await load('Inter', <String>['assets/fonts/Inter-Regular.ttf', 'assets/fonts/Inter-SemiBold.ttf']);
+        await load('Satoshi', <String>[
+          'assets/fonts/Satoshi-Bold.ttf',
+          'assets/fonts/Satoshi-Medium.ttf',
+          'assets/fonts/Satoshi-Regular.ttf',
+          'assets/fonts/Satoshi-Light.ttf',
+        ]);
+        await load('packages/tabler_icons_plus/tabler-icons', <String>['packages/tabler_icons_plus/lib/fonts/tabler-icons.ttf']);
+        await load('packages/tabler_icons_plus/tabler-icons-filled', <String>['packages/tabler_icons_plus/lib/fonts/tabler-icons-filled.ttf']);
+      });
+    }
+
+    Future<void> shot(WidgetTester tester, String name) async {
+      await tester.pump(const Duration(milliseconds: 600));
+      final RenderRepaintBoundary boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(_frame));
+      await tester.runAsync(() async {
+        final ui.Image image = await boundary.toImage(pixelRatio: 2);
+        final ByteData? bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        Directory(captureDir!).createSync(recursive: true);
+        File('$captureDir/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+      });
+    }
+
+    Future<void> drain(WidgetTester tester) async {
+      // The shared list row overflows by 12 px for the Popular rows at 320 wide: a deferred item, still drawn.
+      tester.takeException();
+    }
+
+    for (final ({String size, Size view, bool red}) variant in <({String size, Size view, bool red})>[
+      (size: 'normal', view: const Size(390, 844), red: false),
+      (size: 'narrow', view: const Size(320, 640), red: false),
+      (size: 'narrow-red', view: const Size(320, 640), red: true),
+    ]) {
+      testWidgets('the Objects states at ${variant.size}', (WidgetTester tester) async {
+        await fonts(tester);
+        Future<_App> mount({List<CatalogueRemoteSource> remotes = const <CatalogueRemoteSource>[], Map<ObjectFamily, bool> cleared = _allCleared, String? at}) =>
+            _mount(tester, remotes: remotes, cleared: cleared, size: variant.view, red: variant.red, location: at ?? '/catalog');
+
+        // Cleared: Recents are empty, Popular under its families.
+        _App app = await mount();
+        await drain(tester);
+        await shot(tester, '${variant.size}-1-cleared');
+
+        // Populated: one Popular object by its designation.
+        await _type(tester, 'ngc 224');
+        await shot(tester, '${variant.size}-2-populated');
+        await tester.pumpWidget(const SizedBox());
+        app.release();
+
+        // Ambiguous: a bare number, nothing chosen.
+        app = await mount();
+        await _type(tester, '25544');
+        await shot(tester, '${variant.size}-3-ambiguous-number');
+        await tester.pumpWidget(const SizedBox());
+
+        // Ambiguous name: the explicit Search online rows.
+        app = await mount();
+        await _type(tester, 'panstarrs');
+        await shot(tester, '${variant.size}-4-ambiguous-name');
+        await tester.pumpWidget(const SizedBox());
+
+        // Partial: the stars service timed out (with its Retry), JPL answered with rows, the satellites are paused.
+        bool all(CatalogueSearchQuery q) => true;
+        final _Remote jpl = _Remote('jpl_sbdb', handles: all)..then((CatalogueSearchQuery q) => _jplRows(q));
+        final _Remote satcat = _Remote('celestrak_satcat', handles: all)
+          ..then((CatalogueSearchQuery q) =>
+              _result('celestrak_satcat', q, CatalogueSourceState.rateLimited, reason: FailureReason.rateLimited));
+        final _Remote sesame = _Remote('sesame', handles: all)
+          ..then((CatalogueSearchQuery q) => _result('sesame', q, CatalogueSourceState.timeout, reason: FailureReason.timeout));
+        app = await mount(remotes: <CatalogueRemoteSource>[jpl, satcat, sesame]);
+        await _type(tester, 'panstarrs');
+        await tester.tap(find.text('Search stars online'));
+        await _flush(tester);
+        app.clock.advance(const Duration(milliseconds: 600));
+        await _flush(tester);
+        await shot(tester, '${variant.size}-5-partial');
+        await tester.pumpWidget(const SizedBox());
+
+        // Offline.
+        final _Remote offline = _Remote('jpl_sbdb')
+          ..then((CatalogueSearchQuery q) => _result('jpl_sbdb', q, CatalogueSourceState.unavailable, reason: FailureReason.offline));
+        app = await mount(remotes: <CatalogueRemoteSource>[offline]);
+        await _type(tester, 'zzzzq');
+        await tester.tap(find.text('Search small bodies online'));
+        await _flush(tester);
+        app.clock.advance(const Duration(milliseconds: 600));
+        await _flush(tester);
+        await shot(tester, '${variant.size}-6-offline');
+        await tester.pumpWidget(const SizedBox());
+
+        // Unavailable: nothing is cleared, and the explicit rows say so.
+        app = await mount(cleared: const <ObjectFamily, bool>{});
+        await _type(tester, 'panstarrs');
+        await shot(tester, '${variant.size}-7-not-available');
+        await tester.pumpWidget(const SizedBox());
+
+        // Unavailable: every asked service failed.
+        final _Remote down = _Remote('jpl_sbdb')
+          ..then((CatalogueSearchQuery q) => _result('jpl_sbdb', q, CatalogueSourceState.unavailable, reason: FailureReason.providerUnavailable));
+        app = await mount(remotes: <CatalogueRemoteSource>[down]);
+        await _type(tester, 'zzzzq');
+        await tester.tap(find.text('Search small bodies online'));
+        await _flush(tester);
+        app.clock.advance(const Duration(milliseconds: 600));
+        await _flush(tester);
+        await shot(tester, '${variant.size}-8-unavailable');
+        await tester.pumpWidget(const SizedBox());
+
+        // The hand-over from the Sky Map: prefilled, no keyboard, searched once.
+        final _Remote hand = _Remote('celestrak_satcat')
+          ..then((CatalogueSearchQuery q) => _result('celestrak_satcat', q, CatalogueSourceState.match, release: 'sat-1', rows: <CatalogueSearchCandidate>[
+                _cand(kIssObjectId, 'International Space Station', ObjectFamily.artificialSatellite, source: 'celestrak_satcat'),
+              ]));
+        app = await mount(remotes: <CatalogueRemoteSource>[hand], at: CatalogueHandoff.location('NORAD 25544', token: '1'));
+        await _flush(tester);
+        await shot(tester, '${variant.size}-9-handover');
+        await tester.pumpWidget(const SizedBox());
+        app.release();
+      });
+    }
   });
 }
