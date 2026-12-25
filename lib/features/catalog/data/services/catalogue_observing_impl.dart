@@ -126,6 +126,43 @@ final class CatalogueObservingImpl implements ICatalogueObserving {
         ),
       );
 
+  @override
+  Future<CatalogueObservation<AstronomyTrajectory>> altitudeTrajectory(CatalogueObservationRequest request) {
+    final DateTime? until = request.until;
+    if (until == null) {
+      return Future<CatalogueObservation<AstronomyTrajectory>>.value(
+        CatalogueObservationUnsupported<AstronomyTrajectory>(
+          request,
+          cause: CatalogueUnsupportedCause.operationNotOffered,
+          detail: 'A trajectory needs an end.',
+          identity: _ledgerIdentity,
+        ),
+      );
+    }
+    CatalogueObservation<AstronomyTrajectory> notOffered(Provenance identity) =>
+        CatalogueObservationUnsupported<AstronomyTrajectory>(
+          request,
+          cause: CatalogueUnsupportedCause.operationNotOffered,
+          reason: CapabilityAbsenceReason.familyUnsupported,
+          detail: 'A satellite is described by its passes, not by a visibility trajectory.',
+          identity: identity,
+        );
+    return _dispatch(
+      request,
+      (CelestialBody body) async {
+        final AstronomyOutcome<AstronomyTrajectory> outcome =
+            await _events.altitudeTrajectory(body: body, start: request.instant, end: until, site: request.site);
+        return outcome is AstronomyComputed<AstronomyTrajectory>
+            ? CatalogueObservationComputed<AstronomyTrajectory>(request, outcome.value,
+                identity: _ledgerIdentity, astronomy: outcome.provenance)
+            : CatalogueObservationNotComputed<AstronomyTrajectory>(request, outcome);
+      },
+      smallBody: (SmallBodyObserving model, SmallBodyOrbitInput orbit, CatalogResolved found) =>
+          model.altitudeTrajectory(request, orbit, identity: found.provenance),
+      satellite: (_, __, CatalogResolved found) async => notOffered(found.provenance),
+    );
+  }
+
   /// Passes apply to artificial satellites only, so no planetary body has one.
   @override
   Future<CatalogueObservation<List<GeometricPass>>> geometricPasses(CatalogueObservationRequest request) async {
@@ -263,4 +300,8 @@ final class CatalogueDeviceObserving implements ICatalogueObserving {
   @override
   Future<CatalogueObservation<EstimatedMagnitude>> estimatedMagnitude(CatalogueObservationRequest request) =>
       _observing.estimatedMagnitude(request);
+
+  @override
+  Future<CatalogueObservation<AstronomyTrajectory>> altitudeTrajectory(CatalogueObservationRequest request) =>
+      _observing.altitudeTrajectory(request);
 }

@@ -418,4 +418,15 @@ abstract interface class ICatalogueObserving {
   Future<CatalogueObservation<List<GeometricPass>>> geometricPasses(CatalogueObservationRequest request);
 
   Future<CatalogueObservation<EstimatedMagnitude>> estimatedMagnitude(CatalogueObservationRequest request);
+
+  /// Geometric altitude from [CatalogueObservationRequest.instant] through
+  /// [CatalogueObservationRequest.until] inclusive, for the Objects visibility
+  /// (D-12, D-14). A trajectory is a claim about its whole interval: both ends
+  /// and every sample must lie inside the object's qualified domain (the site,
+  /// height, date and kernel limits of the other operations and, for a comet or
+  /// asteroid, the orbit solution's own validity), otherwise nothing is sampled
+  /// and the answer says why. A request with no end is not a trajectory. The
+  /// step is the answer's own: 15 minutes for a planetary body, five for a small
+  /// body. A satellite has passes, not a trajectory.
+  Future<CatalogueObservation<AstronomyTrajectory>> altitudeTrajectory(CatalogueObservationRequest request);
 }

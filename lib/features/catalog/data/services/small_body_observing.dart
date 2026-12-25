@@ -57,6 +57,14 @@ final class SmallBodyObserving {
     SmallBodyClass.hyperbolic: 365,
   };
 
+  /// The step of a visibility trajectory (D-12, D-14), a proposal: fine enough that a rise or set is
+  /// located within a few minutes, and bounded so that one night is at most a few hundred sightings.
+  static const Duration trajectoryStep = Duration(minutes: 5);
+
+  /// The longest interval one trajectory covers, a proposal that bounds the work to
+  /// `trajectoryMaximum / trajectoryStep + 1` sightings: more than the 24-hour frame of any night.
+  static const Duration trajectoryMaximum = Duration(hours: 36);
+
   static const int _maximumConditionCode = 5;
   static const int _minimumArcDays = 30;
   static const double _minimumPerihelionAu = 0.1;
@@ -114,6 +122,91 @@ final class SmallBodyObserving {
         ? CatalogueObservationComputed<DailyAstronomyEvents>(request, outcome.value,
             identity: identity, astronomy: outcome.provenance)
         : CatalogueObservationNotComputed<DailyAstronomyEvents>(request, outcome);
+  }
+
+  /// The solution's own limits as one interval, and the class whose window set them: the days either
+  /// side of the element epoch that the class covers (see [windowDays]) cut by the source's stated
+  /// limits. A request is qualified only inside it, so a caller can show or check what a trajectory
+  /// stands on. The interval is empty (start after end) when the stated limits leave no date.
+  static ({DateTime start, DateTime end, SmallBodyClass scope}) validityOf(SmallBodyOrbitInput orbit) {
+    final SmallBodyClass scope = classOf(orbit);
+    final Duration reach = Duration(days: windowDays[scope] ?? 0);
+    DateTime start = orbit.epoch.toUtc().subtract(reach);
+    DateTime end = orbit.epoch.toUtc().add(reach);
+    final DateTime? notBefore = orbit.notValidBefore;
+    final DateTime? notAfter = orbit.notValidAfter;
+    if (notBefore != null && notBefore.isAfter(start)) start = notBefore.toUtc();
+    if (notAfter != null && notAfter.isBefore(end)) end = notAfter.toUtc();
+    return (start: start, end: end, scope: scope);
+  }
+
+  /// Geometric altitude every [trajectoryStep] from [CatalogueObservationRequest.instant], with the last
+  /// sample exactly at [CatalogueObservationRequest.until] (D-12, D-14). The orbit is qualified once for
+  /// the whole interval at the same gate as every other operation, so an interval that leaves the
+  /// solution's validity, the site's limits or the kernel's is refused whole: it is never shortened,
+  /// extrapolated or partly filled, and one sample that cannot be computed fails the trajectory. No
+  /// orbit is read or fetched here and each sample is one [IHeliocentricObservingEphemeris.heliocentricSighting].
+  Future<CatalogueObservation<AstronomyTrajectory>> altitudeTrajectory(
+    CatalogueObservationRequest request,
+    SmallBodyOrbitInput orbit, {
+    required Provenance identity,
+  }) async {
+    final DateTime? until = request.until;
+    if (until == null || until.difference(request.instant) > trajectoryMaximum) {
+      return CatalogueObservationUnsupported<AstronomyTrajectory>(
+        request,
+        cause: CatalogueUnsupportedCause.operationNotOffered,
+        detail: until == null
+            ? 'A trajectory needs an end.'
+            : 'A trajectory covers at most ${trajectoryMaximum.inHours} hours.',
+        identity: identity,
+      );
+    }
+    final DateTime from = request.instant.toUtc();
+    final DateTime to = until.toUtc();
+    final _Qualified qualified = await _qualify(orbit, from, to);
+    if (qualified.target == null) return _refused<AstronomyTrajectory>(request, qualified, identity);
+    final HeliocentricTarget target = qualified.target!;
+    final List<AstronomyAltitudeSample> samples = <AstronomyAltitudeSample>[];
+    AstronomyProvenance? provenance;
+    for (DateTime at = from;; at = at.add(trajectoryStep)) {
+      if (!at.isBefore(to)) at = to;
+      final AstronomyOutcome<AstronomyHeliocentricSighting> outcome =
+          await _ephemeris.heliocentricSighting(target: target, instant: at, site: request.site);
+      switch (outcome) {
+        case AstronomyComputed<AstronomyHeliocentricSighting>(
+            :final AstronomyHeliocentricSighting value,
+            provenance: final AstronomyProvenance used,
+          ):
+          if (!value.altitudeDegrees.isFinite) {
+            return CatalogueObservationNotComputed<AstronomyTrajectory>(
+              request,
+              AstronomyFailure<AstronomyTrajectory>(AstronomyFailureKind.calculation,
+                  recoverable: false, cause: StateError('A sample altitude was not a finite number')),
+            );
+          }
+          provenance ??= used;
+          samples.add((utc: at, altitudeDegrees: value.altitudeDegrees));
+        case AstronomyDateUnsupported<AstronomyHeliocentricSighting>(:final AstronomyCoverageLimit limit):
+          return CatalogueObservationNotComputed<AstronomyTrajectory>(request, AstronomyDateUnsupported<AstronomyTrajectory>(limit));
+        case AstronomyVerifiedHeightRequired<AstronomyHeliocentricSighting>():
+          return CatalogueObservationNotComputed<AstronomyTrajectory>(request, const AstronomyVerifiedHeightRequired<AstronomyTrajectory>());
+        case AstronomyFailure<AstronomyHeliocentricSighting>(
+            :final AstronomyFailureKind kind,
+            :final bool recoverable,
+            :final Object? cause,
+          ):
+          return CatalogueObservationNotComputed<AstronomyTrajectory>(
+              request, AstronomyFailure<AstronomyTrajectory>(kind, recoverable: recoverable, cause: cause));
+      }
+      if (!at.isBefore(to)) break;
+    }
+    return CatalogueObservationComputed<AstronomyTrajectory>(
+      request,
+      AstronomyTrajectory(startUtc: from, endUtc: to, step: trajectoryStep, samples: samples),
+      identity: identity,
+      astronomy: provenance,
+    );
   }
 
   /// JPL's brightness law for the solution, at the computed distances. It is
