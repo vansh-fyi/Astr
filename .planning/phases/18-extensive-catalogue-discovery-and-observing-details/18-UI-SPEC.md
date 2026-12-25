@@ -10,7 +10,7 @@ created: "2026-12-25"
 
 # Phase 18 — UI Design Contract
 
-This contract covers CAT-03, CAT-04 and CAT-08: catalogue search in Objects, the Sky Map hand-over row, and the progressive object detail page with naked-eye guidance. It binds to `18-CONTEXT.md` D-01 to D-14, `docs/catalogue-spec.md` s5 and s9, `website/AGENTS.md`, and the Phase 17 contract (the `--:--` plus one (i) pill rule, Retry as the small replay icon, ISS section left unchanged).
+This contract covers CAT-03, CAT-04 and CAT-08: catalogue search in Objects, the Sky Map hand-over row, and the progressive object detail page with naked-eye guidance. It binds to `18-CONTEXT.md` D-01 to D-17, `docs/catalogue-spec.md` s5 and s9, `website/AGENTS.md`, and the Phase 17 contract (the `--:--` plus one (i) pill rule, Retry as the small replay icon, ISS section left unchanged).
 
 Source of each decision: **CONTEXT** = locked by the owner in 18-CONTEXT.md; **STANDING** = owner's standing rule or an existing component page; **DEFAULT** = chosen here from the design system (Claude's discretion, labelled so the planner can challenge it); **PROPOSAL** = a number or wording that is not measured.
 
@@ -147,6 +147,7 @@ No category chips (CONTEXT D-05: "the current category browse is folded into thi
 - `leading`: the existing family image (`object.iconPath`, falling back to the family asset as `ObjectListItem` does today, 34 square) or, when the object has no image, a Tabler family glyph.
 - `title`: primary name (`AstrText.heading`).
 - `subtitle` (max 2 lines, `AstrText.labelMd`): `{designation} · {family}`; for a match found through an alias add the matched alias first, e.g. `NGC 224 · Galaxy`. Magnitude is shown only if known, as the trailing quiet pill `Mag 3.4`; if unknown, nothing is shown in the row (no `--:--` in a row; the unknown is explained on the detail page).
+- Visibility (D-15 to D-17): show one shared `AstrPill` and a local **from** or **until** time where available, below the identity subtitle. Examples are `Good · from 21:40`, `Fair · until 04:02`, `Not visible` and `Too cloudy`. Render identity immediately. Use a quiet text state while guidance is pending or unavailable. For a clear-sky result based on incomplete weather, disclose that clouds are not included. Keep the row's magnitude and chevron, let the visibility line wrap at 200% text, and include the label and time in the spoken row. Show the same outcome and its reason on detail.
 - `trailingIcon`: `TablerIcons.chevronRight`.
 - `semanticLabel`: `{name}, {family}, {designation}` (plus `magnitude 3.4` when known). The row name never includes only the glyph.
 - Tap opens `/catalog/{id}`. The old per-row rise and set line is dropped from rows (it forced a calculation per row and cannot exist for live results); rise and set live on the detail page only. (DEFAULT, because results from live providers have no local events.)
@@ -257,7 +258,7 @@ Progressive fill order is identity, position, events, guidance (CONTEXT D-12) bu
 
 For other satellites a labelled button follows the pill: `AstrGlassButton(variant: glass, label: 'Show on Sky Map', icon: TablerIcons.map)`, 55 tall, opens the Sky Map centred on the satellite (the map's provisional position). The one pill sits under the Position readouts and Guidance and Rise and set show no second pill: Position and Guidance read `--:--` and the page shows `Orbit accuracy not yet verified` once; the events block shows `--:--` without its own pill for the same cause. The provisional ±1 day limit is not extended to Objects (D-09).
 
-### 13. Guidance card (CONTEXT D-13; `AstrGuidanceCard`)
+### 13. Guidance card (CONTEXT D-13, D-15 to D-17; `AstrGuidanceCard`)
 
 `AstrGlassCard`, inset `AstrSpace.f13`, `AstrSpace.f13` between lines. Left mark: a Tabler glyph plus the verdict word, never the glyph alone (eye for visible, clock for best at, eye-off for not observable). Verdict is `AstrText.title`; the reason line is `AstrText.body`; one quiet info `AstrPill` under it only when something is unknown.
 
@@ -268,6 +269,7 @@ Verdict and reason (the owner's example, CONTEXT: "Best at 23:40 · Magnitude 3.
 | Above horizon and bright enough, at the live time | `Visible now` | `Magnitude 3.4 against tonight's limit of about 4.5 here. At 62° in the south.` |
 | Same, at a manually selected time or date | `Visible at 22:00` (selected local time; with another date: `Visible on Sat 3 Jan at 22:00`) | the same facts for that time |
 | Not yet or not at this time, but best later in the night | `Best at 23:40` (other date: `Best on Sat 3 Jan at 23:40`) | `Magnitude 3.4 against tonight's limit of about 4.5 here. Peaks at 62° in the south.` |
+| Usable clear-sky window ruled out by forecast clouds | `Too cloudy` | Explain that clouds cover the otherwise usable local window. |
 | Below the horizon all night | `Not observable tonight` | `Stays below the horizon from here.` |
 | Above the horizon but fainter than the limit | `Not observable tonight` | `Magnitude 7.1 is fainter than tonight's limit of about 4.5 here.` |
 | No astronomical night at this place and date | `Not observable tonight` | `There is no astronomical night here on this date.` |
@@ -367,6 +369,7 @@ Applicable state considerations resolved: 36 covered, 4 backstop, 3 unresolved.
 ## Documentation and Evidence
 
 - Website first. Add `search-group.mdx`, `scope-line.mdx` and `guidance-card.mdx` under `website/content/components/` (Preview, Variants playground, Implementation with one `CodeTabs` React and Flutter, API reference, Design tokens, Timing), register them in `src/mdx-components.tsx`, the page route, `docs-nav.ts`, `check-docs.mjs` and the Components overview, and add playgrounds. Extend `text-field.mdx` with `onSubmitted` and `textInputAction`. Update the "app uses today" column on every changed page. `website/content/catalogue-paths.mdx` and `planets-sky.mdx` get the lookup and guidance contract.
+- Document the row visibility states on the shared list row and pill pages. If a new shared slot is needed, document and mirror the extension before using it. Verify the row and detail together against the CAT-08 cases in CONTEXT.
 - Mirror `website/content/flutter/astr_*.dart` into `lib/core/design/` byte for byte before any screen uses a new component. Commit app and website changes separately.
 - The coverage table in `docs/catalogue-spec.md` (CONTEXT D-14) lists each family and search mode (exact, name, alias, prefix, typo) as built, gated on owner clearance or open; the group status table above is the UI-side counterpart and must match runtime behaviour.
 - Verification, as in website/AGENTS.md: `npx tsc --noEmit`, `npm run lint`, `npm run build`, `npm run build:turbo`, `npm run check`, `npm run check -- --http prod`, and for Flutter `flutter analyze` plus widget tests for every new and changed component. Report actual results; unrun steps are reported as not run. Take screenshots at the narrowest and a desktop width for each new component, with the red overlay on once.

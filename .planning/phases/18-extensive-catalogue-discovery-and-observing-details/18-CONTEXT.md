@@ -6,7 +6,7 @@
 <domain>
 ## Phase Boundary
 
-Replace the static-list Objects experience with complete declared catalogue search and progressive observing guidance (CAT-03, CAT-04, CAT-08). Delivers: free-text search in Objects across exact IDs/designations, names, aliases, prefixes and typo candidates over the declared online corpus; merging of bundled Popular metadata, cleared live providers and bounded on-demand index portions by stable identity, with visible scope, completeness, truncation, offline and per-provider states; and an object detail page that shows identity immediately, then observer/time-specific position, events and naked-eye guidance progressively.
+Replace the static-list Objects experience with complete declared catalogue search and progressive observing guidance (CAT-03, CAT-04, CAT-08). Delivers: free-text search in Objects across exact IDs/designations, names, aliases, prefixes and typo candidates over the declared online corpus; merging of bundled Popular metadata, cleared live providers and bounded on-demand index portions by stable identity, with visible scope, completeness, truncation, offline and per-provider states; and an object detail page that shows identity immediately, then observer/time-specific position, events and naked-eye guidance progressively. Adds an observer-specific visibility label to Objects rows as part of CAT-08.
 
 Not in this phase: new position or event models (Phase 16), ISS screens and pass visibility (Phase 17, still holding open gates), device and release qualification (Phase 20), forecast and migrated-screen acceptance (Phase 19). The Sky Map keeps its own search and satellite layer; this phase only adds a hand-over to Objects. Locked earlier and not reopened: open-licence-only hosting, no catalogue server, 40-object Recents, typed lookup states, `--:--` plus one (i) pill (Phase 12 D-01..D-16, Phase 15, Phase 16, Phase 17).
 
@@ -39,6 +39,12 @@ Not in this phase: new position or event models (Phase 16), ISS screens and pass
 ### Coverage tracking
 - **D-14:** The phase closes against a **per-family coverage table** in `docs/catalogue-spec.md` and the source/search-mode matrix: every family and every search mode (exact, name, alias, prefix, typo) is marked built, gated on owner clearance, or open. Plans may build one family at a time, but a first vertical slice never stands in for launch coverage (success criterion 4).
 
+### Visibility labels in Objects (2026-12-25 owner addition)
+- **D-15:** Build a compact visibility label and local viewing window into supported Objects rows in Popular, Recents and search results. Resolve identity and show the row immediately. Evaluate visibility progressively for displayed rows using the same typed guidance and observing windows as object detail. Keep work bounded, reuse same-key results and discard superseded place, night or scientific-input results.
+- **D-16:** Match Asteria's useful behaviour with Astr's own qualified ephemeris, target photometry, sky brightness, altitude and cloud inputs. Evaluate the observing interval under both usable forecast conditions and a clear-sky baseline. Use **Not visible** when the computed geometry and sky brightness yield no relevant clear-sky window. Use **Too cloudy** when there is a relevant clear-sky window and usable cloud data rules all of it out. If a live window has ended and no later window remains, give that reason in detail. Missing magnitude, missing weather, an unsupported orbit and failed calculations retain their explicit states. A clear-sky estimate with missing weather must say clouds are not included. Phase 17 satellite gates still govern.
+- **D-17:** Use the Asteria-style **Excellent**, **Good**, **Fair**, **Poor**, and **Very poor** ladder with window timing as separate text. The reference ranks total time across suitable intervals and distinguishes the strongest intervals. For planets Asteria uses strict thresholds in this order: more than 60 strong minutes, more than 30 strong minutes, more than 60 usable minutes, more than 30 usable minutes, then any positive usable duration. Treat these as reference thresholds. The plan must document and test Astr's mapping from its existing observing model to suitable and strongest intervals, including bright targets in twilight and evidence limits for other families. Show the recommended window in the observer's local time, using **from** before it starts and **until** while it is active. Detail may retain its fuller verdict and reason. Use text state labels with Astr components and tokens.
+- **Execution coverage:** Include a CAT-08 implementation task and runnable verification for the row and detail together. Cover the tier boundaries, future and in-progress windows, confirmed no window, cloud-blocked window, unknown brightness, incomplete weather, unsupported positions, and a late response after changing the observer. Verify accessible labels, narrow layout and Red Mode. Phase 19 consumes the same visibility states and window semantics for events.
+
 ### Claude's Discretion
 - Debounce value, result-count and page limits within the 50-result and 100 KB budgets, match ranking within a group, group order, copy for provider states and the pill (within the standing `--:--` plus one pill rule).
 - Shard scheme and file layout for index portions, byte-cap numbers (labelled proposals), cache keys per spec s5 (release, mode, namespace, normaliser version) and the 15-minute negative-cache rule.
@@ -65,6 +71,8 @@ Not in this phase: new position or event models (Phase 16), ISS screens and pass
 - `website/content/catalogue-paths.mdx` — lookup site page; update with any contract change
 
 ### Runtime and observing
+- `docs/next-steps.md` §6, Object visibility and the event calendar — owner-requested scope and phase split
+- [Asteria shipped visibility module](https://asteria.waddensky.com/chunk-R53URWEF.js) — reference behaviour for interval ratings and clear-sky comparison
 - `docs/runtime-contracts.md` — "Catalogue object detail", "Cache ownership", Sky Map runtime, active satellites cache row
 - `docs/astronomy-replacement.md` — per-family support and open gates
 - `docs/satellite-qualification.md`, `docs/iss-orbit-qualification.md` s9 — provisional limits; keep Objects within them
@@ -111,6 +119,19 @@ Not in this phase: new position or event models (Phase 16), ISS screens and pass
 </code_context>
 
 <specifics>
+## Asteria reference logic for Objects
+
+Static inspection of the public build on 2026-12-25. The thresholds below describe Asteria. D-13 and D-15 to D-17 govern what Astr builds from its own qualified inputs.
+
+- **Sample and classify.** Asteria samples every five minutes. It classifies each applicable factor as strong, usable or blocked and takes the weakest factor for that sample. It estimates the transition time between samples and combines consecutive spans of the same class.
+- **Default bands.** A Sun altitude below −18° is strong and below −12° is usable. Object altitude above 30° is strong and above 10° is usable. Cloud cover below 30% is strong and below 60% is usable. Each comparison is strict. The Moon leaves the band strong if it is at or below −0.833° altitude or is less than 20% illuminated. Otherwise it caps the result at usable. A target with known magnitude of 1 or brighter uses Sun altitude cutoffs of −12° and −6° and skips the Moon penalty. Mercury and Venus use a lower usable altitude cutoff of 3°. Asteria also excludes the Moon from its own Moon penalty.
+- **Summarise durations.** Sum strong and usable time across the evaluated interval. For the planet/object profile, in order: **Excellent** for more than 60 strong minutes, **Good** for more than 30 strong minutes, **Fair** for more than 60 total usable minutes, **Poor** for more than 30 total usable minutes, **Very poor** for any remaining case with positive usable duration, and no rating at zero. Total usable time includes strong time. The rating summarises the evaluated interval, while the row's clock text comes from the chosen window.
+- **Choose the window.** Ignore windows already ended at the selected reference time. Prefer strong windows if any remain, then a window already in progress within that class, then the longest window within the class. Show **until** with the end time when the chosen window is under way, or **from** with its start time otherwise.
+- **Explain a missing window.** Asteria runs the same evaluation with clouds removed when cloud data is present. **Too cloudy** means no forecast-adjusted window remains but a clear-sky window does. **Not visible** is the fallback when neither has a remaining window. The clear-sky layer also gates admission to Asteria's planet list. Bright comets can be listed from a brightness criterion and still show **Not visible** locally. Asteria treats missing cloud samples like clear conditions in the model. Astr must disclose missing weather and keep unknown photometry, unsupported positions and calculation failures distinct from a confirmed negative.
+- **Implementation evidence.** The Astr plan must state how the qualified target altitude and limiting-magnitude inputs yield strong and usable intervals. Add fixtures just below, at and above the adopted boundaries, a split interval that contributes to one rating, an ongoing window, a later stronger window, an expired window, and the clear-sky versus forecast comparison. Asteria’s absolute altitude, twilight and cloud thresholds are comparison evidence.
+
+Sources: [Asteria visibility and ratings module](https://asteria.waddensky.com/chunk-R53URWEF.js), [public app bundle](https://asteria.waddensky.com/main-Y7XXJYGP.js). The event-list logic is recorded in `../19-forecast-and-migrated-screen-acceptance/19-CONTEXT.md`.
+
 ## Specific Ideas
 
 - Reference queries: `C/2025 R3` (comet designation, exact and normalised forms resolve the same identity; fragments `-A`, `-B` stay distinct), `panstarrs` (candidate list, never one guess), `ISS` and `NORAD 25544`, `M31` and `NGC 224`, `andromda` (typo, "Did you mean" only after exact fails), `25544` (bare number asks for a namespace).

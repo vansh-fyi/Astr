@@ -47,7 +47,7 @@ No separate re-verification loop is required. Existing scientific accuracy, regr
 | 15 | Catalogue artifacts and owned caches | CAT-05, CAT-06 | Complete    |
 | 16 | Per-family observing support | CAT-07 | Complete    |
 | 17 | ISS tracking in Objects | ISS-01, ISS-02, ISS-03, ISS-04 | In Progress |
-| 18 | Extensive catalogue discovery and observing details | CAT-03, CAT-04, CAT-08 | Not started |
+| 18 | Extensive catalogue discovery and observing details | CAT-03, CAT-04, CAT-08 | Planned |
 | 19 | Forecast and migrated-screen acceptance | UX-01, UX-02, UX-03 | Not started |
 | 20 | Physical-device release qualification | QUAL-01, QUAL-02, QUAL-03 | Not started |
 | 21 | Privacy, release packaging and store submission | SHIP-01, SHIP-02, SHIP-03, SHIP-04 | Not started |
@@ -530,13 +530,65 @@ Plans:
 **Existing-plan mapping:** D5 / D6 catalogue acceptance; final C4
 **Depends on:** Phases 12, 15, 16 and 17; zone/sky inputs from Phases 13–14 for final guidance acceptance
 **Requirements:** CAT-03, CAT-04, CAT-08
-**Plans:** Not created — ready for phase discussion/planning.
+**Plans:** 17 plans in 17 verified waves. Execution follows the dependencies and qualification gates above.
+
+Plans:
+**Wave 1**
+- [ ] 18-01-PLAN.md — Trace Objects search to canonical detail and Recents
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 18-02-PLAN.md — Add production routing, exact preference and indexed local candidates
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 18-03-PLAN.md — Document and mirror keyboard Search on the shared text field
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 18-14-PLAN.md — Document and mirror search scope and family group components
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 18-04-PLAN.md — Gate provider operations and cancel superseded searches
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 18-05-PLAN.md — Add Sesame and Gaia DR3 discovery with scoped fallback
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 18-06-PLAN.md — Route bounded JPL discovery and keep ambiguous candidates separate
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 18-07-PLAN.md — Add SATCAT discovery and reuse the saved active satellites
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 18-08-PLAN.md — Deliver bounded immutable name portions with rollback
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [ ] 18-09-PLAN.md — Connect full catalogue search and Sky Map hand-over
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [ ] 18-10-PLAN.md — Progressively resolve canonical identity, position and events
+
+**Wave 12** *(blocked on Wave 11 completion)*
+- [ ] 18-16-PLAN.md — Provide keyed sky samples and qualified visibility trajectories
+
+**Wave 13** *(blocked on Wave 12 completion)*
+- [ ] 18-11-PLAN.md — Score shared observing windows and five visibility tiers
+
+**Wave 14** *(blocked on Wave 13 completion)*
+- [ ] 18-17-PLAN.md — Document and mirror the Objects visibility tag slot
+
+**Wave 15** *(blocked on Wave 14 completion)*
+- [ ] 18-15-PLAN.md — Document and mirror the reusable detail guidance card
+
+**Wave 16** *(blocked on Wave 15 completion)*
+- [ ] 18-12-PLAN.md — Show shared visibility progressively in Objects rows and detail
+
+**Wave 17** *(blocked on Wave 16 completion)*
+- [ ] 18-13-PLAN.md — Reconcile coverage, integrated evidence and owner gates
 
 **Success criteria:**
 
 1. People find exact IDs/designations, names, aliases, prefixes and typo candidates across the declared online corpus; numeric suggestions require explicit choice and outages are never confirmed misses.
 2. Bundled Popular metadata, cleared providers and bounded index portions merge by stable identity, with visible scope/completeness, truncation, offline and per-provider states.
-3. Object details show identity immediately, then supported observer/time-specific positions, events and naked-eye guidance progressively; unknown photometry and unavailable calculations remain explicit.
+3. Object details show identity immediately, then supported observer/time-specific positions, events and naked-eye guidance progressively; unknown photometry and unavailable calculations remain explicit. Objects rows progressively show a rating and local viewing window from the same guidance, with distinct Not visible, Too cloudy and unavailable states (Phase 18 context D-15 to D-17).
 4. Deep/obscure, ambiguous, fragment/hyperbolic, unsupported-kernel and stale-orbit cases reconcile against the declared corpus; a first vertical slice does not stand in for full launch coverage.
 5. Catalogue/search/detail component pages, source/coverage matrix and actual runtime behaviour match, including keyboard/screen-reader and narrow-layout states.
 
@@ -556,12 +608,15 @@ Plans:
 **Success criteria:**
 
 1. Forecast uses the same nightly sky-state/cause model as Home and honestly represents actual forecast coverage; selecting a day updates the shared context.
-2. Home, graphs, Atmospherics, Objects/detail, settings, locations, Splash and Terms satisfy real-data, loading, stale/offline, error, empty, no-night/polar and responsive contracts.
+2. Home, graphs, Atmospherics, Objects/detail, settings, locations, Splash and Terms satisfy real-data, loading, stale/offline, error, empty, no-night/polar and responsive contracts. Home replaces Tonight’s highlights with Events of today for the selected observing night. Forecast adds Upcoming events for the seven following observing nights, grouped by date, using the same event rows and labels as Home.
 3. Legacy verdict/calculation paths are deleted only after callers migrate and regression checks pass; completed Astr components and JPL backend are retained.
 4. Every affected screen/component/science page and source excerpt describes the active data path and states, with no deferred documentation cleanup; final device acceptance remains Phase 20.
 
 **Documentation scope:** docs/next-steps.md status/handoff, docs/astr_sky_synthesis.md; website forecast/screen/component/science excerpts.
-**Code scope:** Forecast domain/provider and screen adapters; real-data graphs/sheets; obsolete-logic callers and guarded removal.
+**Code scope:** Forecast domain/provider and screen adapters; shared celestial-event source, visibility and Home/Forecast presentation; real-data graphs/sheets; obsolete-logic callers and guarded removal.
+**Event context:** [Phase 19 event context](phases/19-forecast-and-migrated-screen-acceptance/19-CONTEXT.md) records the Asteria reference logic and the Astr decisions.
+
+**Event acceptance:** Qualify event times against independent references and document source rights and date coverage. Show local occurrence time separately from the viewing window. For multiple targets use their common usable window. Keep Not visible distinct from Too cloudy and from unavailable data. Forecast beyond weather coverage can show a qualified astronomical window with a weather-unavailable disclosure. Verify midnight ownership, civil-date stepping across DST, observer changes, no-night cases and the difference between an empty event period and a source failure. See `docs/next-steps.md` §6.
 **Step acceptance:** Mandatory documentation/code/mirror/evidence gate above, including working source-backed React/TypeScript and Flutter examples for affected components/calculations; include the affected files and actual checks in every task summary.
 **Design verification:** Implement in-scope design improvements directly during this phase’s verify-work, with matching docs/code and necessary change-specific checks in that same session. No separate fix-planning or re-verification cycle.
 

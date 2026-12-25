@@ -56,7 +56,7 @@ Current-baseline scope confirmed in conversation; these requirements supersede t
 - [x] **CAT-05**: Restartable builds and versioned manifests produce permitted core/index/pack artifacts with integrity checks and coverage reconciliation; interrupted publication and upgrades preserve the last usable version.
 - [x] **CAT-06**: Popular and at most 40 distinct opened Recents work across aliases and restart; opening the 41st evicts owned temporary details/orbits/calculations without deleting installed packs, saved metadata or discoverability.
 - [ ] **CAT-07**: Supported launch families provide independently validated positions/events and capability-specific validity: stars/deep-sky, planets/natural satellites, small bodies including hyperbolic cases, and public artificial satellites; unsupported data stays discoverable with explicit capability limits.
-- [ ] **CAT-08**: Object details load identity immediately and progressively show observer/time-specific position, events and naked-eye observing guidance using real inputs; missing photometry is unknown and geometric altitude is not a visibility guarantee.
+- [ ] **CAT-08**: Object details load identity immediately and progressively show observer/time-specific position, events and naked-eye observing guidance using real inputs; supported Objects rows show the same local visibility guidance as detail, in a compact rating and viewing window. Verified no window, cloud-blocked windows and missing inputs have distinct states.
 
 ### ISS tracking
 
@@ -67,8 +67,8 @@ Current-baseline scope confirmed in conversation; these requirements supersede t
 
 ### Screens and forecast acceptance
 
-- [ ] **UX-01**: Forecast uses the same nightly sky-state and cause model as Home, rather than the legacy qualitative star-rating logic, and date selection updates the shared context truthfully within actual forecast coverage.
-- [ ] **UX-02**: Home, graphs, Atmospherics, object details, Forecast, settings, locations, Splash and Terms meet their documented real-data, loading, stale/offline, error, empty, polar/no-night and responsive contracts using existing Astr components.
+- [ ] **UX-01**: Forecast uses the same nightly sky-state and cause model as Home, rather than the legacy qualitative star-rating logic, and date selection updates the shared context truthfully within actual forecast coverage. Upcoming events covers the seven observing nights after Home’s selected night, grouped by local observing date and rendered with the same rows as Home.
+- [ ] **UX-02**: Home, graphs, Atmospherics, object details, Forecast, settings, locations, Splash and Terms meet their documented real-data, loading, stale/offline, error, empty, polar/no-night and responsive contracts using existing Astr components. Home replaces Tonight’s highlights with Events of today for the selected observing night, including events after midnight within that night.
 - [ ] **UX-03**: Legacy verdict/calculation paths are removed only after callers migrate and regression checks pass; interface/source excerpts and narrative documentation match the active paths.
 
 ### Device and release qualification
