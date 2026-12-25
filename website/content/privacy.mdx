@@ -7,6 +7,7 @@ export const meta = {
     { id: "summary", title: "In short" },
     { id: "device", title: "What stays on your device" },
     { id: "network", title: "What leaves your device" },
+    { id: "catalogue", title: "Catalogue lookups" },
     { id: "analytics", title: "Usage analytics and session replay" },
     { id: "permissions", title: "Permissions" },
     { id: "never", title: "What Astr does not do" },
@@ -65,6 +66,46 @@ network address.
 
 Each service handles requests under its own terms and privacy policy, which Astr does not control. See the
 [accreditation page](/accreditation) for who they are.
+
+</DocSection>
+
+<DocSection id="catalogue" title="Catalogue lookups">
+
+Objects can look an object up with a third-party service when it is not already on your device: after you type a
+recognised designation (a Gaia number, a NORAD number, a comet designation) or pick a family for a name. The request
+carries the text you typed and, as with any internet request, the service sees your network address. It never carries
+your location, your saved places or the date you are viewing.
+
+<DocTable
+  head={["Service", "Why", "What it receives"]}
+  rows={[
+    ["Sesame (CDS)", "Finding a star or deep-sky object by name or designation", "The text you typed"],
+    ["VizieR (CDS)", "Finding a Gaia DR3 star by its number", "The number you typed"],
+    ["ESA Gaia archive", "The same lookup, when VizieR cannot answer", "The number you typed"],
+    ["JPL Small-Body Database", "Finding a comet or asteroid", "The designation or name you typed"],
+    ["CelesTrak catalogue (SATCAT)", "Finding a satellite by catalogue number or name", "The number or name you typed"],
+  ]}
+/>
+
+Each kind of lookup is off until Astr's owner switches it on, one at a time. An off lookup sends nothing and opens no
+connection; the results say it is not available, which is not the same as the object being absent. Searching your
+device's own catalogue sends nothing. The examples below are synthetic: they describe what the app does in its tests,
+not a record of anyone's search.
+
+<DocTable
+  head={["Situation", "What is sent", "What you see"]}
+  rows={[
+    ["The lookup is off", "Nothing. No connection is opened.", "The group says the lookup is not available"],
+    ["You change the text while the lookup waits its turn", "Nothing. The waiting lookup is dropped.", "Results for the new text only"],
+    ["You change the text while the lookup is under way", "The request had already left. The app closes its own connection and ignores the answer; the service may still have seen the text.", "Results for the new text only"],
+    ["The service refuses a request", "The text was sent. The app then pauses further requests to that service.", "The group says the service is not answering, with no retry time promised"],
+    ["Your phone is offline", "Nothing reaches the service.", "The group says you are offline"],
+  ]}
+/>
+
+Astr keeps no log of these searches itself and publishes none of the answers; the usage analytics described below
+can still record what is on screen. This page's effective date is unchanged because no lookup is switched on yet; it
+will change when the first one is.
 
 </DocSection>
 
