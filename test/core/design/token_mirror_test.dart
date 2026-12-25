@@ -17,6 +17,7 @@ void main() {
       'theme',
       'screen',
       'list',
+      'search',
       'feedback',
       'graph',
       'time'
