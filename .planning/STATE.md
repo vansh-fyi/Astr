@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 18
 current_phase_name: Extensive catalogue discovery and observing details
-current_plan: 9
+current_plan: 10
 status: executing
-stopped_at: Completed 18-07-PLAN.md
-last_updated: "2026-12-25T18:33:12.675Z"
+stopped_at: Completed 18-08-PLAN.md
+last_updated: "2026-12-25T19:13:11.599Z"
 last_activity: 2026-12-25
 last_activity_desc: Phase 18 execution started
-state_head: bccf54af3a60e2f5ffab4eeaed3d662da6495179
+state_head: 6092e042df91bacbb4de73179f9a5c5c7edf59a0
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 146
-  completed_plans: 137
+  completed_plans: 138
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 9
+Current Plan: 10
 Total Plans in Phase: 17
 Phase: 18 (Extensive catalogue discovery and observing details) — EXECUTING
-Plan: 9 of 17
+Plan: 10 of 17
 Status: Ready to execute
 Last activity: 2026-12-25 — Phase 18 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
@@ -189,6 +189,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 18 P05 | 33 min | 2 tasks | 13 files |
 | Phase 18 P06 | 25 min | 2 tasks | 16 files |
 | Phase 18 P07 | 29 min | 2 tasks | 17 files |
+| Phase 18 P08 | 38 min | 2 tasks | 16 files |
 
 ## Accumulated Context
 
@@ -413,6 +414,9 @@ Recent decisions affecting current work:
 - [Phase 18]: 18-07: the gate asks the service's own durable record (ICatalogueServicePolicy) before every CelesTrak exchange and the orbit client is that record, so search, element refresh, catalogue detail and the Sky Map share one queue, one 12-hour interval per number and one investigation-only stop that survives a restart; any non-200 is a pause with no Retry (D-07, D-06)
 - [Phase 18]: 18-07: a SATCAT record is an identity with or without elements and no GP request is made for a candidate; the empty text is an empty answer with no release; a name list is cut at 50 whatever MAX returned and truncated at the cut; names are not counted in a durable per-name record, only repeated for 12 hours from memory
 - [Phase 18]: 18-07: the Sky Map's saved active group is read through ISavedActiveGroup, which cannot ask the provider: no request, no write, no queue turn; eligible for two hours and 8 MiB, otherwise no scope (unsupported); it claims no release and no completeness, and the station keeps its own Astr ID (D-08)
+- [Phase 18]: 18-08: a name or one-edit answer from the portions is never complete and never confirms absence; only the identifier route answers a complete miss, and only for a namespace the manifest declares covered for a named upstream release (messier, ngc, ic). PGC is alias_only (a hit is real, a miss proves nothing) and an unlisted namespace is unsupported. A covered complete miss joins the exact_lookup group, so it can settle a partial installed index (D-10, D-11)
+- [Phase 18]: 18-08: the store reads only what is on the device and enrols no origin in production; a fixture release is refused unless a test allows it. Pointer, manifest, directory, page, fence and block form a hash chain, a new release is staged and verified before the pointer moves, and the retained previous release serves when the active one stops verifying. Limits (3 reads, 100 KB, 50 rows, 24 KiB pages, 8 MiB ceiling) are unmeasured proposals shared with the rest of the search (D-11)
+- [Phase 18]: 18-08: typo shards hold each name once per prefix its one-deletion neighbourhood reaches (at most three shards at width 2) and designation-only names are left out of the name shards when the identifier route carries them, counted so source rows equal indexed plus excluded; the first one-row-per-deletion-key layout measured 1 MB for 240 objects and was dropped
 
 ### Pending Todos
 
@@ -474,8 +478,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-25T18:33:12.521Z
-Stopped at: Completed 18-07-PLAN.md
+Last session: 2026-12-25T19:13:06.376Z
+Stopped at: Completed 18-08-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
