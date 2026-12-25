@@ -9,6 +9,7 @@ import { AppGraphChrome } from "./app-graph-chrome";
 import { AppConditionsGraph, AppLegend, type LegendKind } from "./app-graphs";
 import { AppNightCalendarPreview } from "./app-night-calendar";
 import { AppStartup } from "./app-widgets";
+import { AppGuidanceCardExample, GUIDANCE_CASES } from "./guidance-example";
 import { AppScopeLineExample, AppSearchGroupExample, SCOPE_NOTES, SCOPE_WORDS, SEARCH_CASES } from "./search-example";
 import { dartTone, TIME, TONE_LABEL, type PillTone, type Tone } from "./tokens";
 
@@ -380,6 +381,30 @@ const searchFlutter = (v: Values) => {
   return sizedDart(`AstrSearchGroup(\n  ${lines.join("\n  ")}\n)`, v);
 };
 const scopeNote = (v: Values) => SCOPE_NOTES[String(v.note)];
+const guidanceCase = (v: Values) => GUIDANCE_CASES[String(v.state)] ?? GUIDANCE_CASES["visible-now"];
+/** The card's state names, as the enum spells them in Dart and the union in React. */
+const guidanceReact = (v: Values) => {
+  const c = guidanceCase(v);
+  const lines = [`state="${c.state}"`];
+  if (c.mark) lines.push(`mark="${c.mark}"`);
+  if (c.verdict) lines.push(`verdict=${jsString(c.verdict)}`);
+  if (c.reason) lines.push(`reason=${jsString(c.reason)}`);
+  if (c.note) lines.push(`note=${jsString(c.note)}`);
+  if (c.spokenNote) lines.push(`spokenNote=${jsString(c.spokenNote)}`);
+  if (c.retry) lines.push("onRetry={retryGuidance}", `retryLabel=${jsString(c.retryLabel ?? "Retry")}`, "retryBusy={retrying}", `busyText=${jsString(c.busyText ?? "Loading guidance")}`);
+  return `// Made-up values, not a prediction.\n${sizedReact(`<AppGuidanceCard\n  ${lines.join("\n  ")}\n/>`, v)}`;
+};
+const guidanceFlutter = (v: Values) => {
+  const c = guidanceCase(v);
+  const lines = [`state: AstrGuidanceState.${c.state},`];
+  if (c.mark) lines.push(`mark: AstrGuidanceMark.${c.mark},`);
+  if (c.verdict) lines.push(`verdict: ${dartString(c.verdict)},`);
+  if (c.reason) lines.push(`reason: ${dartString(c.reason)},`);
+  if (c.note) lines.push(`note: ${dartString(c.note)},`);
+  if (c.spokenNote) lines.push(`spokenNote: ${dartString(c.spokenNote)},`);
+  if (c.retry) lines.push("onRetry: retryGuidance,", `retryLabel: ${dartString(c.retryLabel ?? "Retry")},`, "retryBusy: retrying,", `busyText: ${dartString(c.busyText ?? "Loading guidance")},`);
+  return `// Made-up values, not a prediction.\n${sizedDart(`AstrGuidanceCard(\n  ${lines.join("\n  ")}\n)`, v)}`;
+};
 
 const legendItems: { label: string; kind: LegendKind }[] = [
   { label: "Cloud", kind: "cloud" }, { label: "Moon", kind: "moon" }, { label: "Prime view", kind: "prime" }, { label: "Now", kind: "now" }, { label: "Moon rise", kind: "rise" }, { label: "Object", kind: "object" },
@@ -467,6 +492,16 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
     preview: (v) => <AppScopeLineExample key={`${v.scope}-${v.note}-${v.large}-${v.narrow}`} scope={String(v.scope)} note={String(v.note)} large={Boolean(v.large)} narrow={Boolean(v.narrow)} />,
     react: (v) => sizedReact(`<AppScopeLine\n  text=${jsString(SCOPE_WORDS[String(v.scope)])}${scopeNote(v) ? `\n  note=${jsString(scopeNote(v).text)}\n  spokenNote=${jsString(scopeNote(v).spoken)}` : ""}\n/>`, v),
     flutter: (v) => sizedDart(`AstrScopeLine(\n  ${dartString(SCOPE_WORDS[String(v.scope)])}${scopeNote(v) ? `,\n  note: ${dartString(scopeNote(v).text)},\n  spokenNote: ${dartString(scopeNote(v).spoken)},` : ","}\n)`, v),
+  },
+  "guidance-card": {
+    controls: [
+      { kind: "segment", key: "state", label: "State", options: [{ value: "loading", label: "Loading" }, { value: "visible-now", label: "Visible now" }, { value: "best-later", label: "Best later" }, { value: "no-clouds", label: "Clouds not included" }, { value: "no-window", label: "No window" }, { value: "too-cloudy", label: "Too cloudy" }, { value: "unknown-brightness", label: "Brightness unknown" }, { value: "unavailable", label: "Unavailable" }, { value: "orbit", label: "No position" }] },
+      { kind: "toggle", key: "large", label: "Large text" }, { kind: "toggle", key: "narrow", label: "Narrow column" },
+    ],
+    initial: { state: "visible-now", large: false, narrow: false }, column: true,
+    preview: (v) => <AppGuidanceCardExample key={`${v.state}-${v.large}-${v.narrow}`} name={String(v.state)} large={Boolean(v.large)} narrow={Boolean(v.narrow)} />,
+    react: guidanceReact,
+    flutter: guidanceFlutter,
   },
   "choice-group": {
     controls: [toneControl, { kind: "segment", key: "selected", label: "Selected", options: choices }, { kind: "toggle", key: "scroll", label: "Horizontal scroll" }], initial: { tone: "deep-space", selected: "planets", scroll: false }, column: true,

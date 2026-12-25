@@ -1,0 +1,79 @@
+export const meta = {
+  title: "Guidance card", group: "Components",
+  description: "The naked-eye verdict on plain glass: a mark and a short verdict, one reason line that leads with the evidence, and at most one quiet info pill when anything is unknown. Not observable, Too cloudy and a missing answer are different results and never share words.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="guidance-card" values={{ state: "loading" }} /><ComponentPreview name="guidance-card" values={{ state: "visible-now" }} /><ComponentPreview name="guidance-card" values={{ state: "no-window" }} /><ComponentPreview name="guidance-card" values={{ state: "too-cloudy" }} /><ComponentPreview name="guidance-card" values={{ state: "unavailable" }} /><ComponentPreview name="guidance-card" values={{ state: "unknown-brightness" }} /><ComponentPreview name="guidance-card" values={{ state: "no-clouds" }} /><ComponentPreview name="guidance-card" values={{ state: "best-later", large: true, narrow: true }} /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="guidance-card" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_guidance.dart" symbols={["AstrGuidanceState", "AstrGuidanceMark", "AstrGuidanceCard"]} />}>
+<ReactExcerpt file="src/components/app/app-guidance-card.tsx" symbols={["GUIDANCE_STATE", "AppGuidanceCard"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-guidance", ".app-guidance-verdict", ".app-guidance-mark", ".app-guidance-note"]} />
+</CodeTabs>
+Every verdict, magnitude, limit, altitude and time in the previews is made up to show the layout. Nothing is observed, no ephemeris, sky model or forecast is behind the card and no object is being judged. The card draws what the screen gives it: the screen builds the words from the visibility scorer (see [Planets and the sky](/planets-sky)) and the card never computes, compares or rounds anything itself.
+
+The card is the answer people came to the object page for, so it sits directly under the identity, below the section heading `Observing guidance`. It is one plain glass card, the material of the [Conditions card](/components/conditions-card), at the card inset (f13) with f13 between its lines, and it never glows. It holds, top to bottom: the verdict row (a mark and the verdict at the title step), the reason line at the body step, and the one [Pill](/components/pill) in its quiet info form with its Retry beside it. The page reserves the card's place from the first frame, so it fills in without moving anything.
+
+Six states are separate and typed, so a screen cannot mix them up:
+
+<DocTable head={["State", "Mark", "Verdict", "Reason line", "The one pill"]} rows={[
+  ["loading", "The spinner", "`--:--`", "None", "Loading guidance"],
+  ["rated", "The eye for a verdict that holds now or at a chosen time; the clock for a later best time", "Visible now, Visible at 22:00, Best at 23:40", "The magnitude against the night's limit, then the altitude and direction", "None; with the cloud forecast missing: Cloud forecast unavailable · Clouds not included"],
+  ["noWindow", "The eye with a stroke through it", "Not observable tonight", "Why the clear sky gives no usable window: below the horizon, fainter than the limit, or no astronomical night", "None"],
+  ["cloudOnly", "The cloud", "Too cloudy", "The magnitude is within the limit but the forecast clouds cover the whole clear window", "None"],
+  ["unavailable", "None", "`--:--`", "None", "The family's own words: Orbit accuracy not yet verified, Date not supported, Sky brightness unavailable for this place, Guidance calculation unavailable (with a Retry)"],
+  ["unknownBrightness", "None", "`--:--`", "Position and timing only, such as Peaks at 62° in the south at 23:40", "Brightness unknown · No naked-eye verdict"],
+]} />
+
+Not observable and Too cloudy are different results with different words and different marks. Not observable says that the computed geometry and sky brightness give no clear-sky window at all. Too cloudy says that there is a clear-sky window and that usable cloud forecast data rules all of it out. When the forecast is missing the card still gives the clear-sky verdict, and its pill says that clouds are not included: a clear-sky estimate is never presented as a forecast. A window that has ended and has none after it is a Not observable card whose reason line says so. Missing brightness, an unsupported orbit and a failed calculation keep their own states and never become Not observable.
+
+The verdict never claims a certainty: no You will see and no Clear, and the reason line always leads with the magnitude comparison, so the claim is tied to its evidence. Altitude is never the reason for a Visible. Numbers read magnitude to one decimal, the limit as about and one decimal, the altitude to whole degrees with the degree sign, the direction as a compass word and times in the observed place's local time. Now and tonight are used only for the observer's current date and live time; a selected date or time gets that date or time in the words.
+
+The pill is the card's only explanation and there is never a second one: a rated, no-window or cloud-only card with nothing unknown draws none. It names what is missing or what the verdict ignores in short plain words and never says HTTP or a status code. As everywhere in the app, a value that cannot be answered shows `--:--` and one pill says why.
+
+A Retry, the small replay icon beside the pill, never inside it and in the 55 hit area, is offered only where trying again can recover: a rated verdict that ignores missing clouds, and an unavailable calculation. Pressing it is the screen's cue to set `retryBusy`: the pill reads `busyText`, the Retry is gone and cannot be pressed twice, a rated card keeps its verdict and reason, and an unavailable card shows the spinner beside its `--:--`. The answer replaces the pill quietly; there is no toast.
+
+The card is one labelled group, Observing guidance, and is not a live region: a screen reader meets it in reading order and the page does not interrupt it when the answer arrives. The mark is decoration and is hidden from assistive technology because the verdict word carries the meaning. A verdict cell with no verdict is read as No verdict, never as the characters of the placeholder, and the pill is read in its `spokenNote` when it has one.
+
+Meaning never rests on colour: every state is a word, and its mark differs in shape. The card uses the default deep space look only. A verdict is never toned aurora green or oxygen airglow, because under the red night-vision overlay every hue collapses to one and the verdict must read the same. At the narrowest width and at 200 percent text the verdict, the reason and the pill wrap, the card grows taller and never wider, the Retry wraps under the pill and keeps its 55 hit area, and nothing scrolls sideways or is cut. The pill is the wrapping info form, not the one-line tag, so a long statement grows in height instead of being clipped.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["state", "state", "loading, rated, noWindow, cloudOnly, unavailable or unknownBrightness (Dart enum AstrGuidanceState). Required."],
+  ["verdict", "verdict", "The verdict words, such as Visible now. Required for rated, noWindow and cloudOnly (Flutter asserts it) and unused for the rest."],
+  ["reason", "reason", "The reason line. It leads with the evidence. Omitted for loading and unavailable."],
+  ["note", "note", "The words of the one pill. Required for unavailable (Flutter asserts it). Loading and unknownBrightness have words of their own; a rated card with nothing unknown has no pill."],
+  ["spokenNote", "spokenNote", "What assistive technology hears for the pill; the words when omitted."],
+  ["mark = eye", "mark = AstrGuidanceMark.eye", "eye or clock, the mark of a rated verdict. The clock is for a best time later in the night."],
+  ["onRetry", "onRetry", "Called by the one Retry beside the pill. Absent draws no Retry. Ignored for a state that cannot recover."],
+  ["retryLabel = Retry", "retryLabel = 'Retry'", "The Retry's accessible name, such as Retry cloud forecast."],
+  ["retryBusy = false", "retryBusy = false", "A Retry is running: the pill reads busyText and the Retry is gone."],
+  ["busyText = Loading guidance", "busyText = 'Loading guidance'", "The pill's words while a Retry runs, such as Loading cloud forecast."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Material", ".app-card (sheen, fill, --hair-strong edge, highlight), no glow", "AstrGlassCard", "Not used by a screen yet; the object detail's verdict cell is still a pending placeholder and is replaced in a later Phase 18 plan"],
+  ["Inset and line gap", "--spacing-f13", "AstrSpace.f13 (the card's own padding, Column spacing)", "Not used by a screen yet"],
+  ["Mark", ".app-guidance-mark > .app-glyph at --spacing-f21, in --c-text", "AstrSize.icon (21) in AstrRoles.text, excluded from semantics", "Not used by a screen yet"],
+  ["Verdict", ".app-title (step 1, 20), 500", "AstrText.title", "Readout values on the detail page"],
+  ["Reason", ".app-body (step 0, 16), Inter 400", "AstrText.body", "The sheet and dialog message text"],
+  ["Pill", ".app-zone-pill.is-quiet.is-info", "AstrPill(quiet: true, info: true)", "The conditions and Moon cards, the Forecast rows, the object graph and the Objects search status lines"],
+  ["Retry", ".app-busy-action with the replay glyph, in the --spacing-f55 hit target", "AstrBusyAction(icon: TablerIcons.rotate), AstrSize.touchTarget", "Beside the info pill on the conditions and Moon cards, the object graph and the Objects search groups"],
+  ["Gaps", "--spacing-f8 between the mark and the verdict, --spacing-f13 across the pill and Retry", "AstrSpace.f8, AstrSpace.f13 (Wrap spacing, runSpacing)", "Not used by a screen yet"],
+  ["Marks", "eye, eye-off, clock and cloud glyphs (Tabler 3.56.0 outline)", "TablerIcons.eye, eyeOff, clock, cloud", "Not used by a screen yet"],
+]} /></DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
+
+<DocTiming
+  note="The card is static: a state replaces the previous one in place with no entrance animation, so nothing moves under a finger. Only the spinner moves, and the Retry follows [Pressable](/components/pressable):"
+  rows={[
+    { moves: "Spinner turn in the loading state", step: "f89", curve: "linear" },
+    { moves: "Hover lift and press squeeze of the Retry, and their release", step: "f13", curve: "orbit-out" },
+    { moves: "Glow, border and fill of the Retry on hover and press", step: "f21", curve: "orbit-out" },
+  ]}
+  reduced="Reduced motion holds the spinner still, and removes the Retry's lift and squeeze while keeping its glow."
+/>
+
+A Retry replaces the pill at once and the answer replaces it again at once: neither fades.
+
+</DocSection>

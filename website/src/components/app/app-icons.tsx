@@ -2,7 +2,7 @@ import "./app-ui.css";
 import type { MouseEventHandler } from "react";
 import { TONE_STOP, type Tone } from "./tokens";
 
-export type GlyphName = "info-circle" | "moon" | "cloud" | "graph" | "search" | "compass" | "layers" | "telescope" | "home" | "planet" | "calendar" | "settings" | "map-star" | "pin" | "chevron-left" | "chevron-right" | "chevron-down" | "chevron-up" | "star" | "play" | "pause" | "replay" | "close" | "menu" | "copy" | "check";
+export type GlyphName = "info-circle" | "moon" | "cloud" | "graph" | "search" | "compass" | "layers" | "telescope" | "home" | "planet" | "calendar" | "settings" | "map-star" | "pin" | "chevron-left" | "chevron-right" | "chevron-down" | "chevron-up" | "star" | "play" | "pause" | "replay" | "close" | "menu" | "copy" | "check" | "eye" | "eye-off" | "clock";
 
 /** Tabler Icons 3.56.0 outline, MIT (public/licenses/tabler-icons.txt): stroke 2 on a 24 grid with round caps and joins,
  * path data copied verbatim from the release. The Flutter app uses the same release through tabler_icons_plus. */
@@ -33,6 +33,9 @@ const GLYPHS: Record<GlyphName, readonly string[]> = {
   menu: ["M4 6l16 0", "M4 12l16 0", "M4 18l16 0"],
   copy: ["M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666", "M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"],
   check: ["M5 12l5 5l10 -10"],
+  eye: ["M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0", "M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"],
+  "eye-off": ["M10.585 10.587a2 2 0 0 0 2.829 2.828", "M16.681 16.673a8.717 8.717 0 0 1 -4.681 1.327c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87", "M3 3l18 18"],
+  clock: ["M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0", "M12 7v5l3 3"],
 };
 
 /** Tabler Icons 3.56.0 filled, for the selected state of a tab (the same release, MIT). Only the glyphs a bar fills. */

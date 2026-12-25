@@ -48,6 +48,7 @@ export const DOCS_GROUPS = [
       { href: "/components/hourly-forecast", label: "Hourly forecast" },
       { href: "/components/search-group", label: "Search group" },
       { href: "/components/scope-line", label: "Scope line" },
+      { href: "/components/guidance-card", label: "Guidance card" },
     ],
   },
   {

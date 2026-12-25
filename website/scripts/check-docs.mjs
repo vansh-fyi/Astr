@@ -15,8 +15,8 @@ const GLOBALS = join(ROOT, "src/app/globals.css");
 const SCALE = join(ROOT, "src/app/scale.css");
 const EXPECTED_SHA =
   "3e3d60003ee84a7bface6a8ff088f03c592c141c875c80eb0b8cd79e2231ae1c";
-const PAGES = ["/", "/colour-stops", "/opacity-ladder", "/gradients", "/spacing", "/typography", "/layout", "/time", "/components", "/components/icon-tile", "/components/button", "/components/toggle", "/components/text-field", "/components/nav-bar", "/components/night-calendar", "/components/cloud-bar", "/components/sky-hero", "/components/visibility-card", "/components/moon-card", "/components/conditions-card", "/components/highlights", "/components/sky-state", "/components/conditions-graph", "/components/cloud-cover-graph", "/components/object-graph", "/sky-science", "/zone-scale", "/light-pollution", "/sky-brightness", "/sky-states", "/weather-clouds", "/aurora-chance", "/planets-sky", "/graphs", "/offline", "/catalogue-paths", "/components/theme", "/components/pressable", "/components/focus-and-hit-targets", "/components/spinner", "/components/pill", "/components/rating-bars", "/components/screen", "/components/startup", "/components/list-row", "/components/choice-group", "/components/readout", "/components/status", "/components/toast", "/components/sheet", "/components/dialog", "/components/graph-primitives", "/components/graph-legend", "/components/graph-chrome", "/components/hourly-forecast", "/components/search-group", "/components/scope-line", "/privacy", "/terms", "/accreditation"];
-const LABELS = ["Introduction", "Colour stops", "Opacity ladder", "Gradients", "Spacing", "Typography", "Layout and size", "Time", "Overview", "Icon tile", "Button", "Toggle", "Text field", "Nav bar", "Night calendar", "Cloud bar", "Sky hero", "Visibility card", "Moon card", "Conditions card", "Highlights feed", "Sky state background", "Conditions graph", "Cloud cover graph", "Object visibility graph", "Overview", "Zone scale", "Light pollution data", "Moonlight and sky brightness", "Sky states", "Weather and clouds", "Aurora chance", "Planets and the sky", "Graphs", "Offline and sync", "Catalogue lookup", "Theme", "Pressable", "Focus and hit targets", "Spinner", "Pill", "Rating bars", "Screen", "Startup", "List row", "Choice group", "Readout", "Status", "Toast", "Sheet", "Dialog", "Graph primitives", "Graph legend", "Graph chrome", "Hourly forecast", "Search group", "Scope line", "Privacy Policy", "Terms of Service", "Accreditation"];
+const PAGES = ["/", "/colour-stops", "/opacity-ladder", "/gradients", "/spacing", "/typography", "/layout", "/time", "/components", "/components/icon-tile", "/components/button", "/components/toggle", "/components/text-field", "/components/nav-bar", "/components/night-calendar", "/components/cloud-bar", "/components/sky-hero", "/components/visibility-card", "/components/moon-card", "/components/conditions-card", "/components/highlights", "/components/sky-state", "/components/conditions-graph", "/components/cloud-cover-graph", "/components/object-graph", "/sky-science", "/zone-scale", "/light-pollution", "/sky-brightness", "/sky-states", "/weather-clouds", "/aurora-chance", "/planets-sky", "/graphs", "/offline", "/catalogue-paths", "/components/theme", "/components/pressable", "/components/focus-and-hit-targets", "/components/spinner", "/components/pill", "/components/rating-bars", "/components/screen", "/components/startup", "/components/list-row", "/components/choice-group", "/components/readout", "/components/status", "/components/toast", "/components/sheet", "/components/dialog", "/components/graph-primitives", "/components/graph-legend", "/components/graph-chrome", "/components/hourly-forecast", "/components/search-group", "/components/scope-line", "/components/guidance-card", "/privacy", "/terms", "/accreditation"];
+const LABELS = ["Introduction", "Colour stops", "Opacity ladder", "Gradients", "Spacing", "Typography", "Layout and size", "Time", "Overview", "Icon tile", "Button", "Toggle", "Text field", "Nav bar", "Night calendar", "Cloud bar", "Sky hero", "Visibility card", "Moon card", "Conditions card", "Highlights feed", "Sky state background", "Conditions graph", "Cloud cover graph", "Object visibility graph", "Overview", "Zone scale", "Light pollution data", "Moonlight and sky brightness", "Sky states", "Weather and clouds", "Aurora chance", "Planets and the sky", "Graphs", "Offline and sync", "Catalogue lookup", "Theme", "Pressable", "Focus and hit targets", "Spinner", "Pill", "Rating bars", "Screen", "Startup", "List row", "Choice group", "Readout", "Status", "Toast", "Sheet", "Dialog", "Graph primitives", "Graph legend", "Graph chrome", "Hourly forecast", "Search group", "Scope line", "Guidance card", "Privacy Policy", "Terms of Service", "Accreditation"];
 const PHI = (1 + Math.sqrt(5)) / 2;
 
 function fail(message) {
@@ -357,6 +357,31 @@ function searchComponentChecks() {
   for (const needle of ["Searching Popular objects", "Searched Popular objects and live JPL", "Popular objects only", "never a count", "not a live region"])
     assert(scope.includes(needle), `scope-line.mdx lacks "${needle}"`);
   ok("search group and scope line: same eleven statuses and words in React and Flutter, one Retry, no inline style, the pages state the contract");
+}
+
+// The guidance card (plan 18-15): the React and Flutter components keep the same six states in the same order, the same words
+// and one pill and one Retry, and the page states the contract. Additions only; no earlier check was changed.
+function guidanceComponentChecks() {
+  const tsx = readFileSync(join(ROOT, "src/components/app/app-guidance-card.tsx"), "utf8");
+  const dart = readFileSync(join(ROOT, "content/flutter/astr_guidance.dart"), "utf8");
+  const mirror = join(ROOT, "..", "lib/core/design/astr_guidance.dart");
+  if (existsSync(mirror)) assert(Buffer.compare(readFileSync(mirror), readFileSync(join(ROOT, "content/flutter/astr_guidance.dart"))) === 0, "lib/core/design/astr_guidance.dart differs from content/flutter/astr_guidance.dart");
+  const tsKeys = [...tsx.matchAll(/^  (\w+): \{ verdict:/gm)].map((m) => m[1]);
+  const enumBody = /enum AstrGuidanceState \{([\s\S]*?);\n/.exec(dart)?.[1] ?? "";
+  const dartKeys = [...enumBody.replace(/\/\/\/[^\n]*/g, "").matchAll(/\b([a-z]\w*)\b/g)].map((m) => m[1]);
+  assert(tsKeys.length === 6 && JSON.stringify(tsKeys) === JSON.stringify(dartKeys), `guidance card: the React states (${tsKeys.join(", ")}) and the Dart enum (${dartKeys.join(", ")}) must be the same six in the same order`);
+  for (const words of ["Loading guidance", "Brightness unknown \\u00b7 No naked-eye verdict", "No verdict"]) {
+    const plain = words.replace("\\u00b7", "\u00b7");
+    assert(tsx.includes(words) && dart.includes(plain), `guidance card: "${plain}" must be the same words in app-guidance-card.tsx and astr_guidance.dart`);
+  }
+  assert(count(tsx, "<AppBusyAction") === 1 && count(dart, "AstrBusyAction(") === 1, "guidance card: exactly one Retry in each implementation");
+  assert(count(tsx, "<AppPill") === 1 && count(dart, "AstrPill(") === 1, "guidance card: exactly one pill in each implementation");
+  assert(!/\bstyle=/.test(tsx) && !/#[0-9a-fA-F]{3,8}\b/.test(tsx), "app-guidance-card.tsx: no inline style and no colour literal");
+  assert(/TablerIcons\.eye\b/.test(dart) && /TablerIcons\.eyeOff\b/.test(dart) && /TablerIcons\.clock\b/.test(dart) && /TablerIcons\.cloud\b/.test(dart) && ["eye", "eye-off", "clock", "cloud"].every((g) => tsx.includes(`"${g}"`)), "guidance card: the eye, eye-off, clock and cloud marks must be in both implementations");
+  const page = readFileSync(join(ROOT, "content/components/guidance-card.mdx"), "utf8");
+  for (const needle of ["Not observable tonight", "Too cloudy", "Clouds not included", "Brightness unknown \u00b7 No naked-eye verdict", "never share words", "55 hit area", "never inside it", "not a live region", "No verdict", "never glows"])
+    assert(page.includes(needle), `guidance-card.mdx lacks "${needle}"`);
+  ok("guidance card: same six states, words, marks, one pill and one Retry in React and Flutter, no inline style, the page states the contract");
 }
 
 // The ISS visibility port and its shared cases are held by their own script.
@@ -820,6 +845,7 @@ function staticChecks() {
   observingFamilyChecks();
   issVisibilityChecks();
   searchComponentChecks();
+  guidanceComponentChecks();
 
   for (const name of ["introduction", "colour-stops", "opacity-ladder", "gradients", "spacing", "typography", "layout", "components", "sky-science", "zone-scale", "light-pollution", "sky-brightness", "sky-states", "weather-clouds", "aurora-chance", "planets-sky", "graphs", "offline", "catalogue-paths"]) {
     const src = readFileSync(join(ROOT, `content/${name}.mdx`), "utf8");

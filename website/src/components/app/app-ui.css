@@ -629,6 +629,7 @@
 .app-large-text .app-heading { font-size: var(--text-s2); line-height: var(--text-s2--line-height); letter-spacing: var(--text-s2--letter-spacing); }
 .app-large-text .app-title { font-size: var(--text-s3); line-height: var(--text-s3--line-height); letter-spacing: var(--text-s3--letter-spacing); }
 .app-large-text .app-section-header h4 { font-size: var(--text-s2); line-height: var(--text-s2--line-height); letter-spacing: var(--text-s2--letter-spacing); }
+.app-large-text .app-guidance > .app-body { font-size: var(--text-s2); line-height: var(--text-s2--line-height); letter-spacing: var(--text-s2--letter-spacing); }
 .app-large-text .app-label-md { font-size: var(--text-s1); line-height: var(--text-s1--line-height); letter-spacing: var(--text-s1--letter-spacing); }
 /* Search results (search-group.mdx, scope-line.mdx): a group is a heading, at most one info pill with its Retry, and the rows, f8 apart in one column; the scope line is the muted label under the field. */
 .app-search-group { display: grid; gap: var(--spacing-f8); width: 100%; min-width: 0; }
@@ -638,6 +639,15 @@
 .app-search-status:focus-visible { outline: var(--spacing-f2) solid var(--c-accent); outline-offset: var(--spacing-f3); border-radius: var(--radius-f13); }
 .app-scope-line { display: grid; justify-items: start; gap: var(--spacing-f8); min-width: 0; }
 .app-scope-line > .app-label-md { margin: 0; color: var(--c-muted); }
+/* The naked-eye guidance card (guidance-card.mdx): plain glass, so the card rule supplies the material and nothing here glows. The verdict row is the mark (or the spinner) and the verdict at the title step, then the reason at the body step, then at most one info pill with its Retry, f13 apart. */
+.app-guidance { gap: var(--spacing-f13); width: 100%; min-width: 0; }
+.app-guidance-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-f8); min-width: 0; }
+.app-guidance-verdict > .app-title { margin: 0; min-width: 0; overflow-wrap: break-word; }
+.app-guidance-mark { display: inline-flex; flex: none; color: var(--c-text); }
+.app-guidance-mark > .app-glyph { width: var(--spacing-f21); height: var(--spacing-f21); }
+.app-guidance > .app-body { color: var(--c-text); overflow-wrap: break-word; }
+.app-guidance-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-f8) var(--spacing-f13); min-width: 0; }
+.app-guidance-note > .app-zone-pill { min-width: 0; max-width: 100%; }
 .app-choice-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-f8); max-width: 100%; }
 .app-choice-group.is-scroll { flex-wrap: nowrap; overflow-x: auto; }
 .app-choice-group.is-scroll > * { flex: none; }
