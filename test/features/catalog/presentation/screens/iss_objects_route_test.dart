@@ -1,10 +1,11 @@
-// Phase 17, ISS-01: the exact local lookup on Objects opens the International
-// Space Station through the app's own router and screens. One identity, one
-// detail route, one Recents visit; anything else opens and asks nothing. Real
-// router, Objects screen, detail screen, notifier and Recents providers over
-// real Hive boxes; only the observer, the sky maths and the startup gates are
-// replaced, and every provider of orbits or lookups is counted so that a call
-// from raw input would fail here. Nothing touches a network.
+// Phase 17 ISS-01 and Phase 18 plan 01 (CAT-03, CAT-04): the Objects search
+// finds a Popular object or the International Space Station by an exact name
+// and opens its page only when a row is tapped. One identity, one detail route,
+// one Recents visit per route entry; typing, clearing and editing write none.
+// Real router, Objects screen, detail screen, notifier and Recents providers
+// over real Hive boxes; only the observer, the sky maths and the startup gates
+// are replaced, and every provider of orbits or lookups is counted so that a
+// call from raw input would fail here. Nothing touches a network.
 import 'dart:async';
 import 'dart:io';
 
@@ -12,6 +13,7 @@ import 'package:astr/app/router/app_router.dart';
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_list.dart';
+import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/services/location_service_provider.dart';
 import 'package:astr/features/astronomy/presentation/providers/astronomy_provider.dart';
@@ -282,31 +284,44 @@ void main() {
     ObjectDetailScreen detail(WidgetTester tester) =>
         tester.widget<ObjectDetailScreen>(find.byType(ObjectDetailScreen));
 
-    testWidgets('typing ISS opens the canonical detail route once, with one visit', (WidgetTester tester) async {
+    Finder issRow() => find.widgetWithText(AstrListRow, 'International Space Station');
+
+    ObjectId canonical(String slug) => LegacyIdTable.genesis.canonicalFor(AliasNamespace.legacySeed, slug)!;
+
+    testWidgets('typing ISS shows its row and opens nothing; a tap opens the canonical route with one visit',
+        (WidgetTester tester) async {
       await app(tester);
       expect(find.byType(CatalogScreen), findsOneWidget);
-      expect(find.text('An exact name opens its page'), findsOneWidget);
       expect(repository.asked, isEmpty);
 
       await type(tester, 'ISS');
+      // D-02: a match is only a row. Typing opened nothing and wrote nothing.
+      expect(find.byType(ObjectDetailScreen), findsNothing);
+      expect(issRow(), findsOneWidget);
+      expect(find.text('NORAD 25544 · Satellite'), findsOneWidget);
+      expect(repository.asked, isEmpty);
+      expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, isEmpty);
+
+      await tester.tap(issRow());
+      await settleIo(tester);
       expect(find.byType(ObjectDetailScreen), findsOneWidget);
       expect(detail(tester).objectId, kIssObjectId);
-      expect(find.text('International Space Station'), findsOneWidget);
       expect(repository.asked, <String>[kIssObjectId], reason: 'the raw text is never asked for');
       expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, <ObjectId>[_issId]);
       expect(container(tester).read(catalogueIdentityNotesProvider)!.read(_issId)!.name, 'International Space Station');
 
-      // Back keeps the Objects screen, its text and a row to open it again.
+      // Back keeps the Objects screen, its text and the row.
       await back(tester);
       expect(find.byType(ObjectDetailScreen), findsNothing);
-      expect(find.widgetWithText(AstrListRow, 'NORAD 25544'), findsOneWidget);
+      expect(issRow(), findsOneWidget);
       expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'ISS');
 
-      // Editing the spacing of a name that already matches does not open it again.
+      // Editing the spacing of a name that matches opens nothing and writes nothing.
       await type(tester, 'iss ');
       expect(find.byType(ObjectDetailScreen), findsNothing);
+      expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, <ObjectId>[_issId]);
 
-      await tester.tap(find.widgetWithText(AstrListRow, 'NORAD 25544'));
+      await tester.tap(issRow());
       await settleIo(tester);
       expect(detail(tester).objectId, kIssObjectId);
       expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, <ObjectId>[_issId],
@@ -316,17 +331,21 @@ void main() {
       await finish(tester);
     });
 
-    testWidgets('the long name and the NORAD number open the same page and keep one slot',
+    testWidgets('the long name and the NORAD number are the same row, the same page and one slot',
         (WidgetTester tester) async {
       await app(tester);
       final List<String> names = <String>['  international space station  ', 'NORAD 25544', 'International Space Station', 'norad 25544'];
       for (final String name in names) {
         await type(tester, '');
         await type(tester, name);
+        expect(find.byType(ObjectDetailScreen), findsNothing, reason: name);
+        expect(issRow(), findsOneWidget, reason: name);
+        await tester.tap(issRow());
+        await settleIo(tester);
         expect(detail(tester).objectId, kIssObjectId, reason: name);
         expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, <ObjectId>[_issId], reason: name);
         await back(tester);
-        expect(find.widgetWithText(AstrListRow, 'NORAD 25544'), findsOneWidget, reason: name);
+        expect(issRow(), findsOneWidget, reason: name);
       }
       expect(repository.asked.toSet(), <String>{kIssObjectId}, reason: 'the raw text is never asked for');
       expect(lookup.calls, 0);
@@ -334,28 +353,64 @@ void main() {
       await finish(tester);
     });
 
-    testWidgets('an unrelated query opens nothing, asks nothing and leaves the categories', (WidgetTester tester) async {
+    testWidgets('an unrelated query shows no station row, opens nothing and asks nothing', (WidgetTester tester) async {
       await app(tester);
-      expect(find.text('Mercury'), findsOneWidget);
-      for (final String query in <String>['Vega', 'ISS Zarya', '25544', 'IS', 'Space Station', 'NORAD 25545']) {
+      for (final String query in <String>['ISS Zarya', '25544', 'IS', 'Space Station', 'NORAD 25545', 'NORAD', 'Intern']) {
         await type(tester, query);
         expect(find.byType(ObjectDetailScreen), findsNothing, reason: query);
-        expect(find.text('No exact match'), findsOneWidget, reason: query);
-        expect(find.widgetWithText(AstrListRow, 'NORAD 25544'), findsNothing, reason: query);
+        expect(issRow(), findsNothing, reason: query);
+        expect(find.text('No match'), findsOneWidget, reason: query);
       }
       expect(repository.asked, isEmpty);
       expect(lookup.calls, 0);
       expect(orbitClients, 0);
       expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, isEmpty);
-
-      // The category list is untouched and still switches.
-      expect(find.text('Mercury'), findsOneWidget);
-      await tester.tap(find.text('Stars'));
-      await settleIo(tester);
-      expect(find.text('Sirius'), findsOneWidget);
       expect(find.byType(AstrGlassTextField), findsOneWidget);
       await finish(tester);
     });
+
+    // Phase 18 plan 01, the tracer: one Popular object from a text edit to the
+    // observer's detail, through the app's own router and providers.
+    testWidgets('M31 and NGC 224 show the Andromeda Galaxy at once; a tap opens its detail with one visit',
+        (WidgetTester tester) async {
+      await app(tester);
+      final ObjectId andromeda = canonical('andromeda-galaxy');
+
+      for (final String text in <String>['M31', 'm 31', 'NGC 224', 'ngc224']) {
+        await type(tester, '');
+        // The row is there in the frame after the edit: no wait on a network or a disk.
+        await tester.enterText(find.byType(TextField), text);
+        await tester.pump();
+        expect(find.widgetWithText(AstrListRow, 'Andromeda Galaxy (M31)'), findsOneWidget, reason: text);
+        expect(find.byType(ObjectDetailScreen), findsNothing, reason: text);
+        expect(repository.asked, isEmpty, reason: text);
+        expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, isEmpty, reason: 'editing is not a visit: $text');
+      }
+      expect(find.text('NGC 224 · Galaxy'), findsOneWidget);
+
+      // Clearing is not a visit either.
+      await type(tester, '');
+      expect(find.byType(ObjectDetailScreen), findsNothing);
+      expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, isEmpty);
+
+      await type(tester, 'NGC 224');
+      await tester.tap(find.widgetWithText(AstrListRow, 'Andromeda Galaxy (M31)'));
+      await settleIo(tester);
+      expect(find.byType(ObjectDetailScreen), findsOneWidget);
+      expect(container(tester).read(goRouterProvider).routerDelegate.currentConfiguration.last.matchedLocation, '/catalog/${andromeda.value}',
+          reason: 'the canonical ID is the URI');
+      // The route takes the canonical ID and maps it to the seed key the repository reads.
+      expect(detail(tester).objectId, 'andromeda-galaxy');
+      expect(repository.asked, <String>['andromeda-galaxy'], reason: 'the raw text is never asked for');
+      // The observer's existing readout settles over the fixture observer.
+      expect(tester.widget<AstrEventTimes>(find.byType(AstrEventTimes)).state, AstrDataState.data);
+      expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, <ObjectId>[andromeda],
+          reason: 'one route entry is one visit');
+      expect(lookup.calls, 0);
+      expect(orbitClients, 0);
+      await finish(tester);
+    });
+
   });
 
   // Phase 17 plan 09: the tracking on the same route, over the production graph.

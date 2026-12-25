@@ -51,7 +51,7 @@ const String kIssName = 'International Space Station';
 
 /// Answered by its ID and its exact names only: no category list and not
 /// Popular.
-const CelestialObject _issObject = CelestialObject(
+const CelestialObject kIssObject = CelestialObject(
   id: kIssObjectId,
   name: kIssName,
   type: CelestialType.satellite,
@@ -85,7 +85,7 @@ class _BundledSeedSource implements CatalogObjectSource {
 
   @override
   Future<CelestialObject?> find(String id) async {
-    if (id == kIssObjectId) return _issObject;
+    if (id == kIssObjectId) return kIssObject;
     for (final CelestialObject object in CatalogRepositoryImpl._catalog) {
       if (object.id == id) return object;
     }
