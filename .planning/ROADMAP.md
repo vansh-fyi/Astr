@@ -530,7 +530,7 @@ Plans:
 **Existing-plan mapping:** D5 / D6 catalogue acceptance; final C4
 **Depends on:** Phases 12, 15, 16 and 17; zone/sky inputs from Phases 13–14 for final guidance acceptance
 **Requirements:** CAT-03, CAT-04, CAT-08
-**Plans:** 9/17 plans executed in 17 verified waves. Execution follows the dependencies and qualification gates above.
+**Plans:** 10/17 plans executed in 17 verified waves. Execution follows the dependencies and qualification gates above.
 
 Plans:
 **Wave 1**
@@ -561,7 +561,7 @@ Plans:
 - [x] 18-08-PLAN.md — Deliver bounded immutable name portions with rollback
 
 **Wave 10** *(blocked on Wave 9 completion)*
-- [ ] 18-09-PLAN.md — Connect full catalogue search and Sky Map hand-over
+- [x] 18-09-PLAN.md — Connect full catalogue search and Sky Map hand-over
 
 **Wave 11** *(blocked on Wave 10 completion)*
 - [ ] 18-10-PLAN.md — Progressively resolve canonical identity, position and events
