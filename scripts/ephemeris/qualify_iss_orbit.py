@@ -13,13 +13,21 @@ ships in the app. Standard library only.
              Never retries; any status but 200 stops that source until looked into.
   inventory  what is held and what is missing: captured, needs-capture or blocked.
              Reads the cache only.
-  compare    the age comparison. Replays the app's own SGP4 propagator (Dart, through
-             validate_iss_orbit.dart) over the native NASA states, moves them to EME2000 by
-             the ERFA route, checks that route against a separate CSPICE one, and applies
-             the preregistered rule. --report exits 0 for any well-formed verdict (qualified,
-             blocked or pending) and 1 for a failed tool or unusable input; --require-qualified
-             exits 1 unless a passing eligible window is recorded. Needs the pinned wheels of
-             scripts/ephemeris/requirements.txt and `dart`; without them the verdict is pending.
+  compare    the age comparison. The verdict comes from the amended ISS-only criterion of
+             docs/iss-orbit-qualification.md section 8: each older element set is replayed
+             with the app's own SGP4 propagator (Dart, through validate_iss_orbit.dart)
+             forward against a later fresh element set near that set's epoch, and the later
+             set back against the older one; only a truth set fetched on or after
+             2026-12-28T03:41:00Z counts, the rest are diagnostics. The NASA OEM is a secondary
+             check that runs only on a release created on or after that time, can only block
+             and never qualifies. The section 3 comparison against the NASA states (moved to
+             EME2000 by the ERFA route, checked against a separate CSPICE one) is still printed
+             under legacyOemRule as a diagnostic that decides nothing. No production limit is
+             enabled by any verdict (productionLimitEnabled is always false). --report exits 0
+             for any well-formed verdict (qualified, blocked or pending) and 1 for a failed
+             tool or unusable input; --require-qualified exits 1 unless a passing eligible
+             window is recorded. Needs the pinned wheels of scripts/ephemeris/requirements.txt
+             and `dart`; without them the report says so and the verdict is blocked.
              Live values stay in the git-ignored cache and out of the printed report.
 """
 import argparse
@@ -53,6 +61,16 @@ LIMIT_DEGREES = 0.25
 MAX_LEAD_SECONDS = 72 * 3600
 MAX_GAP_SECONDS = 8 * 60
 MIN_ELEMENT_SETS = 3
+# Amended ISS-only criterion, preregistered in docs/iss-orbit-qualification.md section 8 on 2026-12-25.
+# The self-test fails if one of these is not the number written there. Change the doc first, never to pass.
+AMENDED_LIMIT_DEGREES = 2.0
+FRESH_SET_UNCERTAINTY_KM = 2.0
+FRESH_SET_UNCERTAINTY_SOURCE = ('a stated judgement of docs/iss-orbit-qualification.md section 8.4: '
+                                'not a NASA statement and not read from any file')
+FRESH_MAX_AGE_AT_FETCH = datetime.timedelta(hours=24)
+TRUTH_HALF_WINDOW = datetime.timedelta(hours=6)
+TRUTH_STEP = datetime.timedelta(minutes=5)
+COUNTING_FROM = datetime.datetime(2026, 12, 28, 3, 41, 0, tzinfo=datetime.timezone.utc)
 # Frame and replay controls, fixed in docs/iss-orbit-qualification.md and satellite-qualification.md.
 FRAME_CONTROL_KM = 0.01
 SGP4_CONTROL_KM = 0.01
@@ -91,6 +109,10 @@ SOURCES = {
 
 class Refused(ValueError):
     """An input that may not be used, with the reason."""
+
+
+class ToolFailure(ValueError):
+    """The validation tool itself failed (for example the Dart replay). It is never a refused pair."""
 
 
 def refuse(condition, reason):
@@ -299,6 +321,173 @@ def select_window(sets, uncertainty_km):
             'reason': None if best else 'no window is both fully covered and within the limit'}
 
 
+# --- amended criterion: a later fresh element set as the reference (docs section 8) ----------
+
+def check_pair(older, truth):
+    """Refuse a pair that may not be scored (section 8.5). Each argument holds 'gp' and 'fetched'."""
+    refuse(truth['fetched'] <= older['fetched'] or truth['gp']['epoch'] <= older['gp']['epoch'],
+           'the truth set is not later than the older set')
+    refuse(truth['fetched'].date() == older['fetched'].date(),
+           'the truth set was fetched on the same date as the older set')
+    refuse(truth['fetched'] - older['fetched'] < ELEMENT_SPACING,
+           'the truth set was fetched less than 72 hours after the older set')
+    refuse(truth['fetched'] - truth['gp']['epoch'] > FRESH_MAX_AGE_AT_FETCH,
+           'the truth set was older than the freshness cap at its fetch')
+    refuse(older['fetched'] - older['gp']['epoch'] > FRESH_MAX_AGE_AT_FETCH,
+           'the older set was older than the freshness cap at its fetch')
+
+
+def truth_instants(centre):
+    """The centre plus or minus the half window, at the truth step."""
+    count = int(TRUTH_HALF_WINDOW / TRUTH_STEP)
+    return [centre + TRUTH_STEP * step for step in range(-count, count + 1)]
+
+
+def pair_samples(older, truth, propagate):
+    """(perigee altitude km of the propagated set, signed age in seconds, distance km), both signs.
+
+    Forward: the older set at positive age against the truth set near its own epoch. Backward: the later
+    set at negative age against the older set near its epoch. [propagate] takes a gp and instants and
+    returns TEME positions, raising Refused when a state is missing. Both sets are in one frame, so no
+    transform enters the distance.
+    """
+    forward, backward = truth_instants(truth['gp']['epoch']), truth_instants(older['gp']['epoch'])
+    instants = forward + backward
+    first, second = propagate(older['gp'], instants), propagate(truth['gp'], instants)
+    refuse(len(first) != len(instants) or len(second) != len(instants), 'a propagation returned the wrong number of states')
+    samples = []
+    for index, when in enumerate(instants):
+        distance = vector_norm([a - b for a, b in zip(first[index], second[index])])
+        propagated = older if index < len(forward) else truth
+        samples.append((perigee_altitude_km(propagated['gp']['elements']),
+                        (when - propagated['gp']['epoch']).total_seconds(), distance))
+    return samples
+
+
+def build_pairs(sets, manoeuvres, propagate):
+    """(counting pairs, diagnostic pairs, refused reasons) over the counted element sets, oldest first.
+
+    A pair counts only if its truth set was fetched on or after COUNTING_FROM; the others are diagnostics.
+    """
+    held = sorted((item for item in sets if item['counts']), key=lambda item: item['fetched'])
+    counting, diagnostic, refused_pairs = [], [], []
+    for index, older in enumerate(held):
+        for truth in held[index + 1:]:
+            try:
+                check_pair(older, truth)
+                low, high = older['gp']['epoch'] - TRUTH_HALF_WINDOW, truth['gp']['epoch'] + TRUTH_HALF_WINDOW
+                refuse(any(low <= at <= high for at in manoeuvres), 'a listed manoeuvre lies between the two epochs')
+                samples = pair_samples(older, truth, propagate)
+            except Refused as reason:
+                refused_pairs.append(f'{zulu(older["fetched"])} to {zulu(truth["fetched"])}: {reason}')
+                continue
+            entry = {'older': older, 'truth': truth, 'samples': samples}
+            (counting if truth['fetched'] >= COUNTING_FROM else diagnostic).append(entry)
+    return counting, diagnostic, refused_pairs
+
+
+def pair_angles(pair, uncertainty_km):
+    return [(age, angle_degrees(distance, uncertainty_km, perigee)) for perigee, age, distance in pair['samples']]
+
+
+def select_window_amended(pairs, uncertainty_km):
+    """Section 8.6 over the counting [pairs]. An unstated uncertainty blocks."""
+    if uncertainty_km is None:
+        return {'verdict': 'blocked', 'windowDays': None, 'reason': 'reference uncertainty not stated',
+                'windows': [], 'setsInCountingPairs': 0}
+    angled = [pair_angles(pair, uncertainty_km) for pair in pairs]
+    everywhere = {pair['older']['fetched'] for pair in pairs} | {pair['truth']['fetched'] for pair in pairs}
+    windows, best, failed = [], None, False
+    for days in WINDOWS_DAYS:
+        limit = days * DAY
+        inside = [angle for angles in angled for age, angle in angles if abs(age) <= limit]
+        failed = failed or any(angle > AMENDED_LIMIT_DEGREES for angle in inside)
+        supporting = [pair for pair, angles in zip(pairs, angled)
+                      if all(angle <= AMENDED_LIMIT_DEGREES for _, angle in angles)
+                      and all(max((side * age for age, _ in angles if side * age > 0), default=0.0) >= limit
+                              for side in (1, -1))]
+        distinct = {pair['older']['fetched'] for pair in supporting} | {pair['truth']['fetched'] for pair in supporting}
+        supported = len(distinct) >= MIN_ELEMENT_SETS
+        if supported and not failed:
+            best = days
+        windows.append({'days': days, 'supportingPairs': len(supporting), 'setsSupporting': len(distinct),
+                        'setsRequired': MIN_ELEMENT_SETS, 'supported': supported, 'failed': failed,
+                        'worstAngleDegInside': round(max(inside), 3) if inside else None})
+    reason = None if best else ('no counting pair yet' if not pairs
+                                else 'no window is both supported by three element sets and within the limit')
+    return {'verdict': 'qualified' if best else 'blocked', 'windowDays': best, 'reason': reason,
+            'windows': windows, 'setsInCountingPairs': len(everywhere)}
+
+
+def amended_assessment(sets, manoeuvres, propagate):
+    """The amended rule over the held [sets]: its report block, the diagnostic pairs and the production flag."""
+    counting, diagnostic, refused_pairs = build_pairs(sets, manoeuvres, propagate)
+    chosen = select_window_amended(counting, FRESH_SET_UNCERTAINTY_KM)
+    if chosen['windowDays']:
+        verdict = 'qualified'
+    elif chosen['setsInCountingPairs'] >= MIN_ELEMENT_SETS:
+        verdict = 'blocked'
+    else:
+        verdict = 'pending'
+    reason = chosen['reason']
+    if reason == 'no counting pair yet' or verdict == 'pending':
+        reason = (f'{chosen["setsInCountingPairs"]} of {MIN_ELEMENT_SETS} element sets are in counting pairs; '
+                  f'a counting pair needs a truth set fetched on or after {zulu(COUNTING_FROM)}')
+    diagnostics = []
+    for pair in diagnostic:
+        angles = pair_angles(pair, FRESH_SET_UNCERTAINTY_KM)
+        worst = max(angle for _, angle in angles)
+        diagnostics.append({'olderFetchedUtc': zulu(pair['older']['fetched']),
+                            'truthFetchedUtc': zulu(pair['truth']['fetched']),
+                            'ageDays': round(max(abs(age) for age, _ in angles) / DAY, 2),
+                            'worstAngleDeg': round(worst, 3), 'withinLimit': worst <= AMENDED_LIMIT_DEGREES})
+    return {
+        'amendedRule': {
+            'limitDegrees': AMENDED_LIMIT_DEGREES, 'uncertaintyKm': FRESH_SET_UNCERTAINTY_KM,
+            'uncertaintySource': FRESH_SET_UNCERTAINTY_SOURCE, 'countingFromUtc': zulu(COUNTING_FROM),
+            'countingPairs': len(counting), 'diagnosticPairCount': len(diagnostic), 'refusedPairs': refused_pairs,
+            'setsInCountingPairs': chosen['setsInCountingPairs'], 'windows': chosen['windows'],
+            'verdict': verdict, 'windowDays': chosen['windowDays'], 'reason': reason},
+        'diagnosticPairs': diagnostics,
+        # Nothing here enables a limit, whatever the verdict: that is plan 17-07 Task 3, by the owner (section 8.10).
+        'productionLimitEnabled': False}
+
+
+def fresh_releases(releases):
+    """Releases created on or after the cutoff: the only ones the secondary NASA check may use (section 8.7)."""
+    return [release for release in releases if release['created'] >= COUNTING_FROM]
+
+
+def secondary_check(evidence, window_days):
+    """The secondary NASA check. [evidence] is (perigee, samples) per element set against fresh releases only.
+
+    The diagnostic angle carries no uncertainty, since NASA states none. A failure blocks; a pass qualifies nothing.
+    """
+    days = window_days or WINDOWS_DAYS[0]
+    angles = [angle_degrees(difference, 0.0, perigee) for perigee, samples in evidence
+              for age, difference, counts in samples if counts and abs(age) <= days * DAY]
+    if not angles:
+        return {'status': 'not run', 'reason': 'no release created on or after the cutoff covers the window'}
+    worst = max(angles)
+    return {'status': 'pass' if worst <= AMENDED_LIMIT_DEGREES else 'fail', 'windowDays': days,
+            'diagnosticMaxAngleDeg': round(worst, 3), 'limitDegrees': AMENDED_LIMIT_DEGREES}
+
+
+def compose_verdict(amended, secondary, reasons):
+    """Section 8.8. [reasons] are input, right or control failures. Returns (verdict, windowDays, reasons)."""
+    rule = amended['amendedRule']
+    found = list(reasons)
+    if secondary['status'] == 'fail':
+        found.append('the secondary NASA check exceeds the limit inside the chosen window')
+    if rule['verdict'] != 'qualified' and rule['reason']:
+        found.append(rule['reason'])
+    if found and (reasons or secondary['status'] == 'fail'):
+        return 'blocked', None, found
+    if rule['verdict'] == 'qualified':
+        return 'qualified', rule['windowDays'], found
+    return rule['verdict'], None, found
+
+
 # --- capture and inventory -------------------------------------------------
 
 def disposition(source):
@@ -478,9 +667,10 @@ def inventory(cache, allowed):
         'earliestNextElementCapturesUtc': [zulu(last + ELEMENT_SPACING * step) for step in range(1, missing + 1)]
         if last else [],
         'rejected': rejected,
-        'openGates': ['no bound on the reference uncertainty (U)',
+        'openGates': ['the NASA release states no accuracy; the amended method uses a stated U (section 8.4)',
                       'coverage does not yet exclude manoeuvres listed in a release',
-                      'no comparison has been run'],
+                      f'no counting evidence yet: a truth set must be fetched on or after {zulu(COUNTING_FROM)} (section 8)',
+                      'no production age limit is enabled'],
     }
 
 
@@ -531,6 +721,7 @@ def synthetic_oem(first=-1.0, last=1.0, created=None):
 
 def self_test():
     failures, checks = [], [0]
+    guard = hashlib.sha256(SATELLITE_OBSERVING.read_bytes()).hexdigest() if SATELLITE_OBSERVING.is_file() else None
 
     def expect(condition, message):
         checks[0] += 1
@@ -620,7 +811,11 @@ def self_test():
     expect(select_window([(perigee, spoiled)] * 3, 0.0)['windowDays'] == 1, 'the shorter window was not kept')
 
     comparison_self_test(expect, perigee, good, oem)
+    amended_self_test(expect, refused, perigee)
     capture_self_test(expect, refused)
+    # The tool must never touch the production age map (T-17-13).
+    expect(guard is None or hashlib.sha256(SATELLITE_OBSERVING.read_bytes()).hexdigest() == guard,
+           'the self-test changed the production age map')
 
     for failure in failures:
         print(f'FAIL {failure}', file=sys.stderr)
@@ -679,6 +874,188 @@ def comparison_self_test(expect, perigee, good, oem):
         print(f'ok   frame routes agree on a synthetic control')
     else:
         print('note frame-route self-check not run: pinned wheels are not installed')
+
+
+# Amended criterion, synthetic only: no Dart, no cache, no network.
+DRIFT_KM_PER_DAY = 3.0
+SATELLITE_OBSERVING = ROOT / 'lib/features/catalog/data/services/satellite_observing.dart'
+QUALIFICATION_DOC = ROOT / 'docs/iss-orbit-qualification.md'
+
+
+def synthetic_set(epoch, lag_hours=12):
+    """A held element set with its own epoch, fetched [lag_hours] after it (the shape held_evidence returns)."""
+    text = SYNTHETIC_GP.replace(b'2026-01-10T00:00:00.000000', epoch.strftime('%Y-%m-%dT%H:%M:%S.%f').encode())
+    return {'gp': parse_gp(text), 'counts': True, 'fetched': epoch + datetime.timedelta(hours=lag_hours)}
+
+
+def drifting(rate=lambda age_days: DRIFT_KM_PER_DAY * age_days, bias=None):
+    """A synthetic propagator: the circle moved along track by [rate] of the set's own age, in days.
+
+    [bias] maps an epoch to a constant extra shift in km. No Dart is involved.
+    """
+    def propagate(gp, instants):
+        extra = (bias or {}).get(gp['epoch'], 0.0)
+        tilt = math.radians(51.64)
+        states = []
+        for when in instants:
+            shift = rate((when - gp['epoch']).total_seconds() / DAY) + extra
+            angle = RATE * (when - EPOCH).total_seconds() + shift / RADIUS
+            states.append((RADIUS * math.cos(angle), RADIUS * math.sin(angle) * math.cos(tilt),
+                           RADIUS * math.sin(angle) * math.sin(tilt)))
+        return states
+    return propagate
+
+
+def amended_self_test(expect, refused, perigee):
+    def at(days):
+        return COUNTING_FROM + datetime.timedelta(days=days)
+
+    def chain(*days, lag=12):
+        return [synthetic_set(at(day), lag) for day in days]
+
+    def windows_of_report(report):
+        return {window['days']: window for window in report['amendedRule']['windows']}
+
+    def offset(kilometres):
+        return lambda when: tuple(v * (1 + kilometres / RADIUS) for v in circle(when))
+
+    not_run = {'status': 'not run'}
+
+    # Refusals, one reason each.
+    start = datetime.datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
+    older = synthetic_set(start)
+    refused('truth not later', 'not later', check_pair, synthetic_set(start + datetime.timedelta(days=4)), older)
+    refused('same date', 'same date', check_pair, synthetic_set(start, 10),
+            synthetic_set(start + datetime.timedelta(hours=4), 8))
+    refused('under 72 hours', '72 hours', check_pair, older, synthetic_set(start + datetime.timedelta(days=2)))
+    refused('truth over the cap', 'truth set was older than the freshness cap', check_pair, older,
+            synthetic_set(start + datetime.timedelta(days=4), 25))
+    refused('older over the cap', 'older set was older than the freshness cap', check_pair,
+            synthetic_set(start, 25), synthetic_set(start + datetime.timedelta(days=5)))
+    try:
+        check_pair(older, synthetic_set(start + datetime.timedelta(days=4), 24))
+        at_cap = True
+    except Refused:
+        at_cap = False
+    expect(at_cap, 'a truth set exactly at the cap was refused')
+    expect(len(truth_instants(start)) == 145 and truth_instants(start)[0] == start - TRUTH_HALF_WINDOW
+           and truth_instants(start)[1] - truth_instants(start)[0] == TRUTH_STEP, 'truth instants')
+
+    # Only a truth set fetched on or after the cutoff counts; an earlier pair is a diagnostic and never vetoes.
+    mixed = chain(-6.5, -3.0, 0.0, 3.5, 7.0)
+    biased = drifting(bias={mixed[0]['gp']['epoch']: 20.0})
+    report = amended_assessment(mixed, [], biased)
+    rule, by_days = report['amendedRule'], windows_of_report(report)
+    expect(rule['countingPairs'] == 9 and rule['diagnosticPairCount'] == 1 and not rule['refusedPairs'],
+           f'pair counts: {rule["countingPairs"]} counting, {rule["diagnosticPairCount"]} diagnostic')
+    expect(len(report['diagnosticPairs']) == 1 and report['diagnosticPairs'][0]['withinLimit'] is False
+           and report['diagnosticPairs'][0]['truthFetchedUtc'] < zulu(COUNTING_FROM), 'diagnostic pair not reported')
+    expect(rule['windowDays'] == 3 and rule['verdict'] == 'qualified', f'window chosen: {rule["windowDays"]}')
+    expect(by_days[5]['failed'] is False and by_days[5]['supported'] is False and by_days[7]['failed'] is True,
+           'a failing diagnostic pair vetoed a window, or the long window did not fail')
+    expect(report['productionLimitEnabled'] is False, 'a qualified assessment enabled a production limit')
+    expect(compose_verdict(report, not_run, [])[:2] == ('qualified', 3), 'a qualified rule did not compose')
+
+    # A truth fetched exactly at the cutoff counts; just before it does not.
+    edge = [synthetic_set(at(-7.0), 12), synthetic_set(at(-0.5), 12)]
+    expect(amended_assessment(edge, [], drifting())['amendedRule']['countingPairs'] == 1, 'a fetch at the cutoff did not count')
+    expect(amended_assessment([edge[0], synthetic_set(at(-0.51), 12)], [], drifting())['amendedRule']['countingPairs'] == 0,
+           'a fetch before the cutoff counted')
+
+    # A short passing window beats a longer failing one.
+    four = chain(0.0, 3.5, 7.0, 10.5)
+    report = amended_assessment(four, [], drifting())
+    by_days = windows_of_report(report)
+    expect(report['amendedRule']['countingPairs'] == 6 and report['amendedRule']['windowDays'] == 3,
+           f'short pass, long fail: {report["amendedRule"]["windowDays"]}')
+    expect(by_days[5]['supported'] is False and by_days[5]['failed'] is False and by_days[7]['failed'] is True
+           and by_days[14]['failed'] is True, 'window 5 should be unsupported and window 7 failed')
+
+    # Both signed sides: a pair that passes forward and fails backward supports nothing.
+    asymmetric = drifting(rate=lambda age_days: 2.0 * age_days if age_days >= 0 else 9.0 * age_days)
+    three = chain(0.0, 3.5, 7.0)
+    samples = pair_samples(three[0], three[1], asymmetric)
+    forward = [angle_degrees(d, FRESH_SET_UNCERTAINTY_KM, p) for p, age, d in samples if age > 0]
+    backward = [angle_degrees(d, FRESH_SET_UNCERTAINTY_KM, p) for p, age, d in samples if age < 0]
+    expect(max(forward) <= AMENDED_LIMIT_DEGREES < max(backward), 'the asymmetric propagator is not asymmetric')
+    report = amended_assessment(three, [], asymmetric)
+    expect(report['amendedRule']['windowDays'] is None and report['amendedRule']['verdict'] == 'blocked'
+           and not any(window['supported'] for window in report['amendedRule']['windows']),
+           'a pair that fails on one sign supported a window')
+    expect(compose_verdict(report, not_run, [])[0] == 'blocked', 'three sets and no window were not blocked')
+
+    def hand(first, second, ages):
+        return {'older': {'fetched': at(first)}, 'truth': {'fetched': at(second)},
+                'samples': [(perigee, age, 1.0) for age in ages]}
+
+    one_sign = [hand(0, 3, [3.5 * DAY, 3.6 * DAY]), hand(3, 6, [3.5 * DAY, 3.6 * DAY]), hand(0, 6, [3.5 * DAY])]
+    both = [hand(0, 3, [3.5 * DAY, -3.6 * DAY]), hand(3, 6, [3.5 * DAY, -3.6 * DAY]), hand(0, 6, [3.5 * DAY, -3.5 * DAY])]
+    expect(select_window_amended(one_sign, FRESH_SET_UNCERTAINTY_KM)['windowDays'] is None,
+           'pairs that reach one sign supported a window')
+    expect(select_window_amended(both, FRESH_SET_UNCERTAINTY_KM)['windowDays'] == 3, 'pairs on both signs did not support')
+    expect(select_window_amended(both, None)['verdict'] == 'blocked', 'an unstated uncertainty did not block')
+
+    # Three distinct element sets are needed.
+    pair = chain(0.0, 3.5)
+    report = amended_assessment(pair, [], drifting())
+    expect(report['amendedRule']['countingPairs'] == 1 and report['amendedRule']['windowDays'] is None
+           and report['amendedRule']['verdict'] == 'pending', 'one passing pair was not pending')
+    expect(compose_verdict(report, {'status': 'pass'}, [])[0] == 'pending', 'a passing secondary check qualified')
+
+    # A listed manoeuvre between the epochs stops a pair counting.
+    report = amended_assessment(pair, [at(1.0)], drifting())
+    expect(report['amendedRule']['countingPairs'] == 0 and len(report['amendedRule']['refusedPairs']) == 1
+           and 'manoeuvre' in report['amendedRule']['refusedPairs'][0], 'a manoeuvre did not stop the pair')
+    missing_state = amended_assessment(pair, [], lambda gp, instants: refuse(True, 'no state at some instants'))
+    expect(missing_state['amendedRule']['countingPairs'] == 0 and len(missing_state['amendedRule']['refusedPairs']) == 1,
+           'a missing state did not refuse the pair')
+
+    # End to end on two sets fetched before the cutoff: pending, with one diagnostic and no count.
+    early = chain(-8.0, -4.0)
+    for rate in (DRIFT_KM_PER_DAY, 6.0):
+        report = amended_assessment(early, [], drifting(rate=lambda age_days, r=rate: r * age_days))
+        answer = compose_verdict(report, not_run, [])
+        expect(report['amendedRule']['countingPairs'] == 0 and report['amendedRule']['diagnosticPairCount'] == 1
+               and answer[0] == 'pending' and answer[1] is None, f'two early sets were not pending (rate {rate})')
+    shown = {'verdict': 'pending', 'windowDays': None}
+    expect(exit_code(shown, False) == 0 and exit_code(shown, True) == 1, 'a pending report exit code')
+
+    # The secondary NASA check: fresh releases only, can only block, never qualifies.
+    old_release, new_release = parse_oem(synthetic_oem()), parse_oem(synthetic_oem(created=COUNTING_FROM))
+    expect(fresh_releases([old_release, new_release]) == [new_release] and not fresh_releases([old_release]),
+           'a release created before the cutoff was fresh')
+    expect(secondary_check([], 3)['status'] == 'not run', 'no evidence did not read not run')
+    near = [(perigee, age_samples(EPOCH, [new_release], offset(0.5)))]
+    far = [(perigee, age_samples(EPOCH, [new_release], offset(20.0)))]
+    expect(secondary_check(near, 3)['status'] == 'pass' and secondary_check(far, 3)['status'] == 'fail',
+           'the secondary check did not pass and fail')
+    expect(secondary_check(near, None)['windowDays'] == WINDOWS_DAYS[0], 'the secondary check ignored the 1-day default')
+    qualified = amended_assessment(mixed, [], biased)
+    expect(compose_verdict(qualified, secondary_check(far, 3), [])[0] == 'blocked', 'a failed secondary check did not block')
+    expect(compose_verdict(qualified, secondary_check(near, 3), [])[0] == 'qualified', 'a passed secondary check blocked')
+    expect(compose_verdict(report, secondary_check(near, 3), [])[0] == 'pending', 'the secondary check qualified on its own')
+    expect(compose_verdict(qualified, not_run, ['a control failed'])[0] == 'blocked', 'a failed control did not block')
+    expect(qualified['productionLimitEnabled'] is False, 'production flag')
+
+    # The next capture is listed while no window is chosen, and never before the cutoff.
+    held = [dict(item, counts=True) for item in (synthetic_set(datetime.datetime(2026, 12, 20, 4, 0, tzinfo=UTC), 12),
+                                                 synthetic_set(datetime.datetime(2026, 12, 25, 3, 41, 2, tzinfo=UTC), 0))]
+    expect(next_due(held, [])['elementSetsUtc'] == ['2026-12-28T03:41:02Z'], 'next element capture')
+    expect(next_due(held[:1], [])['elementSetsUtc'][0] == zulu(COUNTING_FROM), 'a capture was listed before the cutoff')
+    expect(len(next_due(held + [held[1]], [])['elementSetsUtc']) == 1 and not next_due(held + [held[1]], [], True)['elementSetsUtc'],
+           'next capture listing when three sets are held')
+
+    # Every constant in the code is the number written in section 8 of the doc.
+    if QUALIFICATION_DOC.is_file():
+        text = QUALIFICATION_DOC.read_text()
+        section = text[text.index('## 8. Amended ISS-only criterion'):] if '## 8. Amended ISS-only criterion' in text else ''
+        hours = lambda delta: int(delta.total_seconds() // 3600)
+        for needed in (f'{AMENDED_LIMIT_DEGREES} degrees', f'{FRESH_SET_UNCERTAINTY_KM} km',
+                       f'{hours(FRESH_MAX_AGE_AT_FETCH)} hours', f'{hours(TRUTH_HALF_WINDOW)} hours',
+                       f'{int(TRUTH_STEP.total_seconds() // 60)} minutes', zulu(COUNTING_FROM)):
+            expect(needed in section, f'section 8 of the doc does not state {needed!r}')
+    else:
+        print('note doc pin not run: docs/iss-orbit-qualification.md is absent')
 
 
 def capture_self_test(expect, refused):
@@ -1053,15 +1430,40 @@ def replay_arc(gp, releases, routes, manoeuvres):
     return samples, check, problems
 
 
+def amended_propagator(routes, control):
+    """The app's SGP4 (Dart) for [amended_assessment]. A sample of every replay is compared with CSPICE
+    evsgp4 within the Phase 16 limits; the worst gaps are kept in [control] and a failure blocks."""
+    def propagate(gp, instants):
+        offsets = [(when - gp['epoch']).total_seconds() for when in instants]
+        try:
+            replay = replay_sgp4(gp, offsets)
+        except Refused as problem:
+            raise ToolFailure(str(problem)) from None
+        refuse(any(item[1] is None for item in replay), 'the app propagator gave no state at some instants')
+        reference = routes.evsgp4(gp)
+        for item in replay[:: max(1, len(replay) // 100)]:
+            state = reference(item[0])
+            control['positionKm'] = max(control['positionKm'], vector_norm([a - b for a, b in zip(item[1:4], state[:3])]))
+            control['velocityKmS'] = max(control['velocityKmS'], vector_norm([a - b for a, b in zip(item[4:7], state[3:6])]))
+            control['sampled'] += 1
+        return [tuple(item[1:4]) for item in replay]
+    return propagate
+
+
 def compare(require_qualified=False, uncertainty=(None, None), cache=CACHE, allowed=None, tools=None):
-    """Run the comparison and print one JSON verdict with no element, state or difference values."""
+    """Run the comparison and print one JSON verdict with no element, state or difference values.
+
+    The verdict is the amended criterion of docs section 8. The section 3 NASA comparison is printed
+    under legacyOemRule as a diagnostic; the secondary NASA check runs on fresh releases alone.
+    """
     releases, sets, blockers = ([], [], []) if not (cache / 'manifest.json').is_file() \
         else held_evidence(cache, allowed or disposition)
     reasons = list(blockers)
     manoeuvres, manoeuvre_problems = manoeuvre_times(releases)
     bound = uncertainty if uncertainty[0] is not None else reference_uncertainty(releases)
     tools = tools if tools is not None else frame_tools()
-    checks, evidence = {}, []
+    checks, evidence, secondary_evidence = {}, [], []
+    amended = None
     if blockers:
         pass
     elif tools[0] is None:
@@ -1080,6 +1482,14 @@ def compare(require_qualified=False, uncertainty=(None, None), cache=CACHE, allo
             reasons.append('the two frame routes disagree beyond the control')
         if not checks['interpolation']['passes']:
             reasons.append('interpolation did not reproduce withheld native samples')
+        control = {'positionKm': 0.0, 'velocityKmS': 0.0, 'sampled': 0}
+        amended = amended_assessment(sets, manoeuvres, amended_propagator(routes, control))
+        checks['sgp4VersusCspiceAmended'] = {**control, 'limitKm': SGP4_CONTROL_KM, 'limitKmS': SGP4_CONTROL_KM_S,
+                                             'passes': control['positionKm'] <= SGP4_CONTROL_KM
+                                             and control['velocityKmS'] <= SGP4_CONTROL_KM_S}
+        if not checks['sgp4VersusCspiceAmended']['passes']:
+            reasons.append('the app propagator disagrees with CSPICE evsgp4 beyond the control (amended replay)')
+        fresh = fresh_releases(releases)
         for item in (item for item in sets if item['counts']):
             samples, arc, problems = replay_arc(item['gp'], releases, routes, manoeuvres)
             checks.setdefault('sgp4VersusCspice', []).append(arc)
@@ -1087,25 +1497,42 @@ def compare(require_qualified=False, uncertainty=(None, None), cache=CACHE, allo
                 reasons.append('the app propagator disagrees with CSPICE evsgp4 beyond the control')
             reasons.extend(problems)
             evidence.append((perigee_altitude_km(item['gp']['elements']), samples))
+            if fresh:
+                secondary, _, _ = replay_arc(item['gp'], fresh, routes, manoeuvres)
+                secondary_evidence.append((perigee_altitude_km(item['gp']['elements']), secondary))
     reasons.extend(manoeuvre_problems)
-    detail = {'elementSetsHeld': len(sets), 'releasesHeld': len(releases), 'checks': checks,
-              'manoeuvres': {'listed': len(manoeuvres), 'unreadable': len(manoeuvre_problems)}}
-    verdict = assess(evidence, bound, detail, sum(item['counts'] for item in sets))
-    if reasons and verdict['verdict'] == 'qualified':
-        verdict.update(verdict='blocked', windowDays=None)
-    verdict['reasons'] = reasons + verdict['reasons']
-    verdict['nextDue'] = next_due(sets, releases)
-    verdict['d02'] = 'owner decision needed before any enablement' if verdict['verdict'] == 'blocked' else None
+    if amended is None:
+        amended = amended_assessment([], manoeuvres, None)
+    window = amended['amendedRule']['windowDays']
+    secondary = secondary_check(secondary_evidence, window) if secondary_evidence else \
+        {'status': 'not run', 'reason': 'no release created on or after the cutoff is held'}
+    verdict_name, window_days, found = compose_verdict(amended, secondary, reasons)
+    legacy = assess(evidence, bound, None, sum(item['counts'] for item in sets))
+    verdict = {
+        'verdict': verdict_name, 'windowDays': window_days, 'reasons': found,
+        'windows': amended['amendedRule']['windows'],
+        'uncertaintyKm': FRESH_SET_UNCERTAINTY_KM, 'uncertaintySource': FRESH_SET_UNCERTAINTY_SOURCE,
+        'elementSetsHeld': len(sets), 'releasesHeld': len(releases), 'checks': checks,
+        'manoeuvres': {'listed': len(manoeuvres), 'unreadable': len(manoeuvre_problems)},
+        'amendedRule': amended['amendedRule'], 'diagnosticPairs': amended['diagnosticPairs'],
+        'oemSecondary': secondary, 'legacyOemRule': legacy,
+        'productionLimitEnabled': amended['productionLimitEnabled'],
+        'nextDue': next_due(sets, releases, window_days is not None),
+        'd02': 'owner decision needed before any enablement' if verdict_name == 'blocked' else None}
     print(json.dumps(verdict, indent=1))
     return exit_code(verdict, require_qualified)
 
 
-def next_due(sets, releases):
-    """Earliest hand-run capture times, derived from what is held."""
+def next_due(sets, releases, window_chosen=False):
+    """Earliest hand-run capture times, derived from what is held.
+
+    The next element capture is listed whenever no window is chosen: the last counted fetch plus the
+    spacing, and never before the counting cutoff. The release is due 24 hours after the last one saved.
+    """
     fetched = [item['fetched'] for item in sets if item['counts']]
-    missing = MIN_ELEMENT_SETS - len(fetched)
-    return {'elementSetsUtc': [zulu(max(fetched) + ELEMENT_SPACING * step) for step in range(1, missing + 1)]
-            if fetched else [],
+    missing = max(MIN_ELEMENT_SETS - len(fetched), 0 if window_chosen else 1)
+    first = max(max(fetched) + ELEMENT_SPACING, COUNTING_FROM) if fetched else None
+    return {'elementSetsUtc': [zulu(first + ELEMENT_SPACING * step) for step in range(missing)] if first else [],
             'releaseUtc': [zulu(max(release['fetched'] for release in releases) + OEM_SPACING)] if releases else []}
 
 
