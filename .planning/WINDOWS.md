@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 28
+open_count: 31
 waived_count: 0
 fixed_count: 4
-total_count: 32
-last_updated: 2026-12-25T15:23:21.269Z
+total_count: 35
+last_updated: 2026-12-25T21:05:10.839Z
 ---
 
 # Broken Windows Ledger
@@ -47,6 +47,9 @@ last_updated: 2026-12-25T15:23:21.269Z
 | 30 | 17 | unrun-verify | lib/features/catalog/data/services/iss_pass_visibility.dart |  | 17-05: ISS viewing intervals not run on a device or phone-timed (10-day prediction 107-171 ms on desktop, on the calling isolate); no person reviewed the Planets and the sky renders (tracer human-check) | open |  | 2026-12-20T18:28:17.295Z |  |
 | 31 | 17 | unmet-truth | lib/features/catalog/data/services/iss_pass_visibility.dart |  | 17-05: shadow model (sphere, no atmosphere or flattening) and the twilight rule are unverified against any sighting; owner to review them, the card wording and the added Highest while viewing cell | open |  | 2026-12-20T18:28:17.402Z |  |
 | 32 | 18 | unrun-verify | lib/features/catalog/presentation/screens/catalog_screen.dart |  | 18-01 human checks not run: Objects-to-detail transition, narrow and desktop text-field examples, group ordering and long alias wrapping, ISS handoff, Red Mode | open |  | 2026-12-25T15:23:21.269Z |  |
+| 33 | 18 | stub | lib/features/catalog/presentation/providers/catalogue_detail_sections_provider.dart |  | Naked-eye verdict is not computed: the guidance cell reads --:-- with No naked-eye verdict yet until the shared observing-window verdict (18-11, 18-12) replaces CatalogueGuidanceState.verdictPending | open |  | 2026-12-25T21:05:10.604Z |  |
+| 34 | 18 | unrun-verify | lib/features/catalog/presentation/screens/object_detail_screen.dart |  | 18-10 detail page: no device run, no TalkBack or VoiceOver pass, no lowest-device timing; fixture screenshots only | open |  | 2026-12-25T21:05:10.721Z |  |
+| 35 | 18 | deviation | lib/features/catalog/presentation/providers/object_detail_notifier.dart |  | 18-10: comet and asteroid orbit position is not wired on the detail page; search candidates carry a designation, not the SBDB SPK ID an exact orbit needs | open |  | 2026-12-25T21:05:10.839Z |  |
 
 ````json
 [
@@ -463,6 +466,45 @@ last_updated: 2026-12-25T15:23:21.269Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-12-25T15:23:21.269Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 33,
+    "kind": "stub",
+    "phase": "18",
+    "file": "lib/features/catalog/presentation/providers/catalogue_detail_sections_provider.dart",
+    "line": null,
+    "description": "Naked-eye verdict is not computed: the guidance cell reads --:-- with No naked-eye verdict yet until the shared observing-window verdict (18-11, 18-12) replaces CatalogueGuidanceState.verdictPending",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-25T21:05:10.604Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 34,
+    "kind": "unrun-verify",
+    "phase": "18",
+    "file": "lib/features/catalog/presentation/screens/object_detail_screen.dart",
+    "line": null,
+    "description": "18-10 detail page: no device run, no TalkBack or VoiceOver pass, no lowest-device timing; fixture screenshots only",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-25T21:05:10.721Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 35,
+    "kind": "deviation",
+    "phase": "18",
+    "file": "lib/features/catalog/presentation/providers/object_detail_notifier.dart",
+    "line": null,
+    "description": "18-10: comet and asteroid orbit position is not wired on the detail page; search candidates carry a designation, not the SBDB SPK ID an exact orbit needs",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-25T21:05:10.839Z",
     "resolved_at": null,
     "milestone": "v1.1"
   }
