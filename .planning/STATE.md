@@ -1,20 +1,20 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.1
-current_phase: 17
-current_phase_name: ISS tracking in Objects
-current_plan: 10
+current_phase: 18
+current_phase_name: Extensive catalogue discovery and observing details
+current_plan: 2
 status: executing
-stopped_at: Phase 18 planning verified; Phase 17 gates open
-last_updated: "2026-12-25T13:32:23.587Z"
-last_activity: 2026-12-21
-last_activity_desc: Phase 17 execution started
-state_head: 0fe1a23b2f8d1b23d727c37fb22fff40f262e07d
+stopped_at: Completed 18-01-PLAN.md
+last_updated: "2026-12-25T15:24:18.293Z"
+last_activity: 2026-12-25
+last_activity_desc: Phase 18 execution started
+state_head: c751209c73347128b436e8f143edb557e05f0058
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 146
-  completed_plans: 129
+  completed_plans: 130
 milestone_name: Launch Completion
 ---
 
@@ -25,18 +25,18 @@ milestone_name: Launch Completion
 See: .planning/PROJECT.md (updated 2026-12-14)
 
 **Core value:** Know instantly whether tonight's sky is worth going outside — and if not, know why.
-**Current focus:** Phase 17 — ISS tracking in Objects
+**Current focus:** Phase 18 — Extensive catalogue discovery and observing details
 
 **Baseline update, 2026-12-08:** The owner-approved interactive Sky Map is implemented in the current app. Future phases should preserve the centre nav route, shared observer selection, sensor and touch controls, map search/tracking and attribution. The map's search and tile caches have their own coverage. Keep the Objects catalogue work and the map's device and release qualification in their existing phases. [Sky Map implementation and evidence](../docs/catalogue-spec.md#13-interactive-sky-map)
 
 ## Current Position
 
-Current Plan: 10
-Total Plans in Phase: 10
-Phase: 17 (ISS tracking in Objects) — EXECUTING
-Plan: 10 of 10
-Status: Halted at open gates (17-10)
-Last activity: 2026-12-21 — 17-10 halted at the open gates (keep-stopped recorded for the D-04 retry; docs, sky page and handoff reconciled; nothing enabled)
+Current Plan: 2
+Total Plans in Phase: 17
+Phase: 18 (Extensive catalogue discovery and observing details) — EXECUTING
+Plan: 2 of 17
+Status: Ready to execute
+Last activity: 2026-12-25 — Phase 18 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
 
 Phase 18 planning complete on 2026-12-25. All 17 plans passed independent review and cover CAT-03, CAT-04, CAT-08 and D-01 through D-17. The plans are ready for execution subject to the Phase 18 roadmap dependencies. Phase 17 remains the active phase with its open gates.
@@ -181,6 +181,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 17 P06 | 23 min | 3 tasks | 9 files |
 | Phase 17 P08 | not measured | 2 tasks | 9 files |
 | Phase 17 P09 | not measured | 2 tasks | 17 files |
+| Phase 18 P01 | 21 min | 2 tasks | 16 files |
 
 ## Accumulated Context
 
@@ -388,6 +389,8 @@ Recent decisions affecting current work:
 - [Phase 17]: 17-08: no ISS age limit in product code; the shipped projection refuses with orbitUnqualified and qualified paths run only under the test-only element age
 - [Phase 17]: 17-09: no ISS age limit enabled; the shipped route shows --:-- with one 'Orbit accuracy not yet verified' pill; qualified states run only under the test-only age window
 - [Phase 17]: 17-09: while no age limit exists the projection asks CelesTrak for nothing and starts no clock (closes the 17-08 deferred item)
+- [Phase 18]: 18-01: Objects search scope today is Popular names and Messier/NGC/IC/PGC designations plus the station's three exact names; a designation matches only letter-led text and a match opens only on tap
+- [Phase 18]: 18-01: Constellations is a sixth Objects group heading after the five of D-02 because Popular holds constellations and UI-SPEC names no home for them
 
 ### Pending Todos
 
@@ -449,9 +452,9 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-25T13:32:23.587Z
-Stopped at: Phase 18 planning verified; Phase 17 gates open
-Resume file: .planning/ROADMAP.md#phase-18-extensive-catalogue-discovery-and-observing-details
+Last session: 2026-12-25T15:24:18.121Z
+Stopped at: Completed 18-01-PLAN.md
+Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
 Next action: Execute Phase 17.
