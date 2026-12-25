@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 18
 current_phase_name: Extensive catalogue discovery and observing details
-current_plan: 12
+current_plan: 13
 status: executing
-stopped_at: Completed 18-10-PLAN.md
-last_updated: "2026-12-25T21:06:10.671Z"
+stopped_at: Completed 18-16-PLAN.md
+last_updated: "2026-12-25T21:33:14.228Z"
 last_activity: 2026-12-25
 last_activity_desc: Phase 18 execution started
-state_head: 9a03569c79648920b9f4c550988021db1f483ab4
+state_head: 985c681e4c4c6f3a26a0697eb38a05fc94dff215
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 146
-  completed_plans: 140
+  completed_plans: 141
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 12
+Current Plan: 13
 Total Plans in Phase: 17
 Phase: 18 (Extensive catalogue discovery and observing details) — EXECUTING
-Plan: 12 of 17
+Plan: 13 of 17
 Status: Ready to execute
 Last activity: 2026-12-25 — Phase 18 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
@@ -192,6 +192,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 18 P08 | 38 min | 2 tasks | 16 files |
 | Phase 18 P09 | 180 min | 2 tasks | 12 files |
 | Phase 18 P10 | about 4 h | 2 tasks | 26 files |
+| Phase 18 P16 | about 35 min | 2 tasks | 17 files |
 
 ## Accumulated Context
 
@@ -422,6 +423,8 @@ Recent decisions affecting current work:
 - [Phase 18]: 18-09: the Objects screen draws only buildCatalogueSearchView output; a failed, offline, paused, unsupported or uncleared service is never a miss, and the Sky Map hands text over with context.go and a per-hand-over mark
 - [Phase 18]: 18-10: a source identity chosen from a search is bound once at route entry through readOrBind (provider namespace, valid key, matching family, named service); a name alone never mints
 - [Phase 18]: 18-10: the live-position refresh timer is owned by the detail screen; the naked-eye verdict stays pending for 18-11/18-12 (cell --:-- with No naked-eye verdict yet)
+- [Phase 18]: 18-16: sky samples are a projection of the verdict's own hours (forecast and clear-sky baseline differ in cloud alone); cloud never withholds them and an unavailable hour is a named omission, never clear — D-15; the set records its own model sky-samples-1 and the verdict model it reproduces
+- [Phase 18]: 18-16: a visibility trajectory is a whole-night claim from the one qualified operation of its family and carries its own step (15 min engine curves, 5 min small bodies); a small body is qualified once and sighted inside its solution validity, one orbit read per exact identity — D-12, D-14; validated against night, site, spacing and validity before exposure
 
 ### Pending Todos
 
@@ -451,6 +454,7 @@ Recent decisions affecting current work:
 - 17-04 for 17-09: the UI-SPEC sentence 'paused until the app is updated' is false under the app's current CelesTrak policy; an update lifts no stop
 - 17-07 halted at D-02: no bound on the NASA ISS reference uncertainty, 1 of 3 element sets, and the held set exceeds the 0.25 degree limit in the 1-day window before uncertainty is added. Owner hold recorded; ISS predictions stay unavailable. Resume steps in 17-07-SUMMARY.md. Blocks 17-08 to 17-10.
 - 18-10: chosen comets and asteroids cannot resolve an orbit on the detail page; SBDB candidates carry a designation, not the SPK ID an exact orbit needs
+- 18-16: a chosen comet or asteroid cannot get a trajectory until an SPK ID decision exists (smallBody needs an exact sbdb alias; SBDB candidates carry a designation); 18-11 must read each trajectory's step (15 min for engine curves) and not assume five minutes
 
 ### Quick Tasks Completed
 
@@ -484,8 +488,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-25T21:06:10.528Z
-Stopped at: Completed 18-10-PLAN.md
+Last session: 2026-12-25T21:33:14.082Z
+Stopped at: Completed 18-16-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.

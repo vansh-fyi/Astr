@@ -530,7 +530,7 @@ Plans:
 **Existing-plan mapping:** D5 / D6 catalogue acceptance; final C4
 **Depends on:** Phases 12, 15, 16 and 17; zone/sky inputs from Phases 13–14 for final guidance acceptance
 **Requirements:** CAT-03, CAT-04, CAT-08
-**Plans:** 11/17 plans executed in 17 verified waves. Execution follows the dependencies and qualification gates above.
+**Plans:** 12/17 plans executed in 17 verified waves. Execution follows the dependencies and qualification gates above.
 
 Plans:
 **Wave 1**
@@ -567,7 +567,7 @@ Plans:
 - [x] 18-10-PLAN.md — Progressively resolve canonical identity, position and events
 
 **Wave 12** *(blocked on Wave 11 completion)*
-- [ ] 18-16-PLAN.md — Provide keyed sky samples and qualified visibility trajectories
+- [x] 18-16-PLAN.md — Provide keyed sky samples and qualified visibility trajectories
 
 **Wave 13** *(blocked on Wave 12 completion)*
 - [ ] 18-11-PLAN.md — Score shared observing windows and five visibility tiers
