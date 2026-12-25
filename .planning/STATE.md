@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 18
 current_phase_name: Extensive catalogue discovery and observing details
-current_plan: 2
+current_plan: 3
 status: executing
-stopped_at: Completed 18-01-PLAN.md
-last_updated: "2026-12-25T15:24:18.293Z"
+stopped_at: Completed 18-02-PLAN.md
+last_updated: "2026-12-25T16:01:05.961Z"
 last_activity: 2026-12-25
 last_activity_desc: Phase 18 execution started
-state_head: c751209c73347128b436e8f143edb557e05f0058
+state_head: 5b40161c7b684cfb629ef2b979ddc2e0b288b2f6
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 146
-  completed_plans: 130
+  completed_plans: 131
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 2
+Current Plan: 3
 Total Plans in Phase: 17
 Phase: 18 (Extensive catalogue discovery and observing details) — EXECUTING
-Plan: 2 of 17
+Plan: 3 of 17
 Status: Ready to execute
 Last activity: 2026-12-25 — Phase 18 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
@@ -182,6 +182,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 17 P08 | not measured | 2 tasks | 9 files |
 | Phase 17 P09 | not measured | 2 tasks | 17 files |
 | Phase 18 P01 | 21 min | 2 tasks | 16 files |
+| Phase 18 P02 | 32 min | 2 tasks | 19 files |
 
 ## Accumulated Context
 
@@ -391,6 +392,9 @@ Recent decisions affecting current work:
 - [Phase 17]: 17-09: while no age limit exists the projection asks CelesTrak for nothing and starts no clock (closes the 17-08 deferred item)
 - [Phase 18]: 18-01: Objects search scope today is Popular names and Messier/NGC/IC/PGC designations plus the station's three exact names; a designation matches only letter-led text and a match opens only on tap
 - [Phase 18]: 18-01: Constellations is a sixth Objects group heading after the five of D-02 because Popular holds constellations and UI-SPEC names no home for them
+- [Phase 18]: 18-02: a bare number never picks a namespace and never reaches a provider; it lists only the namespaces it can belong to, using provisional extents that hide an impossible choice — D-06; the extents are proposals and never decide that an object exists
+- [Phase 18]: 18-02: an exact identity is confirmed absent only when every required source gave a complete, untruncated, non-typo answer for the same namespace and key with a named release; a digit-changed suggestion is probed and shown only then — D-10; a pending, timed-out, offline, unsupported or truncated source leaves exact unresolved, and a complete local scope never overrides a required remote source
+- [Phase 18]: 18-02: a declared remote with no registered adapter reports unsupported, so no digit change is suggested for Gaia, NORAD, SATCAT, small-body, PGC or HIP queries until adapters exist (18-04 to 18-07) — D-03 and D-07; an adapter that is not available is a visible state, never a silent miss
 
 ### Pending Todos
 
@@ -452,8 +456,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-25T15:24:18.121Z
-Stopped at: Completed 18-01-PLAN.md
+Last session: 2026-12-25T16:00:51.831Z
+Stopped at: Completed 18-02-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
