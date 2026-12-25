@@ -133,6 +133,25 @@ Every hour is computed twice by the same model as the verdict: with the forecast
 
 Cloud is the one input that does not withhold the samples. An hour with no usable forecast keeps its baseline and says why: not covered, outside the retained weather window, invalid values, or no forecast at all. It is never assumed clear. The zone, the night, the Moon's phase and the two altitude curves withhold exactly as they do for the verdict. When every hour has a cloud, the forecast hours are the verdict's hours, so the state and the window equal the verdict's; six shared cases check this. The projection adds no limit for any object and no physical claim: scoring an object against these hours is a later step. The science is in [the sky synthesis](/sky-brightness) and its record is `docs/astr_sky_synthesis.md`.
 
+### Visibility trajectories
+
+The visibility of an object over a night needs its altitude over that night from the same qualified operations that give the object its rise and set. One adapter, `CatalogueVisibilityTrajectories`, asks for it and exposes the samples only when they are for the observer, the height and the night that were asked for.
+
+<DocTable
+  head={["Source of the direction", "Operation asked", "Step", "Stands on"]}
+  rows={[
+    ["A stored J2000 direction", "`fixedTrajectory`", "15 minutes", "the stored direction, no motion"],
+    ["A catalogue record with an epoch and proper motion", "`fixedSkyTrajectory`", "15 minutes", "the record, evaluated again at every sample"],
+    ["The Sun, the Moon, the planets and Pluto", "`altitudeTrajectory`, through the typed service", "15 minutes", "DE442s"],
+    ["A comet or asteroid", "five-minute sightings, qualified once", "5 minutes", "one JPL SBDB solution and its validity"],
+    ["A satellite, a moon of another planet, any object with no model", "none: its typed limitation", "none", "nothing is sampled"],
+  ]}
+/>
+
+Each trajectory is a claim about its whole night. It starts at the start of the night and ends exactly at its end, every step is the stated one except that the last may follow more closely, and a sample that is missing, out of order, not finite or above the zenith makes the answer a calculation failure. Nothing is shortened, extended or filled from a neighbour, and a time between samples has no altitude. A trajectory whose engine names another site is refused, and so is one that leaves its solution's validity.
+
+A comet or asteroid is qualified once for the whole night, at the same gate as its position and its events, and then sighted every five minutes inside the same limits: the solution's validity (365 days either side of its epoch for every class, cut by any limit the source states), the site's height, the date and kernel limits, and the refusal rules above. One sample that cannot be had fails the whole trajectory and no later sample is asked. The orbit solution is read once for the exact identity selected, never per sample, per night or per result that was not selected, and the trajectory keeps its provider, schema, solution identifier, validity and class. A night is at most 36 hours, a proposal that bounds the work to 433 sightings. Two comet fragments are two exact identities, each with its own solution. None of this is checked against an observation: the checks are fixture runs against recording doubles.
+
 ### Supported dates and heights
 
 Each operation answers only inside its qualified domain. Outside it the result is an unsupported date or a request for a verified height, never an estimate. The upper dates are excluded.
@@ -358,6 +377,7 @@ The full records are `docs/fixed-sky-qualification.md`, `docs/small-body-qualifi
 <SourceExcerpt file="lib/core/engine/ephemeris/small_body_propagation.dart" symbols={["SmallBodyPropagator"]} />
 <SourceExcerpt file="lib/features/catalog/domain/services/i_catalogue_observing.dart" symbols={["CatalogueUnsupportedCause", "ICatalogueObserving"]} />
 <SourceExcerpt file="lib/features/catalog/data/services/small_body_observing.dart" symbols={["SmallBodyObserving"]} />
+<SourceExcerpt file="lib/features/catalog/data/services/catalogue_visibility_trajectories.dart" symbols={["CatalogueTrajectoryMethod", "CatalogueOrbitBasis", "CatalogueTrajectory", "CatalogueVisibilityTrajectories"]} />
 <SourceExcerpt file="lib/features/catalog/data/services/satellite_observing.dart" symbols={["SatelliteObserving"]} />
 <SourceExcerpt file="lib/features/catalog/data/services/iss_pass_visibility.dart" symbols={["IssPassVisibility"]} />
 

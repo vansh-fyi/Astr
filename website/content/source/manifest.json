@@ -64,6 +64,7 @@
     "lib/features/astronomy/data/jpl_observing_ephemeris.dart",
     "lib/features/astronomy/domain/logic/observing_night_logic.dart",
     "lib/features/catalog/data/services/visibility_service_impl.dart",
+    "lib/features/catalog/data/services/catalogue_visibility_trajectories.dart",
     "lib/features/dashboard/data/models/weather_cache_entry.dart",
     "lib/features/dashboard/data/models/weather_cache_key.dart",
     "lib/features/dashboard/data/services/weather_cache_pruning_service.dart",
