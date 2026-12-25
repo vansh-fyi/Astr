@@ -6,10 +6,10 @@ current_phase_name: ISS tracking in Objects
 current_plan: 10
 status: executing
 stopped_at: Halted 17-10-PLAN.md at open gates (D-02 age limit, D-04 provider permission, device gates); phase acceptance OPEN
-last_updated: "2026-12-20T22:51:15.844Z"
-last_activity: 2026-12-20
+last_updated: "2026-12-25T04:07:31.718Z"
+last_activity: 2026-12-21
 last_activity_desc: Phase 17 execution started
-state_head: 6a54b23d597ded41115995bfc080e7104561b6ae
+state_head: 1340ab35681597f66ed1e7eb81747cd8bef710aa
 progress:
   total_phases: 13
   completed_phases: 2
@@ -432,6 +432,7 @@ Recent decisions affecting current work:
 | 261213-dkr | Make the frozen model hash tests independent of Git history | 2026-12-13 | 2b93c31 | Complete | [261213-dkr-make-the-frozen-model-hash-tests-indepen](./quick/261213-dkr-make-the-frozen-model-hash-tests-indepen/) |
 | 261213-en1 | Make the remaining frozen calibration tests independent of Git history | 2026-12-13 | c693e71 | Complete | [261213-en1-make-the-remaining-frozen-calibration-te](./quick/261213-en1-make-the-remaining-frozen-calibration-te/) |
 | 261219-gam | Phase 15 follow-up: WR-04 rollback ordering and WR-08 update-failure copy | 2026-12-19 | b2b880b | — | [261219-gam-phase-15-follow-up-wr-04-rollback-orderi](./quick/261219-gam-phase-15-follow-up-wr-04-rollback-orderi/) |
+| 261225-cud | Phase 17 ISS gap closure D-02: amended use-based ISS-only criterion plus later-fresh-element-set reference method | 2026-12-25 | 1340ab3 | — | [261225-cud-phase-17-iss-gap-closure-d-02-amended-us](./quick/261225-cud-phase-17-iss-gap-closure-d-02-amended-us/) |
 
 ### Roadmap Evolution
 
