@@ -59,6 +59,10 @@ For Quaero, confirm intended public mobile-app use for submitted name/prefix/one
 
 For CDS, CelesTrak and any deep-source export, clarify redistribution of names/aliases and ID pointers independently of physical/orbital records. Do not infer that an index is licence-free because it omits full details. Request appropriate app-traffic guidance rather than assuming each device has an independent upstream quota. These are research follow-ups; no provider was contacted.
 
+## Phase 18 operation clearance (not a request)
+
+The drafts above are rights and policy questions. They are not the clearance of an operation. Phase 18 registered eight discovery operations (`sesame_name`, `sesame_designation`, `vizier_gaia_dr3`, `esa_gaia_dr3`, `jpl_sbdb_exact`, `jpl_sbdb_name`, `celestrak_satcat_exact`, `celestrak_satcat_name`), and the owner clears each one by name. A reply to a draft above does not clear any of them, and a clearance does not record a reply. Production eligibility needs both the owner's permission for the exact operation and a representative live capture, recorded as two facts (see the reconciliation in `docs/catalogue-spec.md`, section 12). Today none is cleared, no request in this file was sent, and no capture exists. AT-HYG stays unavailable as a name-portion source until its licence chain is resolved, and the deferred R2 publication checks (O3 and O4) are in `docs/catalogue-owner-gates.md`.
+
 ## Request status (generated)
 
 Generated from [catalogue-source-matrix.json](data/catalogue-source-matrix.json) by `scripts/catalogue_matrix_check.py`. The owner updates a request's status in that file after sending it; nothing is sent by Claude. An open gate stays open until a reply is recorded. Open-Meteo is not a catalogue source and has no row here.

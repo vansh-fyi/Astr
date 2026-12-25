@@ -1059,5 +1059,917 @@
       "recorded": "No installed core has been built or measured on a device; sizes in the D0 report are proposals. The prototype core is a desktop artefact outside the repository and holds no bright stars. The device measurements are recorded as not measured, so the gate stays open.",
       "owner_pending": "Build one complete core and one large optional pack, measure installed and compressed bytes on devices and verify upgrade and rollback (Phase 15)."
     }
-  ]
+  ],
+  "reconciliation": {
+    "as_of": "2026-12-26",
+    "label": "Phase 18 reconciliation as built. State reads built, gated or open, and no cell is promoted beyond its fixture evidence.",
+    "vocab": {
+      "state": [
+        "built",
+        "gated",
+        "open"
+      ],
+      "permission": [
+        "not-cleared",
+        "local-only",
+        "cleared"
+      ],
+      "live_evidence": [
+        "none",
+        "earlier-probe",
+        "captured"
+      ]
+    },
+    "definitions": {
+      "built": "Implemented and exercised by a runnable check in this repository. It says nothing about a live provider, a phone or a publication.",
+      "gated": "Implemented and proven on fixtures, and waiting on an owner step: the clearance of one exact operation, or a publication, cost or rights decision.",
+      "open": "Not implemented, unsupported by the provider, or without a selected source or enough evidence.",
+      "cell_rule": "A family and mode cell takes the weakest state of the parts its declared sources need; what is built today is named beside it."
+    },
+    "boundaries": {
+      "satellite_limit": {
+        "extended": false,
+        "statement": "The ISS keeps its provisional 1 day element-age limit by owner decision and every other satellite is identity only in Objects. Neither Phase 18 nor its acceptance raises, widens or removes a satellite limit, and the Sky Map's own limit stays map-only."
+      },
+      "production_eligibility": "A provider operation is eligible only when its current owner permission and a representative capture are both recorded, each on its own. Today no operation has either."
+    },
+    "families": [
+      {
+        "id": "stars-bright-core",
+        "ui_family": "Stars",
+        "cells": {
+          "exact": {
+            "state": "open",
+            "built": "Popular stars answer by name and designation on the device. HIP n inside its extent can ask the sesame_designation operation, proven on synthetic answers only.",
+            "gate": "No Hipparcos core index exists: the owner has not staged bright-stars.csv and nothing was measured on a phone (G3, G4, G6). The live HIP route needs the owner to clear sesame_designation and reply to the drafted SIMBAD request (G1).",
+            "evidence": [
+              "test/features/catalog/data/repositories/fixed_sky_discovery_test.dart",
+              "test/features/catalog/domain/identity/catalogue_search_test.dart",
+              "docs/data/catalogue-paths-vectors.json"
+            ]
+          },
+          "name": {
+            "state": "gated",
+            "built": "Popular star names on the device. After the person chooses Stars, the sesame_name operation resolves the typed text, as a resolver: never a complete scope and never a miss.",
+            "gate": "The owner has not cleared sesame_name; the SIMBAD rights request is drafted and unsent (G1). No Sesame answer was ever captured, so the answer format is unconfirmed.",
+            "evidence": [
+              "test/features/catalog/data/repositories/fixed_sky_discovery_test.dart",
+              "test/features/catalog/presentation/screens/catalogue_search_screen_test.dart",
+              "docs/catalogue-search-feasibility.md"
+            ]
+          },
+          "alias": {
+            "state": "gated",
+            "built": "Popular aliases on the device. A Sesame answer carries the identifiers its resolvers list, kept with the row.",
+            "gate": "Same clearance and rights gate as the name cell (G1). Alias coverage was never tested live: the matrix records documented-not-tested.",
+            "evidence": [
+              "test/features/catalog/data/repositories/fixed_sky_discovery_test.dart",
+              "docs/catalogue-search-feasibility.md"
+            ]
+          },
+          "prefix": {
+            "state": "open",
+            "built": "Prefix search over the Popular names and the installed index on the device only.",
+            "gate": "Sesame is a resolver: a wildcard, a one-letter name and a paged request send nothing. No cleared star name portions exist, because AT-HYG is a candidate whose licence chain is unresolved (G3).",
+            "evidence": [
+              "test/features/catalog/data/repositories/fixed_sky_discovery_test.dart",
+              "test/features/catalog/data/repositories/catalogue_search_repository_test.dart",
+              "docs/catalogue-search-feasibility.md"
+            ]
+          },
+          "typo": {
+            "state": "open",
+            "built": "Spelling candidates from the bundled Popular names, four letters or more, shown as labelled suggestions that need a tap.",
+            "gate": "SIMBAD equality gives no typo correction (a probe of 2026-10-10 found none) and no cleared star name index exists. No digit-change probe runs for HIP.",
+            "evidence": [
+              "test/features/catalog/data/repositories/catalogue_search_repository_test.dart",
+              "docs/catalogue-search-feasibility.md"
+            ]
+          }
+        }
+      },
+      {
+        "id": "stars-deep",
+        "ui_family": "Stars",
+        "cells": {
+          "exact": {
+            "state": "gated",
+            "built": "Gaia DR3 followed by up to 19 digits goes to the vizier_gaia_dr3 operation and, after a recoverable failure only, to the esa_gaia_dr3 backup. Every digit is kept as text. Proven on synthetic answers.",
+            "gate": "The owner has not cleared either operation. That the two services answer the same release is a fixture-level claim, never measured against a live answer. No obscure Gaia identifier was captured, and the owner may still ask ESA to confirm (optional, G1).",
+            "evidence": [
+              "test/features/catalog/data/repositories/fixed_sky_discovery_test.dart",
+              "docs/data/catalogue-paths-vectors.json",
+              "docs/catalogue-d0-report.md"
+            ]
+          },
+          "name": {
+            "state": "open",
+            "built": "Nothing: the Gaia table has no name search and Sesame names fixed-sky objects, not a Gaia source search.",
+            "gate": "No adapter and no measurement: coverage not-measured (G2).",
+            "evidence": [
+              "docs/catalogue-search-feasibility.md"
+            ]
+          },
+          "alias": {
+            "state": "open",
+            "built": "Nothing for Gaia aliases.",
+            "gate": "No adapter and no measurement (G2).",
+            "evidence": [
+              "docs/catalogue-search-feasibility.md"
+            ]
+          },
+          "prefix": {
+            "state": "open",
+            "built": "Nothing: a bare number never picks Gaia and a partial identifier sends nothing.",
+            "gate": "A Gaia prefix operation was not approved and the matrix records it not measured (G2).",
+            "evidence": [
+              "test/features/catalog/domain/identity/catalogue_search_test.dart",
+              "docs/catalogue-search-feasibility.md"
+            ]
+          },
+          "typo": {
+            "state": "open",
+            "built": "Nothing: a Gaia number is exact only.",
+            "gate": "No digit-change probe exists for a remote namespace, so a mistyped Gaia number is never offered a neighbour. Numeric typo recall is unmeasured (G2).",
+            "evidence": [
+              "test/features/catalog/data/repositories/catalogue_search_repository_test.dart",
+              "docs/catalogue-search-feasibility.md"
+            ]
+          }
+        }
+      },
+      {
+        "id": "deep-sky-core",
+        "ui_family": "Deep sky",
+        "cells": {
+          "exact": {
+            "state": "gated",
+            "built": "M, NGC and IC designations are answered by the identifier route of a published prefix release, with a complete miss proved for the named OpenNGC release (v20260501); PGC is alias only. Rehearsed on a synthetic release through a fake bucket.",
+            "gate": "No release is published and no origin is enrolled in production. R2 publication, the production range and cache test and the kill-switch rehearsal are deferred (G5, G6), and nothing was measured on a phone (G4). Owner cost and rights gates sit with Phase 20.",
+            "evidence": [
+              "test/features/catalog/data/artifacts/catalogue_prefix_store_test.dart",
+              "scripts/test_catalogue_prefix_build.py",
+              "test/features/catalog/data/artifacts/catalogue_release_test.dart"
+            ]
+          },
+          "name": {
+            "state": "gated",
+            "built": "Name shards of at most 24 KiB per prefix page, read on demand, over OpenNGC names including its common names (65,765 aliases on a laptop).",
+            "gate": "Same publication, cost and device gates as the exact cell (G4, G5, G6). The byte and read limits are unmeasured proposals.",
+            "evidence": [
+              "test/features/catalog/data/artifacts/catalogue_prefix_store_test.dart",
+              "scripts/test_catalogue_prefix_build.py"
+            ]
+          },
+          "alias": {
+            "state": "gated",
+            "built": "The same shards carry the cross-identifiers OpenNGC lists (65,277 alias keys on a laptop).",
+            "gate": "Same gates as the exact cell (G4, G5, G6).",
+            "evidence": [
+              "test/features/catalog/data/artifacts/catalogue_prefix_store_test.dart",
+              "scripts/test_catalogue_prefix_build.py"
+            ]
+          },
+          "prefix": {
+            "state": "gated",
+            "built": "One page per prefix search, with at most 3 reads and 100 KB shared with the rest of the search.",
+            "gate": "Same gates as the exact cell (G4, G5, G6).",
+            "evidence": [
+              "test/features/catalog/data/artifacts/catalogue_prefix_store_test.dart",
+              "test/features/catalog/data/repositories/catalogue_search_repository_test.dart"
+            ]
+          },
+          "typo": {
+            "state": "gated",
+            "built": "One-deletion shards for a name spelling and up to 24 digit-changed designations after a confirmed scoped miss. A suggestion always needs a tap.",
+            "gate": "Same gates as the exact cell (G4, G5, G6). Typo recall was only shown on synthetic rows.",
+            "evidence": [
+              "test/features/catalog/data/artifacts/catalogue_prefix_store_test.dart",
+              "test/features/catalog/data/repositories/catalogue_search_repository_test.dart",
+              "test/features/catalog/presentation/screens/catalogue_search_screen_test.dart"
+            ]
+          }
+        }
+      },
+      {
+        "id": "deep-sky-deep",
+        "ui_family": "Deep sky",
+        "cells": {
+          "exact": {
+            "state": "open",
+            "built": "PGC n inside its extent can ask the sesame_designation operation on synthetic answers; the portions answer a PGC hit as alias only, never an absence.",
+            "gate": "PGC2003, 2MASS XSC, Legacy Surveys, Pan-STARRS1 and SDSS rights replies are drafted and unsent (G1), none is measured (G2), and no adapter exists for 2MASS XSC or the surveys. The owner has not cleared sesame_designation.",
+            "evidence": [
+              "test/features/catalog/data/repositories/fixed_sky_discovery_test.dart",
+              "test/features/catalog/data/artifacts/catalogue_prefix_store_test.dart"
+            ]
+          },
+          "name": {
+            "state": "open",
+            "built": "After the person chooses Deep sky, the sesame_name resolver is the only route, shared with Stars.",
+            "gate": "PGC2003, 2MASS XSC, Legacy Surveys, Pan-STARRS1 and SDSS rights replies are drafted and unsent (G1), none is measured (G2), and no adapter exists for 2MASS XSC or the surveys.",
+            "evidence": [
+              "test/features/catalog/data/repositories/fixed_sky_discovery_test.dart",
+              "docs/catalogue-search-feasibility.md"
+            ]
+          },
+          "alias": {
+            "state": "open",
+            "built": "Nothing beyond the identifiers a Sesame answer lists.",
+            "gate": "PGC2003, 2MASS XSC, Legacy Surveys, Pan-STARRS1 and SDSS rights replies are drafted and unsent (G1), none is measured (G2), and no adapter exists for 2MASS XSC or the surveys.",
+            "evidence": [
+              "test/features/catalog/data/repositories/fixed_sky_discovery_test.dart"
+            ]
+          },
+          "prefix": {
+            "state": "open",
+            "built": "Nothing: no cleared survey name portions exist.",
+            "gate": "PGC2003, 2MASS XSC, Legacy Surveys, Pan-STARRS1 and SDSS rights replies are drafted and unsent (G1), none is measured (G2), and no adapter exists for 2MASS XSC or the surveys.",
+            "evidence": [
+              "docs/catalogue-search-feasibility.md"
+            ]
+          },
+          "typo": {
+            "state": "open",
+            "built": "Nothing: no survey digit-change probe exists.",
+            "gate": "PGC2003, 2MASS XSC, Legacy Surveys, Pan-STARRS1 and SDSS rights replies are drafted and unsent (G1), none is measured (G2), and no adapter exists for 2MASS XSC or the surveys.",
+            "evidence": [
+              "docs/catalogue-search-feasibility.md"
+            ]
+          }
+        }
+      },
+      {
+        "id": "solar-system",
+        "ui_family": "Solar system",
+        "cells": {
+          "exact": {
+            "state": "open",
+            "built": "The Sun, the Moon and the planets of the Popular list are found by name and open their detail page. A moon of the snapshot opens by its own route with identity and an unsupported position.",
+            "gate": "Dwarf planets and the 460 moons of the JPL snapshot are not in the Objects search: moons open by route only, identity first, with position unsupported. No search source for them is built, and a name the snapshot lacks is not proof that no moon exists.",
+            "evidence": [
+              "test/features/catalog/domain/identity/natural_satellite_observing_test.dart",
+              "test/features/catalog/presentation/screens/object_detail_screen_test.dart",
+              "docs/natural-satellite-directory.md"
+            ]
+          },
+          "name": {
+            "state": "open",
+            "built": "Popular solar-system names on the device.",
+            "gate": "Dwarf planets and the 460 moons of the JPL snapshot are not in the Objects search: moons open by route only, identity first, with position unsupported. No search source for them is built, and a name the snapshot lacks is not proof that no moon exists.",
+            "evidence": [
+              "test/features/catalog/data/repositories/catalogue_search_repository_test.dart",
+              "test/features/catalog/presentation/screens/catalogue_search_screen_test.dart"
+            ]
+          },
+          "alias": {
+            "state": "open",
+            "built": "Popular aliases on the device.",
+            "gate": "Dwarf planets and the 460 moons of the JPL snapshot are not in the Objects search: moons open by route only, identity first, with position unsupported. No search source for them is built, and a name the snapshot lacks is not proof that no moon exists.",
+            "evidence": [
+              "test/features/catalog/data/repositories/catalogue_search_repository_test.dart"
+            ]
+          },
+          "prefix": {
+            "state": "open",
+            "built": "Prefix search over the Popular names.",
+            "gate": "Dwarf planets and the 460 moons of the JPL snapshot are not in the Objects search: moons open by route only, identity first, with position unsupported. No search source for them is built, and a name the snapshot lacks is not proof that no moon exists.",
+            "evidence": [
+              "test/features/catalog/data/repositories/catalogue_search_repository_test.dart"
+            ]
+          },
+          "typo": {
+            "state": "open",
+            "built": "Spelling candidates from the bundled Popular names.",
+            "gate": "Dwarf planets and the 460 moons of the JPL snapshot are not in the Objects search: moons open by route only, identity first, with position unsupported. No search source for them is built, and a name the snapshot lacks is not proof that no moon exists.",
+            "evidence": [
+              "test/features/catalog/data/repositories/catalogue_search_repository_test.dart"
+            ]
+          }
+        }
+      },
+      {
+        "id": "small-bodies",
+        "ui_family": "Small bodies",
+        "cells": {
+          "exact": {
+            "state": "gated",
+            "built": "A recognised designation (C/2025 R3, 73P, 73P-B, 3I/ATLAS, 2024 YR4, MPC 433) goes to jpl_sbdb_exact in JPL syntax. Parent and fragments stay separate rows. Proven on synthetic answers.",
+            "gate": "The owner has not cleared the jpl_sbdb operations and the JPL request stays drafted and unsent (G1). The adapter never asked JPL for C/2025 R3; an earlier read-only request of the D0 report found it (SPK 1004093), which is not this adapter's proof. A chosen comet or asteroid reads --:-- until the owner decides how an SPK ID is obtained.",
+            "evidence": [
+              "test/features/catalog/data/repositories/sbdb_discovery_test.dart",
+              "test/features/catalog/data/repositories/catalogue_search_repository_test.dart",
+              "docs/catalogue-d0-report.md"
+            ]
+          },
+          "name": {
+            "state": "gated",
+            "built": "After the person chooses Small bodies, jpl_sbdb_name sends the text. One match is JPL's own resolution; several stay a candidate list and one tapped candidate asks once more. PANSTARRS stays a list.",
+            "gate": "The owner has not cleared the jpl_sbdb operations and the JPL request stays drafted and unsent (G1). No real PANSTARRS list was captured, so the representative proof stays open.",
+            "evidence": [
+              "test/features/catalog/data/repositories/sbdb_discovery_test.dart",
+              "test/features/catalog/presentation/screens/catalogue_search_screen_test.dart"
+            ]
+          },
+          "alias": {
+            "state": "gated",
+            "built": "JPL's own resolution of an alternate designation through the same two operations.",
+            "gate": "The owner has not cleared the jpl_sbdb operations and the JPL request stays drafted and unsent (G1). Alias coverage was never tested live (matrix: documented-not-tested).",
+            "evidence": [
+              "test/features/catalog/data/repositories/sbdb_discovery_test.dart",
+              "docs/catalogue-search-feasibility.md"
+            ]
+          },
+          "prefix": {
+            "state": "open",
+            "built": "Prefix search over the Popular names on the device only.",
+            "gate": "JPL has no prefix search and a wildcard sends nothing. Quaero showed candidates in a bounded probe but is not an adopted source and has no adapter.",
+            "evidence": [
+              "test/features/catalog/data/repositories/sbdb_discovery_test.dart",
+              "docs/catalogue-search-feasibility.md"
+            ]
+          },
+          "typo": {
+            "state": "open",
+            "built": "Spelling candidates from the bundled Popular names only.",
+            "gate": "No typo search exists at JPL, Quaero has no adapter, and no digit-change probe runs for a remote namespace. Numeric typo recall is unmeasured.",
+            "evidence": [
+              "test/features/catalog/data/repositories/catalogue_search_repository_test.dart",
+              "docs/catalogue-search-feasibility.md"
+            ]
+          }
+        }
+      },
+      {
+        "id": "artificial-satellites",
+        "ui_family": "Satellites",
+        "cells": {
+          "exact": {
+            "state": "gated",
+            "built": "ISS, International Space Station and NORAD 25544 open the one station row. NORAD n or SATCAT n (1 to 9 digits) asks celestrak_satcat_exact, after the saved active copy when it holds the number. A SATCAT record is an identity with or without elements.",
+            "gate": "The owner has not cleared the celestrak_satcat operations and the CelesTrak request stays drafted and unsent (G1); any status but 200 stops every CelesTrak request. The empty-answer text is unverified and the SATCAT columns were never captured live. Non-ISS satellites stay identity only in Objects and this reconciliation does not extend any satellite limit.",
+            "evidence": [
+              "test/features/catalog/data/repositories/satcat_discovery_test.dart",
+              "test/features/catalog/presentation/screens/iss_objects_route_test.dart",
+              "docs/orbit-provider-contracts.md"
+            ]
+          },
+          "name": {
+            "state": "gated",
+            "built": "The saved active group is searched without a request when its copy is eligible. After the person chooses Satellites, celestrak_satcat_name sends the text, cut at 50 rows.",
+            "gate": "The owner has not cleared the celestrak_satcat operations and the CelesTrak request stays drafted and unsent (G1); any status but 200 stops every CelesTrak request. Non-ISS satellites stay identity only in Objects and this reconciliation does not extend any satellite limit.",
+            "evidence": [
+              "test/features/catalog/data/repositories/satcat_discovery_test.dart",
+              "test/features/catalog/presentation/screens/catalogue_search_screen_test.dart",
+              "docs/catalogue-search-feasibility.md"
+            ]
+          },
+          "alias": {
+            "state": "open",
+            "built": "Nothing: the station's three exact names are fixed and SATCAT lists no aliases.",
+            "gate": "No alias source exists and the matrix records it not measured. Non-ISS satellites stay identity only in Objects and this reconciliation does not extend any satellite limit.",
+            "evidence": [
+              "test/features/catalog/presentation/screens/iss_objects_route_test.dart",
+              "docs/catalogue-search-feasibility.md"
+            ]
+          },
+          "prefix": {
+            "state": "gated",
+            "built": "The saved active copy answers exact, prefix and word-start names. SATCAT NAME is a provider substring match.",
+            "gate": "The owner has not cleared the celestrak_satcat operations and the CelesTrak request stays drafted and unsent (G1); any status but 200 stops every CelesTrak request. What NAME matches beyond a substring is not established. Non-ISS satellites stay identity only in Objects and this reconciliation does not extend any satellite limit.",
+            "evidence": [
+              "test/features/catalog/data/repositories/satcat_discovery_test.dart",
+              "docs/catalogue-search-feasibility.md"
+            ]
+          },
+          "typo": {
+            "state": "open",
+            "built": "Spelling candidates from the bundled Popular names only.",
+            "gate": "CelesTrak gives no typo search, nothing was measured, and no digit-change probe runs for NORAD or SATCAT. Non-ISS satellites stay identity only in Objects and this reconciliation does not extend any satellite limit.",
+            "evidence": [
+              "test/features/catalog/data/repositories/catalogue_search_repository_test.dart",
+              "docs/catalogue-search-feasibility.md"
+            ]
+          }
+        }
+      },
+      {
+        "id": "constellations",
+        "ui_family": "Constellations",
+        "cells": {
+          "exact": {
+            "state": "open",
+            "built": "The bundled Popular constellations are found by name under the Constellations group, with identity only.",
+            "gate": "No identity source is selected: the VI/49 constellation boundaries are a candidate whose licence text is unread (A11), and the matrix records no-source-selected (G3).",
+            "evidence": [
+              "test/features/catalog/presentation/screens/catalogue_search_screen_test.dart",
+              "test/features/catalog/data/repositories/catalogue_search_repository_test.dart"
+            ]
+          },
+          "name": {
+            "state": "open",
+            "built": "Popular constellation names on the device.",
+            "gate": "No identity source is selected: the VI/49 constellation boundaries are a candidate whose licence text is unread (A11), and the matrix records no-source-selected (G3).",
+            "evidence": [
+              "test/features/catalog/presentation/screens/catalogue_search_screen_test.dart"
+            ]
+          },
+          "alias": {
+            "state": "open",
+            "built": "Popular aliases on the device.",
+            "gate": "No identity source is selected: the VI/49 constellation boundaries are a candidate whose licence text is unread (A11), and the matrix records no-source-selected (G3).",
+            "evidence": [
+              "test/features/catalog/data/repositories/catalogue_search_repository_test.dart"
+            ]
+          },
+          "prefix": {
+            "state": "open",
+            "built": "Prefix search over the Popular names.",
+            "gate": "No identity source is selected: the VI/49 constellation boundaries are a candidate whose licence text is unread (A11), and the matrix records no-source-selected (G3).",
+            "evidence": [
+              "test/features/catalog/data/repositories/catalogue_search_repository_test.dart"
+            ]
+          },
+          "typo": {
+            "state": "open",
+            "built": "Spelling candidates from the bundled Popular names.",
+            "gate": "No identity source is selected: the VI/49 constellation boundaries are a candidate whose licence text is unread (A11), and the matrix records no-source-selected (G3).",
+            "evidence": [
+              "test/features/catalog/data/repositories/catalogue_search_repository_test.dart"
+            ]
+          }
+        }
+      }
+    ],
+    "operations": [
+      {
+        "id": "sesame_name",
+        "service": "Sesame (CDS Strasbourg)",
+        "source_refs": [
+          "simbad"
+        ],
+        "permission": "not-cleared",
+        "permission_note": "Not cleared: the owner has not cleared this operation by name and the SIMBAD rights request is drafted and unsent.",
+        "live_evidence": "earlier-probe",
+        "live_evidence_note": "One Sesame request for M31 was timed in the D0 report (2,124 ms first, 484 ms median); its answer text was not kept, so the answer format is unconfirmed.",
+        "evidence": [
+          "test/features/catalog/data/repositories/fixed_sky_discovery_test.dart",
+          "docs/catalogue-search-feasibility.md"
+        ],
+        "production_eligible": false,
+        "blocker": "Owner clearance of this operation, a sent and answered SIMBAD request, and one permitted capture of a real Sesame answer."
+      },
+      {
+        "id": "sesame_designation",
+        "service": "Sesame (CDS Strasbourg)",
+        "source_refs": [
+          "simbad"
+        ],
+        "permission": "not-cleared",
+        "permission_note": "Not cleared: separate from sesame_name; clearing one clears nothing else.",
+        "live_evidence": "earlier-probe",
+        "live_evidence_note": "The same single M31 timing in the D0 report; no PGC or HIP answer was captured.",
+        "evidence": [
+          "test/features/catalog/data/repositories/fixed_sky_discovery_test.dart",
+          "docs/catalogue-search-feasibility.md"
+        ],
+        "production_eligible": false,
+        "blocker": "Owner clearance of this operation, a SIMBAD reply, and a capture of an M, NGC, IC, PGC and HIP answer."
+      },
+      {
+        "id": "vizier_gaia_dr3",
+        "service": "VizieR TAP (CDS)",
+        "source_refs": [
+          "gaia-dr3"
+        ],
+        "permission": "not-cleared",
+        "permission_note": "Not cleared: the ESA non-commercial position covers the data and credit; it does not clear this operation.",
+        "live_evidence": "earlier-probe",
+        "live_evidence_note": "One Gaia DR3 identifier was timed through VizieR in the D0 report (569 ms first); no answer was kept and no obscure identifier was tried.",
+        "evidence": [
+          "test/features/catalog/data/repositories/fixed_sky_discovery_test.dart",
+          "docs/catalogue-d0-report.md"
+        ],
+        "production_eligible": false,
+        "blocker": "Owner clearance of this operation and one permitted capture of an obscure Gaia identifier."
+      },
+      {
+        "id": "esa_gaia_dr3",
+        "service": "ESA Gaia archive TAP",
+        "source_refs": [
+          "gaia-dr3"
+        ],
+        "permission": "not-cleared",
+        "permission_note": "Not cleared: separate from the VizieR operation, and asked only after a recoverable primary failure.",
+        "live_evidence": "earlier-probe",
+        "live_evidence_note": "One backup timing in the D0 report (3,758 ms first); the same-release claim between the two services is a fixture-level claim.",
+        "evidence": [
+          "test/features/catalog/data/repositories/fixed_sky_discovery_test.dart",
+          "docs/catalogue-d0-report.md"
+        ],
+        "production_eligible": false,
+        "blocker": "Owner clearance of this operation and evidence that both services answer the same release."
+      },
+      {
+        "id": "jpl_sbdb_exact",
+        "service": "JPL SSD small-body API",
+        "source_refs": [
+          "jpl-sbdb"
+        ],
+        "permission": "not-cleared",
+        "permission_note": "Not cleared: the owner approved orbit operations on 2026-12-19 and one orbit smoke request on 2026-12-20; neither clears discovery.",
+        "live_evidence": "earlier-probe",
+        "live_evidence_note": "A D0 read-only request found C/2025 R3 (SPK 1004093); the 2026-12-20 smoke test asked one SBDB orbit request. Neither is this adapter's request form.",
+        "evidence": [
+          "test/features/catalog/data/repositories/sbdb_discovery_test.dart",
+          "docs/catalogue-d0-report.md",
+          "docs/orbit-provider-contracts.md"
+        ],
+        "production_eligible": false,
+        "blocker": "Owner clearance of this operation and a capture of C/2025 R3, a fragment and an interstellar designation."
+      },
+      {
+        "id": "jpl_sbdb_name",
+        "service": "JPL SSD small-body API",
+        "source_refs": [
+          "jpl-sbdb"
+        ],
+        "permission": "not-cleared",
+        "permission_note": "Not cleared: separate from jpl_sbdb_exact.",
+        "live_evidence": "earlier-probe",
+        "live_evidence_note": "The D0 request used the same name parameter for one comet; a candidate list such as PANSTARRS was never captured from JPL.",
+        "evidence": [
+          "test/features/catalog/data/repositories/sbdb_discovery_test.dart",
+          "docs/catalogue-d0-report.md"
+        ],
+        "production_eligible": false,
+        "blocker": "Owner clearance of this operation and a capture of a real PANSTARRS candidate list."
+      },
+      {
+        "id": "celestrak_satcat_exact",
+        "service": "CelesTrak SATCAT",
+        "source_refs": [
+          "celestrak"
+        ],
+        "permission": "not-cleared",
+        "permission_note": "Not cleared: the CelesTrak request is drafted and unsent, and the app's policy is investigation only.",
+        "live_evidence": "none",
+        "live_evidence_note": "No SATCAT record by number was ever captured; the 2026-12-20 smoke test asked element data only.",
+        "evidence": [
+          "test/features/catalog/data/repositories/satcat_discovery_test.dart",
+          "docs/orbit-provider-contracts.md"
+        ],
+        "production_eligible": false,
+        "blocker": "Owner clearance of this operation, a permitted capture of one SATCAT record and the empty-answer text."
+      },
+      {
+        "id": "celestrak_satcat_name",
+        "service": "CelesTrak SATCAT",
+        "source_refs": [
+          "celestrak"
+        ],
+        "permission": "not-cleared",
+        "permission_note": "Not cleared: separate from the exact operation.",
+        "live_evidence": "earlier-probe",
+        "live_evidence_note": "A bounded probe of 2026-10-10 asked NAME=ISS with MAX=6 and kept payload evidence only: no status or headers, seven rows.",
+        "evidence": [
+          "test/features/catalog/data/repositories/satcat_discovery_test.dart",
+          "docs/catalogue-search-feasibility.md"
+        ],
+        "production_eligible": false,
+        "blocker": "Owner clearance of this operation and a permitted capture that keeps status and headers."
+      },
+      {
+        "id": "catalogue_portions",
+        "service": "Published name portions (R2 prefix release)",
+        "source_refs": [
+          "openngc"
+        ],
+        "permission": "not-cleared",
+        "permission_note": "Not cleared: no origin is enrolled in production. Publication waits on the owner cost and rights gates, with the production range and cache test and the kill-switch rehearsal deferred.",
+        "live_evidence": "none",
+        "live_evidence_note": "Fixture rehearsal on a local fake bucket and laptop measurements of the real OpenNGC rows. Nothing was published and nothing was read on a phone.",
+        "evidence": [
+          "test/features/catalog/data/artifacts/catalogue_prefix_store_test.dart",
+          "scripts/test_catalogue_prefix_build.py",
+          "docs/catalogue-search-feasibility.md"
+        ],
+        "production_eligible": false,
+        "blocker": "Owner cost and rights decision, a published release that passes the rehearsal, and named-phone measurements (Phase 20)."
+      },
+      {
+        "id": "active_satellites",
+        "service": "Saved Sky Map active group (device copy)",
+        "source_refs": [
+          "celestrak"
+        ],
+        "permission": "local-only",
+        "permission_note": "Local only: it reads the one copy the Sky Map saved and asks no service. The copy exists only if the map's own opt-in fetch ran.",
+        "live_evidence": "none",
+        "live_evidence_note": "Exercised with synthetic copies; no real active group was captured for this source.",
+        "evidence": [
+          "test/features/catalog/data/repositories/satcat_discovery_test.dart",
+          "test/features/catalog/presentation/screens/iss_objects_route_test.dart"
+        ],
+        "production_eligible": false,
+        "blocker": "None for the read itself; the map's own opt-in fetch keeps its own owner provisional limits."
+      }
+    ],
+    "cases": [
+      {
+        "id": "exact-comet-and-aliases",
+        "case": "Exact comet designation and aliases (C/2025 R3)",
+        "state": "gated",
+        "built": "C/2025 R3, c2025r3 and a lower-case spelling resolve to one key; the adapter parses a documented SBDB answer on synthetic data.",
+        "gate": "Pending proof: the adapter never asked JPL, and the earlier D0 read of C/2025 R3 is not this adapter's capture. The owner has not cleared jpl_sbdb_exact.",
+        "evidence": [
+          "test/features/catalog/data/repositories/sbdb_discovery_test.dart",
+          "docs/data/catalogue-paths-vectors.json",
+          "docs/catalogue-d0-report.md"
+        ]
+      },
+      {
+        "id": "ambiguous-panstarrs",
+        "case": "Ambiguous PANSTARRS names",
+        "state": "gated",
+        "built": "A name search yields a candidate list that is never collapsed to one comet; one tapped candidate asks once.",
+        "gate": "No real PANSTARRS list was captured, so the representative live proof is open. Not cleared: jpl_sbdb_name.",
+        "evidence": [
+          "test/features/catalog/data/repositories/sbdb_discovery_test.dart",
+          "test/features/catalog/presentation/screens/catalogue_search_screen_test.dart"
+        ]
+      },
+      {
+        "id": "deep-stellar-beyond-core",
+        "case": "Deep stellar identifiers beyond the core",
+        "state": "gated",
+        "built": "Gaia DR3 followed by an identifier is exact through VizieR with the ESA archive as backup, on synthetic answers.",
+        "gate": "Not cleared: vizier_gaia_dr3 and esa_gaia_dr3. No obscure identifier was captured and the same-release claim is fixture level.",
+        "evidence": [
+          "test/features/catalog/data/repositories/fixed_sky_discovery_test.dart",
+          "docs/catalogue-d0-report.md"
+        ]
+      },
+      {
+        "id": "non-messier-deep-sky",
+        "case": "Non-Messier deep-sky objects",
+        "state": "gated",
+        "built": "NGC and IC designations and common names resolve through the identifier route and name shards of a synthetic release.",
+        "gate": "No release is published and no origin is enrolled; publication, cost and device measurements are gated (G4, G5, G6).",
+        "evidence": [
+          "test/features/catalog/data/artifacts/catalogue_prefix_store_test.dart",
+          "scripts/test_catalogue_prefix_build.py"
+        ]
+      },
+      {
+        "id": "parent-and-component",
+        "case": "Parent and component identity (73P and 73P-B)",
+        "state": "gated",
+        "built": "Parent and fragments are different rows with their own designation and are never merged.",
+        "gate": "Not cleared: jpl_sbdb_exact. No live fragment answer was captured.",
+        "evidence": [
+          "test/features/catalog/data/repositories/sbdb_discovery_test.dart",
+          "docs/data/catalogue-paths-vectors.json"
+        ]
+      },
+      {
+        "id": "renamed-and-fragmented-comets",
+        "case": "Renamed and fragmented comets",
+        "state": "gated",
+        "built": "Fragments keep distinct keys; permanent redirects carry a renamed identity and a malformed chain is an error, never a miss (Phase 12).",
+        "gate": "Not cleared: jpl_sbdb_exact. A rename seen in a live JPL answer was never captured.",
+        "evidence": [
+          "test/features/catalog/data/repositories/sbdb_discovery_test.dart",
+          "test/features/catalog/domain/identity/identity_redirects_test.dart"
+        ]
+      },
+      {
+        "id": "hyperbolic-orbit",
+        "case": "Hyperbolic orbit",
+        "state": "open",
+        "built": "3I/ATLAS is sent as des=3I on synthetic data and the observing audit lists the hyperbolic family as supported.",
+        "gate": "A chosen comet or asteroid cannot reach geometry: search candidates carry a designation, not the SPK ID an exact orbit needs. The owner has not decided how to obtain it, so the detail page reads --:-- with one reason.",
+        "evidence": [
+          "test/features/catalog/data/repositories/sbdb_discovery_test.dart",
+          "test/features/catalog/presentation/providers/catalogue_visibility_provider_test.dart",
+          "scripts/ephemeris/check_observing_family_acceptance.py"
+        ]
+      },
+      {
+        "id": "missing-photometry",
+        "case": "Missing photometry",
+        "state": "built",
+        "built": "An unknown brightness reads --:-- with Brightness unknown and no naked-eye verdict on rows and on the detail page; JPL list requests ask for no physical parameters.",
+        "gate": "none",
+        "evidence": [
+          "test/features/catalog/presentation/providers/catalogue_visibility_provider_test.dart",
+          "test/features/catalog/domain/services/catalogue_visibility_test.dart",
+          "test/features/catalog/presentation/screens/object_detail_screen_test.dart"
+        ]
+      },
+      {
+        "id": "natural-satellite-unsupported-kernel",
+        "case": "Natural satellite with an unsupported kernel",
+        "state": "built",
+        "built": "A moon of the dated JPL snapshot opens by its own route with identity, an unsupported position and one reason pill.",
+        "gate": "none",
+        "evidence": [
+          "test/features/catalog/domain/identity/natural_satellite_observing_test.dart",
+          "test/features/catalog/presentation/screens/object_detail_screen_test.dart",
+          "docs/natural-satellite-directory.md"
+        ]
+      },
+      {
+        "id": "large-satellite-identifier",
+        "case": "Large satellite identifiers",
+        "state": "built",
+        "built": "NORAD n and SATCAT n accept 1 to 9 digits kept as text, and 100001 is a fixture case.",
+        "gate": "none",
+        "evidence": [
+          "test/features/catalog/data/repositories/satcat_discovery_test.dart",
+          "test/features/catalog/domain/identity/catalogue_search_test.dart",
+          "docs/data/catalogue-paths-vectors.json"
+        ]
+      },
+      {
+        "id": "stale-and-decayed-satellites",
+        "case": "Stale and decayed non-ISS satellites",
+        "state": "built",
+        "built": "A decayed SATCAT record is labelled decayed on synthetic data and a non-ISS satellite shows identity only, with position and passes --:-- and one Orbit accuracy not yet verified pill.",
+        "gate": "none",
+        "evidence": [
+          "test/features/catalog/data/repositories/satcat_discovery_test.dart",
+          "test/features/catalog/presentation/screens/object_detail_screen_test.dart",
+          "test/features/catalog/presentation/screens/iss_objects_route_test.dart"
+        ]
+      },
+      {
+        "id": "iss-gates",
+        "case": "ISS gates preserved",
+        "state": "open",
+        "built": "The station keeps its own Astr ID, its three exact names and its provisional 1 day element-age limit, which the owner enabled for the ISS only.",
+        "gate": "The observing audit reports CAT-07 open with 2 of 10 families blocked (both satellite branches). Captures stay manual and date-critical, the hand-over through the Sky Map with satellite=25544 is untested, and the CelesTrak retry permission awaits the owner.",
+        "evidence": [
+          "test/features/catalog/presentation/screens/iss_objects_route_test.dart",
+          "scripts/ephemeris/check_observing_family_acceptance.py",
+          "docs/orbit-provider-contracts.md"
+        ]
+      },
+      {
+        "id": "service-down-slow-or-erroring",
+        "case": "An upstream service down, slow or returning errors",
+        "state": "built",
+        "built": "Timeouts, outages, rate limits, pauses, unsupported and uncleared services are typed states with their own words, never a miss, and only a timeout or outage may offer Retry.",
+        "gate": "none",
+        "evidence": [
+          "test/features/catalog/presentation/providers/catalogue_search_provider_test.dart",
+          "test/features/catalog/presentation/screens/catalogue_search_screen_test.dart",
+          "test/features/catalog/data/repositories/catalogue_search_repository_test.dart"
+        ]
+      },
+      {
+        "id": "offline-versus-outage",
+        "case": "Offline miss versus upstream outage",
+        "state": "built",
+        "built": "Offline is its own state with Popular still answering; a complete empty answer is a miss only inside its named scope.",
+        "gate": "none",
+        "evidence": [
+          "test/features/catalog/presentation/providers/catalogue_search_provider_test.dart",
+          "test/features/catalog/presentation/screens/catalogue_search_screen_test.dart"
+        ]
+      },
+      {
+        "id": "rapid-query-and-observer-changes",
+        "case": "Rapid query, location and date changes",
+        "state": "built",
+        "built": "A newer text, a clear or a disposal cancels older work; a late visibility result after an observer change is dropped.",
+        "gate": "none",
+        "evidence": [
+          "test/features/catalog/presentation/providers/catalogue_search_provider_test.dart",
+          "test/features/catalog/presentation/providers/catalogue_visibility_provider_test.dart",
+          "test/features/catalog/presentation/screens/catalogue_search_screen_test.dart"
+        ]
+      },
+      {
+        "id": "failed-publication-or-interrupted-upgrade",
+        "case": "Failed publication, interrupted upgrade and user data",
+        "state": "gated",
+        "built": "A staged release that fails to verify leaves the pointer and the retained previous release alone, and a user's recents and notes are never touched (fake bucket).",
+        "gate": "A real publication, rollback rehearsal and a pack upgrade on a phone were not run; the owner cost and rights gates are open.",
+        "evidence": [
+          "test/features/catalog/data/artifacts/catalogue_prefix_store_test.dart",
+          "test/features/catalog/data/artifacts/catalogue_release_test.dart"
+        ]
+      }
+    ],
+    "gates": [
+      {
+        "id": "G1",
+        "state_at_phase_18_close": "open",
+        "note": "Phase 18 sent no request, recorded no reply and cleared no operation."
+      },
+      {
+        "id": "G2",
+        "state_at_phase_18_close": "narrowed",
+        "note": "No deep-source sample was taken; the Sesame and Gaia adapters are fixture only."
+      },
+      {
+        "id": "G3",
+        "state_at_phase_18_close": "narrowed",
+        "note": "AT-HYG stays unavailable and the constellation source is unselected."
+      },
+      {
+        "id": "G4",
+        "state_at_phase_18_close": "open",
+        "note": "Name and identifier portions were built and rehearsed on a laptop and a fake bucket; nothing was measured on a phone."
+      },
+      {
+        "id": "G5",
+        "state_at_phase_18_close": "narrowed",
+        "note": "The bucket gate is unchanged: O3 and O4 stay deferred and no R2 object was published."
+      },
+      {
+        "id": "G6",
+        "state_at_phase_18_close": "open",
+        "note": "No installed core or pack was measured on a device."
+      }
+    ],
+    "open_items": [
+      {
+        "id": "spk-id",
+        "item": "Comet and asteroid SPK ID: search candidates carry a designation, not the SPK ID an exact orbit needs, so a chosen small body reads --:-- with one reason.",
+        "needs": "An owner decision on how the SPK ID is obtained."
+      },
+      {
+        "id": "title-ellipsis",
+        "item": "AstrListRow titleMaxLines: at 320 wide and 200 percent text the row title reads as an ellipsis and the subtitle breaks per character.",
+        "needs": "A design-system change, website first, then the app."
+      },
+      {
+        "id": "pill-wrap",
+        "item": "The shared pill does not wrap and clips below 320 wide at 200 percent text; the guidance card uses the wrapping info pill.",
+        "needs": "A decision whether the shared pill gains a wrapping variant, website first."
+      },
+      {
+        "id": "glyphs",
+        "item": "Three Tabler glyph paths (eye, eye-off, clock) in app-icons.tsx are hand-written and not byte-verified; the cloud glyph for Too cloudy is a proposal.",
+        "needs": "Verification against the Tabler source and an owner review of the cloud mark."
+      },
+      {
+        "id": "red-mode-pill",
+        "item": "The quiet info pill is faint under Red Mode in fixture captures.",
+        "needs": "Contrast measured on a device in Red Mode."
+      },
+      {
+        "id": "detail-overflow",
+        "item": "An 18 pixel page overflow on the detail page at 320 wide and 200 percent text, in a region not yet found. It occurs with the guidance card absent.",
+        "needs": "Locating the region and fixing it."
+      },
+      {
+        "id": "no-verdict-families",
+        "item": "Deep-sky and comet families get no naked-eye verdict by design: extended sources and non-visual magnitudes are not compared with the sky limit.",
+        "needs": "Nothing, unless the owner wants a different rule."
+      },
+      {
+        "id": "iss-handover",
+        "item": "The hand-over to the Sky Map with satellite=25544 is untested.",
+        "needs": "A route test or a device run."
+      },
+      {
+        "id": "unmeasured-limits",
+        "item": "Every threshold and limit is an unmeasured proposal: the 600 ms pause, the 15 minute absence memory, 50 rows, 100 KB, 24 KiB pages, 3 reads, the 8 MiB ceiling, four active calculations, a 64 entry cache, and the usable and strong visibility thresholds.",
+        "needs": "Named-phone measurements and owner adjustment (Phase 20)."
+      },
+      {
+        "id": "check-docs-gap",
+        "item": "check-docs.mjs does not call check-object-visibility.mjs.",
+        "needs": "Run it by name, or add it to the documentation check."
+      },
+      {
+        "id": "device-evidence",
+        "item": "No TalkBack, VoiceOver, device Red Mode or device timing exists; every screenshot is a fixture capture.",
+        "needs": "Device runs (Phase 20)."
+      },
+      {
+        "id": "live-captures",
+        "item": "No provider operation is cleared and no live capture of any Phase 18 adapter exists.",
+        "needs": "Owner clearance of each exact operation, then permitted captures."
+      },
+      {
+        "id": "moons-search",
+        "item": "Dwarf planets and the 460 moons are not searchable in Objects.",
+        "needs": "A search source over the natural-satellite directory and a decision on dwarf planets."
+      },
+      {
+        "id": "planet-brightness",
+        "item": "Planet brightness in the visibility result is the stored catalogue value, not a per-night estimate.",
+        "needs": "An owner decision."
+      },
+      {
+        "id": "popular-row-build",
+        "item": "Popular groups build all their rows together, so the bounded scheduler is what limits visibility work per list item.",
+        "needs": "Per-row laziness if a measured phone needs it."
+      }
+    ]
+  }
 }

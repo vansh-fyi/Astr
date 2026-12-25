@@ -96,6 +96,10 @@ The same rules on the real OpenNGC v20260501 rows, built from the local referenc
 
 **Not established.** Reads or bytes on a named device, latency, a real bucket's behaviour, the cost of 18 MB of release traffic, an HTTP compression ratio, recall on names a person actually types, a PGC route for any catalogue but the cross-identifiers OpenNGC lists, and any real AT-HYG or Hipparcos portion. A phone keeps only the pages it fetched, under its own 8 MiB ceiling; the whole 18 MB is never installed.
 
+## Reconciliation by family and mode (Phase 18, plan 13)
+
+The evidence above is reconciled against exact, name, alias, prefix and typo for every family in [the catalogue specification](catalogue-spec.md#phase-18-reconciliation-coverage-evidence-and-owner-gates). Of the 40 cells, 14 are gated on an owner step and 26 are open; none is built for its whole declared scope. The bounded live probes in this document are earlier, partial evidence of the services: they are not a capture of any Phase 18 adapter's own request and not a clearance. The Quaero probes show candidate lists for small bodies, but Quaero is not an adopted source and has no adapter, so small-body prefix and typo stay open. No phone budget is measured, so the byte, read and latency numbers stay proposals.
+
 ## Options for the next decision
 
 | Option | Meets the current search ambition? | Cost/reliability tradeoff |

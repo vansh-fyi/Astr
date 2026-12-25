@@ -12,6 +12,10 @@ never contacts a provider or any production endpoint.
   --write-mdx   rewrite the marked block of website/content/catalogue-paths.mdx
   --check-mdx   validate the matrix, then fail if the page block differs from the matrix
 
+The matrix also carries the Phase 18 reconciliation (family by mode state, provider operation
+permission and live evidence, release cases, gates and open items); its rules are in
+validate_reconciliation and its tables are generated into docs/catalogue-spec.md and the site page.
+
 Prototype and candidate rows in the matrix are not adopted sources. The shared
 conventions follow scripts/astr_catalogue_paths.py (offline --check, one ok line).
 """
@@ -31,6 +35,7 @@ MDX_END = "{/* catalogue-matrix:mdx:end */}"
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 GATE_ID = re.compile(r"^G[1-6]$")
 QUESTIONS = "docs/catalogue-source-questions.md"
+SPEC = "docs/catalogue-spec.md"
 
 SOURCE_KEYS = (
     "id", "name", "release", "stated_licence", "evidence", "attribution_text", "obligations",
@@ -47,6 +52,16 @@ VOCAB_KEYS = (
     "obligations", "modes", "gate_states",
 )
 
+
+RECON_KEYS = ("as_of", "label", "vocab", "definitions", "boundaries", "families", "operations", "cases",
+              "gates", "open_items")
+RECON_VOCAB_KEYS = ("state", "permission", "live_evidence")
+RECON_CELL_KEYS = ("state", "built", "gate", "evidence")
+RECON_OP_KEYS = ("id", "service", "source_refs", "permission", "permission_note", "live_evidence",
+                 "live_evidence_note", "evidence", "production_eligible", "blocker")
+RECON_CASE_KEYS = ("id", "case", "state", "built", "gate", "evidence")
+RECON_GATE_KEYS = ("id", "state_at_phase_18_close", "note")
+RECON_ITEM_KEYS = ("id", "item", "needs")
 
 # Coverage statuses that make no claim about a source, so an empty source_refs is honest.
 NO_SOURCE_NEEDED = ("not-measured", "unsupported-by-provider", "no-source-selected")
@@ -228,6 +243,171 @@ def validate(matrix):
     for source in by_id.values():
         if source["gate"] not in gate_ids:
             problems.append(f"source {source['id']}: gate {source['gate']} is not a recorded gate")
+    problems += validate_reconciliation(matrix, by_id)
+    return problems
+
+
+def _strings(node, path="$"):
+    """Yield (path, text) for every string below node."""
+    if isinstance(node, str):
+        yield path, node
+    elif isinstance(node, dict):
+        for key, value in node.items():
+            yield from _strings(value, f"{path}.{key}")
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            yield from _strings(value, f"{path}[{index}]")
+
+
+def _evidence_problems(where, evidence):
+    if not isinstance(evidence, list) or not evidence:
+        return [f"{where}: evidence must be a non-empty list of repository paths"]
+    found = []
+    for item in evidence:
+        if not isinstance(item, str) or not item.strip() or item.startswith("/") or ".." in item.split("/"):
+            found.append(f"{where}: evidence {item!r} is not a repository-relative path")
+        elif not (ROOT / item).is_file():
+            found.append(f"{where}: evidence {item} is not a file in this repository")
+    return found
+
+
+def validate_reconciliation(matrix, by_id):
+    """Rules for the Phase 18 reconciliation block (D-07, D-09, D-14, D-15).
+
+    A cell is built, gated or open; a gated or open cell names what is outstanding; every claim names
+    a file that exists; nothing is promoted past its rights status; the permission to call an
+    operation and the evidence that it was captured are separate facts, and eligibility needs both.
+    """
+    recon = matrix.get("reconciliation")
+    if not isinstance(recon, dict):
+        return ["missing top-level key reconciliation"]
+    problems = []
+    missing = [key for key in RECON_KEYS if key not in recon]
+    if missing:
+        return [f"reconciliation: missing {', '.join(missing)}"]
+    for path, text in _strings(recon):
+        if MDX_UNSAFE.search(text):
+            problems.append(f"reconciliation {path}: contains a character the page and its tables cannot quote")
+    vocab = recon["vocab"]
+    for key in RECON_VOCAB_KEYS:
+        if not isinstance(vocab.get(key), list) or not vocab[key]:
+            problems.append(f"reconciliation vocab.{key} must be a non-empty list")
+    if problems:
+        return problems
+    states, modes = vocab["state"], matrix["vocab"]["modes"]
+    if sorted(states) != sorted(("built", "gated", "open")):
+        problems.append("reconciliation vocab.state must be exactly built, gated and open")
+
+    matrix_cells = {family["id"]: family["cells"] for family in matrix["families"]}
+    seen = []
+    for family in recon["families"]:
+        fid = family.get("id", "<no id>")
+        seen.append(fid)
+        if not family.get("ui_family"):
+            problems.append(f"reconciliation family {fid}: missing ui_family")
+        cells = family.get("cells", {})
+        if sorted(cells) != sorted(modes):
+            problems.append(f"reconciliation family {fid}: cells must be exactly {', '.join(modes)}")
+            continue
+        for mode in modes:
+            cell = cells[mode]
+            where = f"reconciliation family {fid} mode {mode}"
+            absent = [key for key in RECON_CELL_KEYS if key not in cell]
+            if absent:
+                problems.append(f"{where}: missing {', '.join(absent)}")
+                continue
+            if cell["state"] not in states:
+                problems.append(f"{where}: state {cell['state']!r} is not built, gated or open")
+                continue
+            if cell["state"] == "built" and cell["gate"] != "none":
+                problems.append(f"{where}: a built cell has gate none, a gated or open cell names its gate")
+            if cell["state"] != "built" and cell["gate"] == "none":
+                problems.append(f"{where}: a {cell['state']} cell must name what is outstanding")
+            problems += _evidence_problems(where, cell["evidence"])
+            source = matrix_cells.get(fid, {}).get(mode)
+            if source is None:
+                continue
+            if source["coverage_status"] == "no-source-selected" and cell["state"] != "open":
+                problems.append(f"{where}: no source is selected, so the cell is open")
+            if cell["state"] == "built" and source["rights_status"] in (
+                    "live-only-uncleared", "candidate-not-adopted", "not-used"):
+                problems.append(f"{where}: cannot be built while its rights status is {source['rights_status']}")
+    if seen != list(DECLARED_FAMILIES):
+        problems.append(f"reconciliation families must be exactly the declared set in order; found {seen}")
+
+    op_ids = set()
+    for op in recon["operations"]:
+        oid = op.get("id", "<no id>")
+        where = f"reconciliation operation {oid}"
+        absent = [key for key in RECON_OP_KEYS if key not in op]
+        if absent:
+            problems.append(f"{where}: missing {', '.join(absent)}")
+            continue
+        if oid in op_ids:
+            problems.append(f"{where}: duplicate id")
+        op_ids.add(oid)
+        if op["permission"] not in vocab["permission"]:
+            problems.append(f"{where}: permission {op['permission']!r} is not in the vocabulary")
+        if op["live_evidence"] not in vocab["live_evidence"]:
+            problems.append(f"{where}: live_evidence {op['live_evidence']!r} is not in the vocabulary")
+        unknown = [ref for ref in op["source_refs"] if ref not in by_id]
+        if unknown or not op["source_refs"]:
+            problems.append(f"{where}: source_refs must name known sources, found {op['source_refs']}")
+        problems += _evidence_problems(where, op["evidence"])
+        if not isinstance(op["production_eligible"], bool):
+            problems.append(f"{where}: production_eligible must be true or false")
+        elif op["production_eligible"] and (op["permission"] != "cleared" or op["live_evidence"] != "captured"):
+            problems.append(f"{where}: eligible for production needs permission cleared and a captured live evidence, each on its own")
+        elif not op["production_eligible"] and op["permission"] == "cleared" and op["live_evidence"] == "captured":
+            problems.append(f"{where}: both facts are recorded, so the eligibility must be stated")
+
+    case_ids = set()
+    for case in recon["cases"]:
+        cid = case.get("id", "<no id>")
+        where = f"reconciliation case {cid}"
+        absent = [key for key in RECON_CASE_KEYS if key not in case]
+        if absent:
+            problems.append(f"{where}: missing {', '.join(absent)}")
+            continue
+        if cid in case_ids:
+            problems.append(f"{where}: duplicate id")
+        case_ids.add(cid)
+        if case["state"] not in states:
+            problems.append(f"{where}: state {case['state']!r} is not built, gated or open")
+        elif (case["state"] == "built") != (case["gate"] == "none"):
+            problems.append(f"{where}: a built case has gate none and every other case names its gate")
+        problems += _evidence_problems(where, case["evidence"])
+
+    limit = recon["boundaries"].get("satellite_limit", {})
+    if limit.get("extended") is not False or not limit.get("statement"):
+        problems.append("reconciliation boundaries.satellite_limit must state extended false (D-09)")
+    if not recon["boundaries"].get("production_eligibility"):
+        problems.append("reconciliation boundaries.production_eligibility must be stated (D-07)")
+
+    gate_ids = []
+    for gate in recon["gates"]:
+        gid = gate.get("id", "<no id>")
+        absent = [key for key in RECON_GATE_KEYS if key not in gate]
+        if absent:
+            problems.append(f"reconciliation gate {gid}: missing {', '.join(absent)}")
+            continue
+        gate_ids.append(gid)
+        if gate["state_at_phase_18_close"] not in matrix["vocab"]["gate_states"]:
+            problems.append(f"reconciliation gate {gid}: state must be open or narrowed, never closed")
+    if gate_ids != [f"G{n}" for n in range(1, 7)]:
+        problems.append(f"reconciliation gates must be G1 to G6 in order, found {gate_ids}")
+
+    item_ids = set()
+    for item in recon["open_items"]:
+        iid = item.get("id", "<no id>")
+        absent = [key for key in RECON_ITEM_KEYS if key not in item]
+        if absent:
+            problems.append(f"reconciliation open item {iid}: missing {', '.join(absent)}")
+        elif iid in item_ids:
+            problems.append(f"reconciliation open item {iid}: duplicate id")
+        item_ids.add(iid)
+    if not item_ids:
+        problems.append("reconciliation open_items must list the open items")
     return problems
 
 
@@ -284,12 +464,76 @@ def render_requests(matrix):
     return table(["Request", "Destination", "Source", "Request status", "Gate", "Note"], rows)
 
 
+def code_list(items):
+    return ", ".join(f"`{item}`" for item in items)
+
+
+def render_recon_coverage(matrix):
+    """The Phase 18 per-family coverage table (D-14): definitions, state counts, then every cell."""
+    recon = matrix["reconciliation"]
+    modes = matrix["vocab"]["modes"]
+    definitions = recon["definitions"]
+    lines = [f"- **{state.capitalize()}.** {definitions[state]}" for state in recon["vocab"]["state"]]
+    lines.append(f"- **Cell rule.** {definitions['cell_rule']}")
+    summary, detail = [], []
+    for family in recon["families"]:
+        counts = {state: 0 for state in recon["vocab"]["state"]}
+        for mode in modes:
+            counts[family["cells"][mode]["state"]] += 1
+            cell = family["cells"][mode]
+            detail.append([f"`{family['id']}`", family["ui_family"], mode, cell["state"], cell["built"], cell["gate"],
+                           code_list(cell["evidence"])])
+        summary.append([f"`{family['id']}`", family["ui_family"]] + [str(counts[state]) for state in recon["vocab"]["state"]])
+    headers = ["Family", "Objects group"] + [state.capitalize() for state in recon["vocab"]["state"]]
+    return ("\n".join(lines) + "\n\n" + table(headers, summary) + "\n\n"
+            + table(["Family", "Objects group", "Mode", "State", "Built today", "Gate or open item", "Evidence"], detail))
+
+
+def render_recon_operations(matrix):
+    """Production eligibility: owner permission and representative live evidence, each on its own (D-07)."""
+    recon = matrix["reconciliation"]
+    sources = {source["id"]: source for source in matrix["sources"]}
+    rows = []
+    for op in recon["operations"]:
+        rights = "; ".join(f"`{ref}` {sources[ref]['rights_status']}" for ref in op["source_refs"])
+        rows.append([
+            f"`{op['id']}`", op["service"], rights,
+            f"{op['permission']}. {op['permission_note']}",
+            f"{op['live_evidence']}. {op['live_evidence_note']}",
+            "yes" if op["production_eligible"] else "no", op["blocker"], code_list(op["evidence"]),
+        ])
+    headers = ["Operation", "Service", "Source rights (matrix)", "Current permission", "Representative live evidence",
+               "Eligible", "Needed before production", "Fixture evidence"]
+    return table(headers, rows) + "\n\n" + recon["boundaries"]["production_eligibility"]
+
+
+def render_recon_cases(matrix):
+    recon = matrix["reconciliation"]
+    rows = [[case["case"], case["state"], case["built"], case["gate"], code_list(case["evidence"])]
+            for case in recon["cases"]]
+    return table(["Release case", "State", "Built today", "Gate or open item", "Evidence"], rows)
+
+
+def render_recon_open(matrix):
+    recon = matrix["reconciliation"]
+    gates = {gate["id"]: gate for gate in matrix["gates"]}
+    gate_rows = [[g["id"], gates[g["id"]]["name"], g["state_at_phase_18_close"], g["note"]] for g in recon["gates"]]
+    item_rows = [[item["item"], item["needs"]] for item in recon["open_items"]]
+    return (table(["Gate", "Name", "State at Phase 18 close", "What Phase 18 did"], gate_rows) + "\n\n"
+            + table(["Open item", "Needed to close it"], item_rows) + "\n\n"
+            + recon["boundaries"]["satellite_limit"]["statement"])
+
+
 # block name -> (doc path relative to the repository root, renderer)
 BLOCKS = {
     "rights": ("docs/catalogue-d0-report.md", render_rights),
     "coverage": ("docs/catalogue-d0-report.md", render_coverage),
     "gates": ("docs/catalogue-d0-report.md", render_gates),
     "requests": (QUESTIONS, render_requests),
+    "reconcile-coverage": (SPEC, render_recon_coverage),
+    "reconcile-operations": (SPEC, render_recon_operations),
+    "reconcile-cases": (SPEC, render_recon_cases),
+    "reconcile-open": (SPEC, render_recon_open),
 }
 
 
@@ -404,7 +648,24 @@ def render_mdx(matrix):
     coverage = jsx_table(
         "Coverage matrix: one row per family, one column per query mode; each cell is coverage status / rights status.",
         ["Family"] + [mode.capitalize() for mode in modes], mdx_coverage_rows(matrix))
-    return rights + "\n\n" + coverage
+    recon = matrix["reconciliation"]
+    grid = jsx_table(
+        "Phase 18 reconciliation: one row per family, one column per query mode; each cell is built, gated on an owner step, or open.",
+        ["Family", "Objects group"] + [mode.capitalize() for mode in modes],
+        [[f"`{plain(f['id'])}`", plain(f["ui_family"])] + [plain(f["cells"][mode]["state"]) for mode in modes]
+         for f in recon["families"]])
+    operations = jsx_table(
+        "Production eligibility: the owner's permission for each exact operation and a representative live capture are two separate facts.",
+        ["Operation", "Current permission", "Representative live evidence", "Eligible"],
+        [[f"`{plain(op['id'])}`", plain(op["permission"]), plain(op["live_evidence"]),
+          "yes" if op["production_eligible"] else "no"] for op in recon["operations"]])
+    cases = jsx_table(
+        "Release cases: what a fixture proves and what stays outstanding.",
+        ["Case", "State", "Gate or open item"],
+        [[plain(c["case"]), plain(c["state"]),
+          "Fixture proof only: no live, device or release evidence" if c["gate"] == "none" else plain(c["gate"])]
+         for c in recon["cases"]])
+    return rights + "\n\n" + coverage + "\n\n" + grid + "\n\n" + operations + "\n\n" + cases
 
 
 def expected_mdx_block(matrix):
