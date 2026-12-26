@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 18
 current_phase_name: Extensive catalogue discovery and observing details
-current_plan: 2
+current_plan: 3
 status: executing
-stopped_at: Completed 18-18-PLAN.md
-last_updated: "2026-12-26T04:54:01.709Z"
+stopped_at: Completed 18-19-PLAN.md
+last_updated: "2026-12-26T05:09:30.227Z"
 last_activity: 2026-12-26
 last_activity_desc: Phase 18 execution started
-state_head: e480d1bc1615b7a21f7a9742d09bb625d3a0c2cd
+state_head: a4e471e36a9b74f3ce0b5991e0984321ef9d9ea1
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 150
-  completed_plans: 147
+  completed_plans: 148
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 2
+Current Plan: 3
 Total Plans in Phase: 21
 Phase: 18 (Extensive catalogue discovery and observing details) — EXECUTING
-Plan: 2 of 21
+Plan: 3 of 21
 Status: Ready to execute
 Last activity: 2026-12-26 — Phase 18 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
@@ -199,6 +199,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 18 P12 | not clock-measured | 1 tasks | 15 files |
 | Phase 18 P13 | not clock-measured | 2 tasks | 11 files |
 | Phase 18 P18-18 | 60 min | 3 tasks | 13 files |
+| Phase 18 P19 | 15 min | 3 tasks | 15 files |
 
 ## Accumulated Context
 
@@ -439,6 +440,7 @@ Recent decisions affecting current work:
 - [Phase 18]: 18-13: production eligibility needs the owner's permission for the exact operation and a representative live capture, recorded separately; no operation has either, and the satellite limit is checked as not extended — D-07, D-09 — Earlier probes, rights rows and fixtures are none of these
 - [Phase 18]: 18-18: a Retry-After the service states (seconds or HTTP date) replaces the generic wait step via the real transport and registry, up to 24 hours; zero, signed, fractional, past and garbage values are no wait; over 7 days is clamped
 - [Phase 18]: 18-18: a CelesTrak request counted at admit and cancelled before it left is reported via reportNotSent: forgotten, no wait, no failure; real offline still waits 5 s doubling to 15 min
+- [Phase 18]: 18-19: a SATCAT name is counted in the durable CelesTrak record under satcat:name: plus the SHA-256 digest of its lowercased, whitespace-collapsed text (never the text), once in 12 hours, at most 64 name records; JPL and Sesame name answers are held in memory for 5 minutes, 16 entries (proposals)
 
 ### Pending Todos
 
@@ -503,8 +505,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-26T04:53:57.635Z
-Stopped at: Completed 18-18-PLAN.md
+Last session: 2026-12-26T05:09:30.065Z
+Stopped at: Completed 18-19-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
