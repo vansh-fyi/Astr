@@ -182,13 +182,17 @@ CatalogResolved _resolved(String id, String name) =>
 
 /// A scripted remote source. Its answer is a [Completer], so a test decides when it arrives.
 final class _Remote extends CatalogueRemoteSource {
-  _Remote(this.id, {this.answer, this.bytes = 0});
+  _Remote(this.id, {this.answer, this.bytes = 0, this.throws = false});
 
   @override
   final String id;
   final Completer<CatalogueSearchSourceResult>? answer;
   final int bytes;
+  final bool throws;
   int calls = 0;
+
+  /// The cancel token each call received, in order.
+  final List<CatalogueCancelToken> tokens = <CatalogueCancelToken>[];
 
   @override
   bool handles(CatalogueSearchQuery query) => true;
@@ -196,6 +200,8 @@ final class _Remote extends CatalogueRemoteSource {
   @override
   Future<CatalogueSearchSourceResult> search(CatalogueSearchQuery query, {required CatalogueCancelToken cancel, String? cursorToken}) {
     calls++;
+    tokens.add(cancel);
+    if (throws) return Future<CatalogueSearchSourceResult>.error(StateError('malformed'));
     return answer?.future ??
         Future<CatalogueSearchSourceResult>.value(CatalogueSearchSourceResult(
             sourceId: id, state: CatalogueSourceState.noMatch, mode: query.mode, queryKey: query.aliasKey, namespace: query.namespace, bytes: bytes));
@@ -574,6 +580,51 @@ void main() {
       ]);
       final CatalogueSearchSnapshot snap = await s.run('Gaia DR3 4295806720');
       expect(snap.exactState, CatalogueExactState.confirmedMiss);
+    });
+  });
+
+  group('a source the repository gave up on is cancelled (WR-01)', () {
+    const String text = 'HIP 99999';
+
+    test('a timed-out source gets its token cancelled and its sibling keeps a live one', () async {
+      final _Remote hung = _Remote('sesame', answer: Completer<CatalogueSearchSourceResult>());
+      final _Remote quick = _Remote('other');
+      final _Setup s = _Setup(remotes: <CatalogueRemoteSource>[hung, quick], remoteTimeout: const Duration(milliseconds: 20));
+      final CatalogueSearchSnapshot snap = await s.run(text);
+      expect(snap.sources.firstWhere((CatalogueSearchSourceResult r) => r.sourceId == 'sesame').state, CatalogueSourceState.timeout);
+      expect(hung.tokens.single.isCancelled, isTrue);
+      expect(quick.tokens.single.isCancelled, isFalse);
+    });
+
+    test('a source that answers in time is never cancelled', () async {
+      final _Remote quick = _Remote('sesame');
+      final _Setup s = _Setup(remotes: <CatalogueRemoteSource>[quick], remoteTimeout: const Duration(milliseconds: 20));
+      await s.run(text);
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(quick.tokens.single.isCancelled, isFalse);
+    });
+
+    test("cancelling the search's own token cancels every call's token", () async {
+      final _Remote a = _Remote('sesame', answer: Completer<CatalogueSearchSourceResult>());
+      final _Remote b = _Remote('other', answer: Completer<CatalogueSearchSourceResult>());
+      final _Setup s = _Setup(remotes: <CatalogueRemoteSource>[a, b]);
+      final CatalogueCancelToken search = CatalogueCancelToken();
+      final Future<CatalogueSearchSnapshot?> run = s.repository.search(s.repository.parse(text), isCurrent: () => true, cancel: search);
+      await pumpEventQueue();
+      expect(a.tokens.single.isCancelled, isFalse);
+      expect(b.tokens.single.isCancelled, isFalse);
+      search.cancel();
+      expect(a.tokens.single.isCancelled, isTrue);
+      expect(b.tokens.single.isCancelled, isTrue);
+      expect(await run, isNull);
+    });
+
+    test('a source that throws is read as an invalid response and its token is cancelled', () async {
+      final _Remote broken = _Remote('sesame', throws: true);
+      final _Setup s = _Setup(remotes: <CatalogueRemoteSource>[broken]);
+      final CatalogueSearchSnapshot snap = await s.run(text);
+      expect(snap.sources.firstWhere((CatalogueSearchSourceResult r) => r.sourceId == 'sesame').state, CatalogueSourceState.invalidResponse);
+      expect(broken.tokens.single.isCancelled, isTrue);
     });
   });
 

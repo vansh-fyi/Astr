@@ -1312,19 +1312,35 @@ final class CatalogueSearchRepository {
 
   static const String _digitSuggestions = 'digit_suggestions';
 
+  /// Asks one remote source under the repository's own limit.
+  ///
+  /// The call gets its own child [CatalogueCancelToken] that follows [cancel]: a
+  /// superseded or cleared search still cancels every call, but one source's
+  /// timeout never cancels its siblings. When the limit ends the wait, or the
+  /// source throws, the child is cancelled, so the exchange the source started
+  /// is given up like a superseded one: a request still queued in the gate is
+  /// removed and never sent, and one on the wire is aborted. A source the
+  /// repository gave up on is never dispatched, counted against a cadence or stop
+  /// record, or answered into the void later; Retry asks afresh.
   Future<CatalogueSearchSourceResult> _askRemote(
     CatalogueRemoteSource source,
     CatalogueSearchQuery query,
     CatalogueCancelToken cancel,
     String? cursorToken,
   ) async {
+    final CatalogueCancelToken own = CatalogueCancelToken();
+    cancel.onCancel(own.cancel);
     try {
-      return await source.search(query, cancel: cancel, cursorToken: cursorToken).timeout(
-            _remoteTimeout,
-            onTimeout: () => catalogueSourceStatus(source.id, query, CatalogueSourceState.timeout, reason: FailureReason.timeout),
-          );
+      return await source.search(query, cancel: own, cursorToken: cursorToken).timeout(
+        _remoteTimeout,
+        onTimeout: () {
+          own.cancel();
+          return catalogueSourceStatus(source.id, query, CatalogueSourceState.timeout, reason: FailureReason.timeout);
+        },
+      );
     } on Object {
       // A source that throws gave a malformed answer; it is never a miss.
+      own.cancel();
       return catalogueSourceStatus(source.id, query, CatalogueSourceState.invalidResponse, reason: FailureReason.malformedResponse);
     }
   }

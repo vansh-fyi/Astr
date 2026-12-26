@@ -126,6 +126,9 @@ final class _Transport implements IDiscoveryProviderTransport {
   final List<Uri> asked = <Uri>[];
   final List<int> limits = <int>[];
 
+  /// How many exchanges were aborted while their handler was still pending.
+  int aborted = 0;
+
   /// Answers a request; a throw is a transport failure.
   Future<OrbitHttpResponse> Function(Uri uri)? handler;
 
@@ -144,16 +147,21 @@ final class _Transport implements IDiscoveryProviderTransport {
     asked.add(uri);
     limits.add(maxBytes);
     probe.enter();
+    bool settled = false;
     try {
       final Future<OrbitHttpResponse> Function(Uri)? run = handler;
       if (run == null) return OrbitHttpResponse(200, body: _bytes(_notFound()));
       final OrbitHttpResponse answer = await Future.any<OrbitHttpResponse>(<Future<OrbitHttpResponse>>[
         run(uri),
-        abortTrigger.then<OrbitHttpResponse>((_) => throw const DiscoveryCancelled()),
+        abortTrigger.then<OrbitHttpResponse>((_) {
+          if (!settled) aborted++;
+          throw const DiscoveryCancelled();
+        }),
       ]);
       onStatus?.call(answer.status);
       return answer;
     } finally {
+      settled = true;
       probe.leave();
     }
   }
@@ -252,10 +260,15 @@ CatalogueSearchProviderRegistry _registry(
       now: now,
     );
 
-CatalogueSearchRepository _repository(CatalogueSearchProviderRegistry registry, {_Local? local}) => CatalogueSearchRepository(
+CatalogueSearchRepository _repository(
+  CatalogueSearchProviderRegistry registry, {
+  _Local? local,
+  Duration remoteTimeout = const Duration(seconds: 25),
+}) =>
+    CatalogueSearchRepository(
       locals: <CatalogueLocalSource>[local ?? _Local()],
       remotes: smallBodyDiscoverySources(registry),
-      remoteTimeout: const Duration(seconds: 25),
+      remoteTimeout: remoteTimeout,
     );
 
 Future<CatalogueSearchSnapshot> _search(CatalogueSearchRepository repository, CatalogueSearchQuery query) async {
@@ -715,6 +728,47 @@ void main() {
       final CatalogueSearchSnapshot snapshot = await _search(_repository(_registry(transport)), _exact('panstarrs'));
       expect(transport.asked, isEmpty);
       expect(snapshot.sources.where((CatalogueSearchSourceResult r) => r.sourceId == 'jpl_sbdb'), isEmpty);
+    });
+  });
+
+  group('a source the repository gave up on is cancelled in the gate (WR-01)', () {
+    late _Transport transport;
+    setUp(() => transport = _Transport());
+
+    test('a name search queued behind another JPL request is removed when the repository times out, and is never dispatched', () async {
+      final CatalogueSearchProviderRegistry registry = _registry(transport);
+      final Completer<void> hold = Completer<void>();
+      // Stands in for an orbit refresh that holds the JPL service.
+      final Future<void> holder = registry.runExclusive<void>(CatalogueSearchProviderRegistry.jplSbdbName, () => hold.future);
+      await pumpEventQueue();
+
+      final CatalogueSearchSnapshot snapshot =
+          await _search(_repository(registry, remoteTimeout: const Duration(milliseconds: 30)), _named('panstarrs'));
+      expect(_source(snapshot, 'jpl_sbdb').state, CatalogueSourceState.timeout);
+      expect(transport.asked, isEmpty);
+
+      hold.complete();
+      await holder;
+      await pumpEventQueue();
+      expect(transport.asked, isEmpty, reason: 'the request the repository gave up on must never be sent');
+    });
+
+    test('an exchange already on the wire is aborted by the timeout, and the service is free for the next search', () async {
+      final CatalogueSearchProviderRegistry registry = _registry(transport);
+      final Completer<OrbitHttpResponse> never = Completer<OrbitHttpResponse>();
+      transport.handler = (Uri _) => never.future;
+
+      final CatalogueSearchSnapshot snapshot =
+          await _search(_repository(registry, remoteTimeout: const Duration(milliseconds: 30)), _named('panstarrs'));
+      expect(_source(snapshot, 'jpl_sbdb').state, CatalogueSourceState.timeout);
+      expect(transport.asked, hasLength(1));
+      await pumpEventQueue();
+      expect(transport.aborted, 1);
+
+      transport.handler = (Uri _) async => _listed(_list(_panstarrs));
+      final CatalogueSearchSnapshot next = await _search(_repository(registry), _named('panstarrs'));
+      expect(transport.asked, hasLength(2));
+      expect(next.rows.where((CatalogueSearchRow r) => r.sourceIds.contains('jpl_sbdb')), hasLength(3));
     });
   });
 
