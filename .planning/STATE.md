@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 18
 current_phase_name: Extensive catalogue discovery and observing details
-current_plan: 4
+current_plan: 5
 status: executing
-stopped_at: Completed 18-20-PLAN.md
-last_updated: "2026-12-26T05:22:02.431Z"
+stopped_at: Completed 18-21-PLAN.md
+last_updated: "2026-12-26T05:46:21.510Z"
 last_activity: 2026-12-26
 last_activity_desc: Phase 18 execution started
-state_head: e9cfce2e2e5f926252896601ce614cc50d502e3f
+state_head: 5d9f67fbe2a297e81ce2e485259ee2850f68b6ec
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 150
-  completed_plans: 149
+  completed_plans: 150
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 4
+Current Plan: 5
 Total Plans in Phase: 21
 Phase: 18 (Extensive catalogue discovery and observing details) — EXECUTING
-Plan: 4 of 21
+Plan: 5 of 21
 Status: Ready to execute
 Last activity: 2026-12-26 — Phase 18 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
@@ -201,6 +201,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 18 P18-18 | 60 min | 3 tasks | 13 files |
 | Phase 18 P19 | 15 min | 3 tasks | 15 files |
 | Phase 18 P20 | 17 min | 3 tasks | 8 files |
+| Phase 18 P21 | 100 min | 3 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -444,6 +445,8 @@ Recent decisions affecting current work:
 - [Phase 18]: 18-19: a SATCAT name is counted in the durable CelesTrak record under satcat:name: plus the SHA-256 digest of its lowercased, whitespace-collapsed text (never the text), once in 12 hours, at most 64 name records; JPL and Sesame name answers are held in memory for 5 minutes, 16 entries (proposals)
 - [Phase 18]: 18-20: each remote call gets a child cancel token cancelled on the repository's timeout and error; the shared search token is never cancelled by one source
 - [Phase 18]: 18-20: Retry and Load more guards are cleared only by the generation that set them; catalogueSearchSnapshotProvider removed
+- [Phase 18]: 18-21: the detail position and sections families are keyed on CatalogueObjectKey (id, type, name, magnitude, ra, dec, solar-system marker); CelestialObject equality by id is unchanged
+- [Phase 18]: 18-21: the visibility key's sky part is a SHA-256 digest of the sky's content; the detail snapshot budget is UTF-8 bytes and a time more than 5 minutes ahead of the clock is expired (unmeasured proposal)
 
 ### Pending Todos
 
@@ -508,8 +511,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-26T05:22:02.265Z
-Stopped at: Completed 18-20-PLAN.md
+Last session: 2026-12-26T05:46:21.360Z
+Stopped at: Completed 18-21-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
