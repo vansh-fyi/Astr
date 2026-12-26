@@ -530,9 +530,14 @@ Plans:
 **Existing-plan mapping:** D5 / D6 catalogue acceptance; final C4
 **Depends on:** Phases 12, 15, 16 and 17; zone/sky inputs from Phases 13–14 for final guidance acceptance
 **Requirements:** CAT-03, CAT-04, CAT-08
-**Plans:** 17/17 plans executed in 17 verified waves. Execution follows the dependencies and qualification gates above.
+**Plans:** 18/21 plans executed in 17 verified waves. Execution follows the dependencies and qualification gates above.
 
 Plans:
+- [x] 18-18-PLAN.md
+- [ ] 18-19-PLAN.md
+- [ ] 18-20-PLAN.md
+- [ ] 18-21-PLAN.md
+
 **Wave 1**
 - [x] 18-01-PLAN.md — Trace Objects search to canonical detail and Recents
 

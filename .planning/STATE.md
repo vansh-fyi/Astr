@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 18
 current_phase_name: Extensive catalogue discovery and observing details
-current_plan: 17
+current_plan: 2
 status: executing
-stopped_at: Completed 18-13-PLAN.md
-last_updated: "2026-12-26T04:27:46.407Z"
-last_activity: 2026-12-25
+stopped_at: Completed 18-18-PLAN.md
+last_updated: "2026-12-26T04:54:01.709Z"
+last_activity: 2026-12-26
 last_activity_desc: Phase 18 execution started
-state_head: 82940f59f86b7dd4ae1cd340b755736f41e96611
+state_head: e480d1bc1615b7a21f7a9742d09bb625d3a0c2cd
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 150
-  completed_plans: 146
+  completed_plans: 147
 milestone_name: Launch Completion
 ---
 
@@ -31,12 +31,12 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 17
+Current Plan: 2
 Total Plans in Phase: 21
-Phase: 18 (Extensive catalogue discovery and observing details) — READY TO EXECUTE (gap closure: 18-18 to 18-21)
-Plan: 17 of 21 (18-18 to 18-21 are gap-closure plans)
+Phase: 18 (Extensive catalogue discovery and observing details) — EXECUTING
+Plan: 2 of 21
 Status: Ready to execute
-Last activity: 2026-12-25 — Phase 18 execution started
+Last activity: 2026-12-26 — Phase 18 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
 
 Phase 18 planning complete on 2026-12-25. All 17 plans passed independent review and cover CAT-03, CAT-04, CAT-08 and D-01 through D-17. The plans are ready for execution subject to the Phase 18 roadmap dependencies. Phase 17 remains the active phase with its open gates.
@@ -198,6 +198,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 18 P15 | not clock-measured | 1 tasks | 14 files |
 | Phase 18 P12 | not clock-measured | 1 tasks | 15 files |
 | Phase 18 P13 | not clock-measured | 2 tasks | 11 files |
+| Phase 18 P18-18 | 60 min | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -436,6 +437,8 @@ Recent decisions affecting current work:
 - [Phase 18]: 18-12: the visibility result is classified once per scientific key (object, photometry, observer with height, civil night, sky fingerprint) and only reprojected at the observer clock; rows and detail share it through a bounded scheduler (4 active, LRU 64, detail first)
 - [Phase 18]: 18-13: a family and mode cell takes the weakest state of the parts its sources need; 14 cells are gated on an owner step, 26 open, none built for its whole scope — D-14 — Fixtures and a rights status are not a clearance or a capture; the checker refuses a cell promoted past its evidence
 - [Phase 18]: 18-13: production eligibility needs the owner's permission for the exact operation and a representative live capture, recorded separately; no operation has either, and the satellite limit is checked as not extended — D-07, D-09 — Earlier probes, rights rows and fixtures are none of these
+- [Phase 18]: 18-18: a Retry-After the service states (seconds or HTTP date) replaces the generic wait step via the real transport and registry, up to 24 hours; zero, signed, fractional, past and garbage values are no wait; over 7 days is clamped
+- [Phase 18]: 18-18: a CelesTrak request counted at admit and cancelled before it left is reported via reportNotSent: forgotten, no wait, no failure; real offline still waits 5 s doubling to 15 min
 
 ### Pending Todos
 
@@ -500,8 +503,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-25T23:40:53.684Z
-Stopped at: Completed 18-13-PLAN.md
+Last session: 2026-12-26T04:53:57.635Z
+Stopped at: Completed 18-18-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
