@@ -849,10 +849,10 @@ final class CelestrakOrbitClient implements ICatalogueServicePolicy, ISavedActiv
         await _trySave(policy);
       });
 
-  /// A request that got no status. Offline means a connection was tried and
-  /// failed: the count is forgotten and a wait starts. A timeout or a broken
-  /// answer stays counted and waits too. A request cancelled before it left is
-  /// not this: see [reportNotSent].
+  /// A request that got no status. Only an offline or unsupported discovery
+  /// transport confirms the request never reached the network. A timeout or
+  /// interruption stays counted and starts a wait. For pre-send cancellation,
+  /// see [reportNotSent].
   @override
   Future<void> reportNoAnswer(
           CatalogueSearchOperation operation, Map<String, String> parameters, OrbitTransportFault fault) =>

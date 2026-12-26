@@ -102,12 +102,12 @@ enum OrbitTransportFault {
   /// This platform or address has no live access.
   unsupported,
 
-  /// Nothing came back.
+  /// For discovery, the transport determined the request did not reach the network.
   offline,
 
   timeout,
 
-  /// The answer began and did not finish.
+  /// The exchange failed during or after sending, possibly before headers.
   interrupted,
 
   /// The body is over the caller's limit.
@@ -301,7 +301,12 @@ final class HttpOrbitProviderTransport implements IOrbitProviderTransport, IDisc
       throw const OrbitTransportException(OrbitTransportFault.unsupported);
     }
     // One client per exchange: closing it can only end this exchange's own connection.
-    final http.Client client = _createClient();
+    final http.Client client;
+    try {
+      client = _createClient();
+    } on Object {
+      throw const OrbitTransportException(OrbitTransportFault.offline);
+    }
     int? observed;
     bool aborted = false;
     final Completer<OrbitHttpResponse> done = Completer<OrbitHttpResponse>();
@@ -355,9 +360,8 @@ final class HttpOrbitProviderTransport implements IOrbitProviderTransport, IDisc
       throw OrbitTransportException(OrbitTransportFault.timeout, observedStatus: observed);
     } on Object {
       // The error may carry the address and headers, so only its kind is kept.
-      throw OrbitTransportException(
-          observed != null ? OrbitTransportFault.interrupted : OrbitTransportFault.offline,
-          observedStatus: observed);
+      // A send can fail before headers even after the service saw the request.
+      throw OrbitTransportException(OrbitTransportFault.interrupted, observedStatus: observed);
     } finally {
       client.close();
     }

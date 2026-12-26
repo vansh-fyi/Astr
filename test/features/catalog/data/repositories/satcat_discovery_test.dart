@@ -781,6 +781,22 @@ void main() {
       expect(world.discovery.asked, hasLength(1));
     });
 
+    test('an interruption before headers keeps the name counted across a restart', () async {
+      world.discovery.handler = (Uri uri) async => throw const OrbitTransportException(OrbitTransportFault.interrupted);
+      final CatalogueSearchSourceResult failed = await _ask(world.sut, _named('interrupted name'));
+      expect(failed.reason, FailureReason.providerUnavailable);
+      expect(nameKeys(), [CelestrakOrbitClient.nameRecordKey('interrupted name')]);
+      expect(world.registry.availabilityOf(CatalogueSearchProviderRegistry.celestrakSatcatName),
+          CatalogueSearchAvailability.backingOff);
+
+      world.clock.advance(const Duration(seconds: 6));
+      world.restart();
+      world.answer(_many(1));
+      expect((await _ask(world.sut, _named('interrupted name'))).state, CatalogueSourceState.rateLimited);
+      expect(world.discovery.asked, isEmpty);
+      expect((await _ask(world.sut, _named('another name'))).state, CatalogueSourceState.match);
+    });
+
     test('a request with neither a number nor a name is refused by the record, never sent', () async {
       final CatalogueServiceAdmission admission =
           await world.client.admit(CatalogueSearchProviderRegistry.celestrakSatcatName, const <String, String>{'FORMAT': 'CSV'});

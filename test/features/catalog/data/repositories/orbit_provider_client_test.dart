@@ -1564,14 +1564,20 @@ void main() {
           fault(OrbitTransportFault.tooLarge));
     });
 
-    test('tells a timeout, an outage and a broken answer apart, and keeps the address out of the error', () async {
+    test('distinguishes a timeout, a confirmed offline failure and an interrupted request without leaking the address', () async {
       await expectLater(
           discover(transportOf(_RecordingClient((_) => Completer<http.StreamedResponse>().future)),
               timeout: const Duration(milliseconds: 20)),
           fault(OrbitTransportFault.timeout));
       await expectLater(
-          discover(transportOf(_RecordingClient((_) async => throw http.ClientException('unreachable ${target.host}')))),
+          discover(HttpOrbitProviderTransport(createClient: () => throw StateError('unreachable ${target.host}'))),
           fault(OrbitTransportFault.offline));
+      await expectLater(
+          discover(transportOf(_RecordingClient((_) async => throw http.ClientException('reset at ${target.host}')))),
+          throwsA(isA<OrbitTransportException>()
+              .having((OrbitTransportException e) => e.fault, 'fault', OrbitTransportFault.interrupted)
+              .having((OrbitTransportException e) => e.observedStatus, 'status', isNull)
+              .having((OrbitTransportException e) => '$e', 'text', 'OrbitTransportException: interrupted')));
       await expectLater(
           discover(transportOf(_RecordingClient((_) async =>
               http.StreamedResponse(Stream<List<int>>.error(http.ClientException('reset')), 200)))),
