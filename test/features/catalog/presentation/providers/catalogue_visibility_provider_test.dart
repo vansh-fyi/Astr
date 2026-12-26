@@ -12,6 +12,7 @@ import 'dart:async';
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/engine/ephemeris/fixed_sky_astrometry.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/core/utils/astr_sky_model.dart' show SkyHour;
 import 'package:astr/core/utils/astr_zone_scale.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
@@ -1018,7 +1019,158 @@ void main() {
           const CatalogueVisibilityTag('Checking visibility', quiet: true));
     });
   });
+
+  // WR-04: the sky part of the key was a 32-bit hash, so two different skies
+  // could share a cached classified verdict. It is a SHA-256 digest now.
+  group('the sky part of the key is a digest of the sky (WR-04)', () {
+    final RegExp hex64 = RegExp(r'^[0-9a-f]{64}$');
+
+    test('it is 64 lowercase hex characters, the same for equal content', () {
+      final Object a = skyFingerprint(_skyOf(<SkySample>[_sampleAt(0)]));
+      expect(a, isA<String>());
+      expect(hex64.hasMatch('$a'), isTrue, reason: 'a SHA-256 digest in lowercase hex');
+      expect(skyFingerprint(_skyOf(<SkySample>[_sampleAt(0)])), a,
+          reason: 'equal content gives the same digest');
+      expect(skyFingerprint(_emptySet), isNot(a));
+    });
+
+    test('each field it covers changes it, and so does adding or removing a sample', () {
+      final Object base = skyFingerprint(_skyOf(<SkySample>[_sampleAt(0)]));
+      final Map<String, SkySampleSet> changed = <String, SkySampleSet>{
+        'model': _skyOf(<SkySample>[_sampleAt(0)], model: 'other-model'),
+        'verdict model': _skyOf(<SkySample>[_sampleAt(0)], verdictModel: 'other-verdict'),
+        'night start': _skyOf(<SkySample>[_sampleAt(0)], nightStart: _nightStart.add(const Duration(minutes: 1))),
+        'night end': _skyOf(<SkySample>[_sampleAt(0)], nightEnd: _nightStart.add(const Duration(hours: 13))),
+        'zone ratio': _skyOf(<SkySample>[_sampleAt(0)], zoneRatio: 0.5),
+        'moon illumination': _skyOf(<SkySample>[_sampleAt(0)], moon: 0.9),
+        'sample time': _skyOf(<SkySample>[_sampleAt(0, time: _nightStart.add(const Duration(hours: 1)))]),
+        'sun altitude': _skyOf(<SkySample>[_sampleAt(0, sun: -30)]),
+        'limiting magnitude': _skyOf(<SkySample>[_sampleAt(0, nelm: 5.5)]),
+        'dark flag': _skyOf(<SkySample>[_sampleAt(0, dark: false)]),
+        'cloud percent': _skyOf(<SkySample>[_sampleAt(1)]),
+        'cloud saved time': _skyOf(<SkySample>[_sampleAt(0, saved: DateTime.utc(2026, 10, 11, 17))]),
+        'cloud omission': _skyOf(<SkySample>[_sampleAt(0, omission: SkyCloudOmission.notCovered)]),
+        'an added sample': _skyOf(<SkySample>[_sampleAt(0), _sampleAt(0)]),
+        'a removed sample': _skyOf(const <SkySample>[]),
+      };
+      for (final MapEntry<String, SkySampleSet> e in changed.entries) {
+        expect(skyFingerprint(e.value), isNot(base), reason: 'a changed ${e.key} is a different sky');
+      }
+    });
+
+    test('two skies that the old 32-bit formula could not tell apart get different keys', () {
+      // Birthday search over one cloud percent value, with the previous formula held here only.
+      final Map<int, double> seen = <int, double>{};
+      double? a;
+      double? b;
+      const int bound = 2000000;
+      for (int i = 0; i < bound && a == null; i++) {
+        final double percent = i / 20000.0;
+        final int legacy = _legacySkyFingerprint(_skyOf(<SkySample>[_sampleAt(percent)]));
+        final double? earlier = seen[legacy];
+        if (earlier != null) {
+          a = earlier;
+          b = percent;
+        } else {
+          seen[legacy] = percent;
+        }
+      }
+      if (a == null || b == null) {
+        fail('no collision of the 32-bit formula in $bound values: widen the search, never skip');
+      }
+      expect(a, isNot(b), reason: 'two different cloud values collide under the old formula');
+      final SkySampleSet one = _skyOf(<SkySample>[_sampleAt(a)]);
+      final SkySampleSet two = _skyOf(<SkySample>[_sampleAt(b)]);
+      expect(_legacySkyFingerprint(one), _legacySkyFingerprint(two), reason: 'the old key could not tell them apart');
+      expect(skyFingerprint(one), isNot(skyFingerprint(two)));
+      const ObserverInputKey observer = ObserverInputKey(latitude: 1, longitude: 2, model: 'm');
+      final CatalogueVisibilitySubject subject = CatalogueVisibilitySubject(object: _sirius, id: _siriusId);
+      expect(debugCatalogueVisibilityKey(observer, subject, one), isNot(debugCatalogueVisibilityKey(observer, subject, two)),
+          reason: 'a cached verdict can never be handed to the other sky');
+    });
+
+    test('two subjects that differ only in the solar-system marker are different keys', () {
+      const CelestialObject star = CelestialObject(
+          id: 'twin', name: 'Twin', type: CelestialType.star, iconPath: '', magnitude: 1, ra: 10, dec: 20);
+      const CelestialObject body = CelestialObject(
+          id: 'twin', name: 'Twin', type: CelestialType.star, iconPath: '', magnitude: 1, ra: 10, dec: 20, ephemerisId: 4);
+      final CatalogueVisibilitySubject fixed = CatalogueVisibilitySubject(object: star, id: _siriusId);
+      final CatalogueVisibilitySubject solar = CatalogueVisibilitySubject(object: body, id: _siriusId);
+      expect(fixed.family, CatalogueVisibilityFamily.star);
+      expect(solar.family, CatalogueVisibilityFamily.planet, reason: 'the marker decides the family');
+      expect(fixed, isNot(solar));
+    });
+  });
 }
+
+/// A sample set on the fixed night, with one field open for a test to change.
+SkySampleSet _skyOf(List<SkySample> samples,
+        {String model = skySamplesModel,
+        String verdictModel = skyVerdictModel,
+        DateTime? nightStart,
+        DateTime? nightEnd,
+        double? zoneRatio = 0.25,
+        double? moon = 0.1}) =>
+    SkySampleSet(
+      model: model,
+      verdictModel: verdictModel,
+      latitude: 1,
+      longitude: 2,
+      elevationM: null,
+      nightStart: nightStart ?? _nightStart,
+      nightEnd: nightEnd ?? _nightStart.add(const Duration(hours: 12)),
+      zoneRatio: zoneRatio,
+      moonIllumination: moon,
+      naturalMean: 1,
+      naturalProvenance: SolarFluxProvenance.reference,
+      samples: samples,
+      aerosolDefaultedHours: 0,
+    );
+
+/// One hour of sky with a forecast cloud of [percent] (or none, when [omission] is given).
+SkySample _sampleAt(double percent,
+    {DateTime? time,
+    double sun = -25,
+    double nelm = 6.2,
+    bool dark = true,
+    DateTime? saved,
+    SkyCloudOmission? omission}) {
+  final SkyHour clear = SkyHour(
+      dark: dark,
+      cloud: 0,
+      rArt: 0.1,
+      bMoon: 0.1,
+      sqm: 21,
+      nelm: nelm,
+      usable: true,
+      utility: 1,
+      aerosolLoss: 0,
+      rEq: 0.2);
+  return SkySample(
+    time: time ?? _nightStart,
+    sunAltitude: sun,
+    moonAltitude: -10,
+    aod550: 0.1,
+    aerosolDefaulted: false,
+    cloud: omission != null ? SkyCloud.omitted(omission) : SkyCloud.forecast(percent, updatedAt: saved),
+    clear: clear,
+    forecast: null,
+  );
+}
+
+/// The 32-bit formula the key used before WR-04, kept only to find a collision.
+int _legacySkyFingerprint(SkySampleSet set) => Object.hash(
+      set.model,
+      set.verdictModel,
+      set.nightStart,
+      set.nightEnd,
+      set.zoneRatio,
+      set.moonIllumination,
+      Object.hashAll(<Object?>[
+        for (final SkySample s in set.samples)
+          Object.hash(s.time, s.sunAltitude, s.limitingMagnitude, s.dark, s.cloud.percent, s.cloud.updatedAt, s.cloud.omission),
+      ]),
+    );
 
 /// A sky set with no samples, enough to build a key from.
 final SkySampleSet _emptySet = SkySampleSet(
