@@ -808,8 +808,14 @@ final class CelestrakOrbitClient implements ICatalogueServicePolicy, ISavedActiv
         if (key == null) return CatalogueServiceAdmission.policyUnavailable;
         final DateTime? sent = policy.sent[key];
         if (sent != null && _within(sent, now, CelestrakDataset.satcat.cadence)) return CatalogueServiceAdmission.cadenceWait;
-        // A new name may not take the record past its bound: the oldest go first.
-        if (sent == null && key.startsWith(_nameKeyPrefix)) _makeRoomForName(policy);
+        // Keep every active deadline when the name record is full. Expired
+        // entries no longer occupy a slot and are pruned by the write below.
+        if (key.startsWith(_nameKeyPrefix) &&
+            policy.sent.entries.where((entry) =>
+                entry.key.startsWith(_nameKeyPrefix) &&
+                _within(entry.value, now, CelestrakDataset.satcat.cadence)).length >= maxNameRecords) {
+          return CatalogueServiceAdmission.cadenceWait;
+        }
         // Counted before it leaves, as for every other request.
         policy.sent[key] = now;
         try {
@@ -843,10 +849,10 @@ final class CelestrakOrbitClient implements ICatalogueServicePolicy, ISavedActiv
         await _trySave(policy);
       });
 
-  /// A request that got no status. Offline means a connection was tried and
-  /// failed: the count is forgotten and a wait starts. A timeout or a broken
-  /// answer stays counted and waits too. A request cancelled before it left is
-  /// not this: see [reportNotSent].
+  /// A request that got no status. Only an offline or unsupported discovery
+  /// transport confirms the request never reached the network. A timeout or
+  /// interruption stays counted and starts a wait. For pre-send cancellation,
+  /// see [reportNotSent].
   @override
   Future<void> reportNoAnswer(
           CatalogueSearchOperation operation, Map<String, String> parameters, OrbitTransportFault fault) =>
@@ -974,21 +980,6 @@ final class CelestrakOrbitClient implements ICatalogueServicePolicy, ISavedActiv
     }
     final String? name = parameters['NAME'];
     return name == null || name.trim().isEmpty ? null : nameRecordKey(name);
-  }
-
-  /// Leaves room for one more name record: when [maxNameRecords] are held, the
-  /// oldest by request time are dropped until one fewer remains. The write that
-  /// follows prunes the ones past their 12 hours, so this is only the bound.
-  static void _makeRoomForName(_Policy policy) {
-    final List<MapEntry<String, DateTime>> names = <MapEntry<String, DateTime>>[
-      for (final MapEntry<String, DateTime> e in policy.sent.entries)
-        if (e.key.startsWith(_nameKeyPrefix)) e,
-    ];
-    if (names.length < maxNameRecords) return;
-    names.sort((MapEntry<String, DateTime> a, MapEntry<String, DateTime> b) => a.value.compareTo(b.value));
-    for (final MapEntry<String, DateTime> e in names.take(names.length - (maxNameRecords - 1))) {
-      policy.sent.remove(e.key);
-    }
   }
 
   OrbitNotFetched _stopped(CelestrakStop stop) => OrbitNotFetched(

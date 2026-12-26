@@ -97,8 +97,9 @@ class ObjectDetailScreen extends ConsumerStatefulWidget {
   /// One local Retry: the same key's typed day runs again, and only it. A
   /// press while it reloads does nothing.
   static void retryEvents(WidgetRef ref, CelestialObject object) {
-    if (ref.read(objectEventsResultProvider(object)).isLoading) return;
-    ref.invalidate(objectEventsResultProvider(object));
+    final result = objectEventsResultProvider(ObjectEventsKey(object));
+    if (ref.read(result).isLoading) return;
+    ref.invalidate(result);
   }
 }
 
@@ -529,9 +530,10 @@ class _ObjectDetailScreenState extends ConsumerState<ObjectDetailScreen> {
   /// D-03, D-10). Each cell is a certified time or `--:--`; one pill under the
   /// cells says why, and Retry sits beside it only for a recoverable failure.
   Widget _events(CelestialObject object) {
+    final ObjectEventsKey key = ObjectEventsKey(object);
     final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
     final CurrentInput<ObjectEvents> events =
-        ref.watch(objectEventsStateProvider(object));
+        ref.watch(objectEventsStateProvider(key));
     final String? offset = ref.watch(locationOffsetLabelProvider);
     final bool today = observer != null &&
         observerIsToday(observer, ref.watch(observerClockProvider)());
@@ -551,7 +553,7 @@ class _ObjectDetailScreenState extends ConsumerState<ObjectDetailScreen> {
         note: cells == null ? null : ObjectDetailScreen.eventsNote(events, cells, today: today),
         onRetry: retryable ? () => ObjectDetailScreen.retryEvents(ref, object) : null,
         retryBusy: retryable &&
-            ref.watch(objectEventsResultProvider(object)).isLoading,
+            ref.watch(objectEventsResultProvider(key)).isLoading,
       ),
       // Before the place resolves there is no honest offset to show.
       if (offset != null) AstrPill(offset, quiet: true),

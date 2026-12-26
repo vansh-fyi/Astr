@@ -58,7 +58,9 @@ class CelestialDetailSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
     final CelestialObject? object = ref.watch(objectDetailNotifierProvider(objectId)).object;
-    final CurrentInput<ObjectEvents>? events = object == null ? null : ref.watch(objectEventsStateProvider(object));
+    final ObjectEventsKey? eventsKey = object == null ? null : ObjectEventsKey(object);
+    final CurrentInput<ObjectEvents>? events =
+        eventsKey == null ? null : ref.watch(objectEventsStateProvider(eventsKey));
     String? time(DateTime? instant) =>
         instant == null || observer == null ? null : observerClock(observer.location, instant);
     // The day's rise and set times: the conditions card's typed events,
@@ -80,7 +82,8 @@ class CelestialDetailSheet extends ConsumerWidget {
     // a new attempt can help. While that Retry runs they are their Loading
     // variant (owner decision, 4 December 2026).
     final bool ownRetryable = events?.value?.recoverable ?? false;
-    final bool ownRetrying = ownRetryable && object != null && ref.watch(objectEventsResultProvider(object)).isLoading;
+    final bool ownRetrying =
+        ownRetryable && eventsKey != null && ref.watch(objectEventsResultProvider(eventsKey)).isLoading;
     final ({EventCell transit, EventCell set, String? note})? own =
         events == null || events.isLoading || observer == null || ownRetrying || object == null
             ? null
@@ -186,7 +189,8 @@ class CelestialDetailSheet extends ConsumerWidget {
   /// One local Retry for the object's own times: the same key's typed day
   /// runs again, and only it. A press while it reloads does nothing.
   static void retryOwnTimes(WidgetRef ref, CelestialObject object) {
-    if (ref.read(objectEventsResultProvider(object)).isLoading) return;
-    ref.invalidate(objectEventsResultProvider(object));
+    final result = objectEventsResultProvider(ObjectEventsKey(object));
+    if (ref.read(result).isLoading) return;
+    ref.invalidate(result);
   }
 }

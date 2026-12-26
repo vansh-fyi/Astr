@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/data/data_envelope.dart';
@@ -117,11 +120,23 @@ String observerClock(GeoLocation location, DateTime instant) {
 
 bool _hasFixedPosition(CelestialObject object) => object.ra != null && object.dec != null;
 
+/// The catalogue inputs read by the event providers. A stable object ID alone
+/// cannot distinguish a corrected position under the same ID.
+final class ObjectEventsKey extends Equatable {
+  const ObjectEventsKey(this.object);
+
+  final CelestialObject object;
+
+  @override
+  List<Object?> get props => <Object?>[object.id, object.name, object.ra, object.dec];
+}
+
 /// An object's events' identity: the object, the place, its IANA zone, the
 /// effective WGS84 height and its source, and the place's local calendar
 /// date. A minute tick is not a new key; any of these is.
-final ProviderFamily<ObserverInputKey?, CelestialObject> objectEventsInputKeyProvider =
-    Provider.family<ObserverInputKey?, CelestialObject>((Ref ref, CelestialObject object) {
+final ProviderFamily<ObserverInputKey?, ObjectEventsKey> objectEventsInputKeyProvider =
+    Provider.family<ObserverInputKey?, ObjectEventsKey>((Ref ref, ObjectEventsKey objectKey) {
+  final CelestialObject object = objectKey.object;
   final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
   final AstronomyObserverSite? site = ref.watch(astronomyObserverSiteProvider);
   if (observer == null || site == null) return null;
@@ -130,7 +145,9 @@ final ProviderFamily<ObserverInputKey?, CelestialObject> objectEventsInputKeyPro
       model: body ? 'object-events-body-v2' : 'object-events-fixed-v2',
       effectiveHeight: const JplOperationCoverage().effectiveHeight(site),
       instant: observerCivilDate(observer),
-      identity: '${site.timeZoneId}|${object.id}');
+      identity: jsonEncode(<String?>[
+        site.timeZoneId, object.id, object.name, object.ra?.toString(), object.dec?.toString(),
+      ]));
 });
 
 /// The object's typed day for the current key, from the qualified observing
@@ -139,9 +156,10 @@ final ProviderFamily<ObserverInputKey?, CelestialObject> objectEventsInputKeyPro
 /// neither is unsupported (missing catalogue coordinates, never a calculation
 /// outcome). An exception that escapes the boundary is a calculation failure
 /// without Retry.
-final FutureProviderFamily<CurrentInput<ObjectEvents>, CelestialObject> objectEventsResultProvider =
-    FutureProvider.family<CurrentInput<ObjectEvents>, CelestialObject>((Ref ref, CelestialObject object) async {
-  final ObserverInputKey? key = ref.watch(objectEventsInputKeyProvider(object));
+final FutureProviderFamily<CurrentInput<ObjectEvents>, ObjectEventsKey> objectEventsResultProvider =
+    FutureProvider.family<CurrentInput<ObjectEvents>, ObjectEventsKey>((Ref ref, ObjectEventsKey objectKey) async {
+  final CelestialObject object = objectKey.object;
+  final ObserverInputKey? key = ref.watch(objectEventsInputKeyProvider(objectKey));
   // A day kept in memory for a past screen belongs to the object's Recents
   // slot: evicting the object drops it, and a result that finishes after the
   // eviction or a reopen under a new token is never kept.
@@ -209,9 +227,9 @@ String? objectDayMismatch(AstronomyOutcome<DailyAstronomyEvents> day,
 }
 
 /// The keyed projection screens read: pending for any key but the current one.
-final ProviderFamily<CurrentInput<ObjectEvents>, CelestialObject> objectEventsStateProvider =
-    Provider.family<CurrentInput<ObjectEvents>, CelestialObject>((Ref ref, CelestialObject object) =>
-        settledForKey(ref.watch(objectEventsResultProvider(object)), ref.watch(objectEventsInputKeyProvider(object))));
+final ProviderFamily<CurrentInput<ObjectEvents>, ObjectEventsKey> objectEventsStateProvider =
+    Provider.family<CurrentInput<ObjectEvents>, ObjectEventsKey>((Ref ref, ObjectEventsKey objectKey) =>
+        settledForKey(ref.watch(objectEventsResultProvider(objectKey)), ref.watch(objectEventsInputKeyProvider(objectKey))));
 
 /// Maps only planets, the Sun and the Moon to a [CelestialBody]. Listed stars use
 /// their catalogue record; deep-sky objects and constellations use their stored
