@@ -22,6 +22,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:astr/core/data/data_envelope.dart' show FailureReason;
+import 'package:astr/features/catalog/data/repositories/catalogue_name_hold.dart';
 import 'package:astr/features/catalog/data/repositories/catalogue_search_provider_registry.dart';
 import 'package:astr/features/catalog/data/repositories/catalogue_search_repository.dart';
 import 'package:astr/features/catalog/data/repositories/orbit_provider_transport.dart';
@@ -856,6 +857,173 @@ void main() {
       transport.handler = (Uri _) async => _listed(_list(_panstarrs));
       gate.complete(OrbitHttpResponse(300, body: _bytes(_list(_panstarrs))));
       await newer;
+    });
+  });
+
+  group('a name answer is held for a short time (WR-06)', () {
+    final DateTime start = DateTime.utc(2026, 12, 25, 12);
+    late _Transport transport;
+    late DateTime now;
+    late SbdbDiscovery source;
+
+    SbdbDiscovery build() => SbdbDiscovery(registry: _registry(transport, now: () => now), now: () => now);
+
+    setUp(() {
+      transport = _Transport();
+      now = start;
+      source = build();
+    });
+
+    test('the same name inside 5 minutes sends one request, repeats the answer with zero bytes, and asks again after', () async {
+      transport.handler = (Uri _) async => _listed(_list(_panstarrs));
+      final CatalogueSearchSourceResult first = await _ask(source, _named('panstarrs'));
+      expect(first.bytes, greaterThan(0));
+      now = start.add(const Duration(minutes: 4, seconds: 59));
+      final CatalogueSearchSourceResult second = await _ask(source, _named('  PanSTARRS  '));
+      expect(transport.asked, hasLength(1));
+      expect(second.state, CatalogueSourceState.match);
+      expect(second.candidates, first.candidates);
+      expect(second.bytes, 0, reason: 'nothing was transferred, so the 100 KB accounting does not grow');
+      expect(second.cursor, isNull);
+
+      now = start.add(const Duration(minutes: 5, seconds: 1));
+      await _ask(source, _named('panstarrs'));
+      expect(transport.asked, hasLength(2));
+    });
+
+    test('a clean no match is held too, and a different text asks', () async {
+      transport.handler = (Uri _) async => _ok(_notFound());
+      expect((await _ask(source, _named('nosuchthing'))).state, CatalogueSourceState.noMatch);
+      expect((await _ask(source, _named('nosuchthing'))).state, CatalogueSourceState.noMatch);
+      expect(transport.asked, hasLength(1));
+      await _ask(source, _named('another thing'));
+      expect(transport.asked, hasLength(2));
+    });
+
+    test('an outage, a rate limit, a timeout, no connection, an unreadable or unsupported answer is never held', () async {
+      final Map<String, Future<OrbitHttpResponse> Function(Uri)> failures = <String, Future<OrbitHttpResponse> Function(Uri)>{
+        '429': (Uri _) async => const OrbitHttpResponse(429),
+        '500': (Uri _) async => const OrbitHttpResponse(500),
+        'timeout': (Uri _) async => throw const OrbitTransportException(OrbitTransportFault.timeout),
+        'offline': (Uri _) async => throw const OrbitTransportException(OrbitTransportFault.offline),
+        'unreadable': (Uri _) async => _ok('{"signature":'),
+        'service error': (Uri _) async => _ok(jsonEncode(<String, Object?>{'signature': _signature, 'message': 'busy'})),
+        'unsupported 400': (Uri _) async => const OrbitHttpResponse(400),
+        'too large': (Uri _) async => throw const OrbitTransportException(OrbitTransportFault.tooLarge),
+      };
+      for (final MapEntry<String, Future<OrbitHttpResponse> Function(Uri)> failure in failures.entries) {
+        transport = _Transport();
+        now = start;
+        source = build();
+        transport.handler = failure.value;
+        final CatalogueSearchSourceResult failed = await _ask(source, _named('panstarrs'));
+        expect(failed.isUsable, isFalse, reason: failure.key);
+        // Past the service's own wait, inside the hold: it asks again and is answered.
+        now = start.add(const Duration(minutes: 3));
+        transport.handler = (Uri _) async => _listed(_list(_panstarrs));
+        final CatalogueSearchSourceResult answered = await _ask(source, _named('panstarrs'));
+        expect(transport.asked, hasLength(2), reason: failure.key);
+        expect(answered.state, CatalogueSourceState.match, reason: failure.key);
+      }
+    });
+
+    test('a search cancelled before it left is never held', () async {
+      transport.handler = (Uri _) async => _listed(_list(_panstarrs));
+      final CatalogueCancelToken cancel = CatalogueCancelToken()..cancel();
+      expect((await _ask(source, _named('panstarrs'), cancel: cancel)).state, CatalogueSourceState.pending);
+      expect(transport.asked, isEmpty);
+      expect((await _ask(source, _named('panstarrs'))).state, CatalogueSourceState.match);
+      expect(transport.asked, hasLength(1));
+    });
+
+    test('an exact designation is never held, and a followed candidate sends one exact request each time', () async {
+      transport.handler = (Uri _) async => _ok(_fragment());
+      await _ask(source, _exact('73P-B'));
+      await _ask(source, _exact('73P-B'));
+      expect(transport.asked, hasLength(2));
+
+      transport = _Transport();
+      source = build();
+      transport.handler = (Uri uri) async => uri.queryParameters.containsKey('sstr')
+          ? _listed(_list(_panstarrs))
+          : _ok(_object(spkid: '9000010', des: '2099 B2', fullname: 'C/2099 B2 (PANSTARRS synthetic)', kind: 'cu', prefix: 'C'));
+      final CatalogueSearchSourceResult list = await _ask(source, _named('panstarrs'));
+      expect(transport.asked, hasLength(1));
+      await source.follow(list.candidates[1], cancel: CatalogueCancelToken());
+      await source.follow(list.candidates[1], cancel: CatalogueCancelToken());
+      expect(transport.asked, hasLength(3), reason: 'one request per follow, none held');
+      expect(transport.asked.skip(1).map((Uri u) => u.queryParameters.keys.single), everyElement('des'));
+      // The name is still held after the follows.
+      await _ask(source, _named('panstarrs'));
+      expect(transport.asked, hasLength(3));
+    });
+
+    test('at most 16 names are held, the oldest dropped', () async {
+      transport.handler = (Uri _) async => _listed(_list(_panstarrs));
+      for (int i = 0; i < kCatalogueNameHoldEntries + 1; i++) {
+        await _ask(source, _named('boundname $i'));
+      }
+      expect(transport.asked, hasLength(kCatalogueNameHoldEntries + 1));
+      // The 17th evicted the first, which is asked again; the newest is still held.
+      await _ask(source, _named('boundname 0'));
+      expect(transport.asked, hasLength(kCatalogueNameHoldEntries + 2));
+      await _ask(source, _named('boundname $kCatalogueNameHoldEntries'));
+      expect(transport.asked, hasLength(kCatalogueNameHoldEntries + 2));
+    });
+  });
+
+  group('the name hold itself', () {
+    final DateTime start = DateTime.utc(2026, 12, 25, 12);
+    final CatalogueSearchQuery query = _named('panstarrs');
+    CatalogueSearchSourceResult answer(CatalogueSearchQuery q, {CatalogueSourceState state = CatalogueSourceState.match, CatalogueSearchCursor? cursor}) =>
+        CatalogueSearchSourceResult(
+          sourceId: 'jpl_sbdb',
+          state: state,
+          mode: q.mode,
+          queryKey: q.aliasKey,
+          cursor: cursor,
+          bytes: 900,
+        );
+
+    test('keys join the operation, the family and the collapsed lowercase text', () {
+      expect(CatalogueNameHold.keyFor('jpl_sbdb_name', ObjectFamily.smallBody, '  PanSTARRS   Two '), 'jpl_sbdb_name|smallBody|panstarrs two');
+      expect(CatalogueNameHold.keyFor('sesame_name', null, 'x y'), 'sesame_name|none|x y');
+      expect(CatalogueNameHold.keyFor('sesame_name', ObjectFamily.star, 'sirius'),
+          isNot(CatalogueNameHold.keyFor('sesame_name', ObjectFamily.deepSky, 'sirius')));
+    });
+
+    test('a held answer is never reused for another query key or mode, and a clock set back does not extend it', () {
+      DateTime now = start;
+      final CatalogueNameHold hold = CatalogueNameHold(now: () => now)..keep('k', answer(query));
+      expect(hold.read('k', _named('panstarrs two')), isNull, reason: 'another query key');
+      hold.keep('k', answer(query));
+      expect(hold.read('k', CatalogueSearchQuery.parse('73P-B')), isNull, reason: 'another key and mode');
+      hold.keep('k', answer(query));
+      expect(hold.read('k', query), isNotNull);
+      now = start.subtract(const Duration(minutes: 6));
+      expect(hold.read('k', query), isNull, reason: 'six minutes away on either side is past the hold');
+    });
+
+    test('only a match or a clean no match without a cursor is kept', () {
+      final CatalogueNameHold hold = CatalogueNameHold(now: () => start);
+      final CatalogueSearchCursor cursor = CatalogueSearchCursor(
+        scope: CatalogueSearchScopeKey(queryKey: query.aliasKey, release: 'r', mode: query.mode, namespace: '', normaliserVersion: 'n'),
+        sourceId: 'jpl_sbdb',
+        position: '1',
+      );
+      hold
+        ..keep('cursor', answer(query, cursor: cursor))
+        ..keep('unavailable', answer(query, state: CatalogueSourceState.unavailable))
+        ..keep('rate', answer(query, state: CatalogueSourceState.rateLimited))
+        ..keep('pending', answer(query, state: CatalogueSourceState.pending))
+        ..keep('match', answer(query))
+        ..keep('none', answer(query, state: CatalogueSourceState.noMatch));
+      expect(hold.read('cursor', query), isNull);
+      expect(hold.read('unavailable', query), isNull);
+      expect(hold.read('rate', query), isNull);
+      expect(hold.read('pending', query), isNull);
+      expect(hold.read('match', query)?.bytes, 0);
+      expect(hold.read('none', query)?.state, CatalogueSourceState.noMatch);
     });
   });
 

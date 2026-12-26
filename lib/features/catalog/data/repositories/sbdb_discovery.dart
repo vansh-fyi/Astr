@@ -5,6 +5,7 @@ import '../../../../core/data/data_envelope.dart' show FailureReason;
 import '../../domain/identity/catalog_object.dart' show ObjectFamily;
 import '../../domain/identity/catalogue_search.dart';
 import '../../domain/identity/namespaced_alias.dart' show AliasNamespace;
+import 'catalogue_name_hold.dart';
 import 'catalogue_search_provider_registry.dart';
 import 'catalogue_search_repository.dart';
 import 'sbdb_orbit_client.dart' show SbdbOrbitParser, SbdbTarget;
@@ -43,6 +44,12 @@ import 'sbdb_orbit_client.dart' show SbdbOrbitParser, SbdbTarget;
 //   any case, never an apparent visual one.
 // * An answer that names no object is `noMatch` without a release, so it can
 //   never confirm that an object does not exist.
+// * A name search is repeated from a short in-memory hold (catalogue_name_hold.dart:
+//   5 minutes, 16 entries, both proposals) when the last answer to the same text
+//   was a match or a clean no match. The repeat costs no request and reports zero
+//   bytes. An outage, a rate limit, a timeout, no connection, an unsupported or
+//   unreadable answer and a cancelled search are never held, and an exact
+//   designation and a followed candidate never read or keep: they always ask.
 //
 // Nothing here logs, stores or returns a query or a payload beyond the one
 // result handed back to the repository.
@@ -233,9 +240,15 @@ final class _Request {
 
 /// Exact designations and explicit name search for Small bodies through JPL SBDB.
 final class SbdbDiscovery implements CatalogueRemoteSource, CatalogueRemoteSourcePolicy {
-  SbdbDiscovery({required CatalogueSearchProviderRegistry registry}) : _registry = registry;
+  SbdbDiscovery({required CatalogueSearchProviderRegistry registry, DateTime Function()? now})
+      : _registry = registry,
+        _hold = CatalogueNameHold(now: now);
 
   final CatalogueSearchProviderRegistry _registry;
+
+  /// The short in-memory repeat of a name answer; never read or kept for an exact
+  /// designation or a followed candidate.
+  final CatalogueNameHold _hold;
 
   @override
   String get id => kSbdbSourceId;
@@ -285,7 +298,15 @@ final class SbdbDiscovery implements CatalogueRemoteSource, CatalogueRemoteSourc
     // JPL's list has no continuation, so no cursor was ever issued by this source.
     final _Request? request = cursorToken != null ? null : _requestFor(query);
     if (request == null) return _status(query, CatalogueSourceState.unsupported, FailureReason.unsupportedRequest);
-    return _ask(query, request, cancel);
+    // Only a name search is repeated from the hold: an exact designation is an
+    // explicit lookup and always asks (and so does [follow]).
+    if (request.isExact) return _ask(query, request, cancel);
+    final String key = CatalogueNameHold.keyFor(request.gate.id, query.onlineFamily, request.name!);
+    final CatalogueSearchSourceResult? held = _hold.read(key, query);
+    if (held != null) return held;
+    final CatalogueSearchSourceResult result = await _ask(query, request, cancel);
+    _hold.keep(key, result);
+    return result;
   }
 
   /// Follows one candidate the person selected: one exact request for its own

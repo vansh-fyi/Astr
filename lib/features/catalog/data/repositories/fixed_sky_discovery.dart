@@ -6,6 +6,7 @@ import '../../../../core/data/data_envelope.dart' show FailureReason;
 import '../../domain/identity/catalog_object.dart' show ObjectFamily;
 import '../../domain/identity/catalogue_search.dart';
 import '../../domain/identity/namespaced_alias.dart' show AliasNamespace;
+import 'catalogue_name_hold.dart';
 import 'catalogue_search_provider_registry.dart';
 import 'catalogue_search_repository.dart';
 
@@ -26,7 +27,11 @@ import 'catalogue_search_repository.dart';
 //   exhaustive listing are unsupported, and a name answer is never a complete
 //   scope. An empty designation answer is a scoped miss only when a release with
 //   proof has been declared for the designation operation, and none is declared
-//   by the app.
+//   by the app. A Sesame name search is repeated from a short in-memory hold
+//   (catalogue_name_hold.dart: 5 minutes, 16 entries, both proposals), per
+//   family, when the last answer was a match or a clean no match: the repeat
+//   costs no request and reports zero bytes. A failure is never held, and a
+//   designation always asks.
 // * Gaia DR3 asks VizieR I/355/gaiadr3 for one source id and asks the ESA
 //   archive only after a configured recoverable failure, while the cancellation
 //   and the byte budget allow it. An answer completes the query only when it
@@ -310,9 +315,14 @@ String _displayName(String mainId) => mainId.replaceFirst(RegExp(r'^NAME\s+'), '
 /// matching and not full-catalogue coverage, and a local exact answer has
 /// priority over it, so a designation the installed release holds is never sent.
 final class SesameDiscovery implements CatalogueRemoteSource, CatalogueRemoteSourcePolicy {
-  SesameDiscovery({required CatalogueSearchProviderRegistry registry, this.designationRelease}) : _registry = registry;
+  SesameDiscovery({required CatalogueSearchProviderRegistry registry, this.designationRelease, DateTime Function()? now})
+      : _registry = registry,
+        _hold = CatalogueNameHold(now: now);
 
   final CatalogueSearchProviderRegistry _registry;
+
+  /// The short in-memory repeat of a name answer; never read or kept for a designation.
+  final CatalogueNameHold _hold;
 
   /// The release for which an empty designation answer has proof, or null. With
   /// none, an empty answer is never a complete scope, so it can never confirm a miss.
@@ -367,6 +377,24 @@ final class SesameDiscovery implements CatalogueRemoteSource, CatalogueRemoteSou
     final String text = designation ? query.designation! : _collapse(query.input);
     if (!designation && !(_isNameSearch(query) && resolvableName(text))) return unsupported();
 
+    // Only a name search is repeated from the hold; a designation always asks.
+    final String? holdKey = designation ? null : CatalogueNameHold.keyFor(operation.id, query.onlineFamily, text);
+    if (holdKey != null) {
+      final CatalogueSearchSourceResult? held = _hold.read(holdKey, query);
+      if (held != null) return held;
+    }
+    final CatalogueSearchSourceResult result = await _ask(operation, query, designation, text, cancel);
+    if (holdKey != null) _hold.keep(holdKey, result);
+    return result;
+  }
+
+  Future<CatalogueSearchSourceResult> _ask(
+    CatalogueSearchOperation operation,
+    CatalogueSearchQuery query,
+    bool designation,
+    String text,
+    CatalogueCancelToken cancel,
+  ) async {
     final CatalogueSearchExchange exchange = await _registry.exchange(
       operation,
       <String, String>{'text': text},

@@ -14,6 +14,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:astr/core/data/data_envelope.dart' show FailureReason;
+import 'package:astr/features/catalog/data/repositories/catalogue_name_hold.dart';
 import 'package:astr/features/catalog/data/repositories/catalogue_search_provider_registry.dart';
 import 'package:astr/features/catalog/data/repositories/catalogue_search_repository.dart';
 import 'package:astr/features/catalog/data/repositories/fixed_sky_discovery.dart';
@@ -391,6 +392,106 @@ void main() {
       final CatalogueSearchSourceResult result = await _ask(sesame(), stars, cancel: cancel);
       expect(result.state, CatalogueSourceState.pending);
       expect(transport.asked, isEmpty);
+    });
+  });
+
+  group('a Sesame name answer is held for a short time (WR-06)', () {
+    final DateTime start = DateTime.utc(2026, 12, 25, 12);
+    late _Transport transport;
+    late DateTime now;
+    late SesameDiscovery source;
+    final CatalogueSearchQuery stars = CatalogueSearchQuery.parse('Sirius').withFamily(ObjectFamily.star);
+
+    SesameDiscovery build() => SesameDiscovery(
+          registry: _registry(transport, cleared: const <String>['sesame_name', 'sesame_designation'], now: () => now),
+          now: () => now,
+        );
+
+    setUp(() {
+      transport = _Transport();
+      now = start;
+      source = build();
+      transport.handler = (Uri _) async => _ok(_sesame(<String>[_siriusSimbad]));
+    });
+
+    test('the same name inside 5 minutes sends one request and repeats the answer with zero bytes; after the hold it asks again', () async {
+      final CatalogueSearchSourceResult first = await _ask(source, stars);
+      expect(first.bytes, greaterThan(0));
+      now = start.add(const Duration(minutes: 4, seconds: 59));
+      final CatalogueSearchSourceResult second = await _ask(source, CatalogueSearchQuery.parse('  SIRIUS ').withFamily(ObjectFamily.star));
+      expect(transport.asked, hasLength(1));
+      expect(second.state, CatalogueSourceState.match);
+      expect(second.candidates, first.candidates);
+      expect(second.bytes, 0);
+      expect(second.cursor, isNull);
+
+      now = start.add(const Duration(minutes: 5, seconds: 1));
+      await _ask(source, stars);
+      expect(transport.asked, hasLength(2));
+    });
+
+    test('the same text as another family is a different name search and sends its own request', () async {
+      await _ask(source, stars);
+      await _ask(source, CatalogueSearchQuery.parse('Sirius').withFamily(ObjectFamily.deepSky));
+      expect(transport.asked, hasLength(2));
+      // Each family is then held on its own.
+      await _ask(source, stars);
+      await _ask(source, CatalogueSearchQuery.parse('Sirius').withFamily(ObjectFamily.deepSky));
+      expect(transport.asked, hasLength(2));
+    });
+
+    test('a clean no match is held, and a different text asks', () async {
+      transport.handler = (Uri _) async => _ok(_sesame(<String>[_notFound('S'), _notFound('N'), _notFound('V')]));
+      expect((await _ask(source, stars)).state, CatalogueSourceState.noMatch);
+      expect((await _ask(source, stars)).state, CatalogueSourceState.noMatch);
+      expect(transport.asked, hasLength(1));
+      await _ask(source, CatalogueSearchQuery.parse('Canopus').withFamily(ObjectFamily.star));
+      expect(transport.asked, hasLength(2));
+    });
+
+    test('a designation asked twice sends twice', () async {
+      final CatalogueSearchQuery pgc = CatalogueSearchQuery.parse('PGC 2557');
+      transport.handler = (Uri _) async => _ok(_sesame(<String>[_m31Simbad]));
+      await _ask(source, pgc);
+      await _ask(source, pgc);
+      expect(transport.asked, hasLength(2));
+      final CatalogueSearchQuery m31 = CatalogueSearchQuery.parse('M 31');
+      await _ask(source, m31);
+      await _ask(source, m31);
+      expect(transport.asked, hasLength(4));
+    });
+
+    test('a failure is never held: a rate limit, an outage, a timeout, a broken or a service-error answer', () async {
+      final Map<String, Future<OrbitHttpResponse> Function(Uri)> failures = <String, Future<OrbitHttpResponse> Function(Uri)>{
+        '429': (Uri _) async => const OrbitHttpResponse(429),
+        '503': (Uri _) async => const OrbitHttpResponse(503),
+        'timeout': _timeout,
+        'cut off': (Uri _) async => _ok(_sesame(<String>[_siriusSimbad], done: false)),
+        'service error': (Uri _) async => _ok(_sesame(<String>['#=S=Simbad (synthetic):    1\n#!S!: Nothing found\n%I.0 x\n'])),
+      };
+      for (final MapEntry<String, Future<OrbitHttpResponse> Function(Uri)> failure in failures.entries) {
+        transport = _Transport();
+        now = start;
+        source = build();
+        transport.handler = failure.value;
+        expect((await _ask(source, stars)).isUsable, isFalse, reason: failure.key);
+        // Past the service's own wait, inside the hold: it asks again and is answered.
+        now = start.add(const Duration(minutes: 3));
+        transport.handler = (Uri _) async => _ok(_sesame(<String>[_siriusSimbad]));
+        expect((await _ask(source, stars)).state, CatalogueSourceState.match, reason: failure.key);
+        expect(transport.asked, hasLength(2), reason: failure.key);
+      }
+    });
+
+    test('at most 16 names are held, the oldest dropped', () async {
+      for (int i = 0; i < kCatalogueNameHoldEntries + 1; i++) {
+        await _ask(source, CatalogueSearchQuery.parse('Boundstar $i').withFamily(ObjectFamily.star));
+      }
+      expect(transport.asked, hasLength(kCatalogueNameHoldEntries + 1));
+      await _ask(source, CatalogueSearchQuery.parse('Boundstar 0').withFamily(ObjectFamily.star));
+      expect(transport.asked, hasLength(kCatalogueNameHoldEntries + 2));
+      await _ask(source, CatalogueSearchQuery.parse('Boundstar $kCatalogueNameHoldEntries').withFamily(ObjectFamily.star));
+      expect(transport.asked, hasLength(kCatalogueNameHoldEntries + 2));
     });
   });
 
