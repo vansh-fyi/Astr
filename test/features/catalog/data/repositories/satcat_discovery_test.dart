@@ -716,20 +716,39 @@ void main() {
       expect(sent().keys, <String>['satcat:99990001']);
     });
 
-    test('at most 64 name records are kept, the oldest dropped', () async {
+    test('a full name record keeps its active deadlines across cancellation and restart', () async {
       world.answer(_many(1));
-      for (int i = 0; i < 70; i++) {
-        await _ask(world.sut, _named('boundsat $i'));
+      const int capacity = CelestrakOrbitClient.maxNameRecords;
+      for (int i = 0; i < capacity; i++) {
+        expect((await _ask(world.sut, _named('boundsat $i'))).state, CatalogueSourceState.match);
         world.clock.advance(const Duration(seconds: 1));
       }
-      expect(world.discovery.asked, hasLength(70));
-      expect(nameKeys(), hasLength(64));
-      for (int i = 0; i < 6; i++) {
-        expect(nameKeys(), isNot(contains(CelestrakOrbitClient.nameRecordKey('boundsat $i'))), reason: 'name $i is the oldest');
-      }
-      for (int i = 6; i < 70; i++) {
-        expect(nameKeys(), contains(CelestrakOrbitClient.nameRecordKey('boundsat $i')), reason: 'name $i is kept');
-      }
+      final Map<String, Object?> full = sent();
+      expect(nameKeys(), hasLength(capacity));
+      final CatalogueCancelToken cancelAtCapacity = CatalogueCancelToken();
+      world.store.beforeWrite = cancelAtCapacity.cancel;
+      final CatalogueSearchSourceResult waiting =
+          await _ask(world.sut, _named('next name'), cancel: cancelAtCapacity);
+      expect(waiting.state, CatalogueSourceState.rateLimited);
+      expect(catalogueSourceRetryable(waiting), isFalse);
+      expect(world.discovery.asked, hasLength(capacity));
+      expect(sent(), full, reason: 'a blocked admission writes nothing');
+      world.store.beforeWrite = null;
+
+      world.restart();
+      world.answer(_many(1));
+      expect((await _ask(world.sut, _named('boundsat 0'))).state, CatalogueSourceState.rateLimited);
+      expect(world.discovery.asked, isEmpty);
+
+      world.clock.advance(const Duration(hours: 12) - const Duration(seconds: capacity));
+      final CatalogueCancelToken cancelInFreeSlot = CatalogueCancelToken();
+      world.store.beforeWrite = cancelInFreeSlot.cancel;
+      await _ask(world.sut, _named('next name'), cancel: cancelInFreeSlot);
+      expect(world.discovery.asked, isEmpty);
+      expect(nameKeys(), hasLength(capacity - 1));
+      expect(nameKeys(), contains(CelestrakOrbitClient.nameRecordKey('boundsat 1')));
+      expect((await _ask(world.sut, _named('next name'))).state, CatalogueSourceState.match);
+      expect(nameKeys(), hasLength(capacity));
     });
 
     test('a name cancelled before it left is forgotten and asked at once', () async {
