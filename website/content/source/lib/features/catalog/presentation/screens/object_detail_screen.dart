@@ -129,8 +129,9 @@ class _ObjectDetailScreenState extends ConsumerState<ObjectDetailScreen> {
     final CelestialObject? object = ref.read(objectDetailNotifierProvider(objectId)).object;
     final AstrContext? observer = ref.read(astrContextProvider).valueOrNull;
     if (object == null || observer == null || !observer.isCurrentTime || object.id == kIssObjectId) return;
-    if (ref.read(catalogueObjectPositionResultProvider(object)).isLoading) return;
-    ref.invalidate(catalogueObjectPositionResultProvider(object));
+    final CatalogueObjectKey key = CatalogueObjectKey(object);
+    if (ref.read(catalogueObjectPositionResultProvider(key)).isLoading) return;
+    ref.invalidate(catalogueObjectPositionResultProvider(key));
   }
 
   @override
@@ -304,7 +305,7 @@ class _ObjectDetailScreenState extends ConsumerState<ObjectDetailScreen> {
     final CatalogueDetailSections? sections = station
         ? null
         : object != null
-            ? ref.watch(catalogueDetailSectionsProvider(object))
+            ? ref.watch(catalogueDetailSectionsProvider(CatalogueObjectKey(object)))
             : CatalogueDetailSections.identityOnly(
                 CataloguePositionLimit.forIdentity(identity.family, subtype: identity.subtype));
     final String fallback = _iconFor(identity);
@@ -484,7 +485,7 @@ class _ObjectDetailScreenState extends ConsumerState<ObjectDetailScreen> {
     if (value == null) {
       final CataloguePositionLimit limit = sections.limit ?? CataloguePositionLimit.unavailable;
       final bool retryable = position.retryable && object != null;
-      final bool busy = retryable && ref.watch(catalogueObjectPositionResultProvider(object)).isLoading;
+      final bool busy = retryable && ref.watch(catalogueObjectPositionResultProvider(CatalogueObjectKey(object))).isLoading;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: AstrSpace.f8, children: <Widget>[
         header,
         AstrReadoutGrid(children: _blank(labels, loading: busy)),

@@ -24,7 +24,9 @@
 // dropped before it starts and its late answer is never written.
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart' show immutable, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -117,6 +119,8 @@ final class CatalogueVisibilitySubject extends Equatable {
         object.magnitude,
         object.ra,
         object.dec,
+        // The family decision reads it: only its presence marks a solar-system body.
+        object.ephemerisId,
         id?.value,
       ];
 }
@@ -143,29 +147,53 @@ final class CatalogueVisibilityKey extends Equatable {
   final ObserverInputKey observer;
   final CatalogueVisibilitySubject subject;
 
-  /// A fingerprint of the sky's content (see [skyFingerprint]).
-  final int sky;
+  /// A SHA-256 digest of the sky's content (see [skyFingerprint]). A digest, not a 32-bit hash, so that
+  /// two different skies can never share a cached classified verdict.
+  final String sky;
 
   @override
   List<Object?> get props => <Object?>[observer, subject, sky];
 }
 
-/// A fingerprint of everything in [set] a classification reads or discloses: the models, the night, the
-/// Zone ratio, the Moon, and each hour's limiting magnitude, darkness and cloud with its saved time. Two
-/// sets with the same fingerprint classify every object the same.
-int skyFingerprint(SkySampleSet set) => Object.hash(
+/// The unit separator: a character no model string, number or timestamp text contains.
+const String _kFieldSeparator = '\u001f';
+
+/// A digest of everything in [set] a classification reads or discloses: the models, the night, the Zone
+/// ratio, the Moon, and each hour's time, Sun altitude, limiting magnitude, darkness and cloud with its
+/// saved time and omission reason. It is the lowercase hex SHA-256 of one canonical text of those fields in
+/// a fixed order, so that two different skies can never share a cached classified verdict, and two sets
+/// with the same digest classify every object the same.
+///
+/// Each timestamp is its microseconds since the epoch in UTC, each number its exact text, a flag 1 or 0 and
+/// an absent value a dash.
+String skyFingerprint(SkySampleSet set) {
+  String time(DateTime? t) => t == null ? '-' : '${t.toUtc().microsecondsSinceEpoch}';
+  String number(num? n) => n == null ? '-' : '$n';
+  final StringBuffer text = StringBuffer()
+    ..writeAll(<String>[
       set.model,
       set.verdictModel,
-      set.nightStart,
-      set.nightEnd,
-      set.zoneRatio,
-      set.moonIllumination,
-      Object.hashAll(<Object?>[
-        for (final SkySample s in set.samples)
-          Object.hash(s.time, s.sunAltitude, s.limitingMagnitude, s.dark,
-              s.cloud.percent, s.cloud.updatedAt, s.cloud.omission),
-      ]),
-    );
+      time(set.nightStart),
+      time(set.nightEnd),
+      number(set.zoneRatio),
+      number(set.moonIllumination),
+      '${set.samples.length}',
+    ], _kFieldSeparator);
+  for (final SkySample s in set.samples) {
+    text
+      ..write(_kFieldSeparator)
+      ..writeAll(<String>[
+        time(s.time),
+        number(s.sunAltitude),
+        number(s.limitingMagnitude),
+        if (s.dark) '1' else '0',
+        number(s.cloud.percent),
+        time(s.cloud.updatedAt),
+        s.cloud.omission?.name ?? '-',
+      ], _kFieldSeparator);
+  }
+  return sha256.convert(utf8.encode(text.toString())).toString();
+}
 
 // --- The scientific result ----------------------------------------------------------
 
@@ -767,14 +795,14 @@ final class _SkySnapshot extends Equatable {
   const _SkySnapshot.pending()
       : state = _SkyState.pending,
         key = null,
-        fingerprint = 0,
+        fingerprint = '',
         availability = null,
         limits = const <InputLimit>[],
         set = null;
 
   factory _SkySnapshot.of(AsyncValue<CurrentInput<SkySampleSet>> async) {
     if (async.hasError && !async.isLoading) {
-      return const _SkySnapshot(_SkyState.withheld, null, 0, null, <InputLimit>[
+      return const _SkySnapshot(_SkyState.withheld, null, '', null, <InputLimit>[
         InputLimit(GuidanceInput.astronomy, InputLimitation.calculationFailed,
             retryable: true),
       ]);
@@ -784,7 +812,7 @@ final class _SkySnapshot extends Equatable {
     final SkySampleSet? set = input.value;
     if (set == null) {
       return _SkySnapshot(
-          _SkyState.withheld, input.key, 0, input.availability, input.limits);
+          _SkyState.withheld, input.key, '', input.availability, input.limits);
     }
     return _SkySnapshot(_SkyState.ready, input.key, skyFingerprint(set),
         input.availability, input.limits,
@@ -793,7 +821,7 @@ final class _SkySnapshot extends Equatable {
 
   final _SkyState state;
   final ObserverInputKey? key;
-  final int fingerprint;
+  final String fingerprint;
   final Availability? availability;
   final List<InputLimit> limits;
   final SkySampleSet? set;
