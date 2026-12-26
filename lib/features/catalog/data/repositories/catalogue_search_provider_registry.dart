@@ -787,6 +787,14 @@ final class CatalogueSearchProviderRegistry {
       }
     }
 
+    void recordTransportFailure() {
+      final int? status = settled;
+      // A failure status has already established the service wait or stop.
+      if (status == null || status == 200 || job.operation.answerStatuses.contains(status)) {
+        _recordTransportFailure(job.operation);
+      }
+    }
+
     try {
       final OrbitHttpResponse response = await _transport.discover(
         job.uri,
@@ -819,13 +827,13 @@ final class CatalogueSearchProviderRegistry {
         OrbitTransportFault.tooLarge => CatalogueSearchExchangeOutcome.tooLarge,
       };
       if (error.fault != OrbitTransportFault.unsupported && error.fault != OrbitTransportFault.tooLarge) {
-        _recordTransportFailure(job.operation);
+        recordTransportFailure();
       }
       if (seen == null) noAnswer(error.fault);
       return CatalogueSearchExchange._(outcome, status: seen, dispatched: error.fault != OrbitTransportFault.unsupported);
     } on Object {
       // The error may carry the address; only its kind survives.
-      _recordTransportFailure(job.operation);
+      recordTransportFailure();
       noAnswer(OrbitTransportFault.interrupted);
       return CatalogueSearchExchange._(CatalogueSearchExchangeOutcome.interrupted, status: settled, dispatched: true);
     } finally {

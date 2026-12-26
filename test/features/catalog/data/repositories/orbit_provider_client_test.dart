@@ -1506,6 +1506,37 @@ void main() {
       expect((await pending).status, 300);
     });
 
+    test('an interrupted 300 body preserves a failure status wait and backs off for an ordinary answer', () async {
+      const CatalogueSearchOperation sesame = CatalogueSearchProviderRegistry.sesameName;
+      const CatalogueSearchOperation jpl = CatalogueSearchProviderRegistry.jplSbdbName;
+      for (final (CatalogueSearchOperation operation, String? retryAfter, Duration expected) in [
+        (sesame, '120', const Duration(minutes: 2)),
+        (sesame, null, const Duration(minutes: 1)),
+        (jpl, '120', const Duration(seconds: 5)),
+      ]) {
+        final DateTime firstRequest = DateTime.utc(2026, 12, 26);
+        DateTime clock = firstRequest;
+        final _RecordingClient client = _RecordingClient((_) async => http.StreamedResponse(
+            Stream<List<int>>.error(http.ClientException('response closed')), 300,
+            headers: <String, String>{if (retryAfter != null) 'retry-after': retryAfter}));
+        final CatalogueSearchProviderRegistry registry = CatalogueSearchProviderRegistry(
+            transport: transportOf(client),
+            clearance: CatalogueSearchClearance.of({operation.id}),
+            userAgent: _agent,
+            now: () => clock);
+        Future<CatalogueSearchExchange> ask() => registry.exchange(
+            operation, {if (operation == sesame) 'text': 'M31' else 'sstr': 'halley'},
+            cancellation: CatalogueSearchCancellation());
+
+        final CatalogueSearchExchange failed = await ask();
+        expect((failed.outcome, failed.status), (CatalogueSearchExchangeOutcome.interrupted, 300));
+        expect(registry.blockedUntilOf(operation.sourceId), firstRequest.add(expected));
+        clock = firstRequest.add(expected - const Duration(seconds: 1));
+        expect((await ask()).outcome, CatalogueSearchExchangeOutcome.backingOff);
+        expect(client.sent, hasLength(1));
+      }
+    });
+
     test('a stated zero, a signed value and garbage reach the callback as no wait', () async {
       for (final String header in <String>['0', '-5', '+5', '5.5', 'soon', '']) {
         final List<(int, Duration?)> calls = <(int, Duration?)>[];
