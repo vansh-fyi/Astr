@@ -22,8 +22,12 @@ import 'orbit_provider_transport.dart' show OrbitTransportFault;
 // (celestrak_orbit_client.dart) joins when it is built with `sharedWith`, and the
 // gate asks that client's own durable record before every request (see
 // [ICatalogueServicePolicy]): the same queue, the same 12-hour catalogue interval
-// per number, and the same investigation-only stop for every CelesTrak request of
-// the app, which survives a restart and applies to queued work.
+// per number and per name, and the same investigation-only stop for every CelesTrak
+// request of the app, which survives a restart and applies to queued work. A name is
+// counted in that record as a SHA-256 digest of its lowercased, whitespace-collapsed
+// text, never as the text (WR-06): the same name is asked of CelesTrak once in 12
+// hours across a restart and after this adapter's memory forgot it, and reads as a
+// pause (no Retry) in between, exactly as the same number does.
 //
 // What the adapter claims, and no more:
 //
@@ -64,7 +68,9 @@ const int kSatcatMaxNameChars = 64;
 
 /// How long an answer is repeated without asking again, in memory. The SATCAT
 /// changes once or twice a day and the policy asks for one request per update, so
-/// this is the interval the durable record also enforces per number.
+/// this is the interval the durable record also enforces, per number and per name.
+/// The durable record is the authority; this memory only repeats an answer inside
+/// that interval, and costs no request.
 const Duration kSatcatAnswerHold = Duration(hours: 12);
 
 const int _kMemoEntries = 32;
