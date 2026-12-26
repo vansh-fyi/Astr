@@ -645,6 +645,131 @@ void main() {
     });
   });
 
+  group('a name search is counted in the durable record (WR-06)', () {
+    late _World world;
+
+    setUp(() => world = _World());
+
+    /// The request times the record holds, by key.
+    Map<String, Object?> sent() => (jsonDecode(world.store.value!) as Map<String, Object?>)['sent']! as Map<String, Object?>;
+
+    List<String> nameKeys() => sent().keys.where((String key) => key.startsWith('satcat:name:')).toList();
+
+    test('the same name is asked once in 12 hours, across a restart, whatever its case or spacing', () async {
+      world.answer(_many(1));
+      await _ask(world.sut, _named('testsat one'));
+      expect(world.discovery.asked, hasLength(1));
+
+      world.restart();
+      world.answer(_many(1));
+      final CatalogueSearchSourceResult waiting = await _ask(world.sut, _named('  TESTSAT    ONE '));
+      expect((waiting.state, waiting.reason), (CatalogueSourceState.rateLimited, FailureReason.rateLimited));
+      expect(catalogueSourceRetryable(waiting), isFalse, reason: 'a pause offers no Retry');
+      expect(world.discovery.asked, isEmpty, reason: 'nothing left after the restart');
+
+      // Another name is its own interval.
+      expect((await _ask(world.sut, _named('testsat two'))).state, CatalogueSourceState.match);
+      expect(world.discovery.asked, hasLength(1));
+
+      // 12 hours after the first request it may be asked again.
+      world.clock.advance(const Duration(hours: 12, minutes: 1));
+      expect((await _ask(world.sut, _named('testsat one'))).state, CatalogueSourceState.match);
+      expect(world.discovery.asked, hasLength(2));
+    });
+
+    test('the in-memory repeat is not the only guard: a name its memory evicted is still not asked again', () async {
+      world.answer(_many(1));
+      await _ask(world.sut, _named('first name'));
+      for (int i = 0; i < 33; i++) {
+        world.clock.advance(const Duration(seconds: 1));
+        await _ask(world.sut, _named('other name $i'));
+      }
+      expect(world.discovery.asked, hasLength(34));
+      world.discovery.asked.clear();
+
+      final CatalogueSearchSourceResult again = await _ask(world.sut, _named('first name'));
+      expect((again.state, again.reason), (CatalogueSourceState.rateLimited, FailureReason.rateLimited));
+      expect(world.discovery.asked, isEmpty);
+    });
+
+    test('the record holds a digest and none of the typed text', () async {
+      world.answer(_many(1));
+      await _ask(world.sut, _named('Zorblax Quuxnebula'));
+      expect(world.store.value!.toLowerCase(), isNot(contains('zorblax')));
+      expect(world.store.value!.toLowerCase(), isNot(contains('quuxnebula')));
+      expect(nameKeys(), hasLength(1));
+      expect(nameKeys().single, matches(RegExp(r'^satcat:name:[0-9a-f]{64}$')));
+      expect(nameKeys().single, CelestrakOrbitClient.nameRecordKey('Zorblax Quuxnebula'));
+      // Two spellings of one name are one key; two names are two.
+      expect(CelestrakOrbitClient.nameRecordKey('  zorblax   QUUXNEBULA'), CelestrakOrbitClient.nameRecordKey('Zorblax Quuxnebula'));
+      expect(CelestrakOrbitClient.nameRecordKey('zorblax'), isNot(CelestrakOrbitClient.nameRecordKey('zorblax two')));
+    });
+
+    test('a name record is pruned after 12 hours by the next write, with no other cleanup', () async {
+      world.answer(_many(1));
+      await _ask(world.sut, _named('prune me'));
+      expect(nameKeys(), hasLength(1));
+      world.clock.advance(const Duration(hours: 12, minutes: 1));
+      world.answerEveryNumber();
+      await _ask(world.sut, _exact('NORAD 99990001'));
+      expect(nameKeys(), isEmpty);
+      expect(sent().keys, <String>['satcat:99990001']);
+    });
+
+    test('at most 64 name records are kept, the oldest dropped', () async {
+      world.answer(_many(1));
+      for (int i = 0; i < 70; i++) {
+        await _ask(world.sut, _named('boundsat $i'));
+        world.clock.advance(const Duration(seconds: 1));
+      }
+      expect(world.discovery.asked, hasLength(70));
+      expect(nameKeys(), hasLength(64));
+      for (int i = 0; i < 6; i++) {
+        expect(nameKeys(), isNot(contains(CelestrakOrbitClient.nameRecordKey('boundsat $i'))), reason: 'name $i is the oldest');
+      }
+      for (int i = 6; i < 70; i++) {
+        expect(nameKeys(), contains(CelestrakOrbitClient.nameRecordKey('boundsat $i')), reason: 'name $i is kept');
+      }
+    });
+
+    test('a name cancelled before it left is forgotten and asked at once', () async {
+      final CatalogueCancelToken cancel = CatalogueCancelToken();
+      world.store.beforeWrite = cancel.cancel;
+      world.answer(_many(1));
+      await _ask(world.sut, _named('never left'), cancel: cancel);
+      expect(world.discovery.asked, isEmpty);
+      expect(world.store.value ?? '{"sent":{}}', isNot(contains(CelestrakOrbitClient.nameRecordKey('never left'))));
+      expect((await _ask(world.sut, _named('never left'))).state, CatalogueSourceState.match);
+      expect(world.discovery.asked, hasLength(1));
+    });
+
+    test('a name with no connection before any answer is forgotten and waits 5 seconds; a timeout stays counted', () async {
+      world.discovery.handler = (Uri uri) async => throw const OrbitTransportException(OrbitTransportFault.offline);
+      expect((await _ask(world.sut, _named('offline name'))).reason, FailureReason.offline);
+      expect(nameKeys(), isEmpty, reason: 'it was forgotten');
+      world.clock.advance(const Duration(seconds: 6));
+      world.answer(_many(1));
+      expect((await _ask(world.sut, _named('offline name'))).state, CatalogueSourceState.match);
+
+      world = _World();
+      world.discovery.handler = (Uri uri) async => throw const OrbitTransportException(OrbitTransportFault.timeout);
+      expect((await _ask(world.sut, _named('slow name'))).state, CatalogueSourceState.timeout);
+      expect(nameKeys(), hasLength(1), reason: 'a timeout may have reached the server');
+      world.clock.advance(const Duration(seconds: 6));
+      world.answer(_many(1));
+      final CatalogueSearchSourceResult retry = await _ask(world.sut, _named('slow name'));
+      expect((retry.state, retry.reason), (CatalogueSourceState.rateLimited, FailureReason.rateLimited));
+      expect(world.discovery.asked, hasLength(1));
+    });
+
+    test('a request with neither a number nor a name is refused by the record, never sent', () async {
+      final CatalogueServiceAdmission admission =
+          await world.client.admit(CatalogueSearchProviderRegistry.celestrakSatcatName, const <String, String>{'FORMAT': 'CSV'});
+      expect(admission, same(CatalogueServiceAdmission.policyUnavailable));
+      expect(world.store.value, isNull, reason: 'nothing was counted');
+    });
+  });
+
   group('one stop, one queue and one cadence with the orbit client', () {
     late _World world;
 
@@ -771,9 +896,12 @@ void main() {
     });
 
     test('a stop that cannot be written is held in memory and written at the next call that can', () async {
-      world.store.writeFails = true;
-      world.discovery.handler = (Uri uri) async => const OrbitHttpResponse(503);
-      // The request could not be counted, so nothing left; use a name search, which counts nothing.
+      // A name search is counted before it leaves, so the store fails only once the
+      // request is out: the status write is the one that cannot be made.
+      world.discovery.handler = (Uri uri) async {
+        world.store.writeFails = true;
+        return const OrbitHttpResponse(503);
+      };
       await _ask(world.sut, _named('testsat'));
       expect(world.discovery.asked, hasLength(1));
       expect((await world.client.currentStop())!.status, 503);
@@ -946,7 +1074,8 @@ void main() {
       world.clock.advance(const Duration(minutes: 16));
       expect(await world.client.resumeAfterInvestigation('CelesTrak confirmed the outage'), isTrue);
       world.answer(_many(1));
-      expect((await _ask(world.sut, _named('testsat'))).state, CatalogueSourceState.match);
+      // The first name reached CelesTrak and got a status, so it stays counted: ask another.
+      expect((await _ask(world.sut, _named('testsat two'))).state, CatalogueSourceState.match);
     });
 
     test('the text of a failure holds no query, address or payload', () async {

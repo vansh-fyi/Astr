@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive_ce/hive.dart';
@@ -563,7 +564,10 @@ final class _Policy {
 
   CelestrakStop? stop;
 
-  /// `gp:<number>` or `satcat:<number>` to the time of its last request.
+  /// `gp:<number>`, `satcat:<number>` or `satcat:name:<digest>` to the time of its
+  /// last request. A name is only ever here as the digest of CelestrakOrbitClient.nameRecordKey.
+  /// An older build reads a name key as one more satcat request time and prunes it
+  /// at the same 12 hours, so the record stays version 1.
   final Map<String, DateTime> sent;
 
   /// The last recovery: when and what was found.
@@ -608,7 +612,10 @@ typedef CelestrakResponse = ({Uint8List? body, OrbitNotFetched? failure});
 /// registry's `celestrak_satcat` queue, a stop or wait that either one meets
 /// holds the other back, and the registry asks this client's own durable record
 /// ([ICatalogueServicePolicy]) before every discovery request, so the stop and
-/// the 12-hour catalogue interval hold across a restart for both. Discovery
+/// the 12-hour catalogue interval hold across a restart for both. The interval
+/// is kept per number and per name: a name search is counted under the SHA-256
+/// digest of its normalised text ([nameRecordKey]), at most [maxNameRecords] at a
+/// time, and the record never holds the text (WR-06). Discovery
 /// never takes the recovery attempt of [CelestrakRecoveryPolicy.automatic]: a
 /// stop is a stop to it.
 final class CelestrakOrbitClient implements ICatalogueServicePolicy, ISavedActiveGroup {
@@ -639,6 +646,24 @@ final class CelestrakOrbitClient implements ICatalogueServicePolicy, ISavedActiv
   static const Duration _longestTransportWait = Duration(minutes: 15);
   static const int _memos = 64;
   static const int _noteLength = 200;
+
+  /// The most name records the durable record holds at once (a proposal). A new
+  /// name beyond it drops the oldest, so the record cannot grow with what was
+  /// searched.
+  static const int maxNameRecords = 64;
+
+  /// The key prefix of a name record.
+  static const String _nameKeyPrefix = 'satcat:name:';
+
+  /// The key a SATCAT name search is counted under in the durable record:
+  /// `satcat:name:` and the lowercase hex SHA-256 of the name, trimmed, with runs
+  /// of whitespace collapsed to one space and lowercased, as UTF-8. The record
+  /// holds this digest and never the text a person typed, so two spellings of
+  /// one name share a key and the record reveals nothing about what was searched.
+  static String nameRecordKey(String name) {
+    final String normal = name.trim().split(RegExp(r'\s+')).join(' ').toLowerCase();
+    return '$_nameKeyPrefix${sha256.convert(utf8.encode(normal))}';
+  }
 
   /// What a catalogue record can add to an empty element query.
   static const Set<OrbitFetchFailure> _catalogueStatements = <OrbitFetchFailure>{
@@ -777,13 +802,14 @@ final class CelestrakOrbitClient implements ICatalogueServicePolicy, ISavedActiv
         final DateTime now = _now().toUtc();
         final DateTime? wait = _offlineUntil;
         if (wait != null && now.isBefore(wait)) return CatalogueServiceAdmission.backingOff;
-        final String? text = parameters['CATNR'];
-        if (text == null) return CatalogueServiceAdmission.proceed;
-        final NoradCatalogNumber? number = NoradCatalogNumber.tryParse(text);
-        if (number == null) return CatalogueServiceAdmission.policyUnavailable;
-        final String key = _key(CelestrakDataset.satcat, number);
+        // A number and a name are counted the same way, each under its own key.
+        // A request that names neither cannot be counted, so it is never sent.
+        final String? key = _countedKey(parameters);
+        if (key == null) return CatalogueServiceAdmission.policyUnavailable;
         final DateTime? sent = policy.sent[key];
         if (sent != null && _within(sent, now, CelestrakDataset.satcat.cadence)) return CatalogueServiceAdmission.cadenceWait;
+        // A new name may not take the record past its bound: the oldest go first.
+        if (sent == null && key.startsWith(_nameKeyPrefix)) _makeRoomForName(policy);
         // Counted before it leaves, as for every other request.
         policy.sent[key] = now;
         try {
@@ -829,11 +855,11 @@ final class CelestrakOrbitClient implements ICatalogueServicePolicy, ISavedActiv
         if (fault == OrbitTransportFault.offline || fault == OrbitTransportFault.interrupted || fault == OrbitTransportFault.timeout) {
           _backOff();
         }
-        final NoradCatalogNumber? number = NoradCatalogNumber.tryParse(parameters['CATNR'] ?? '');
-        if (!neverReached || number == null) return;
+        final String? key = _countedKey(parameters);
+        if (!neverReached || key == null) return;
         try {
           final _Policy policy = await _load();
-          policy.sent.remove(_key(CelestrakDataset.satcat, number));
+          policy.sent.remove(key);
           await _save(policy);
         } on Object {
           // If this write fails the request stays counted, which only delays the next one.
@@ -847,11 +873,11 @@ final class CelestrakOrbitClient implements ICatalogueServicePolicy, ISavedActiv
   /// next one, as for [reportNoAnswer].
   @override
   Future<void> reportNotSent(CatalogueSearchOperation operation, Map<String, String> parameters) => _serial(() async {
-        final NoradCatalogNumber? number = NoradCatalogNumber.tryParse(parameters['CATNR'] ?? '');
-        if (number == null) return; // nothing was counted for it
+        final String? key = _countedKey(parameters);
+        if (key == null) return; // nothing was counted for it
         try {
           final _Policy policy = await _load();
-          policy.sent.remove(_key(CelestrakDataset.satcat, number));
+          policy.sent.remove(key);
           await _save(policy);
         } on Object {
           // If this write fails the request stays counted, which only delays the next one.
@@ -936,6 +962,34 @@ final class CelestrakOrbitClient implements ICatalogueServicePolicy, ISavedActiv
   static bool _within(DateTime sent, DateTime now, Duration cadence) => now.difference(sent).abs() < cadence;
 
   static String _key(CelestrakDataset dataset, NoradCatalogNumber number) => '${dataset.name}:${number.value}';
+
+  /// The key a discovery request is counted under: its number when it carries
+  /// `CATNR` (an invalid one has none), else its name when it carries `NAME`
+  /// (digest only, see [nameRecordKey]), else null.
+  static String? _countedKey(Map<String, String> parameters) {
+    final String? catalogue = parameters['CATNR'];
+    if (catalogue != null) {
+      final NoradCatalogNumber? number = NoradCatalogNumber.tryParse(catalogue);
+      return number == null ? null : _key(CelestrakDataset.satcat, number);
+    }
+    final String? name = parameters['NAME'];
+    return name == null || name.trim().isEmpty ? null : nameRecordKey(name);
+  }
+
+  /// Leaves room for one more name record: when [maxNameRecords] are held, the
+  /// oldest by request time are dropped until one fewer remains. The write that
+  /// follows prunes the ones past their 12 hours, so this is only the bound.
+  static void _makeRoomForName(_Policy policy) {
+    final List<MapEntry<String, DateTime>> names = <MapEntry<String, DateTime>>[
+      for (final MapEntry<String, DateTime> e in policy.sent.entries)
+        if (e.key.startsWith(_nameKeyPrefix)) e,
+    ];
+    if (names.length < maxNameRecords) return;
+    names.sort((MapEntry<String, DateTime> a, MapEntry<String, DateTime> b) => a.value.compareTo(b.value));
+    for (final MapEntry<String, DateTime> e in names.take(names.length - (maxNameRecords - 1))) {
+      policy.sent.remove(e.key);
+    }
+  }
 
   OrbitNotFetched _stopped(CelestrakStop stop) => OrbitNotFetched(
         OrbitFetchFailure.providerStopped,
