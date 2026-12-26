@@ -647,9 +647,8 @@ final class CelestrakOrbitClient implements ICatalogueServicePolicy, ISavedActiv
   static const int _memos = 64;
   static const int _noteLength = 200;
 
-  /// The most name records the durable record holds at once (a proposal). A new
-  /// name beyond it drops the oldest, so the record cannot grow with what was
-  /// searched.
+  /// The maximum number of active name deadlines (a proposal). A new name
+  /// waits when every slot is occupied.
   static const int maxNameRecords = 64;
 
   /// The key prefix of a name record.
