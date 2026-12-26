@@ -25,7 +25,8 @@ final class CatalogueDetailSnapshot {
   });
 
   /// The snapshot, or null when it could not be valid: an empty name, source or
-  /// release, a magnitude that is not a finite number, or one over the budget.
+  /// release, a magnitude that is not a finite number, or one over the budget
+  /// (measured in UTF-8 bytes of its stored text).
   static CatalogueDetailSnapshot? tryCreate({
     required ObjectId id,
     required ObjectFamily family,
@@ -48,7 +49,8 @@ final class CatalogueDetailSnapshot {
       release: release,
       retrievedAt: retrievedAt.toUtc(),
     );
-    return snapshot.encode().length > CatalogueLimits.ownedFetchedMaxBytes ~/ 4 ? null : snapshot;
+    // The budget is in bytes: a name of multi-byte characters is short in characters but not on disk.
+    return utf8.encode(snapshot.encode()).length > CatalogueLimits.ownedFetchedMaxBytes ~/ 4 ? null : snapshot;
   }
 
   /// The version of the stored form; the only one that exists.
@@ -62,6 +64,11 @@ final class CatalogueDetailSnapshot {
   /// it the identity stays and the source reads as a note only. An unmeasured
   /// proposal, like every retained budget in this phase.
   static const Duration maxAge = Duration(days: 30);
+
+  /// How far ahead of the clock a retrieval time may be before it counts as
+  /// expired: two clocks drift a little, a wrong one keeps a time far ahead
+  /// that would otherwise never age out. An unmeasured proposal.
+  static const Duration clockSkew = Duration(minutes: 5);
 
   final ObjectId id;
   final ObjectFamily family;
@@ -79,8 +86,12 @@ final class CatalogueDetailSnapshot {
 
   final DateTime retrievedAt;
 
-  /// Whether the facts are older than [maxAge] at [now].
-  bool expired(DateTime now) => now.toUtc().difference(retrievedAt) > maxAge;
+  /// Whether the facts are older than [maxAge] at [now], or were retrieved more
+  /// than [clockSkew] ahead of it: a time from the future is not trusted.
+  bool expired(DateTime now) {
+    final Duration age = now.toUtc().difference(retrievedAt);
+    return age > maxAge || -age > clockSkew;
+  }
 
   /// The key it is stored under: one slot per object, replaced by a newer one.
   FetchedPayloadKey? get key => FetchedPayloadKey.tryCreate(
