@@ -276,6 +276,7 @@ class _FakePolicy implements ICatalogueServicePolicy {
   final List<Map<String, String>> admitted = <Map<String, String>>[];
   final List<int> statuses = <int>[];
   final List<OrbitTransportFault> noAnswer = <OrbitTransportFault>[];
+  final List<Map<String, String>> notSent = <Map<String, String>>[];
 
   @override
   Future<CatalogueServiceAdmission> admit(CatalogueSearchOperation operation, Map<String, String> parameters) async {
@@ -295,6 +296,9 @@ class _FakePolicy implements ICatalogueServicePolicy {
   @override
   Future<void> reportNoAnswer(CatalogueSearchOperation operation, Map<String, String> parameters, OrbitTransportFault fault) async =>
       noAnswer.add(fault);
+
+  @override
+  Future<void> reportNotSent(CatalogueSearchOperation operation, Map<String, String> parameters) async => notSent.add(parameters);
 }
 
 /// A client that records its requests and whether it was closed.
@@ -1382,7 +1386,10 @@ void main() {
         final CatalogueSearchExchange answer = await sut.exchange(op, params, cancellation: cancel);
         expect((answer.outcome, answer.dispatched), (CatalogueSearchExchangeOutcome.cancelled, false));
         expect(transport.asked, isEmpty);
-        expect(policy.noAnswer, <OrbitTransportFault>[OrbitTransportFault.offline]);
+        // Never sent is no evidence about the network: it is not reported as an offline answer.
+        expect(policy.notSent, <Map<String, String>>[params]);
+        expect(policy.noAnswer, isEmpty);
+        expect(policy.statuses, isEmpty);
       });
 
       test('a stop is lifted only by liftStop', () async {

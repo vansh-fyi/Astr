@@ -22,6 +22,17 @@ import 'orbit_provider_transport.dart';
 // queued exchanges (nothing is sent) and aborts its active one (only its own
 // connection closes).
 //
+// A service with its own durable record (CelesTrak) is told what became of each
+// request it counted: the status it was sent, no answer at all (offline: a
+// connection was tried and failed; a timeout or a broken answer), or that the
+// request never left because its owner cancelled first. Only the last starts no
+// wait, since a cancel is no evidence about the network.
+//
+// A wait the service states in Retry-After (whole seconds or an HTTP date) is
+// read by the transport with the status and replaces the generic 1, 2, 4 minute
+// step, up to 24 hours, also when the exchange is cancelled right after the
+// headers arrive.
+//
 // Nothing here logs, stores or returns a query, a location or a payload outside
 // the one exchange result handed to the adapter that asked.
 
@@ -362,9 +373,14 @@ abstract interface class ICatalogueServicePolicy {
   /// it (finished, failed or cancelled). Durable before it completes.
   Future<void> reportStatus(CatalogueSearchOperation operation, Map<String, String> parameters, int status);
 
-  /// Records a request that got no status: offline before any answer is not
-  /// counted, a timeout or a broken answer is.
+  /// Records a request that got no status: offline (a connection was tried and
+  /// failed) before any answer is not counted, a timeout or a broken answer is.
   Future<void> reportNoAnswer(CatalogueSearchOperation operation, Map<String, String> parameters, OrbitTransportFault fault);
+
+  /// A request the record counted at [admit] never left, because its owner
+  /// cancelled first. The record forgets it. It is no evidence about the network,
+  /// so no wait starts and no failure is recorded.
+  Future<void> reportNotSent(CatalogueSearchOperation operation, Map<String, String> parameters);
 }
 
 final class _Job {
@@ -735,8 +751,8 @@ final class CatalogueSearchProviderRegistry {
           return const CatalogueSearchExchange._(CatalogueSearchExchangeOutcome.policyUnavailable);
       }
       if (job.cancellation.isCancelled) {
-        // Counted but never sent: the record forgets it, as for a request that never left.
-        await _quietly(() => policy.reportNoAnswer(job.operation, job.parameters, OrbitTransportFault.offline));
+        // Counted but never sent: the record forgets it and starts no wait. A cancel is not an outage.
+        await _quietly(() => policy.reportNotSent(job.operation, job.parameters));
         return const CatalogueSearchExchange._(CatalogueSearchExchangeOutcome.cancelled);
       }
     }

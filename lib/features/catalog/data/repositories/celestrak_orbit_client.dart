@@ -817,6 +817,10 @@ final class CelestrakOrbitClient implements ICatalogueServicePolicy, ISavedActiv
         await _trySave(policy);
       });
 
+  /// A request that got no status. Offline means a connection was tried and
+  /// failed: the count is forgotten and a wait starts. A timeout or a broken
+  /// answer stays counted and waits too. A request cancelled before it left is
+  /// not this: see [reportNotSent].
   @override
   Future<void> reportNoAnswer(
           CatalogueSearchOperation operation, Map<String, String> parameters, OrbitTransportFault fault) =>
@@ -827,6 +831,24 @@ final class CelestrakOrbitClient implements ICatalogueServicePolicy, ISavedActiv
         }
         final NoradCatalogNumber? number = NoradCatalogNumber.tryParse(parameters['CATNR'] ?? '');
         if (!neverReached || number == null) return;
+        try {
+          final _Policy policy = await _load();
+          policy.sent.remove(_key(CelestrakDataset.satcat, number));
+          await _save(policy);
+        } on Object {
+          // If this write fails the request stays counted, which only delays the next one.
+        }
+      });
+
+  /// A request counted at [admit] was cancelled before it left. The record
+  /// forgets the count and nothing else: no transport back-off starts and no
+  /// failure is recorded, because nothing reached the network. If the record
+  /// cannot be read or written the request stays counted, which only delays the
+  /// next one, as for [reportNoAnswer].
+  @override
+  Future<void> reportNotSent(CatalogueSearchOperation operation, Map<String, String> parameters) => _serial(() async {
+        final NoradCatalogNumber? number = NoradCatalogNumber.tryParse(parameters['CATNR'] ?? '');
+        if (number == null) return; // nothing was counted for it
         try {
           final _Policy policy = await _load();
           policy.sent.remove(_key(CelestrakDataset.satcat, number));

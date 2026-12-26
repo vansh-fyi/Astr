@@ -223,11 +223,18 @@ final class _MemoryStore implements IProviderPolicyStore {
   bool readFails = false;
   bool writeFails = false;
 
+  /// Runs once, at the start of the next write, then clears itself: a search
+  /// cancelled while the record that counts its request is being written.
+  void Function()? beforeWrite;
+
   @override
   Future<String?> read() async => readFails ? throw StateError('unreadable') : value;
 
   @override
   Future<void> write(String next) async {
+    final void Function()? hook = beforeWrite;
+    beforeWrite = null;
+    hook?.call();
     if (writeFails) throw StateError('full');
     value = next;
   }
@@ -851,6 +858,47 @@ void main() {
       world.answer(_one('99990001'));
       expect((await _ask(world.sut, _exact('NORAD 99990001'))).state, CatalogueSourceState.rateLimited);
       expect(world.discovery.asked, hasLength(1));
+    });
+
+    test('a search cancelled while its request is being counted is forgotten, with no wait (WR-02)', () async {
+      final CatalogueCancelToken cancel = CatalogueCancelToken();
+      world.store.beforeWrite = cancel.cancel;
+      world.answer(_one('99990001'));
+
+      await _ask(world.sut, _exact('NORAD 99990001'), cancel: cancel);
+
+      expect(world.discovery.asked, isEmpty, reason: 'it never left');
+      expect(world.store.value ?? '', isNot(contains('99990001')), reason: 'the record forgot the count');
+      expect(world.registry.availabilityOf(CatalogueSearchProviderRegistry.celestrakSatcatExact), CatalogueSearchAvailability.available);
+      expect(world.registry.availabilityOf(CatalogueSearchProviderRegistry.celestrakSatcatName), CatalogueSearchAvailability.available);
+      // The next search for the same number leaves at once and is answered.
+      expect((await _ask(world.sut, _exact('NORAD 99990001'))).state, CatalogueSourceState.match);
+      expect(world.discovery.asked, hasLength(1));
+    });
+
+    test('three quick supersessions in a row start no wait at all (WR-02)', () async {
+      world.answer(_one('99990001'));
+      for (int i = 0; i < 3; i++) {
+        final CatalogueCancelToken cancel = CatalogueCancelToken();
+        world.store.beforeWrite = cancel.cancel;
+        await _ask(world.sut, _exact('NORAD 99990001'), cancel: cancel);
+        // Without the fix the waits would be 5, 10 and 20 seconds.
+        expect(world.registry.availabilityOf(CatalogueSearchProviderRegistry.celestrakSatcatExact), CatalogueSearchAvailability.available,
+            reason: 'after cancel ${i + 1}');
+      }
+      expect(world.discovery.asked, isEmpty);
+      expect((await _ask(world.sut, _exact('NORAD 99990001'))).state, CatalogueSourceState.match);
+    });
+
+    test('a supersession does not hold the element client back (WR-02)', () async {
+      final CatalogueCancelToken cancel = CatalogueCancelToken();
+      world.store.beforeWrite = cancel.cancel;
+      await _ask(world.sut, _exact('NORAD 99990001'), cancel: cancel);
+
+      world.orbit.answers.add(OrbitHttpResponse(200, body: _bytes(_one('99990002'))));
+      final OrbitFetchResult result = await world.client.fetch(NoradCatalogNumber.tryParse('99990002')!);
+      expect(world.orbit.asked, isNotEmpty, reason: 'it was asked at once');
+      expect(result, isNot(isA<OrbitNotFetched>().having((OrbitNotFetched r) => r.failure, 'failure', OrbitFetchFailure.backingOff)));
     });
 
     test('a wait the search started holds the element client back, and the reverse', () async {
