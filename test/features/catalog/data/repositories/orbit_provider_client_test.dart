@@ -233,7 +233,7 @@ class _FakeDiscovery implements IDiscoveryProviderTransport {
   int mostOpen = 0;
 
   /// Answers a request. Defaults to an empty 200.
-  Future<OrbitHttpResponse> Function(Uri uri, void Function(int status) onStatus, Future<void> abort)? handler;
+  Future<OrbitHttpResponse> Function(Uri uri, void Function(int status, [Duration? retryAfter]) onStatus, Future<void> abort)? handler;
 
   @override
   bool get isSupported => supported;
@@ -245,16 +245,16 @@ class _FakeDiscovery implements IDiscoveryProviderTransport {
     required Duration timeout,
     required int maxBytes,
     required Future<void> abortTrigger,
-    void Function(int status)? onStatus,
+    void Function(int status, [Duration? retryAfter])? onStatus,
   }) async {
     asked.add(uri);
     agents.add(userAgent);
     open++;
     if (open > mostOpen) mostOpen = open;
     try {
-      final Future<OrbitHttpResponse> Function(Uri, void Function(int), Future<void>)? run = handler;
+      final Future<OrbitHttpResponse> Function(Uri, void Function(int, [Duration?]), Future<void>)? run = handler;
       if (run == null) return OrbitHttpResponse(200, body: Uint8List.fromList(<int>[111, 107]));
-      return await run(uri, onStatus ?? (_) {}, abortTrigger);
+      return await run(uri, onStatus ?? (int _, [Duration? __]) {}, abortTrigger);
     } finally {
       open--;
     }
@@ -712,6 +712,79 @@ void main() {
     });
   });
 
+  group('parseRetryAfter', () {
+    final DateTime now = DateTime.utc(2026, 10, 21, 7, 26);
+
+    Duration? parse(String? text, {DateTime? at}) => parseRetryAfter(text, now: at ?? now);
+
+    test('reads whole seconds, ignoring surrounding space', () {
+      expect(parse('120'), const Duration(seconds: 120));
+      expect(parse(' 30 '), const Duration(seconds: 30));
+      expect(parse('0000000045'), const Duration(seconds: 45));
+    });
+
+    test('reads the HTTP date form as the time from now', () {
+      expect(parse('Wed, 21 Oct 2026 07:28:00 GMT'), const Duration(seconds: 120));
+      expect(parse('Wed, 21 Oct 2026 07:28:00 GMT', at: DateTime.utc(2026, 10, 21, 7, 28)), isNull);
+      expect(parse('Wed, 21 Oct 2026 07:28:00 GMT', at: DateTime.utc(2026, 10, 21, 7, 29)), isNull);
+    });
+
+    test('a zero, a signed, fractional, exponent or listed value and garbage are no wait', () {
+      for (final String? text in <String?>[
+        null,
+        '',
+        '   ',
+        '0',
+        '00',
+        '-5',
+        '+5',
+        '5.5',
+        '1e3',
+        '0x10',
+        'soon',
+        '120, 120',
+        '120 seconds',
+        '0000000000000',
+      ]) {
+        expect(parse(text), isNull, reason: '"$text"');
+      }
+    });
+
+    test('an obsolete, two digit year, rolled-over or malformed date is no wait', () {
+      for (final String text in <String>[
+        'Wednesday, 21-Oct-26 07:28:00 GMT',
+        'Wed Oct 21 07:28:00 2026',
+        'Wed, 21 Oct 26 07:28:00 GMT',
+        'Wed, 32 Oct 2026 07:28:00 GMT',
+        'Wed, 31 Nov 2026 07:28:00 GMT',
+        'Wed, 21 Oct 2026 25:28:00 GMT',
+        'Wed, 21 Oct 2026 07:61:00 GMT',
+        'Wed, 21 Oct 2026 07:28:60 GMT',
+        'Wed, 21 Oct 2026 07:28:00 UTC',
+        'Wed, 21 Oct 2026 07:28:00',
+        'Xyz, 21 Oct 2026 07:28:00 GMT',
+        'Wed, 21 Foo 2026 07:28:00 GMT',
+        'Wed, 21 Oct 2026 07:28:00 GMT, Wed, 21 Oct 2026 07:28:00 GMT',
+      ]) {
+        expect(parse(text), isNull, reason: text);
+      }
+    });
+
+    test('a huge value is clamped to 7 days, never negative and never an overflow', () {
+      expect(parse('999999999999'), const Duration(days: 7));
+      expect(parse('9' * 400), const Duration(days: 7), reason: 'too long to parse as a number, still a very long wait');
+      expect(parse('9999999999'), const Duration(days: 7));
+      expect(parse('604801'), const Duration(days: 7));
+      expect(parse('604800'), const Duration(days: 7));
+      expect(parse('604799'), const Duration(seconds: 604799));
+      expect(parse('Fri, 31 Dec 9999 23:59:59 GMT'), const Duration(days: 7));
+      for (final String text in <String>['1', '9999999999', 'Wed, 21 Oct 2026 07:28:00 GMT', 'Wed, 21 Oct 2020 07:28:00 GMT']) {
+        final Duration? wait = parse(text);
+        expect(wait == null || wait > Duration.zero, isTrue, reason: text);
+      }
+    });
+  });
+
   group('HTTP transport', () {
     final Uri target = _asteroid.uri;
 
@@ -1054,6 +1127,106 @@ void main() {
       expect(sut.stoppedStatusOf('celestrak_satcat'), 503);
     });
 
+    group('a stated Retry-After (CR-02)', () {
+      const CatalogueSearchOperation jpl = CatalogueSearchProviderRegistry.jplSbdbName;
+      const Map<String, String> params = <String, String>{'sstr': 'halley'};
+
+      CatalogueSearchProviderRegistry watching(List<String> seen) => CatalogueSearchProviderRegistry(
+            transport: transport,
+            clearance: CatalogueSearchClearance.of(every),
+            userAgent: _agent,
+            now: () => clock,
+            onStatus: (String source, int status) => seen.add('$source $status'),
+          );
+
+      test('a wait carried by the status callback holds the service, also when the exchange is then cancelled', () async {
+        transport.handler = (Uri uri, void Function(int, [Duration?]) onStatus, Future<void> abort) async {
+          onStatus(429, const Duration(hours: 1));
+          throw const DiscoveryCancelled(observedStatus: 429);
+        };
+        final List<String> seen = <String>[];
+        final CatalogueSearchProviderRegistry sut = watching(seen);
+
+        final CatalogueSearchExchange answer = await sut.exchange(jpl, params, cancellation: fresh());
+
+        expect((answer.outcome, answer.status), (CatalogueSearchExchangeOutcome.cancelled, 429));
+        expect(sut.blockedUntilOf('jpl_sbdb'), t0.add(const Duration(hours: 1)));
+        expect(seen, <String>['jpl_sbdb 429'], reason: 'the status was recorded once');
+
+        // One increment of the generic ladder: the next 429 that states nothing waits 2 minutes, not 4.
+        clock = t0.add(const Duration(hours: 1, seconds: 1));
+        transport.handler = (Uri uri, void Function(int, [Duration?]) onStatus, Future<void> abort) async {
+          onStatus(429);
+          return const OrbitHttpResponse(429);
+        };
+        await sut.exchange(jpl, params, cancellation: fresh());
+        expect(sut.blockedUntilOf('jpl_sbdb'), clock.add(const Duration(minutes: 2)));
+      });
+
+      test('a wait stated only on the response replaces the generic step, with one notification and one increment', () async {
+        transport.handler = (Uri uri, void Function(int, [Duration?]) onStatus, Future<void> abort) async {
+          onStatus(429);
+          return const OrbitHttpResponse(429, retryAfter: Duration(seconds: 90));
+        };
+        final List<String> seen = <String>[];
+        final CatalogueSearchProviderRegistry sut = watching(seen);
+
+        await sut.exchange(jpl, params, cancellation: fresh());
+
+        expect(sut.blockedUntilOf('jpl_sbdb'), t0.add(const Duration(seconds: 90)));
+        expect(seen, <String>['jpl_sbdb 429']);
+        clock = t0.add(const Duration(seconds: 91));
+        transport.handler = (Uri uri, void Function(int, [Duration?]) onStatus, Future<void> abort) async {
+          onStatus(429);
+          return const OrbitHttpResponse(429);
+        };
+        await sut.exchange(jpl, params, cancellation: fresh());
+        expect(sut.blockedUntilOf('jpl_sbdb'), clock.add(const Duration(minutes: 2)));
+      });
+
+      test('a stated wait is capped at 24 hours', () async {
+        transport.handler = (Uri uri, void Function(int, [Duration?]) onStatus, Future<void> abort) async {
+          onStatus(503, const Duration(days: 7));
+          return const OrbitHttpResponse(503, retryAfter: Duration(days: 7));
+        };
+        final CatalogueSearchProviderRegistry sut = registry(cleared: every);
+        await sut.exchange(jpl, params, cancellation: fresh());
+        expect(sut.blockedUntilOf('jpl_sbdb'), t0.add(const Duration(hours: 24)));
+      });
+
+      test('a stated zero is not a wait: the generic 1 minute step applies', () async {
+        transport.handler = (Uri uri, void Function(int, [Duration?]) onStatus, Future<void> abort) async {
+          onStatus(429, Duration.zero);
+          return const OrbitHttpResponse(429, retryAfter: Duration.zero);
+        };
+        final CatalogueSearchProviderRegistry sut = registry(cleared: every);
+        await sut.exchange(jpl, params, cancellation: fresh());
+        expect(sut.blockedUntilOf('jpl_sbdb'), t0.add(const Duration(minutes: 1)));
+      });
+
+      test('a service that stops on any other status than 200 takes no wait from a stated one', () async {
+        transport.handler = (Uri uri, void Function(int, [Duration?]) onStatus, Future<void> abort) async {
+          onStatus(429, const Duration(hours: 1));
+          return const OrbitHttpResponse(429, retryAfter: Duration(hours: 1));
+        };
+        final CatalogueSearchProviderRegistry sut = registry(cleared: every);
+        await sut.exchange(CatalogueSearchProviderRegistry.celestrakSatcatExact, <String, String>{'CATNR': '25544', 'FORMAT': 'CSV'},
+            cancellation: fresh());
+        expect(sut.stoppedStatusOf('celestrak_satcat'), 429);
+        expect(sut.blockedUntilOf('celestrak_satcat'), isNull);
+      });
+
+      test('a status that is an answer of the operation starts no wait, whatever the header says', () async {
+        transport.handler = (Uri uri, void Function(int, [Duration?]) onStatus, Future<void> abort) async {
+          onStatus(300);
+          return const OrbitHttpResponse(300, retryAfter: Duration(hours: 1));
+        };
+        final CatalogueSearchProviderRegistry sut = registry(cleared: every);
+        await sut.exchange(jpl, params, cancellation: fresh());
+        expect(sut.blockedUntilOf('jpl_sbdb'), isNull);
+      });
+    });
+
     test('a status on another service starts a wait of 1, 2, 4 minutes; a 200 ends it', () async {
       int status = 429;
       transport.handler = (Uri uri, void Function(int) onStatus, Future<void> abort) async {
@@ -1244,7 +1417,7 @@ void main() {
             timeout: timeout,
             maxBytes: maxBytes,
             abortTrigger: abort ?? Completer<void>().future,
-            onStatus: onStatus);
+            onStatus: onStatus == null ? null : (int status, [Duration? _]) => onStatus(status));
 
     Matcher fault(OrbitTransportFault expected) => throwsA(
         isA<OrbitTransportException>().having((OrbitTransportException e) => e.fault, 'fault', expected));
@@ -1278,6 +1451,87 @@ void main() {
 
         expect((response.status, response.body, response.retryAfter), (status, null, const Duration(seconds: 30)));
         expect(statuses, <int>[status]);
+      }
+    });
+
+    test('passes the stated wait to the status callback, for seconds and for an HTTP date, before the body is read', () async {
+      final DateTime now = DateTime.utc(2026, 10, 21, 7, 26);
+      for (final (String header, Duration expected) in <(String, Duration)>[
+        ('90', const Duration(seconds: 90)),
+        ('Wed, 21 Oct 2026 07:28:00 GMT', const Duration(seconds: 120)),
+      ]) {
+        for (final int status in <int>[429, 503]) {
+          final List<(int, Duration?)> calls = <(int, Duration?)>[];
+          final _RecordingClient client =
+              _RecordingClient((_) async => chunks(status, <String>['x'], headers: <String, String>{'retry-after': header}));
+          final HttpOrbitProviderTransport sut = HttpOrbitProviderTransport(createClient: () => client, now: () => now);
+
+          final OrbitHttpResponse response = await sut.discover(target,
+              userAgent: _agent,
+              timeout: const Duration(seconds: 5),
+              maxBytes: 8,
+              abortTrigger: Completer<void>().future,
+              onStatus: (int s, [Duration? wait]) => calls.add((s, wait)));
+
+          expect(calls, <(int, Duration?)>[(status, expected)], reason: '$header $status');
+          expect(response.retryAfter, expected);
+        }
+      }
+    });
+
+    test('the callback runs before the body is read, with the wait of a 300 that carries a header', () async {
+      final StreamController<List<int>> body = StreamController<List<int>>();
+      final _RecordingClient client =
+          _RecordingClient((_) async => http.StreamedResponse(body.stream, 300, headers: <String, String>{'retry-after': '5'}));
+      final List<(int, Duration?)> calls = <(int, Duration?)>[];
+      final HttpOrbitProviderTransport sut = HttpOrbitProviderTransport(createClient: () => client);
+
+      final Future<OrbitHttpResponse> pending = sut.discover(target,
+          userAgent: _agent,
+          timeout: const Duration(seconds: 5),
+          maxBytes: 8,
+          abortTrigger: Completer<void>().future,
+          onStatus: (int s, [Duration? wait]) => calls.add((s, wait)));
+      await Future<void>.delayed(Duration.zero);
+      expect(calls, <(int, Duration?)>[(300, const Duration(seconds: 5))], reason: 'before any body byte');
+      body.add(utf8.encode('ab'));
+      await body.close();
+      expect((await pending).status, 300);
+    });
+
+    test('a stated zero, a signed value and garbage reach the callback as no wait', () async {
+      for (final String header in <String>['0', '-5', '+5', '5.5', 'soon', '']) {
+        final List<(int, Duration?)> calls = <(int, Duration?)>[];
+        final _RecordingClient client =
+            _RecordingClient((_) async => chunks(429, <String>[], headers: <String, String>{'retry-after': header}));
+        final HttpOrbitProviderTransport sut = HttpOrbitProviderTransport(createClient: () => client);
+
+        final OrbitHttpResponse response = await sut.discover(target,
+            userAgent: _agent,
+            timeout: const Duration(seconds: 5),
+            maxBytes: 8,
+            abortTrigger: Completer<void>().future,
+            onStatus: (int s, [Duration? wait]) => calls.add((s, wait)));
+
+        expect(calls, <(int, Duration?)>[(429, null)], reason: '"$header"');
+        expect(response.retryAfter, isNull);
+      }
+    });
+
+    test('an orbit request reads the same two forms with the same parser', () async {
+      final DateTime now = DateTime.utc(2026, 10, 21, 7, 26);
+      final Uri orbit = Uri.https('celestrak.org', '/NORAD/elements/gp.php', <String, String>{'CATNR': '25544', 'FORMAT': 'CSV'});
+      for (final (String header, Duration? expected) in <(String, Duration?)>[
+        ('45', const Duration(seconds: 45)),
+        ('Wed, 21 Oct 2026 07:28:00 GMT', const Duration(seconds: 120)),
+        ('0', null),
+        ('-5', null),
+      ]) {
+        final HttpOrbitProviderTransport sut = HttpOrbitProviderTransport(
+            createClient: () => _RecordingClient((_) async => chunks(503, <String>[], headers: <String, String>{'retry-after': header})),
+            now: () => now);
+        final OrbitHttpResponse response = await sut.get(orbit, userAgent: _agent, timeout: const Duration(seconds: 5), maxBytes: 8);
+        expect(response.retryAfter, expected, reason: header);
       }
     });
 

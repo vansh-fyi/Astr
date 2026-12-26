@@ -741,13 +741,28 @@ final class CatalogueSearchProviderRegistry {
       }
     }
     int? settled;
+    bool waitStated = false;
     // Records the policy writes made while the exchange runs, so none is lost to a cancellation.
     final List<Future<void>> accounting = <Future<void>>[];
+
+    /// Records the status of this exchange once: one notification, one step of
+    /// the failure ladder and one policy write, however many times it is told.
+    /// The first call to carry a stated wait sets it, also when an earlier call
+    /// carried the status alone: the transport reports the status with the wait
+    /// as the headers arrive, and the response repeats both afterwards.
     void settle(int status, Duration? retryAfter) {
-      if (settled != null) return;
-      settled = status;
-      _recordStatus(job.operation, status, retryAfter: retryAfter);
-      if (policy != null) accounting.add(_quietly(() => policy.reportStatus(job.operation, job.parameters, status)));
+      final Duration? stated = retryAfter != null && retryAfter > Duration.zero ? retryAfter : null;
+      if (settled == null) {
+        settled = status;
+        waitStated = stated != null;
+        _recordStatus(job.operation, status, retryAfter: stated);
+        if (policy != null) accounting.add(_quietly(() => policy.reportStatus(job.operation, job.parameters, status)));
+        return;
+      }
+      if (settled == status && stated != null && !waitStated) {
+        waitStated = true;
+        _refineWait(job.operation, status, stated);
+      }
     }
 
     void noAnswer(OrbitTransportFault fault) {
@@ -763,7 +778,7 @@ final class CatalogueSearchProviderRegistry {
         timeout: job.timeout,
         maxBytes: job.maxBytes,
         abortTrigger: job.cancellation.whenCancelled,
-        onStatus: (int status) => settle(status, null),
+        onStatus: (int status, [Duration? wait]) => settle(status, wait),
       );
       settle(response.status, response.retryAfter);
       return CatalogueSearchExchange._(
@@ -806,6 +821,12 @@ final class CatalogueSearchProviderRegistry {
   /// service (the orbit clients) can feed it: the wait it starts, or the stop,
   /// applies to every exchange of that service.
   ///
+  /// [retryAfter] is the wait the service stated, when it stated one. It replaces
+  /// the generic 1, 2, 4 minute step, up to 24 hours; a zero or negative value is
+  /// not a stated wait. The exchange path reaches the same rule through
+  /// [exchange]: the transport reports the stated wait with the status as the
+  /// headers arrive, so it holds even when the exchange is cancelled right after.
+  ///
   /// [at] is the reporting client's own reading of the time: a wait it starts
   /// runs from there, so a client with its own clock stays consistent with itself.
   void recordStatus(CatalogueSearchOperation operation, int status, {Duration? retryAfter, DateTime? at}) =>
@@ -832,9 +853,21 @@ final class CatalogueSearchProviderRegistry {
     Duration wait = status == 403
         ? const Duration(hours: 1)
         : Duration(minutes: _doubling(service.serverFailures, 60));
-    if (retryAfter != null) wait = retryAfter > const Duration(hours: 24) ? const Duration(hours: 24) : retryAfter;
+    if (retryAfter != null && retryAfter > Duration.zero) wait = _capped(retryAfter);
     service.blockedUntil = (at ?? _now()).add(wait);
   }
+
+  /// A stated wait that arrives after the status was recorded replaces the
+  /// generic step it started, for a status that starts a wait at all: not a 200,
+  /// not an answer of the operation and not a status that stops the service.
+  /// It records nothing else: no notification and no further step of the ladder.
+  void _refineWait(CatalogueSearchOperation operation, int status, Duration stated) {
+    if (status == 200 || operation.answerStatuses.contains(status) || operation.stopsOnAnyNon200) return;
+    _service(operation.sourceId).blockedUntil = _now().add(_capped(stated));
+  }
+
+  /// A stated wait is honoured up to a day.
+  static Duration _capped(Duration wait) => wait > const Duration(hours: 24) ? const Duration(hours: 24) : wait;
 
   /// Records a failure that gave no status (no connection, a timeout, a broken
   /// answer). Public for the same reason as [recordStatus].

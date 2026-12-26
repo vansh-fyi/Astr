@@ -31,6 +31,8 @@ import 'package:astr/features/catalog/domain/identity/catalog_object.dart' show 
 import 'package:astr/features/catalog/domain/identity/catalogue_search.dart';
 import 'package:astr/features/catalog/domain/identity/namespaced_alias.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 const String _agent = 'Astr/1.0.0 (https://github.com/vansh-fyi/Astr)';
 
@@ -136,7 +138,7 @@ final class _Transport implements IDiscoveryProviderTransport {
     required Duration timeout,
     required int maxBytes,
     required Future<void> abortTrigger,
-    void Function(int status)? onStatus,
+    void Function(int status, [Duration? retryAfter])? onStatus,
   }) async {
     asked.add(uri);
     limits.add(maxBytes);
@@ -500,23 +502,91 @@ void main() {
     });
 
     test('HTTP 429 reads as rate limited, then nothing is sent while JPL asks for a wait', () async {
-      DateTime now = DateTime.utc(2026, 12, 25, 12);
+      final DateTime start = DateTime.utc(2026, 12, 25, 12);
+      DateTime now = start;
       final _Transport t = _Transport();
-      final SbdbDiscovery source = SbdbDiscovery(registry: _registry(t, now: () => now));
+      final CatalogueSearchProviderRegistry registry = _registry(t, now: () => now);
+      final SbdbDiscovery source = SbdbDiscovery(registry: registry);
       t.handler = (Uri _) async => const OrbitHttpResponse(429, retryAfter: Duration(seconds: 90));
 
       CatalogueSearchSourceResult result = await _ask(source, _exact('73P'));
       expect((result.state, result.reason), (CatalogueSourceState.rateLimited, FailureReason.rateLimited));
+      expect(registry.blockedUntilOf('jpl_sbdb'), start.add(const Duration(seconds: 90)));
 
+      // 61 seconds is past the generic 1 minute step and still inside the 90 seconds JPL stated.
+      now = start.add(const Duration(seconds: 61));
       result = await _ask(source, _exact('73P-B'));
       expect(result.state, CatalogueSourceState.rateLimited);
       expect(t.asked, hasLength(1)); // the second search sent nothing
 
-      now = now.add(const Duration(seconds: 91));
+      now = start.add(const Duration(seconds: 91));
       t.handler = (Uri _) async => _ok(_fragment());
       result = await _ask(source, _exact('73P-B'));
       expect(result.state, CatalogueSourceState.match);
       expect(t.asked, hasLength(2));
+    });
+
+    test('a Retry-After of an hour, read by the real transport, holds JPL for the hour (CR-02)', () async {
+      final DateTime start = DateTime.utc(2026, 12, 25, 12);
+      DateTime now = start;
+      final List<Uri> sent = <Uri>[];
+      int status = 429;
+      final HttpOrbitProviderTransport transport = HttpOrbitProviderTransport(
+        now: () => now,
+        createClient: () => MockClient.streaming((http.BaseRequest request, _) async {
+          sent.add(request.url);
+          return http.StreamedResponse(
+            Stream<List<int>>.fromIterable(<List<int>>[if (status == 200) utf8.encode(_notFound())]),
+            status,
+            headers: status == 429 ? <String, String>{'retry-after': '3600'} : const <String, String>{},
+          );
+        }),
+      );
+      final SbdbDiscovery source =
+          SbdbDiscovery(registry: _registry(transport, cleared: const <String>{'jpl_sbdb_name'}, now: () => now));
+
+      CatalogueSearchSourceResult result = await _ask(source, _named('panstarrs'));
+      expect((result.state, result.reason), (CatalogueSourceState.rateLimited, FailureReason.rateLimited));
+      expect(sent, hasLength(1));
+
+      now = start.add(const Duration(seconds: 61));
+      result = await _ask(source, _named('panstarrs'));
+      expect(result.state, CatalogueSourceState.rateLimited);
+      expect(sent, hasLength(1), reason: 'JPL asked for an hour; the generic minute must not apply');
+
+      now = start.add(const Duration(minutes: 59));
+      expect((await _ask(source, _named('panstarrs'))).state, CatalogueSourceState.rateLimited);
+      expect(sent, hasLength(1));
+
+      status = 200;
+      now = start.add(const Duration(seconds: 3601));
+      result = await _ask(source, _named('panstarrs'));
+      expect(sent, hasLength(2));
+      expect(result.state, isNot(CatalogueSourceState.rateLimited));
+    });
+
+    test('a Retry-After given as an HTTP date is honoured through the real transport', () async {
+      final DateTime start = DateTime.utc(2026, 10, 21, 7, 26);
+      DateTime now = start;
+      final List<Uri> sent = <Uri>[];
+      final HttpOrbitProviderTransport transport = HttpOrbitProviderTransport(
+        now: () => now,
+        createClient: () => MockClient.streaming((http.BaseRequest request, _) async {
+          sent.add(request.url);
+          return http.StreamedResponse(const Stream<List<int>>.empty(), 503,
+              headers: <String, String>{'retry-after': 'Wed, 21 Oct 2026 07:36:00 GMT'});
+        }),
+      );
+      final SbdbDiscovery source =
+          SbdbDiscovery(registry: _registry(transport, cleared: const <String>{'jpl_sbdb_name'}, now: () => now));
+
+      await _ask(source, _named('panstarrs'));
+      now = start.add(const Duration(minutes: 9));
+      expect((await _ask(source, _named('panstarrs'))).state, CatalogueSourceState.rateLimited);
+      expect(sent, hasLength(1));
+      now = start.add(const Duration(minutes: 10, seconds: 1));
+      await _ask(source, _named('panstarrs'));
+      expect(sent, hasLength(2));
     });
 
     test('a 500, a timeout and no connection are visible failures, never a miss', () async {
