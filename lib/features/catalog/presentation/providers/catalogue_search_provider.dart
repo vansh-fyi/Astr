@@ -701,18 +701,6 @@ final Provider<CatalogueSearchRepository> catalogueSearchRepositoryProvider = Pr
   );
 });
 
-/// The full answer for the text in the field, classified once: the typed
-/// repository state. A newer text disposes this one, so its late answer is
-/// dropped, and a bare number or a name reaches no provider.
-final AutoDisposeFutureProviderFamily<CatalogueSearchSnapshot?, String> catalogueSearchSnapshotProvider =
-    FutureProvider.autoDispose.family<CatalogueSearchSnapshot?, String>((Ref ref, String text) async {
-  bool current = true;
-  ref.onDispose(() => current = false);
-  final CatalogueSearchRepository repository = ref.watch(catalogueSearchRepositoryProvider);
-  return repository.search(repository.parse(text), isCurrent: () => current);
-});
-
-
 // ---------------------------------------------------------------------------
 // The search controller: what runs when the text changes
 // ---------------------------------------------------------------------------
@@ -966,7 +954,8 @@ final class CatalogueSearchController extends StateNotifier<CatalogueSearchState
         _remember(generation, next);
       }
     } finally {
-      _retrying.remove(sourceId);
+      // The guard belongs to the search that took it: a replaced search's late finish frees nothing of the new one (WR-03).
+      if (generation == _generation) _retrying.remove(sourceId);
     }
   }
 
@@ -993,7 +982,7 @@ final class CatalogueSearchController extends StateNotifier<CatalogueSearchState
       );
       if (next != null && generation == _generation) _show(generation, text, query, next, CatalogueSearchPhase.settled);
     } finally {
-      _loadingMore = false;
+      if (generation == _generation) _loadingMore = false;
     }
   }
 

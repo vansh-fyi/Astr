@@ -116,6 +116,10 @@ final class _Local extends CatalogueLocalSource {
   /// Pages by cursor position: `null` is the first page.
   Map<String?, CatalogueSearchSourceResult Function(CatalogueSearchQuery query)>? pages;
 
+  /// When set, a continuation page waits for the test: each one adds a gate here.
+  bool holdContinuations = false;
+  final List<Completer<void>> gates = <Completer<void>>[];
+
   @override
   String get id => sourceId;
 
@@ -144,6 +148,11 @@ final class _Local extends CatalogueLocalSource {
       String? position;
       if (cursorToken != null) {
         position = CatalogueSearchCursor.decode(cursorToken, expected: scopeFor(query)).position;
+      }
+      if (position != null && holdContinuations) {
+        final Completer<void> gate = Completer<void>();
+        gates.add(gate);
+        await gate.future;
       }
       return byPage[position]!(query);
     }
@@ -574,6 +583,68 @@ void main() {
       expect(t.controller.state.text, 'Gaia DR3 4295806721');
       expect(t.controller.state.snapshot!.rows, isEmpty);
     });
+    test('an old search finishing late never frees the newer search Retry guard (WR-03)', () async {
+      final _G t = gaia();
+      final CatalogueSearchQuery next = _q('Gaia DR3 4295806721');
+      CatalogueSearchSourceResult timeout(String id, CatalogueSearchQuery q) => _result(id, q, CatalogueSourceState.timeout, reason: FailureReason.timeout);
+      t.controller
+        ..setText(text)
+        ..submit();
+      await _pump();
+      t.primary.answer(query, timeout('vizier_gaia_dr3', query));
+      t.backup.answer(query, timeout('esa_gaia_dr3', query));
+      await _pump();
+
+      // Generation one's Retry is on the wire and held.
+      unawaited(t.controller.retry('vizier_gaia_dr3'));
+      await _pump();
+      expect(t.primary.calls, 2);
+
+      // The text changes (generation two); both sources time out again; generation two's own Retry is held.
+      t.controller
+        ..setText('Gaia DR3 4295806721')
+        ..submit();
+      await _pump();
+      expect(t.primary.calls, 3);
+      t.primary.answer(next, timeout('vizier_gaia_dr3', next), index: 2);
+      t.backup.answer(next, timeout('esa_gaia_dr3', next), index: 1);
+      await _pump();
+      expect(t.controller.state.retryable, contains('vizier_gaia_dr3'));
+      unawaited(t.controller.retry('vizier_gaia_dr3'));
+      await _pump();
+      expect(t.primary.calls, 4);
+
+      // Generation one's held call now completes, late.
+      t.primary.answer(query, timeout('vizier_gaia_dr3', query), index: 1);
+      await _pump();
+
+      // A further tap starts nothing: the guard still belongs to generation two.
+      unawaited(t.controller.retry('vizier_gaia_dr3'));
+      await _pump();
+      expect(t.primary.calls, 4, reason: 'a second request must not start in parallel against a rate-limited provider');
+    });
+
+    test('a Retry that finishes in its own generation still clears its guard, so a later Retry works', () async {
+      final _G t = gaia();
+      CatalogueSearchSourceResult timeout(String id) => _result(id, query, CatalogueSourceState.timeout, reason: FailureReason.timeout);
+      t.controller
+        ..setText(text)
+        ..submit();
+      await _pump();
+      t.primary.answer(query, timeout('vizier_gaia_dr3'));
+      t.backup.answer(query, timeout('esa_gaia_dr3'));
+      await _pump();
+
+      unawaited(t.controller.retry('vizier_gaia_dr3'));
+      await _pump();
+      expect(t.primary.calls, 2);
+      t.primary.answer(query, timeout('vizier_gaia_dr3'), index: 1);
+      await _pump();
+
+      unawaited(t.controller.retry('vizier_gaia_dr3'));
+      await _pump();
+      expect(t.primary.calls, 3);
+    });
   });
 
   group('honest states', () {
@@ -872,6 +943,88 @@ void main() {
       expect(local.enrichCalls, 2);
       expect(remote.calls, 1, reason: 'a cursor resumes only the source that issued it');
       expect(sat.mode, QueryMode.exact);
+    });
+
+    test('an old search finishing late never frees the newer search Load more guard (WR-03)', () async {
+      final _Local local = _Local()..holdContinuations = true;
+      local.pages = <String?, CatalogueSearchSourceResult Function(CatalogueSearchQuery)>{
+        null: (CatalogueSearchQuery q) => _result('exact_lookup', q, CatalogueSourceState.match,
+            complete: true, truncated: true, release: 'rel-1', rows: rows('a', 10), cursor: local.cursor(q, 'p2')),
+        'p2': (CatalogueSearchQuery q) => _result('exact_lookup', q, CatalogueSourceState.match,
+            complete: true, truncated: true, release: 'rel-1', rows: rows('b', 10), cursor: local.cursor(q, 'p3')),
+      };
+      final _Remote remote = _Remote('celestrak_satcat')..immediate = (CatalogueSearchQuery q) => _remoteMiss('celestrak_satcat', q);
+      final CatalogueSearchController controller = CatalogueSearchController(
+        repository: CatalogueSearchRepository(locals: <CatalogueLocalSource>[local], remotes: <CatalogueRemoteSource>[remote]),
+        clock: _Clock(),
+      );
+      addTearDown(controller.dispose);
+
+      controller
+        ..setText('NORAD 25544')
+        ..submit();
+      await _pump();
+      expect(controller.state.canLoadMore, isTrue);
+
+      // Generation one's Load more is held.
+      unawaited(controller.loadMore());
+      await _pump();
+      expect(local.gates, hasLength(1));
+
+      // The text changes; generation two produces its own cursor and its own Load more is held.
+      controller
+        ..setText('NORAD 25545')
+        ..submit();
+      await _pump();
+      expect(controller.state.canLoadMore, isTrue);
+      unawaited(controller.loadMore());
+      await _pump();
+      expect(local.gates, hasLength(2));
+
+      // The old page finishes late.
+      local.gates.first.complete();
+      await _pump();
+
+      // A further Load more starts no third search.
+      unawaited(controller.loadMore());
+      await _pump();
+      expect(local.gates, hasLength(2), reason: 'the guard still belongs to generation two');
+    });
+
+    test('a Load more that finishes in its own generation still clears its guard, so the next page can be asked', () async {
+      final _Local local = _Local()..holdContinuations = true;
+      local.pages = <String?, CatalogueSearchSourceResult Function(CatalogueSearchQuery)>{
+        null: (CatalogueSearchQuery q) => _result('exact_lookup', q, CatalogueSourceState.match,
+            complete: true, truncated: true, release: 'rel-1', rows: rows('a', 10), cursor: local.cursor(q, 'p2')),
+        'p2': (CatalogueSearchQuery q) => _result('exact_lookup', q, CatalogueSourceState.match,
+            complete: true, truncated: true, release: 'rel-1', rows: rows('b', 10), cursor: local.cursor(q, 'p3')),
+        'p3': (CatalogueSearchQuery q) => _result('exact_lookup', q, CatalogueSourceState.match,
+            complete: true, truncated: true, release: 'rel-1', rows: rows('c', 10), cursor: local.cursor(q, 'p4')),
+      };
+      final _Remote remote = _Remote('celestrak_satcat')..immediate = (CatalogueSearchQuery q) => _remoteMiss('celestrak_satcat', q);
+      final CatalogueSearchController controller = CatalogueSearchController(
+        repository: CatalogueSearchRepository(locals: <CatalogueLocalSource>[local], remotes: <CatalogueRemoteSource>[remote]),
+        clock: _Clock(),
+      );
+      addTearDown(controller.dispose);
+
+      controller
+        ..setText('NORAD 25544')
+        ..submit();
+      await _pump();
+
+      // Two quick taps are one request.
+      unawaited(controller.loadMore());
+      unawaited(controller.loadMore());
+      await _pump();
+      expect(local.gates, hasLength(1));
+      local.gates.single.complete();
+      await _pump();
+      expect(controller.state.snapshot!.rows, hasLength(20));
+
+      unawaited(controller.loadMore());
+      await _pump();
+      expect(local.gates, hasLength(2));
     });
 
     test('a page that would pass 100 KB is not added and the answer reads as truncated', () async {
