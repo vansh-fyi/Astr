@@ -260,6 +260,27 @@ final class CatalogueVisibilityScience {
   /// What asking again could change.
   final CatalogueGuidanceRetry retry;
 
+  /// This result with the forecast's saved-copy flag set to [stale]. The flag is applied when a result is
+  /// read, never stored in a settled copy: a forecast that ages from fresh to stale changes nothing the
+  /// calculation read, so the settled geometry is reused and only the disclosure changes (CR-01).
+  CatalogueVisibilityScience withCloudStale({required bool stale}) {
+    if (cloudStale == stale || classification == null) return this;
+    return CatalogueVisibilityScience._(
+      classification: classification,
+      cause: cause,
+      nightStart: nightStart,
+      nightEnd: nightEnd,
+      limit: limit,
+      geometry: geometry,
+      sky: sky,
+      magnitude: magnitude,
+      magnitudeEstimated: magnitudeEstimated,
+      cloudSavedAt: cloudSavedAt,
+      cloudStale: stale,
+      retry: retry,
+    );
+  }
+
   /// Whether a settled copy may be kept: a calculation that failed is asked again, never remembered.
   bool get cacheable => cause != CatalogueVisibilityCause.calculationFailed;
 
@@ -854,7 +875,9 @@ final AutoDisposeFutureProviderFamily<CatalogueVisibilityScience?,
   bool disposed = false;
   ref.onDispose(() => disposed = true);
   final bool stale = snapshot.availability == Availability.stale;
-  return scheduler.run(
+  // Staleness is not part of the key: it changes no calculated value, only a disclosure. The settled copy
+  // is always built as not stale and the current flag is applied to what is read from it (CR-01).
+  final CatalogueVisibilityScience? settled = await scheduler.run(
     key,
     priority: request.priority,
     wanted: () => !disposed,
@@ -863,8 +886,9 @@ final AutoDisposeFutureProviderFamily<CatalogueVisibilityScience?,
         trajectories: trajectories,
         site: site,
         set: set,
-        cloudStale: stale),
+        cloudStale: false),
   );
+  return settled?.withCloudStale(stale: stale);
 });
 
 // --- Words ----------------------------------------------------------------------------

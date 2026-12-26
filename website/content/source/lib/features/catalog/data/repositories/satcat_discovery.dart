@@ -41,6 +41,12 @@ import 'orbit_provider_transport.dart' show OrbitTransportFault;
 //   the search bound whatever the provider returned, and a list that reaches the
 //   bound is marked truncated, because nothing proves there were no more.
 // * Nothing pages: a SATCAT answer has no continuation.
+// * Three things can end a request without an answer, and the record treats them
+//   differently. A request cancelled after it was counted and before it left (a
+//   quick supersession) is forgotten and starts no wait: it reached nothing. A
+//   connection that was tried and failed (offline) is forgotten and waits 5
+//   seconds doubling to 15 minutes. A timeout or a broken answer stays counted
+//   and waits, because it may have reached the server.
 //
 // Nothing here logs, stores or returns a query or a payload beyond the one result
 // handed back to the repository.
@@ -293,6 +299,10 @@ final class DeferredCatalogueServicePolicy implements ICatalogueServicePolicy {
   Future<void> reportNoAnswer(
           CatalogueSearchOperation operation, Map<String, String> parameters, OrbitTransportFault fault) async =>
       (await _load()).reportNoAnswer(operation, parameters, fault);
+
+  @override
+  Future<void> reportNotSent(CatalogueSearchOperation operation, Map<String, String> parameters) async =>
+      (await _load()).reportNotSent(operation, parameters);
 }
 
 /// The SATCAT adapter for the production search dispatcher. It shares [registry],
