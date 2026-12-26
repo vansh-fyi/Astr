@@ -246,12 +246,12 @@ void main() {
         if (ephemeris != null)
           qualifiedObservingEphemerisProvider.overrideWithValue(ephemeris)
         else
-          objectEventsResultProvider(object).overrideWith((Ref ref) async =>
+          objectEventsResultProvider(ObjectEventsKey(object)).overrideWith((Ref ref) async =>
               (events ??
                   (ObserverInputKey? key) => CurrentInput<ObjectEvents>.ready(
                       key, typedDay(),
                       availability: Availability.available))(
-                  ref.watch(objectEventsInputKeyProvider(object)))),
+                  ref.watch(objectEventsInputKeyProvider(ObjectEventsKey(object))))),
         catalogueObjectPositionResultProvider(CatalogueObjectKey(object)).overrideWith((Ref ref) async =>
             (position ?? placedAt)(ref.watch(catalogueObjectPositionInputKeyProvider(CatalogueObjectKey(object))))),
         visibilityGraphResultProvider(object.id).overrideWith((Ref ref) async =>
@@ -543,7 +543,7 @@ void main() {
 
       day = const AstronomyVerifiedHeightRequired<DailyAstronomyEvents>();
       final ProviderContainer c = ProviderScope.containerOf(tester.element(find.byType(ObjectDetailScreen)));
-      c.invalidate(objectEventsResultProvider(tObject));
+      c.invalidate(objectEventsResultProvider(ObjectEventsKey(tObject)));
       await settle(tester);
       expect(note(tester), 'Rise and set times need a verified observer height');
       expect(retry(), findsNothing);
@@ -653,6 +653,39 @@ void main() {
   });
 
   group('the typed provider across selection changes (11-05 Task 2)', () {
+    testWidgets('reloading the same object ID replaces rise and set and Retry uses the corrected direction',
+        (WidgetTester tester) async {
+      const CelestialObject first = CelestialObject(
+          id: 'fixed-reload', name: 'Fixed direction', type: CelestialType.star, iconPath: '', ra: 10, dec: 20);
+      const CelestialObject corrected = CelestialObject(
+          id: 'fixed-reload', name: 'Fixed direction', type: CelestialType.star, iconPath: '', ra: 30, dec: 40);
+      final DateTime day = DateTime.utc(2025, 1, 1);
+      final ObjectSky sky = ObjectSky();
+      await pump(tester,
+          object: first, state: const ObjectDetailState(object: first), ephemeris: sky);
+      expect(cell(tester, 'RISES'), '13:36');
+      expect(cell(tester, 'SETS'), '01:36');
+
+      sky
+        ..outcome = const AstronomyFailure<DailyAstronomyEvents>(AstronomyFailureKind.kernelLoad, recoverable: true)
+        ..hold[delhi.latitude] = Completer<void>();
+      detail.state = const ObjectDetailState(object: corrected);
+      await tester.pump();
+      expect(cells(tester).every((AstrTimeCell c) => c.state == AstrDataState.loading), isTrue);
+      sky.release(delhi.latitude);
+      await settle(tester);
+      expect(retry(), findsOneWidget);
+
+      sky.outcome = computedDay(day,
+          rise: crossing(AstronomyCrossingKind.rise, day.add(const Duration(hours: 9))),
+          set: crossing(AstronomyCrossingKind.set, day.add(const Duration(hours: 21))));
+      await tester.tap(retry());
+      await settle(tester);
+      expect(sky.fixedCalls.map((call) => (call.ra, call.dec)), [(10, 20), (30, 40), (30, 40)]);
+      expect(cell(tester, 'RISES'), '14:30');
+      expect(cell(tester, 'SETS'), '02:30');
+    });
+
     testWidgets('a certified rise beside an indeterminate set survives a changed-key race, and the late place is dropped',
         (WidgetTester tester) async {
       final ObjectSky sky = ObjectSky()
@@ -703,7 +736,7 @@ void main() {
           ephemeris: jpl());
       await settle(tester);
       final CurrentInput<ObjectEvents> events = ProviderScope.containerOf(tester.element(find.byType(ObjectDetailScreen)))
-          .read(objectEventsStateProvider(moon));
+          .read(objectEventsStateProvider(ObjectEventsKey(moon)));
       expect(events.value!.computed!.isComplete, isTrue);
       expect(events.value!.computed!.set, isA<AstronomyEventAbsent>());
       expect(cell(tester, 'RISES'), '14:51', reason: '05:51 UTC is 14:51 in Tokyo');
@@ -1333,8 +1366,8 @@ void main() {
           catalogueRedirectTableProvider.overrideWithValue(redirects),
           if (repository != null) catalogRepositoryProvider.overrideWithValue(repository),
           ...extra,
-          objectEventsResultProvider.overrideWith((Ref ref, CelestialObject object) async =>
-              CurrentInput<ObjectEvents>.ready(ref.watch(objectEventsInputKeyProvider(object)), typedDay(),
+          objectEventsResultProvider.overrideWith((Ref ref, ObjectEventsKey key) async =>
+              CurrentInput<ObjectEvents>.ready(ref.watch(objectEventsInputKeyProvider(key)), typedDay(),
                   availability: Availability.available)),
           visibilityGraphResultProvider.overrideWith((Ref ref, String id) async =>
               CurrentInput<VisibilityGraphData>.ready(ref.watch(visibilityGraphInputKeyProvider(id)), graphData(),

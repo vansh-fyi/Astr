@@ -354,16 +354,15 @@ CatalogueGuidanceSection catalogueGuidanceFor(
 
 /// The sections of an object's detail page for the current observer.
 ///
-/// Keyed on [CatalogueObjectKey], never on the object: see the key's note. The
-/// rise, set and transit families it reads for the events are still keyed on
-/// the object and so on its id alone (a named residual of plan 18-21).
+/// Position and guidance use [CatalogueObjectKey]. The typed event day uses
+/// [ObjectEventsKey] for the catalogue inputs read by the event calculation.
 final ProviderFamily<CatalogueDetailSections, CatalogueObjectKey> catalogueDetailSectionsProvider =
     Provider.family<CatalogueDetailSections, CatalogueObjectKey>((Ref ref, CatalogueObjectKey objectKey) {
   final CelestialObject object = objectKey.object;
   final CurrentInput<CatalogueObjectPosition> position = ref.watch(catalogueObjectPositionStateProvider(objectKey));
   return CatalogueDetailSections(
     position: position,
-    events: ref.watch(objectEventsStateProvider(object)),
+    events: ref.watch(objectEventsStateProvider(ObjectEventsKey(object))),
     guidance: catalogueGuidanceFor(position, magnitude: object.magnitude),
   );
 });

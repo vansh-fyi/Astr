@@ -40,8 +40,8 @@ void main() {
     await tester.pumpWidget(ProviderScope(
         overrides: <Override>[
           astrContextProvider.overrideWith(() => FixedObserver(delhi)),
-          objectEventsResultProvider(object).overrideWith((Ref ref) async =>
-              events(ref.watch(objectEventsInputKeyProvider(object)))),
+          objectEventsResultProvider(ObjectEventsKey(object)).overrideWith((Ref ref) async =>
+              events(ref.watch(objectEventsInputKeyProvider(ObjectEventsKey(object))))),
         ],
         child: MaterialApp(
             home: Scaffold(
@@ -57,9 +57,9 @@ void main() {
     await tester.pumpWidget(ProviderScope(
         overrides: <Override>[
           astrContextProvider.overrideWith(() => FixedObserver(delhi)),
-          objectEventsResultProvider(object).overrideWith((Ref ref) async =>
+          objectEventsResultProvider(ObjectEventsKey(object)).overrideWith((Ref ref) async =>
               CurrentInput<ObjectEvents>.ready(
-                  ref.watch(objectEventsInputKeyProvider(object)),
+                  ref.watch(objectEventsInputKeyProvider(ObjectEventsKey(object))),
                   ObjectEvents(computedDay(DateTime.utc(2025, 1, 1),
                       rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(2025, 1, 1, 13, 10)),
                       set: crossing(AstronomyCrossingKind.set, DateTime.utc(2025, 1, 2, 23, 42)))),

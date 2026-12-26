@@ -334,11 +334,11 @@ void main() {
     }
   }
 
-  CurrentInput<ObjectEvents> eventsOf(ProviderContainer c, CelestialObject o) => c.read(objectEventsStateProvider(o));
+  CurrentInput<ObjectEvents> eventsOf(ProviderContainer c, CelestialObject o) => c.read(objectEventsStateProvider(ObjectEventsKey(o)));
   CurrentInput<VisibilityGraphData> graphOf(ProviderContainer c, String id) => c.read(visibilityGraphStateProvider(id));
 
   void keepAlive(ProviderContainer c, CelestialObject o) {
-    c.listen<CurrentInput<ObjectEvents>>(objectEventsStateProvider(o), (_, __) {});
+    c.listen<CurrentInput<ObjectEvents>>(objectEventsStateProvider(ObjectEventsKey(o)), (_, __) {});
   }
 
   void keepGraphAlive(ProviderContainer c, CelestialObject o) {
@@ -357,11 +357,11 @@ void main() {
       expect(events.value!.set, DateTime.utc(2026, 10, 12, 18, 30));
       expect(events.availability, Availability.available);
       expect(sky.bodySites.single.timeZoneId, 'Asia/Kolkata', reason: 'the shared site with its IANA zone');
-      final ObserverInputKey key = c.read(objectEventsInputKeyProvider(mars))!;
-      expect(key.identity, 'Asia/Kolkata|mars');
+      final ObserverInputKey key = c.read(objectEventsInputKeyProvider(ObjectEventsKey(mars)))!;
+      expect(key.identity, '["Asia/Kolkata","mars","Mars",null,null]');
       expect(key.instant, DateTime.utc(2026, 10, 12), reason: 'the place\'s civil date');
       expect(key.astronomyHeight, isNotNull, reason: 'the effective height and its source are in the key');
-      expect(key, isNot(c.read(objectEventsInputKeyProvider(sirius))));
+      expect(key, isNot(c.read(objectEventsInputKeyProvider(ObjectEventsKey(sirius)))));
     });
 
     test('a pending selection is pending, not an empty day', () async {
@@ -430,7 +430,7 @@ void main() {
 
     test('a fixed object\'s day is the qualified point-source boundary, never a curve interpolated at 0 degrees', () async {
       final ProviderContainer c = containerFor();
-      c.listen<CurrentInput<ObjectEvents>>(objectEventsStateProvider(sirius), (_, __) {});
+      c.listen<CurrentInput<ObjectEvents>>(objectEventsStateProvider(ObjectEventsKey(sirius)), (_, __) {});
       await settle();
       final ObjectEvents events = eventsOf(c, sirius).value!;
       expect(events.rise, DateTime.utc(2026, 10, 12, 8, 6));
@@ -438,7 +438,7 @@ void main() {
       expect(sky.fixedCalls.single.ra, sirius.ra);
       expect(sky.fixedCalls.single.dec, sirius.dec);
       expect(sky.trajectoryCalls, 0, reason: 'no trajectory scan for the events');
-      expect(c.read(objectEventsInputKeyProvider(sirius))!.model, 'object-events-fixed-v2');
+      expect(c.read(objectEventsInputKeyProvider(ObjectEventsKey(sirius)))!.model, 'object-events-fixed-v2');
       observer.select(place: delhi);
       expect(eventsOf(c, sirius).hasValue, isFalse);
     });
@@ -459,7 +459,7 @@ void main() {
 
       sky.outcome = computedDay(DateTime.utc(2026, 10, 12),
           rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(2026, 10, 12, 6, 30)));
-      c.invalidate(objectEventsResultProvider(mars));
+      c.invalidate(objectEventsResultProvider(ObjectEventsKey(mars)));
       await settle();
       final CurrentInput<ObjectEvents> absent = eventsOf(c, mars);
       expect(absent.value!.computed!.set, isA<AstronomyEventAbsent>());
@@ -476,7 +476,7 @@ void main() {
       };
       for (final MapEntry<AstronomyOutcome<DailyAstronomyEvents>, Availability> e in cases.entries) {
         sky.outcome = e.key;
-        c.invalidate(objectEventsResultProvider(mars));
+        c.invalidate(objectEventsResultProvider(ObjectEventsKey(mars)));
         await settle();
         final CurrentInput<ObjectEvents> events = eventsOf(c, mars);
         expect(events.value!.day, same(e.key));
@@ -506,7 +506,7 @@ void main() {
       await settle();
       expect(eventsOf(c, mars).value!.recoverable, isTrue);
       sky.outcome = null;
-      c.invalidate(objectEventsResultProvider(mars));
+      c.invalidate(objectEventsResultProvider(ObjectEventsKey(mars)));
       // While it runs, the limitation stays for the same key: no flicker.
       expect(eventsOf(c, mars).value!.recoverable, isTrue);
       await settle();
@@ -546,7 +546,7 @@ void main() {
       };
       for (final MapEntry<String, AstronomyOutcome<DailyAstronomyEvents>> e in wrong.entries) {
         sky.outcome = e.value;
-        c.invalidate(objectEventsResultProvider(mars));
+        c.invalidate(objectEventsResultProvider(ObjectEventsKey(mars)));
         await settle();
         final ObjectEvents events = eventsOf(c, mars).value!;
         expect(events.day, isA<AstronomyFailure<DailyAstronomyEvents>>(), reason: e.key);
@@ -904,6 +904,8 @@ void main() {
       expect(two.position.value!.altitudeDegrees, 40, reason: 'the second object is placed from its own declination');
       expect(two.guidance.state, CatalogueGuidanceState.verdictPending, reason: 'and judged from its own magnitude');
       expect(engine.asked.length, 2, reason: 'the engine is asked for each object, not once');
+      expect(one.events.key, isNot(two.events.key));
+      expect(sky.fixedCalls.map((call) => (call.ra, call.dec)), [(10, 20), (30, 40)]);
     });
 
     test('CatalogueObjectKey is equal by what the providers read, not by the icon, and each field splits it', () {

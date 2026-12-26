@@ -25,7 +25,7 @@ class ObjectListItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
-    final CurrentInput<ObjectEvents> events = ref.watch(objectEventsStateProvider(object));
+    final CurrentInput<ObjectEvents> events = ref.watch(objectEventsStateProvider(ObjectEventsKey(object)));
     final String? offset = ref.watch(locationOffsetLabelProvider);
     final bool today = observer != null && observerIsToday(observer, ref.watch(observerClockProvider)());
     final String subtitle = eventsLine(events,

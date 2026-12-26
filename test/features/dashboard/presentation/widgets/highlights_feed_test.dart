@@ -60,9 +60,9 @@ void main() {
             CurrentInput<VisibilityGraphData>.failed(
                 ref.watch(visibilityGraphInputKeyProvider('venus')),
                 StateError('not under test'))),
-        objectEventsResultProvider(venus).overrideWith((Ref ref) async =>
+        objectEventsResultProvider(ObjectEventsKey(venus)).overrideWith((Ref ref) async =>
             CurrentInput<ObjectEvents>.ready(
-                ref.watch(objectEventsInputKeyProvider(venus)),
+                ref.watch(objectEventsInputKeyProvider(ObjectEventsKey(venus))),
                 const ObjectEvents(AstronomyFailure<DailyAstronomyEvents>(AstronomyFailureKind.calculation,
                     recoverable: false)))),
         locationOffsetLabelProvider.overrideWithValue('UTC+5:30'),

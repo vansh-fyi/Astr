@@ -392,9 +392,9 @@ void main() {
 
     Future<AstronomyOutcome<DailyAstronomyEvents>> providerDay(ProviderContainer scope, CelestialObject object) async {
       await scope.read(astrContextProvider.future);
-      scope.listen<CurrentInput<ObjectEvents>>(objectEventsStateProvider(object), (_, __) {});
-      await _until(() => scope.read(objectEventsStateProvider(object)).value != null);
-      return scope.read(objectEventsStateProvider(object)).value!.day;
+      scope.listen<CurrentInput<ObjectEvents>>(objectEventsStateProvider(ObjectEventsKey(object)), (_, __) {});
+      await _until(() => scope.read(objectEventsStateProvider(ObjectEventsKey(object))).value != null);
+      return scope.read(objectEventsStateProvider(ObjectEventsKey(object))).value!.day;
     }
 
     test('records match listed stars by catalogue number and the bundled rows', () {
@@ -532,7 +532,7 @@ void main() {
       final ProviderContainer scope = container(observer, ephemeris: held);
       await scope.read(astrContextProvider.future);
       final List<ObjectEvents> shown = <ObjectEvents>[];
-      scope.listen<CurrentInput<ObjectEvents>>(objectEventsStateProvider(arcturus), (_, CurrentInput<ObjectEvents> next) {
+      scope.listen<CurrentInput<ObjectEvents>>(objectEventsStateProvider(ObjectEventsKey(arcturus)), (_, CurrentInput<ObjectEvents> next) {
         if (next.value != null) shown.add(next.value!);
       }, fireImmediately: true);
       await _until(() => held.held.length == 1);
@@ -549,7 +549,7 @@ void main() {
       expect(held.asked.last, later);
       for (final ObjectEvents events in <ObjectEvents>[
         ...shown,
-        scope.read(objectEventsStateProvider(arcturus)).value!,
+        scope.read(objectEventsStateProvider(ObjectEventsKey(arcturus))).value!,
       ]) {
         expect(events.computed!.startUtc.isAfter(DateTime.utc(2027)), isTrue);
       }

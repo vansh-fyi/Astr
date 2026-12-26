@@ -90,9 +90,9 @@ void main() {
           qualifiedObservingEphemerisProvider.overrideWithValue(events ?? scripted),
           if (now != null) observerClockProvider.overrideWithValue(() => now),
           ...extra,
-          objectEventsResultProvider(object).overrideWith((Ref ref) async {
+          objectEventsResultProvider(ObjectEventsKey(object)).overrideWith((Ref ref) async {
             final ObserverInputKey? key =
-                ref.watch(objectEventsInputKeyProvider(object));
+                ref.watch(objectEventsInputKeyProvider(ObjectEventsKey(object)));
             try {
               // [own] answers the object's typed day directly.
               if (own != null) {

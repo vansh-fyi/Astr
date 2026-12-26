@@ -1164,9 +1164,9 @@ void main() {
                       altitudeDegrees: 62.2,
                       azimuthDegrees: 184.4),
                   availability: Availability.available)),
-          objectEventsResultProvider(siriusObject).overrideWith(
+          objectEventsResultProvider(ObjectEventsKey(siriusObject)).overrideWith(
               (Ref ref) async => CurrentInput<ObjectEvents>.pending(
-                  ref.watch(objectEventsInputKeyProvider(siriusObject)))),
+                  ref.watch(objectEventsInputKeyProvider(ObjectEventsKey(siriusObject))))),
           visibilityGraphResultProvider('sirius').overrideWith(
               (Ref ref) async => CurrentInput<VisibilityGraphData>.ready(
                   ref.watch(visibilityGraphInputKeyProvider('sirius')),
@@ -1459,8 +1459,8 @@ void main() {
                       ref.watch(catalogueObjectPositionInputKeyProvider(CatalogueObjectKey(siriusObject))),
                       CatalogueObjectPosition(instantUtc: visibilityUtc(11, 22), altitudeDegrees: 62.2, azimuthDegrees: 184.4),
                       availability: Availability.available)),
-              objectEventsResultProvider(siriusObject).overrideWith((Ref ref) async =>
-                  CurrentInput<ObjectEvents>.pending(ref.watch(objectEventsInputKeyProvider(siriusObject)))),
+              objectEventsResultProvider(ObjectEventsKey(siriusObject)).overrideWith((Ref ref) async =>
+                  CurrentInput<ObjectEvents>.pending(ref.watch(objectEventsInputKeyProvider(ObjectEventsKey(siriusObject))))),
               visibilityGraphResultProvider('sirius').overrideWith((Ref ref) async => CurrentInput<VisibilityGraphData>.ready(
                   ref.watch(visibilityGraphInputKeyProvider('sirius')),
                   VisibilityGraphData(
