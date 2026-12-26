@@ -737,10 +737,10 @@ void main() {
   // never hides another (D-12).
   group('detail sections: position, events and guidance (18-10)', () {
     CurrentInput<CatalogueObjectPosition> positionOf(ProviderContainer c, CelestialObject o) =>
-        c.read(catalogueObjectPositionStateProvider(o));
+        c.read(catalogueObjectPositionStateProvider(CatalogueObjectKey(o)));
 
     void keepPosition(ProviderContainer c, CelestialObject o) {
-      c.listen<CurrentInput<CatalogueObjectPosition>>(catalogueObjectPositionStateProvider(o), (_, __) {});
+      c.listen<CurrentInput<CatalogueObjectPosition>>(catalogueObjectPositionStateProvider(CatalogueObjectKey(o)), (_, __) {});
     }
 
     test('a body\'s position is the engine\'s for the shared site, keyed to the place, height and instant', () async {
@@ -754,12 +754,12 @@ void main() {
       expect(position.availability, Availability.available);
       expect(engine.asked.single.kind, 'body');
       expect(engine.asked.single.site.timeZoneId, 'Asia/Kolkata');
-      final ObserverInputKey live = c.read(catalogueObjectPositionInputKeyProvider(mars))!;
+      final ObserverInputKey live = c.read(catalogueObjectPositionInputKeyProvider(CatalogueObjectKey(mars)))!;
       expect(live.model, 'object-position-body-v1');
       expect(live.instant, isNull, reason: 'a live position refreshes under the same key, quietly');
       expect(live.astronomyHeight, isNotNull, reason: 'the effective height and its source are in the key');
       observer.select(date: DateTime.utc(2026, 10, 14, 21));
-      final ObserverInputKey chosen = c.read(catalogueObjectPositionInputKeyProvider(mars))!;
+      final ObserverInputKey chosen = c.read(catalogueObjectPositionInputKeyProvider(CatalogueObjectKey(mars)))!;
       expect(chosen.instant, DateTime.utc(2026, 10, 14, 21), reason: 'a chosen time is part of the key');
       expect(chosen, isNot(live));
     });
@@ -770,7 +770,7 @@ void main() {
       await settle();
       expect(positionOf(c, sirius).value!.altitudeDegrees, sirius.dec);
       expect(engine.asked.single.kind, 'fixed');
-      expect(c.read(catalogueObjectPositionInputKeyProvider(sirius))!.model, 'object-position-fixed-v1');
+      expect(c.read(catalogueObjectPositionInputKeyProvider(CatalogueObjectKey(sirius)))!.model, 'object-position-fixed-v1');
 
       keepPosition(c, nameless);
       await settle();
@@ -813,7 +813,7 @@ void main() {
       expect(positionOf(c, mars).value!.azimuthDegrees, 114);
       // The same key asked again keeps its value while it runs.
       engine.hold[dehradun.latitude] = Completer<void>();
-      c.invalidate(catalogueObjectPositionResultProvider(mars));
+      c.invalidate(catalogueObjectPositionResultProvider(CatalogueObjectKey(mars)));
       expect(positionOf(c, mars).value!.azimuthDegrees, 114, reason: 'a same-key reload is quiet');
       expect(positionOf(c, mars).isLoading, isFalse);
       engine.release(dehradun.latitude);
@@ -831,7 +831,7 @@ void main() {
       expect(CataloguePositionLimit.dateNotSupported.pill, 'Date not supported');
 
       engine.failure = const AstroVerifiedHeightRequiredFailure();
-      c.invalidate(catalogueObjectPositionResultProvider(mars));
+      c.invalidate(catalogueObjectPositionResultProvider(CatalogueObjectKey(mars)));
       await settle();
       p = positionOf(c, mars);
       expect((p.error! as CataloguePositionRefused).limit, CataloguePositionLimit.needsHeight);
@@ -839,7 +839,7 @@ void main() {
       expect(CataloguePositionLimit.needsHeight.pill, 'Needs verified height');
 
       engine.failure = const AstroCalculationFailure('kernel', AstronomyFailureKind.kernelLoad, recoverable: false);
-      c.invalidate(catalogueObjectPositionResultProvider(mars));
+      c.invalidate(catalogueObjectPositionResultProvider(CatalogueObjectKey(mars)));
       await settle();
       p = positionOf(c, mars);
       expect((p.error! as CataloguePositionRefused).limit, CataloguePositionLimit.unavailable);
@@ -856,7 +856,7 @@ void main() {
       expect(failed.retryable, isTrue);
       expect(failed.availability, Availability.unavailable);
       engine.failure = null;
-      c.invalidate(catalogueObjectPositionResultProvider(mars));
+      c.invalidate(catalogueObjectPositionResultProvider(CatalogueObjectKey(mars)));
       await settle();
       final CurrentInput<CatalogueObjectPosition> recovered = positionOf(c, mars);
       expect(recovered.hasValue, isTrue);
@@ -874,26 +874,75 @@ void main() {
 
     test('a failing position never hides the events, and the guidance names the position\'s limit', () async {
       final ProviderContainer c = containerFor(positions: ScriptedEngine()..failure = const AstroVerifiedHeightRequiredFailure());
-      c.listen<CatalogueDetailSections>(catalogueDetailSectionsProvider(mars), (_, __) {});
+      c.listen<CatalogueDetailSections>(catalogueDetailSectionsProvider(const CatalogueObjectKey(mars)), (_, __) {});
       await settle();
-      final CatalogueDetailSections sections = c.read(catalogueDetailSectionsProvider(mars));
+      final CatalogueDetailSections sections = c.read(catalogueDetailSectionsProvider(const CatalogueObjectKey(mars)));
       expect(sections.position.hasValue, isFalse);
       expect(sections.events.hasValue, isTrue, reason: 'the events keep their own value');
       expect(sections.limit, CataloguePositionLimit.needsHeight);
       expect(sections.guidance.state, CatalogueGuidanceState.noPosition);
       expect(sections.guidance.limit, CataloguePositionLimit.needsHeight);
-      expect(sections.guidance.pill, isNull, reason: 'the page\'s one pill is the position\'s');
+    });
+
+    // WR-05: CelestialObject is equal by id, so a family keyed on the whole
+    // object served the first object's position and guidance to a reloaded
+    // object that kept its id but not its coordinates or brightness.
+    test('an object reloaded under the same id with other content gets its own sections and its own engine request', () async {
+      const CelestialObject first = CelestialObject(
+          id: 'reloaded-x', name: 'First', type: CelestialType.star, iconPath: '', ra: 10, dec: 20);
+      const CelestialObject second = CelestialObject(
+          id: 'reloaded-x', name: 'Second', type: CelestialType.star, iconPath: '', magnitude: 3.4, ra: 30, dec: 40);
+      final ProviderContainer c = containerFor();
+      c.listen<CatalogueDetailSections>(catalogueDetailSectionsProvider(const CatalogueObjectKey(first)), (_, __) {});
+      await settle();
+      final CatalogueDetailSections one = c.read(catalogueDetailSectionsProvider(const CatalogueObjectKey(first)));
+      expect(one.position.value!.altitudeDegrees, 20);
+      expect(one.guidance.state, CatalogueGuidanceState.brightnessUnknown);
+      c.listen<CatalogueDetailSections>(catalogueDetailSectionsProvider(const CatalogueObjectKey(second)), (_, __) {});
+      await settle();
+      final CatalogueDetailSections two = c.read(catalogueDetailSectionsProvider(const CatalogueObjectKey(second)));
+      expect(two.position.value!.altitudeDegrees, 40, reason: 'the second object is placed from its own declination');
+      expect(two.guidance.state, CatalogueGuidanceState.verdictPending, reason: 'and judged from its own magnitude');
+      expect(engine.asked.length, 2, reason: 'the engine is asked for each object, not once');
+    });
+
+    test('CatalogueObjectKey is equal by what the providers read, not by the icon, and each field splits it', () {
+      const CelestialObject base = CelestialObject(
+          id: 'k', name: 'K', type: CelestialType.star, iconPath: 'a', magnitude: 1, ra: 10, dec: 20, ephemerisId: null);
+      const CatalogueObjectKey key = CatalogueObjectKey(base);
+      const CelestialObject otherIcon = CelestialObject(
+          id: 'k', name: 'K', type: CelestialType.star, iconPath: 'b', magnitude: 1, ra: 10, dec: 20, ephemerisId: null);
+      expect(const CatalogueObjectKey(otherIcon), key, reason: 'the icon path is not read, so it is not part of the key');
+      expect(const CatalogueObjectKey(otherIcon).hashCode, key.hashCode);
+      const List<CelestialObject> differing = <CelestialObject>[
+        CelestialObject(id: 'k2', name: 'K', type: CelestialType.star, iconPath: 'a', magnitude: 1, ra: 10, dec: 20),
+        CelestialObject(id: 'k', name: 'K', type: CelestialType.planet, iconPath: 'a', magnitude: 1, ra: 10, dec: 20),
+        CelestialObject(id: 'k', name: 'Other', type: CelestialType.star, iconPath: 'a', magnitude: 1, ra: 10, dec: 20),
+        CelestialObject(id: 'k', name: 'K', type: CelestialType.star, iconPath: 'a', magnitude: 2, ra: 10, dec: 20),
+        CelestialObject(id: 'k', name: 'K', type: CelestialType.star, iconPath: 'a', ra: 10, dec: 20),
+        CelestialObject(id: 'k', name: 'K', type: CelestialType.star, iconPath: 'a', magnitude: 1, ra: 11, dec: 20),
+        CelestialObject(id: 'k', name: 'K', type: CelestialType.star, iconPath: 'a', magnitude: 1, ra: 10, dec: 21),
+        CelestialObject(id: 'k', name: 'K', type: CelestialType.star, iconPath: 'a', magnitude: 1, ra: 10, dec: 20, ephemerisId: 4),
+      ];
+      for (final CelestialObject o in differing) {
+        expect(CatalogueObjectKey(o), isNot(key), reason: '$o differs from the base in one field the providers read');
+      }
+    });
+
+    test('CelestialObject stays equal by id: the key exists so that the entity does not have to change', () {
+      const CelestialObject a = CelestialObject(id: 'same', name: 'A', type: CelestialType.star, iconPath: '', ra: 1, dec: 2);
+      const CelestialObject b = CelestialObject(id: 'same', name: 'B', type: CelestialType.planet, iconPath: 'x', magnitude: 3, ra: 9, dec: 8, ephemerisId: 4);
+      expect(a, b);
+      expect(a.hashCode, b.hashCode);
+      expect(const CatalogueObjectKey(a), isNot(const CatalogueObjectKey(b)));
     });
 
     test('guidance follows the position and the brightness: loading, no position, unknown, verdict pending', () {
       const CurrentInput<CatalogueObjectPosition> loading = CurrentInput<CatalogueObjectPosition>.pending(null);
       expect(catalogueGuidanceFor(loading, magnitude: -2).state, CatalogueGuidanceState.loading);
-      expect(catalogueGuidanceFor(loading, magnitude: -2).pill, 'Loading guidance');
       final CurrentInput<CatalogueObjectPosition> placed = CurrentInput<CatalogueObjectPosition>.ready(
           null, CatalogueObjectPosition(instantUtc: DateTime.utc(2026), altitudeDegrees: 40, azimuthDegrees: 180));
       expect(catalogueGuidanceFor(placed, magnitude: null).state, CatalogueGuidanceState.brightnessUnknown);
-      expect(catalogueGuidanceFor(placed, magnitude: null).pill, 'Brightness unknown · No naked-eye verdict',
-          reason: 'D-13: unknown brightness gives no naked-eye verdict');
       expect(catalogueGuidanceFor(placed, magnitude: 3.4).state, CatalogueGuidanceState.verdictPending);
       const CurrentInput<CatalogueObjectPosition> refused = CurrentInput<CatalogueObjectPosition>.failed(
           null, CataloguePositionRefused(CataloguePositionLimit.moon));

@@ -4,6 +4,7 @@
 // the inputs its calculation reads, so a new place, height or date is pending in
 // the same frame, a same-key refresh is quiet, and a reply for a superseded key
 // is never shown under the current one. One section failing never hides another.
+import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -91,8 +92,10 @@ final class CataloguePositionRefused implements Exception {
   String toString() => limit.pill;
 }
 
-/// How the guidance section reads, until the naked-eye verdict is computed from
-/// the shared observing window (a later plan of this phase).
+/// What the guidance section knows. The naked-eye verdict itself is computed by
+/// `catalogueVisibilityProvider` (plan 18-12) from the same position and the
+/// object's brightness, and the detail screen reads that result; this state only
+/// says whether a position and a brightness are known.
 enum CatalogueGuidanceState {
   /// An input is still being settled.
   loading,
@@ -104,8 +107,8 @@ enum CatalogueGuidanceState {
   /// The brightness is unknown, so no naked-eye verdict can be given (D-13).
   brightnessUnknown,
 
-  /// A position and a brightness are known; the verdict itself is not computed
-  /// yet.
+  /// A position and a brightness are both known, so a verdict can be read from
+  /// the shared visibility result.
   verdictPending,
 }
 
@@ -116,15 +119,6 @@ final class CatalogueGuidanceSection {
 
   final CatalogueGuidanceState state;
   final CataloguePositionLimit? limit;
-
-  /// The pill under the verdict cell, or null when the page's one pill is
-  /// already told elsewhere.
-  String? get pill => switch (state) {
-        CatalogueGuidanceState.loading => 'Loading guidance',
-        CatalogueGuidanceState.noPosition => null,
-        CatalogueGuidanceState.brightnessUnknown => 'Brightness unknown · No naked-eye verdict',
-        CatalogueGuidanceState.verdictPending => 'No naked-eye verdict yet',
-      };
 }
 
 /// A limit that asking again cannot lift: an identity that has no direction, an
@@ -177,6 +171,32 @@ CelestialBody? _bodyOf(CelestialObject object) => switch (object.name.toLowerCas
       _ => null,
     };
 
+/// What the detail position and sections read of an object. [CelestialObject]
+/// keeps its equality by id, which the whole app relies on, so a provider family
+/// keyed on the object itself would answer an object reloaded under the same id
+/// with another position, brightness or name from the first object's result.
+/// This key is equal exactly when every field the providers read is equal: the
+/// id, type, name, magnitude, right ascension, declination and the solar-system
+/// marker ([CelestialObject.ephemerisId]). The icon path is not read, so it is
+/// not part of the key.
+final class CatalogueObjectKey extends Equatable {
+  const CatalogueObjectKey(this.object);
+
+  /// The object the providers read; the other fields of this key are its.
+  final CelestialObject object;
+
+  @override
+  List<Object?> get props => <Object?>[
+        object.id,
+        object.type,
+        object.name,
+        object.magnitude,
+        object.ra,
+        object.dec,
+        object.ephemerisId,
+      ];
+}
+
 /// The instant the position is asked at: the live clock, or the selected
 /// instant when the person chose another time or date.
 final Provider<DateTime Function()> cataloguePositionClockProvider =
@@ -186,8 +206,9 @@ final Provider<DateTime Function()> cataloguePositionClockProvider =
 /// WGS84 height and its source, and the selected instant. A live position has
 /// no instant in its key, so the quiet refresh of every half minute is the same
 /// key; a chosen time or date is one.
-final ProviderFamily<ObserverInputKey?, CelestialObject> catalogueObjectPositionInputKeyProvider =
-    Provider.family<ObserverInputKey?, CelestialObject>((Ref ref, CelestialObject object) {
+final ProviderFamily<ObserverInputKey?, CatalogueObjectKey> catalogueObjectPositionInputKeyProvider =
+    Provider.family<ObserverInputKey?, CatalogueObjectKey>((Ref ref, CatalogueObjectKey objectKey) {
+  final CelestialObject object = objectKey.object;
   final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
   final AstronomyObserverSite? site = ref.watch(astronomyObserverSiteProvider);
   if (observer == null || site == null) return null;
@@ -204,10 +225,11 @@ final ProviderFamily<ObserverInputKey?, CelestialObject> catalogueObjectPosition
 /// star from its catalogue record with its motion, and any other stored right
 /// ascension and declination as a fixed direction. An object with neither is
 /// refused with the limit that says so.
-final FutureProviderFamily<CurrentInput<CatalogueObjectPosition>, CelestialObject>
+final FutureProviderFamily<CurrentInput<CatalogueObjectPosition>, CatalogueObjectKey>
     catalogueObjectPositionResultProvider =
-    FutureProvider.family<CurrentInput<CatalogueObjectPosition>, CelestialObject>((Ref ref, CelestialObject object) async {
-  final ObserverInputKey? key = ref.watch(catalogueObjectPositionInputKeyProvider(object));
+    FutureProvider.family<CurrentInput<CatalogueObjectPosition>, CatalogueObjectKey>((Ref ref, CatalogueObjectKey objectKey) async {
+  final CelestialObject object = objectKey.object;
+  final ObserverInputKey? key = ref.watch(catalogueObjectPositionInputKeyProvider(objectKey));
   invalidateWhenEvicted(ref, object.id);
   final OwnershipGuard ownership = captureOwnership(ref, object.id);
   final AstrContext? observer = ref.read(astrContextProvider).asData?.value;
@@ -300,16 +322,17 @@ CurrentInput<CatalogueObjectPosition> _unavailable(ObserverInputKey key, {requir
         limits: <InputLimit>[InputLimit(GuidanceInput.astronomy, InputLimitation.calculationFailed, retryable: recoverable)]);
 
 /// The keyed projection screens read: pending for any key but the current one.
-final ProviderFamily<CurrentInput<CatalogueObjectPosition>, CelestialObject> catalogueObjectPositionStateProvider =
-    Provider.family<CurrentInput<CatalogueObjectPosition>, CelestialObject>((Ref ref, CelestialObject object) =>
-        settledForKey(ref.watch(catalogueObjectPositionResultProvider(object)),
-            ref.watch(catalogueObjectPositionInputKeyProvider(object))));
+final ProviderFamily<CurrentInput<CatalogueObjectPosition>, CatalogueObjectKey> catalogueObjectPositionStateProvider =
+    Provider.family<CurrentInput<CatalogueObjectPosition>, CatalogueObjectKey>((Ref ref, CatalogueObjectKey objectKey) =>
+        settledForKey(ref.watch(catalogueObjectPositionResultProvider(objectKey)),
+            ref.watch(catalogueObjectPositionInputKeyProvider(objectKey))));
 
 /// One local Retry: the same key's position is calculated again, and only it.
 /// A press while it reloads does nothing.
 void retryCataloguePosition(WidgetRef ref, CelestialObject object) {
-  if (ref.read(catalogueObjectPositionResultProvider(object)).isLoading) return;
-  ref.invalidate(catalogueObjectPositionResultProvider(object));
+  final CatalogueObjectKey key = CatalogueObjectKey(object);
+  if (ref.read(catalogueObjectPositionResultProvider(key)).isLoading) return;
+  ref.invalidate(catalogueObjectPositionResultProvider(key));
 }
 
 /// The guidance section from what the other sections settled. It is derived,
@@ -330,9 +353,14 @@ CatalogueGuidanceSection catalogueGuidanceFor(
 }
 
 /// The sections of an object's detail page for the current observer.
-final ProviderFamily<CatalogueDetailSections, CelestialObject> catalogueDetailSectionsProvider =
-    Provider.family<CatalogueDetailSections, CelestialObject>((Ref ref, CelestialObject object) {
-  final CurrentInput<CatalogueObjectPosition> position = ref.watch(catalogueObjectPositionStateProvider(object));
+///
+/// Keyed on [CatalogueObjectKey], never on the object: see the key's note. The
+/// rise, set and transit families it reads for the events are still keyed on
+/// the object and so on its id alone (a named residual of plan 18-21).
+final ProviderFamily<CatalogueDetailSections, CatalogueObjectKey> catalogueDetailSectionsProvider =
+    Provider.family<CatalogueDetailSections, CatalogueObjectKey>((Ref ref, CatalogueObjectKey objectKey) {
+  final CelestialObject object = objectKey.object;
+  final CurrentInput<CatalogueObjectPosition> position = ref.watch(catalogueObjectPositionStateProvider(objectKey));
   return CatalogueDetailSections(
     position: position,
     events: ref.watch(objectEventsStateProvider(object)),

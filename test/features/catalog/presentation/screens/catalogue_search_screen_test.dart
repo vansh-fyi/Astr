@@ -1153,10 +1153,12 @@ void main() {
                 ],
                 remotes: const <CatalogueRemoteSource>[],
               )),
-          catalogueObjectPositionResultProvider(siriusObject).overrideWith(
+          // Keyed on the mounted object's content: a same-id object with another
+          // brightness is its own key (WR-05), so the override must follow it.
+          catalogueObjectPositionResultProvider(CatalogueObjectKey(object)).overrideWith(
               (Ref ref) async => CurrentInput<CatalogueObjectPosition>.ready(
                   ref.watch(
-                      catalogueObjectPositionInputKeyProvider(siriusObject)),
+                      catalogueObjectPositionInputKeyProvider(CatalogueObjectKey(object))),
                   CatalogueObjectPosition(
                       instantUtc: visibilityUtc(11, 22),
                       altitudeDegrees: 62.2,
@@ -1452,9 +1454,9 @@ void main() {
                     locals: <CatalogueLocalSource>[PopularLocalSource(ref.watch(cataloguePopularIndexProvider))],
                     remotes: const <CatalogueRemoteSource>[],
                   )),
-              catalogueObjectPositionResultProvider(siriusObject).overrideWith((Ref ref) async =>
+              catalogueObjectPositionResultProvider(CatalogueObjectKey(siriusObject)).overrideWith((Ref ref) async =>
                   CurrentInput<CatalogueObjectPosition>.ready(
-                      ref.watch(catalogueObjectPositionInputKeyProvider(siriusObject)),
+                      ref.watch(catalogueObjectPositionInputKeyProvider(CatalogueObjectKey(siriusObject))),
                       CatalogueObjectPosition(instantUtc: visibilityUtc(11, 22), altitudeDegrees: 62.2, azimuthDegrees: 184.4),
                       availability: Availability.available)),
               objectEventsResultProvider(siriusObject).overrideWith((Ref ref) async =>

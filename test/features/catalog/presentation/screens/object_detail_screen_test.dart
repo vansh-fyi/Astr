@@ -252,8 +252,8 @@ void main() {
                       key, typedDay(),
                       availability: Availability.available))(
                   ref.watch(objectEventsInputKeyProvider(object)))),
-        catalogueObjectPositionResultProvider(object).overrideWith((Ref ref) async =>
-            (position ?? placedAt)(ref.watch(catalogueObjectPositionInputKeyProvider(object)))),
+        catalogueObjectPositionResultProvider(CatalogueObjectKey(object)).overrideWith((Ref ref) async =>
+            (position ?? placedAt)(ref.watch(catalogueObjectPositionInputKeyProvider(CatalogueObjectKey(object))))),
         visibilityGraphResultProvider(object.id).overrideWith((Ref ref) async =>
             (graph ??
                 (ObserverInputKey? key) => CurrentInput<VisibilityGraphData>.ready(
