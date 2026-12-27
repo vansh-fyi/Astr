@@ -2,7 +2,7 @@ import "./app-ui.css";
 import type { MouseEventHandler } from "react";
 import { TONE_STOP, type Tone } from "./tokens";
 
-export type GlyphName = "info-circle" | "moon" | "cloud" | "graph" | "search" | "compass" | "layers" | "telescope" | "home" | "planet" | "calendar" | "settings" | "map-star" | "pin" | "chevron-left" | "chevron-right" | "chevron-down" | "chevron-up" | "star" | "play" | "pause" | "replay" | "close" | "menu" | "copy" | "check" | "eye" | "eye-off" | "clock";
+export type GlyphName = "info-circle" | "moon" | "cloud" | "graph" | "search" | "compass" | "layers" | "telescope" | "home" | "planet" | "calendar" | "settings" | "map-star" | "pin" | "chevron-left" | "chevron-right" | "chevron-down" | "chevron-up" | "star" | "play" | "pause" | "replay" | "close" | "menu" | "copy" | "check" | "eye" | "eye-off" | "clock" | "refresh" | "satellite" | "hierarchy";
 
 /** Tabler Icons 3.56.0 outline, MIT (public/licenses/tabler-icons.txt): stroke 2 on a 24 grid with round caps and joins,
  * path data copied verbatim from the release. The Flutter app uses the same release through tabler_icons_plus. */
@@ -36,6 +36,9 @@ const GLYPHS: Record<GlyphName, readonly string[]> = {
   eye: ["M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0", "M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"],
   "eye-off": ["M10.585 10.587a2 2 0 0 0 2.829 2.828", "M16.681 16.673a8.717 8.717 0 0 1 -4.681 1.327c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87", "M3 3l18 18"],
   clock: ["M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0", "M12 7v5l3 3"],
+  refresh: ["M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4", "M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"],
+  satellite: ["M3.707 6.293l2.586 -2.586a1 1 0 0 1 1.414 0l5.586 5.586a1 1 0 0 1 0 1.414l-2.586 2.586a1 1 0 0 1 -1.414 0l-5.586 -5.586a1 1 0 0 1 0 -1.414", "M6 10l-3 3l3 3l3 -3", "M10 6l3 -3l3 3l-3 3", "M12 12l1.5 1.5", "M14.5 17a2.5 2.5 0 0 0 2.5 -2.5", "M15 21a6 6 0 0 0 6 -6"],
+  hierarchy: ["M10 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", "M3 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", "M17 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", "M6.5 17.5l5.5 -4.5l5.5 4.5", "M12 7l0 6"],
 };
 
 /** Tabler Icons 3.56.0 filled, for the selected state of a tab (the same release, MIT). Only the glyphs a bar fills. */

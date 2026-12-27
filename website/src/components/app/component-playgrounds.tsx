@@ -9,6 +9,7 @@ import { AppGraphChrome } from "./app-graph-chrome";
 import { AppConditionsGraph, AppLegend, type LegendKind } from "./app-graphs";
 import { AppNightCalendarPreview } from "./app-night-calendar";
 import { AppStartup } from "./app-widgets";
+import { AppSkyCompassExample, AppSkyMapCanvas, AppSkyMapHeaderExample, AppSkyPathPanelExample } from "./app-sky-map";
 import { AppGuidanceCardExample, GUIDANCE_CASES } from "./guidance-example";
 import { AppScopeLineExample, AppSearchGroupExample, SCOPE_NOTES, SCOPE_WORDS, SEARCH_CASES } from "./search-example";
 import { dartTone, TIME, TONE_LABEL, type PillTone, type Tone } from "./tokens";
@@ -346,6 +347,7 @@ function ForecastStatusPreview({ values }: { values: Values }) {
 }
 
 /** A Dart string literal: single quotes, with any apostrophe escaped. */
+const headerLine = (v: Values) => v.state === "night" ? "27 Dec \u00b7 18:12\u201305:40" : v.state === "moment" ? "27 Dec \u00b7 23:50" : "Dehradun, India";
 const dartString = (text: string) => `'${text.replace(/'/g, "\\'")}'`;
 const jsString = (text: string) => JSON.stringify(text);
 const searchCase = (v: Values) => SEARCH_CASES[String(v.status)] ?? SEARCH_CASES.none;
@@ -590,6 +592,51 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
     preview: (v) => <AppHourlyList title="Hourly forecast" note={v.note ? "Example values, formatted by the caller" : undefined} hours={v.empty ? [] : hourRows(Boolean(v.now), Boolean(v.tints))} />,
     react: (v) => `<AppHourlyList title="Hourly forecast" hours={${v.empty ? "[]" : "hours"}}${v.note ? ' note="Example values"' : ""} />${v.tints ? "\n// AppHour: { time: '21:00', cloud: '12%', ..., seeing: 'Good', cloudTone: 'aurora-green', seeingTone: 'aurora-green' }" : ""}`,
     flutter: (v) => `AstrHourlyList(title: 'Hourly forecast', hours: ${v.empty ? "const []" : "hours"}${v.note ? ", note: 'Example values'" : ""})\n// AstrHour(time: '21:00', cloud: '12%', temperature: '8°', wind: '4 km/h', seeing: 'Good'${v.tints ? ",\\n//   cloudColor: AstrTone.auroraGreen.color, seeingColor: AstrTone.auroraGreen.color" : ""}, now: ${v.now})`,
+  },
+  "sky-path-panel": {
+    controls: [
+      { kind: "segment", key: "state", label: "State", options: [{ value: "path", label: "Path" }, { value: "calculating", label: "Calculating" }, { value: "unavailable", label: "Unavailable" }] },
+      { kind: "toggle", key: "previous", label: "Previous night" }, { kind: "toggle", key: "next", label: "Next night" },
+      { kind: "toggle", key: "large", label: "Large text" }, { kind: "toggle", key: "narrow", label: "Narrow column" },
+    ],
+    initial: { state: "path", previous: true, next: true, large: false, narrow: false }, column: true,
+    preview: (v) => <AppSkyPathPanelExample key={`${v.state}-${v.previous}-${v.next}-${v.large}-${v.narrow}`} state={String(v.state)} previous={Boolean(v.previous)} next={Boolean(v.next)} />,
+    react: (v) => sizedReact(v.state === "path"
+      ? `<AppSkyPathPanel\n  title="Kochab \u00b7 Preview"\n  moment="27 Dec \u00b7 23:50 \u00b7 19\u00b0 NNE"\n  altitudes={altitudes}\n  index={index}\n  nowIndex={nowIndex}\n  label={moment}\n  onChange={setIndex}\n  axis={["27 Dec", "Noon to noon", "28 Dec"]}\n  onNow={backToLive}\n  onClose={close}${v.previous ? "\n  onPreviousNight={previousNight}" : ""}${v.next ? "\n  onNextNight={nextNight}" : ""}\n/>`
+      : `<AppSkyPathPanel\n  message=${jsString(v.state === "calculating" ? "Calculating the path of Kochab\u2026" : "Path unavailable for this night")}\n  onNow={backToLive}\n  onClose={close}\n/>`, v),
+    flutter: (v) => sizedDart(v.state === "path"
+      ? `AstrSkyPathPanel(\n  title: 'Kochab \u00b7 Preview',\n  moment: '27 Dec \u00b7 23:50 \u00b7 19\u00b0 NNE',\n  altitudes: altitudes,\n  index: index,\n  nowIndex: nowIndex,\n  labelForIndex: describe,\n  onChanged: scrub,\n  axisLabels: const <String>['27 Dec', 'Noon to noon', '28 Dec'],\n  onNow: backToLive,\n  onClose: close,${v.previous ? "\n  onPreviousNight: previousNight," : ""}${v.next ? "\n  onNextNight: nextNight," : ""}\n)`
+      : `AstrSkyPathPanel(\n  message: ${dartString(v.state === "calculating" ? "Calculating the path of Kochab\u2026" : "Path unavailable for this night")},\n  onNow: backToLive,\n  onClose: close,\n)`, v),
+  },
+  "sky-map-header": {
+    controls: [
+      { kind: "segment", key: "state", label: "State", options: [{ value: "live", label: "Live place" }, { value: "moment", label: "Chosen moment" }, { value: "night", label: "Chosen night" }, { value: "bare", label: "No place" }] },
+      { kind: "toggle", key: "large", label: "Large text" }, { kind: "toggle", key: "narrow", label: "Narrow column" },
+    ],
+    initial: { state: "live", large: false, narrow: false }, column: true,
+    preview: (v) => <AppSkyMapHeaderExample key={`${v.state}-${v.large}-${v.narrow}`} state={String(v.state)} />,
+    react: (v) => sizedReact(v.state === "bare" ? `<AppSkyMapHeader onBack={back} />` : `<AppSkyMapHeader\n  line=${jsString(headerLine(v))}${v.state === "live" ? "" : "\n  lineMaxLines={2}"}\n  onBack={back}\n  onNight={chooseNight}${v.state === "night" ? "\n  nightFilled" : ""}\n  onSatellites={toggleSatellites}\n  satellitesOn={satellites}\n  onConstellations={toggleArt}\n  constellationsOn={art}\n/>`, v),
+    flutter: (v) => sizedDart(v.state === "bare" ? `AstrSkyMapHeader(onBack: back)` : `AstrSkyMapHeader(\n  line: ${dartString(headerLine(v))},${v.state === "live" ? "" : "\n  lineMaxLines: 2,"}\n  onBack: back,\n  onNight: chooseNight,${v.state === "night" ? "\n  nightFilled: true," : ""}\n  onSatellites: toggleSatellites,\n  satellitesOn: satellites,\n  onConstellations: toggleArt,\n  constellationsOn: art,\n)`, v),
+  },
+  "sky-compass": {
+    controls: [
+      { kind: "range", key: "heading", label: "Heading", min: 0, max: 315, step: 45, unit: "\u00b0" },
+      { kind: "toggle", key: "following", label: "Following the phone" },
+    ],
+    initial: { heading: 0, following: false },
+    preview: (v) => <AppSkyCompassExample key={`${v.heading}-${v.following}`} heading={Number(v.heading)} following={Boolean(v.following)} />,
+    react: (v) => `<AppSkyCompass heading={${Number(v.heading)}}${v.following ? " following" : ""} onSearch={search} />`,
+    flutter: (v) => `AstrSkyCompass(\n  heading: ${Number(v.heading)} * math.pi / 180,${v.following ? "\n  following: true," : ""}\n  onSearch: search,\n)`,
+  },
+  "sky-map": {
+    controls: [
+      { kind: "toggle", key: "pattern", label: "Constellation" }, { kind: "toggle", key: "path", label: "Sky path" },
+      { kind: "toggle", key: "satellites", label: "Satellites" }, { kind: "toggle", key: "horizon", label: "Horizon" },
+    ],
+    initial: { pattern: true, path: true, satellites: true, horizon: true }, column: true,
+    preview: (v) => <AppSkyMapCanvas pattern={Boolean(v.pattern)} path={Boolean(v.path)} satellites={Boolean(v.satellites)} horizon={Boolean(v.horizon)} />,
+    react: (v) => `<AppSkyMapCanvas${v.pattern ? "" : " pattern={false}"}${v.path ? "" : " path={false}"}${v.satellites ? "" : " satellites={false}"}${v.horizon ? "" : " horizon={false}"} />`,
+    flutter: () => `// The canvas is drawn by SkyMapPainter (lib/features/sky_map/sky_map_painter.dart), not by a widget:\nCustomPaint(painter: SkyMapPainter(map))`,
   },
 };
 

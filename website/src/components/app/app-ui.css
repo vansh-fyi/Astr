@@ -804,3 +804,19 @@
 .app-pass-plot:has(:focus-visible) { outline: var(--spacing-f2) solid var(--color-deep-space-200); outline-offset: var(--spacing-f3); }
 .app-pass-plot:is(:hover, :active) circle { stroke: var(--color-deep-space-200); stroke-width: var(--spacing-f3); }
 .app-pass-plot:active circle { filter: drop-shadow(0 0 var(--spacing-f5) var(--color-deep-space-200)); }
+
+/* Sky Map controls (sky-map-header.mdx, sky-path-panel.mdx, sky-compass.mdx): small tiles in their 55 hit targets over the map. */
+.app-sky-header { display: flex; align-items: center; width: 100%; }
+.app-sky-header-copy { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; text-align: center; }
+.app-sky-header-copy > .app-label-sm { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--sky-line-lines, 1); overflow: hidden; }
+.app-sky-panel { width: min(100%, var(--container-f377)); gap: var(--spacing-f5); }
+.app-sky-panel-head, .app-sky-panel-foot { display: flex; align-items: center; }
+.app-sky-panel-copy { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; text-align: center; }
+.app-sky-panel-axis { flex: 1 1 0; min-width: 0; padding-bottom: var(--spacing-f8); }
+.app-sky-compass { position: relative; width: var(--spacing-f89); height: var(--spacing-f89); display: grid; place-items: center; }
+.app-sky-compass-ring { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.app-sky-compass-ring > * { grid-area: 1 / 1; transform: translate(calc(var(--dx) * var(--spacing-f34)), calc(var(--dy) * var(--spacing-f34))); }
+.app-sky-compass-dot { width: var(--spacing-f3); height: var(--spacing-f3); border-radius: var(--radius-full); background: var(--c-muted); }
+.app-sky-compass-mark { color: var(--c-muted); }
+.app-sky-canvas { width: min(100%, var(--container-f377)); border-radius: var(--radius-f21); border: var(--spacing-f1) solid var(--hair-strong); background: var(--c-ink); overflow: hidden; }
+.app-sky-canvas svg { display: block; width: 100%; height: auto; }

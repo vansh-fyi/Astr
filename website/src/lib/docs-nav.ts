@@ -65,6 +65,15 @@ export const DOCS_GROUPS = [
     links: [{ href: "/components/text-field", label: "Text field" }],
   },
   {
+    name: "Sky Map",
+    links: [
+      { href: "/components/sky-map", label: "Sky Map" },
+      { href: "/components/sky-map-header", label: "Sky Map header" },
+      { href: "/components/sky-path-panel", label: "Sky path panel" },
+      { href: "/components/sky-compass", label: "Sky compass" },
+    ],
+  },
+  {
     name: "Navigation",
     links: [
       { href: "/components/nav-bar", label: "Nav bar" },

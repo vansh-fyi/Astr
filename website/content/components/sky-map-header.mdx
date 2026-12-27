@@ -1,0 +1,56 @@
+export const meta = {
+  title: "Sky Map header", group: "Components",
+  description: "The row over the map: Back, the night picker, the title with the place or time under it, and the two layer tiles for satellites and constellations.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="sky-map-header" values={{ state: "live" }} /><ComponentPreview name="sky-map-header" values={{ state: "moment" }} /><ComponentPreview name="sky-map-header" values={{ state: "night" }} /><ComponentPreview name="sky-map-header" values={{ state: "bare" }} /><ComponentPreview name="sky-map-header" values={{ state: "night", large: true, narrow: true }} /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="sky-map-header" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_sky_map.dart" symbols={["AstrSkyMapHeader"]} />}>
+<ReactExcerpt file="src/components/app/app-sky-map.tsx" symbols={["AppSkyMapHeader"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-sky-header", ".app-sky-header-copy", ".app-sky-header-copy > .app-label-sm"]} />
+</CodeTabs>
+The row sits over the map on the page ground, not on a card, 13 in from the screen's sides (5 on a narrow screen) and 13 from the top safe area. Every tile is the small [Icon tile](/components/icon-tile) in its 55 hit target. From the start: **Back to previous screen**, **Choose a night**, the title, **Show satellites** and **Show constellations**.
+
+The title is the screen's name at the Title role. The line under it says where and when the map looks, and only the screen decides which:
+
+<DocTable head={["Situation", "Line under the title"]} rows={[
+  ["The live sky", "The place's name, on one line"],
+  ["A chosen moment (a scrubbed path, a satellite or the station at another time)", "The date and time, `27 Dec · 23:50`, on up to two lines"],
+  ["A chosen night", "The date and the night's range, `27 Dec · 18:12–05:40`, on up to two lines; `Polar night` when the sun does not set or rise"],
+  ["No place chosen", "Nothing, and no night or layer tile either: Back and the title stand alone"],
+]} />
+
+The date has no weekday here. The calendar glyph is filled while the map shows a future sky. The satellites tile and the constellations tile are toggles: selected means the layer is drawn, and their names change with the state (**Show satellites**, **Hide satellites**). A tile whose handler is missing is not drawn, so a header with no catalogue shows only Back and the title.
+
+A long press on the title opens the map's credits, and the same action is offered to assistive technology as **Sky map credits**. When the map shows a past or a future time, one [Toast](/components/toast) (**Showing Past** or **Showing Future**) sits under the header until the person returns to live time, and a one-line status (for the satellite layer) may sit under that; both belong to the screen, not to the header.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["title", "title", "The screen's name. Sky Map when omitted."],
+  ["line, lineMaxLines", "line, lineMaxLines", "The place, moment or night under the title, on one or two lines. None draws no line."],
+  ["onBack", "onBack", "Back. Always drawn."],
+  ["onNight, nightFilled", "onNight, nightFilled", "Opens the night picker; the calendar glyph fills for a future sky. A missing handler hides the tile."],
+  ["onSatellites, satellitesOn", "onSatellites, satellitesOn", "Shows or hides the satellite layer; selected while it is shown."],
+  ["onConstellations, constellationsOn", "onConstellations, constellationsOn", "Shows or hides the constellation art; selected while it is shown."],
+  ["Not in React", "onCredits", "Long press on the title and its assistive action."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Tiles", ".app-tile.is-sm in .app-hit-target", "AstrGlassTile(size: sm) in AstrHitTarget", "The Sky Map"],
+  ["Title", ".app-title", "AstrText.title", "The Sky Map"],
+  ["Line under the title", ".app-label-sm", "AstrText.labelSm", "The Sky Map"],
+  ["Side padding", "--spacing-f13 (--spacing-f5 narrow)", "AstrSpace.f13, AstrSpace.f5", "The Sky Map"],
+]} /></DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
+
+<DocTiming
+  rows={[
+    { moves: "Tile hover lift and press squeeze, and their release", step: "f13", curve: "orbit-out" },
+    { moves: "Tile glow, border and fill on hover and press", step: "f21", curve: "orbit-out" },
+  ]}
+  note="The title and the line change at once when the moment does."
+  reduced="Reduced motion removes the lift and the squeeze and keeps the glow."
+/>
+
+</DocSection>

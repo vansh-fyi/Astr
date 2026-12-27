@@ -1,0 +1,44 @@
+export const meta = {
+  title: "Sky compass", group: "Components",
+  description: "The search action at the foot of the Sky Map: a round search tile inside a ring of compass marks that turns with the phone.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery><ComponentPreview name="sky-compass" values={{ heading: 0, following: false }} /><ComponentPreview name="sky-compass" values={{ heading: 135, following: false }} /><ComponentPreview name="sky-compass" values={{ heading: 270, following: true }} /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="sky-compass" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_sky_map.dart" symbols={["AstrSkyCompass"]} />}>
+<ReactExcerpt file="src/components/app/app-sky-map.tsx" symbols={["AppSkyCompass"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-sky-compass", ".app-sky-compass-ring", ".app-sky-compass-ring > *", ".app-sky-compass-dot", ".app-sky-compass-mark"]} />
+</CodeTabs>
+The compass is 89 square, centred at the foot of the map. In its middle is the small round [Icon tile](/components/icon-tile) named **Search sky map**, which opens the map's search. Around it, 34 from the centre, are eight marks: the four cardinal letters N, E, S and W as small labels, and a 3-wide dot between each pair, all in the muted role. The ring turns as the map's heading turns, so the letters stay where the sky's directions are. It is drawn in the map's heading and never moves by itself.
+
+The tile is selected while the map follows the phone's pointing. The ring is decoration: it takes no touches and a screen reader does not read it, so the one spoken name is **Search sky map**. Meaning is carried by the letters and the position of the marks, not by colour, so the ring reads the same under the red night-vision overlay.
+
+The compass is shown only while no preview is open: the preview panel and the station panel take its place.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["heading", "heading", "The direction the map faces, clockwise from north: degrees in React, radians in Flutter."],
+  ["following", "following", "Selects the tile while the map follows the phone's pointing."],
+  ["onSearch", "onSearch", "Opens the search."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Size", "--spacing-f89", "AstrSpace.f89", "The Sky Map"],
+  ["Ring radius", "--spacing-f34", "AstrSpace.f34", "The Sky Map"],
+  ["Letters", ".app-label-sm", "AstrText.labelSm", "The Sky Map"],
+  ["Dots", "--spacing-f3, --c-muted", "AstrSpace.f3, AstrRoles.muted", "The Sky Map"],
+  ["Search tile", ".app-tile.is-sm.is-round", "AstrGlassTile(round: true, size: sm)", "The Sky Map"],
+]} /></DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
+
+<DocTiming
+  rows={[
+    { moves: "Tile hover lift and press squeeze, and their release", step: "f13", curve: "orbit-out" },
+    { moves: "Tile glow, border and fill on hover and press", step: "f21", curve: "orbit-out" },
+  ]}
+  note="The ring follows the heading as the sensor reports it, with no transition of its own."
+  reduced="Reduced motion removes the lift and the squeeze and keeps the glow."
+/>
+
+</DocSection>

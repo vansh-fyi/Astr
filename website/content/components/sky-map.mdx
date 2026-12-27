@@ -1,0 +1,79 @@
+export const meta = {
+  title: "Sky Map", group: "Components",
+  description: "The full-screen map of the sky: what is drawn on its canvas and with which roles, what sits over it, how the screen behaves while it is open and how its states read. The controls over the map are their own components.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="sky-map" /><ComponentPreview name="sky-map" values={{ pattern: false, path: false, satellites: false }} /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="sky-map" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_sky_map.dart" symbols={["AstrSkyMapHeader", "AstrSkyPathPanel", "AstrSkyCompass"]} />}>
+<ReactExcerpt file="src/components/app/app-sky-map.tsx" symbols={["AppSkyMapCanvas"]} />
+</CodeTabs>
+The picture above is an illustration of the canvas, drawn from made-up positions: no sky is computed and the stars are not real. The map itself is drawn by `SkyMapPainter` on a Flutter canvas, not by a widget, so the React tab shows the illustration and the Flutter tab shows the three widgets that sit over it. The canvas uses only the roles in the table below; the painter holds no colour or size of its own.
+
+**What is on the screen**, from the back to the front:
+
+<DocTable head={["Layer", "What it is", "Documented in"]} rows={[
+  ["The canvas", "The sky, drawn from the observer's place and time: stars, planets, the Sun and the Moon, the horizon, constellation art, a path, satellites.", "This page"],
+  ["The header", "Back, the night picker, the title and its line, the two layer tiles.", "[Sky Map header](/components/sky-map-header)"],
+  ["A status or a toast under the header", "**Showing Past** or **Showing Future** while a chosen time is shown (tap it to return to live), and one line for the satellite layer.", "[Toast](/components/toast), this page"],
+  ["The foot", "Either the search compass, or, while an object is selected, the **Show path** action, or the preview panel.", "[Sky compass](/components/sky-compass), [Sky path panel](/components/sky-path-panel)"],
+  ["Sheets", "Tapping an object opens its sheet with a short fact line and, where the Map can draw one, **Show path** and **Center and track**. Search opens a sheet with a text field and rows.", "[Sheet](/components/sheet), [Search group](/components/search-group), [List row](/components/list-row), [Text field](/components/text-field)"],
+]} />
+
+**What the canvas draws** and with which role:
+
+<DocTable head={["Thing", "How it is drawn", "Role"]} rows={[
+  ["A star", "A dot sized by its brightness, at an opacity from the magnitude steps; the selected star is drawn first so it is never hidden.", "Text, opacity steps"],
+  ["A star's name, a planet's name", "A label placed so that no two overlap; a named star in the text role, a designation in the muted role.", "Text, Muted, `AstrText.labelMd`"],
+  ["The Sun and the planets", "A disc, one per body. The Sun is sodium airglow, Mars oxygen airglow, the Moon the text role and the others the accent ink. The body is also named by its label: colour never says which body it is.", "Sodium airglow 50, oxygen airglow 200, Text, Accent ink"],
+  ["Constellation art", "A pattern's lines as a wide faint stroke under a 1-wide stroke, and its name in capitals under the pattern when the zoom is close enough. It fades with the sky's brightness.", "Accent ink at opacity steps 1 and 3"],
+  ["A constellation boundary", "The selected constellation's border as a thin dashed line.", "Error role (oxygen airglow 400) at opacity step 7"],
+  ["The horizon", "A hairline drawn as arcs every 5 degrees, with N, E, S and W under their points.", "Hairline strong, Muted"],
+  ["A sky path", "A solid 2-wide line while the object is above the horizon and a dashed line below it, a 3-wide dot and a time label on each hour, and a hollow circle at the present. The line form, not the hue, says above or below.", "Accent, Accent ink, opacity step 2"],
+  ["The selection", "A ring around the selected object and a dot on its path at the selected time.", "Accent ink"],
+  ["A satellite", "A short diagonal stroke for a major satellite and a small square for any other. The form, not the colour, tells them apart.", "Accent ink at the sky's brightness"],
+]} />
+
+**While it is open.** The screen keeps the display on while the map is in the foreground, so the phone does not sleep mid-view, and lets it sleep again when the map closes or the app goes to the background. A drag pans the sky, a pinch zooms and a tap on an object opens its sheet. The map follows the phone's pointing when the phone's sensors allow it and says so in one line near the foot (`Raise your phone to find …`, `Tracking …`, `Move your phone in a figure eight to calibrate`, `Phone tracking unavailable`).
+
+**Live by default.** Selecting an object opens its preview at the present and the map keeps up with the clock. Only a scrub of the graph, a chosen night or a chosen date holds a moment, and then the header's line, the toast and the calendar glyph say so. Returning to live is one tap on the reload tile of the preview or on the toast. See the [Sky path panel](/components/sky-path-panel).
+
+**States.** Each is the shared [Status](/components/status) in the middle of the screen, with the header still over it:
+
+<DocTable head={["Situation", "Words"]} rows={[
+  ["No observing place", "Choose an observing location"],
+  ["The catalogue is loading", "Loading sky map"],
+  ["The catalogue could not be read", "Sky catalogue unavailable, with Retry"],
+  ["The date has no sky positions", "Sky positions unavailable for this date"],
+  ["The satellite layer has nothing for this time", "No satellite positions for this time (a one-line status under the header)"],
+  ["An object is not on the map", "Not on the Sky Map (a toast)"],
+]} />
+
+**The International Space Station** keeps its own panel: a card with its live position in words, a pass graph with its time axis, and the **Center** or **Aim phone** and **Now** buttons. It has not been moved onto the Sky path panel; the two are different controls for different data.
+
+**What is not in the design system yet.** The canvas has no widget, so its picture here is an illustration and its roles are the table above. The station panel, the object sheet and the search sheet are compositions of the components named in the first table. A change to any role the painter uses must be made here first, then mirrored in the app.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["Part", "Flutter", "Meaning"]} rows={[
+  ["Header", "`AstrSkyMapHeader`", "See [Sky Map header](/components/sky-map-header)."],
+  ["Preview panel", "`AstrSkyPathPanel`", "See [Sky path panel](/components/sky-path-panel)."],
+  ["Search compass", "`AstrSkyCompass`", "See [Sky compass](/components/sky-compass)."],
+  ["Canvas", "`SkyMapPainter`", "Not a widget: `lib/features/sky_map/sky_map_painter.dart`, which uses only the roles in the table."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Page ground under the canvas", "--c-ink", "AstrRoles.ink", "The Sky Map"],
+  ["Stars, labels", "--c-text, --c-muted", "AstrRoles.text, AstrRoles.muted", "The canvas"],
+  ["Paths, selection, art", "--color-deep-space-200, --color-deep-space-50", "AstrRoles.accent, AstrRoles.accentInk", "The canvas"],
+  ["Horizon", "--hair-strong", "AstrRoles.hairStrong", "The canvas"],
+  ["Constellation boundary", "--color-oxygen-airglow-400", "AstrRoles.error", "The canvas"],
+  ["Sun, Mars", "--color-sodium-airglow-50, --color-oxygen-airglow-200", "AstrColors.sodiumAirglow, AstrColors.oxygenAirglow", "The canvas"],
+  ["Opacity", "--mag-1 to --mag-10", "Mag.m1 to Mag.m10", "The canvas"],
+  ["Dot and stroke sizes", "--spacing-f1, f2, f3, f5, f13", "AstrSpace.f1, f2, f3, f5, f13", "The canvas"],
+]} /></DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
+
+<DocTiming none="The canvas is redrawn as the sky, the phone or the clock changes and has no transition of its own. The components over it have their own timing on their pages." />
+
+</DocSection>

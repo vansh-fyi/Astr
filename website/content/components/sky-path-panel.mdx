@@ -1,0 +1,67 @@
+export const meta = {
+  title: "Sky path panel", group: "Components",
+  description: "The card over the Sky Map that previews one object's path across a noon-to-noon night: a reload tile back to live, the object and the moment, a close tile, the Sky path graph and the previous and next night either side of the date axis.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="sky-path-panel" values={{ state: "path" }} /><ComponentPreview name="sky-path-panel" values={{ state: "path", previous: false, next: false }} /><ComponentPreview name="sky-path-panel" values={{ state: "calculating" }} /><ComponentPreview name="sky-path-panel" values={{ state: "unavailable" }} /><ComponentPreview name="sky-path-panel" values={{ state: "path", large: true, narrow: true }} /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="sky-path-panel" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_sky_map.dart" symbols={["AstrSkyPathPanel"]} />}>
+<ReactExcerpt file="src/components/app/app-sky-map.tsx" symbols={["AppSkyPathPanel"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-sky-panel", ".app-sky-panel-head, .app-sky-panel-foot", ".app-sky-panel-copy", ".app-sky-panel-axis"]} />
+</CodeTabs>
+The numbers in the previews are made up: the path is the object graph's illustrative Sky path and nothing is computed. In the app the panel appears when an object is selected on the map and **Show path** is chosen, and for a satellite tapped on the map.
+
+The panel is a [Glass card](/components/screen), at most 377 wide, with its content 5 apart. It has three rows:
+
+<DocTable head={["Row", "Holds"]} rows={[
+  ["Top", "A reload tile at the start, the object and the selected moment in the middle, a close tile at the end. The tiles are the small [Icon tile](/components/icon-tile) in space grey, as the header tiles of the [Sheet](/components/sheet) are, so no hue competes with the map."],
+  ["Middle", "The Sky path variant of the [Object visibility graph](/components/object-graph): the whole sky from 90 below the horizon to 90 above it, a hollow circle at the present and a filled one at the selected time."],
+  ["Bottom", "The previous night tile, the date axis (the first date, Noon to noon, the last date) and the next night tile. These two tiles keep the default deep space tone."],
+]} />
+
+The title reads `{object} · Preview`. The line under it is the selected moment in words, `{date} · {time} · {altitude} {direction}`, with `· Below horizon` when the altitude is negative. The date is the day and the month with no weekday, in the observer's zone (`27 Dec · 23:50 · 19° NNE`). The same date form labels the two ends of the axis.
+
+**The panel follows the clock.** A preview opened at the present moment rides along with the live time: the sky keeps moving, the marker stays on the object (it is blended between the two samples either side of the present) and the map never says it shows the past. The first time the graph is scrubbed, or a night is chosen, the preview holds the chosen moment instead and the map says **Showing Past** or **Showing Future** as it does for any chosen time. The reload tile returns to live and follows the clock again; the close tile ends the preview and restores the live map. They are not the same action: reload keeps the panel open.
+
+A path is worked out in 5-minute steps from local noon to the next noon. A fixed object, the Sun, the Moon and the planets all use it, and so does a satellite: its position is approximate, from the orbit's mean elements, and the path is clipped to the samples within two days of the orbit's epoch. The night arrows page through whole nights. A night with nothing inside that limit shows the **Path unavailable for this night** message in place of the title, with no graph and no arrows, and the two top tiles stay so the preview can still be left.
+
+While the path is being worked out the same place shows `Calculating the path of …` with the object's name. Neither message is a count or a claim about the sky.
+
+The graph is one adjustable control: a drag anywhere on the plot moves the selected time, and a screen reader hears the moment in words as the value. The tiles read **Back to live**, **Close preview**, **Previous night** and **Next night**, each in its 55 hit target. At the narrowest width and at 200 percent text the title and the moment wrap and the panel grows in height; nothing scrolls sideways. The last example draws that case.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["title", "title", "`{object} · Preview`. With no graph, the message is drawn instead."],
+  ["moment", "moment", "The selected sample in words."],
+  ["message", "message", "`Calculating the path of …` or `Path unavailable for this night`; replaces the title when there is no graph."],
+  ["altitudes", "altitudes", "The altitude of every sample in time order. None draws no graph."],
+  ["index, nowIndex", "index, nowIndex", "The selected sample and, when the present is inside the window, the present's."],
+  ["label, onChange", "labelForIndex, onChanged", "The words for a sample (also the graph's spoken value) and the scrub handler."],
+  ["axis", "axisLabels", "The three words under the graph."],
+  ["onNow, onClose", "onNow, onClose", "Back to live (the panel stays open) and close."],
+  ["onPreviousNight, onNextNight", "onPreviousNight, onNextNight", "Page by one night. A missing handler hides its tile."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Material", ".app-card", "AstrGlassCard", "The Sky Map preview of any object, satellites included"],
+  ["Width", "--container-f377", "AstrLayout.w377", "The Sky Map preview"],
+  ["Gap between rows", "--spacing-f5", "AstrSpace.f5", "The Sky Map preview"],
+  ["Top tiles", ".app-tile.is-sm in space grey", "AstrGlassTile(size: sm, tone: spaceGrey)", "Reload and close"],
+  ["Night tiles", ".app-tile.is-sm, deep space", "AstrGlassTile(size: sm)", "Previous night and next night"],
+  ["Title, moment", ".app-label-md, .app-label-sm", "AstrText.labelMd, AstrText.labelSm", "The Sky Map preview"],
+  ["Graph, axis", ".app-pass-plot, .app-og-axis", "AstrPassGraph(wholeSky: true), AstrGraphAxis", "The Sky Map preview"],
+  ["Axis breathing room", "--spacing-f8", "AstrSpace.f8", "The Sky Map preview"],
+]} /></DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
+
+<DocTiming
+  rows={[
+    { moves: "Tile hover lift and press squeeze, and their release", step: "f13", curve: "orbit-out" },
+    { moves: "Tile glow, border and fill on hover and press", step: "f21", curve: "orbit-out" },
+  ]}
+  note="The graph's selected marker follows the drag at once and the sky follows the selected sample; neither has a transition."
+  reduced="Reduced motion removes the lift and the squeeze and keeps the glow."
+/>
+
+</DocSection>
