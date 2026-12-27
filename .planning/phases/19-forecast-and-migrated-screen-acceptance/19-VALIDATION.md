@@ -2,7 +2,7 @@
 phase: "19"
 slug: "forecast-and-migrated-screen-acceptance"
 status: draft
-nyquist_compliant: false
+nyquist_compliant: true
 wave_0_complete: false
 created: "2026-12-28"
 ---
@@ -40,16 +40,20 @@ Task IDs are filled in by the planner; rows below are the requirement-level cont
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 19-xx | TBD | TBD | UX-01 | — | Forecast row for the selected night equals Home's state and cause; beyond-coverage night shows `--:--`, one pill, not selectable | provider + widget | `flutter test test/features/forecast` | ❌ W0 | ⬜ pending |
-| 19-xx | TBD | TBD | UX-01 | T-19 oversized response | Window ±10, request params, air-quality cap raised not removed, old cache refills, bounds clamp | unit | `flutter test test/features/dashboard/data test/features/context test/app/router` | ✅ partial | ⬜ pending |
-| 19-xx | TBD | TBD | UX-01 | — | Upcoming events +1..+7 civil offsets across DST, chronological groups, empty period vs source failure vs no night vs unsupported date | unit + widget | `flutter test test/features/events` | ❌ W0 | ⬜ pending |
-| 19-xx | TBD | TBD | UX-02 | — | Events of today: post-midnight ownership, remaining window, disjoint two-target windows, Too cloudy vs weather missing vs Not visible, informational, restricted contacts | unit + widget | `flutter test test/features/events test/features/dashboard/presentation/pages/home_screen_test.dart` | ❌ W0 | ⬜ pending |
-| 19-xx | TBD | TBD | UX-02 | T-19 deep-link | Map button: supported navigates, unsupported toasts, objectless has no button | widget | `flutter test test/features/events/presentation` | ❌ W0 | ⬜ pending |
-| 19-xx | TBD | TBD | UX-02 | — | Calendar: ±10 selectable, ±11 not, clamp on rollover and observer change | widget | `flutter test test/app/router test/features/context` | ✅ partial | ⬜ pending |
-| 19-xx | TBD | TBD | UX-02 | — | Screen matrix by applicable state, 200% text, Red Mode | widget | per-screen test files | ✅/❌ per cell | ⬜ pending |
-| 19-xx | TBD | TBD | UX-02 | — | New components and options: event row, list, day row, titleMaxLines, tone, decorative | widget + website | `flutter test test/core/design`; `cd website && npm run check` | ❌ W0 | ⬜ pending |
-| 19-xx | TBD | TBD | UX-02 | T-19 unlicensed data | Event times vs independent references within declared tolerance; meteor table validated on load | fixture validator | `dart run scripts/ephemeris/validate_events_<type>.dart` | ❌ W0 | ⬜ pending |
-| 19-xx | TBD | TBD | UX-03 | — | Zero remaining callers before each deletion; regression green; docs, manifest and excerpts match | grep + test + website | `rg` caller commands, `flutter test`, `node website/scripts/sync-source.mjs --check` | ✅ | ⬜ pending |
+| 19-01-T1/T2 | 19-01 | 1 | UX-01, UX-02 | T-19-01 | Shared bounds, clamp on update, place change and rollover; plus 10 selectable, plus 11 not | unit + widget | `flutter test --no-pub test/features/context test/app/router` | partial; new cases in plan | pending |
+| 19-05-T1/T2 | 19-05 | 2 | UX-01 | T-19-02, T-19-03 | Window plus or minus 10, request params, air-quality cap raised not removed, old cache refills | unit | `flutter test --no-pub test/features/context test/features/dashboard test/core/providers test/features/forecast` | partial; new cases in plan | pending |
+| 19-02-T1..T3 | 19-02 | 1 | UX-02 | T-19-04 | titleMaxLines, tone, decorative: defaults unchanged, options mirrored | widget + website | `flutter test --no-pub test/core/design`; full website order | Wave 0 in plan | pending |
+| 19-06-T2, 19-08-T2, 19-12-T2 | 19-06, 19-08, 19-12 | 2-4 | UX-01, UX-02 | T-19-05, T-19-06, T-19-07 | Event row, list with date column, forecast day row: states, narrow, 200 percent text | widget + website | `flutter test --no-pub test/core/design`; full website order | Wave 0 in plan | pending |
+| 19-03-T1..T4 | 19-03 | 1 | UX-02 | T-19-08, T-19-09 | Spike evidence, verified wheels, mechanism decision | file check + import smoke | `test "$(rg -c '^## ...' 19-EPHEMERIS-SPIKE.md)" = 6`; `/tmp/astr-spice-validation/bin/python -c "import spiceypy, numpy, erfa"` | Wave 0 in plan | pending |
+| 19-09-T1/T2 | 19-09 | 4 | UX-02 | T-19-10 | Coverage ends equal the evidence; ledger test; tests follow constants | unit + website | `flutter test --no-pub test/features/astronomy test/features/catalog/data/services` | Wave 0 in plan | pending |
+| 19-04-T1..T3 | 19-04 | 1 | UX-01, UX-02 | T-19-11 | Ownership across midnight, DST, polar; four distinct states; D-18 exclusion | unit | `flutter test --no-pub test/features/events/domain` | Wave 0 in plan | pending |
+| 19-07, 19-11, 19-17, 19-20, 19-21, 19-22 | event source plans | 2-8 | UX-02 | T-19-12 to T-19-19 | Event times vs independent references within declared tolerances; meteor table validated on load and shipped only when cleared | fixture validator + unit | `dart run scripts/ephemeris/validate_events_astronomical.dart`, `validate_events_geometry.dart`, `validate_events_eclipse.dart` | Wave 0 in plan | pending |
+| 19-10-T1..T3 | 19-10 | 3 | UX-01 | T-19-21 | Forecast row for the selected night equals Home's state and cause; no stale rows; bounded work | provider | `flutter test --no-pub test/features/dashboard/presentation/providers/night_keyed_inputs_test.dart` | Wave 0 in plan | pending |
+| 19-13, 19-14, 19-15 | 19-13, 19-14, 19-15 | 4-5 | UX-01, UX-02 | T-19-20, T-19-22, T-19-23 | Beyond-coverage astronomical state; event evaluation distinct outcomes; Events of today and Upcoming events keyed and distinct states | provider | `flutter test --no-pub test/features/events test/features/dashboard/presentation/providers` | Wave 0 in plan | pending |
+| 19-16-T1/T2, 19-18-T2, 19-19-T2, 19-23-T1 | 19-16, 19-18, 19-19, 19-23 | 6-9 | UX-01, UX-02 | T-19-24, T-19-25, T-19-27, T-19-35 | Home swap, map control navigates or toasts, Forecast rows selectable only when covered, Upcoming events | widget | `flutter test --no-pub test/features/events test/features/forecast test/features/dashboard/presentation/pages/home_screen_test.dart` | Wave 0 in plan | pending |
+| 19-16-T2, 19-19-T3 | 19-16, 19-19 | 6, 8 | UX-03 | T-19-26, T-19-28 | Zero remaining callers before each deletion, in the plan that migrates the last caller; regression green; docs, manifest and excerpts match | grep + test + website | `test -z "$(rg -l ...)"`, `flutter test --no-pub`, `node website/scripts/sync-source.mjs --check` | in plan | pending |
+| 19-24..19-28 | acceptance plans | 4-10 | UX-02 | T-19-29 to T-19-33 | Screen matrix by applicable state, narrow width, 200 percent text, token guard, Red Mode captures | widget + manual | per-screen test files and the `rg` token guard in each plan | Wave 0 in plan | pending |
+| 19-29-T3 | 19-29 | 11 | UX-01, UX-02, UX-03 | T-19-34 | Full analyze, full test, mirrors, validators, website order, gate ledger | full | `flutter analyze && flutter test --no-pub` and the website order | in plan | pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -81,11 +85,11 @@ Task IDs are filled in by the planner; rows below are the requirement-level cont
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
 - [ ] Wave 0 covers all MISSING references
 - [ ] No watch-mode flags
 - [ ] Feedback latency < 30s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] `nyquist_compliant: true` set in frontmatter
 
 **Approval:** pending
