@@ -608,16 +608,18 @@ Plans:
 **Existing-plan mapping:** B5 remaining legacy cleanup; C2/C3/C5–C7 acceptance
 **Depends on:** Phases 10–18 for final integrated acceptance
 **Requirements:** UX-01, UX-02, UX-03
-**Plans:** 0/29 plans complete in 11 waves. Owner gates (checkpoint decisions, the Python tool install and the meteor-source clearance) sit inside the plans they affect and are recorded in 19-OWNER-DECISIONS.md.
+**Plans:** 0/35 plans complete in 12 waves. Owner gates (checkpoint decisions, the Python tool install and the meteor-source clearance) sit inside the plans they affect and are recorded in 19-OWNER-DECISIONS.md.
 
 Plans:
 - [ ] 19-01-PLAN.md — Shared night range, bounds and context clamp (wave 1)
 - [ ] 19-02-PLAN.md — Option extensions titleMaxLines, row tone and decorative tile, website first (wave 1)
 - [ ] 19-03-PLAN.md — Ephemeris extension spike, verified Python tools and mechanism decision (wave 1)
 - [ ] 19-04-PLAN.md — Event model, source interface, ownership and coverage (wave 1)
+- [ ] 19-30-PLAN.md — Shared JPL geometry and bounded scan-and-refine helper (wave 1)
+- [ ] 19-31-PLAN.md — Date-pinning tests follow the coverage constants (wave 1)
 - [ ] 19-05-PLAN.md — Plus or minus 10 prediction range, request limits and docs (wave 2)
 - [ ] 19-06-PLAN.md — Event row component, website first (wave 2)
-- [ ] 19-07-PLAN.md — Shared JPL geometry, Moon phases and seasons with USNO fixtures (wave 2)
+- [ ] 19-07-PLAN.md — Moon phases and seasons on the shared geometry with USNO fixtures (wave 2)
 - [ ] 19-08-PLAN.md — Event list and date column component, website first (wave 3)
 - [ ] 19-10-PLAN.md — Night-keyed sky-state family with Home as its selected member (wave 3)
 - [ ] 19-11-PLAN.md — Oppositions and greatest elongations with CSPICE fixtures (wave 3)
@@ -630,16 +632,20 @@ Plans:
 - [ ] 19-13-PLAN.md — Cloud-free astronomical state for nights without usable weather (wave 5)
 - [ ] 19-15-PLAN.md — Events of today and Upcoming events providers (wave 5)
 - [ ] 19-17-PLAN.md — Moon and planet conjunctions with CSPICE fixtures (wave 5)
+- [ ] 19-32-PLAN.md — Coverage ends and plus or minus 10 range in the narrative documents and pages (wave 5)
 - [ ] 19-16-PLAN.md — Home Events of today and removal of the highlights stack (wave 6)
 - [ ] 19-20-PLAN.md — Lunar eclipses with the bounded-eclipse rule (wave 6)
 - [ ] 19-18-PLAN.md — Event map control, toast and the owner's glyph decisions (wave 7)
-- [ ] 19-21-PLAN.md — Solar eclipses and local contacts (wave 7)
+- [ ] 19-21-PLAN.md — Global solar eclipses against numpy, USNO and NASA (wave 7)
 - [ ] 19-19-PLAN.md — Forecast on the night-keyed model and removal of the star-rating path (wave 8)
-- [ ] 19-22-PLAN.md — Meteor showers, gated on a cleared source (wave 8)
+- [ ] 19-34-PLAN.md — Solar eclipse local contacts, rating and registration (wave 8)
 - [ ] 19-24-PLAN.md — Home, graphs and Atmospherics acceptance (wave 8)
 - [ ] 19-23-PLAN.md — Upcoming events on the Forecast screen (wave 9)
+- [ ] 19-22-PLAN.md — Meteor showers, gated on a cleared source (wave 9)
 - [ ] 19-26-PLAN.md — Forecast acceptance (wave 10)
-- [ ] 19-29-PLAN.md — Documentation reconciliation, full verification and the owner-gate ledger (wave 11)
+- [ ] 19-35-PLAN.md — Ship the cleared meteor table, or record that none ships (wave 10)
+- [ ] 19-33-PLAN.md — Website component and science page reconciliation (wave 11)
+- [ ] 19-29-PLAN.md — Documentation reconciliation, full verification and the owner-gate ledger (wave 12)
 
 **Success criteria:**
 
