@@ -58,6 +58,9 @@ Reference: owner screenshot of Asteria's "Events this night" list (structure onl
 - **D-15:** The trailing **eye icon in the reference is replaced by a map icon**. Tapping it opens the Sky Map at the event's associated object when the map supports that object type. If the map does not support it (for example comets), show a **toast** with a short plain message such as "Comets are not supported by star map". Informational events with no object (for example Earth at perihelion) show no map icon. Use the Sky Map's existing target/search-tracking entry point; do not change Sky Map behaviour. Which object types the map supports is read from the map's real capability, not hard-coded per event.
 - **D-16:** The toast has **no website page or Flutter component yet** (docs/next-steps.md §6 lists it among components with no page). Per the component pipeline, write its website page first, then `lib/core/design/`, then use it here. The map-icon button uses an existing Astr icon-button option; if none fits, follow the same pipeline.
 
+- **D-17:** **Forecast Upcoming events** (owner reference screenshot, 2026-12-28) is the same list as Home for the seven observing nights after Home's selected night. A **date column** on the left shows weekday, day number and month once per date group (empty for the second and later events on the same date); each row to its right is the D-14 row, including the D-15 map icon. Rows carry the same tag-and-window or informational-time lines. Date groups are in observing-date order (the reference screenshot is Asteria's; Astr's ordering rule above still governs). Date column typography and spacing come from the design system, and the date-group layout needs a website component page first if none exists. A complete empty period and a source failure each show their own state.
+- **D-18:** The reference screenshot also shows event kinds beyond the D-02 set: **Algol minima (variable-star events), Moon apogee/perigee, Moon at greatest declination, and planet retrograde starts**. These are **not yet in scope**; they are an owner decision, listed under deferred ideas until confirmed.
+
 ### Claude's Discretion
 
 - Internal structure of the event provider, evaluation pipeline and caching; isolate offload for event scans.
@@ -125,7 +128,7 @@ Verification cases for the plan: event after midnight, an event with a past occu
 <deferred>
 ## Deferred Ideas
 
-None — discussion stayed within phase scope. Event types beyond D-02 (for example comet apparitions, ISS passes in the event list) belong in a later phase unless the owner adds them.
+Pending owner decision (D-18): Algol minima, Moon apogee/perigee, Moon greatest declination, planet retrograde starts. Event types beyond D-02 (for example comet apparitions, ISS passes in the event list) belong in a later phase unless the owner adds them.
 
 </deferred>
 
