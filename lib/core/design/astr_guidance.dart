@@ -98,6 +98,7 @@ class AstrGuidanceCard extends StatelessWidget {
     this.retryLabel = 'Retry',
     this.retryBusy = false,
     this.busyText = 'Loading guidance',
+    this.showWords = true,
   })  : assert(
             verdict != null ||
                 state == AstrGuidanceState.loading ||
@@ -141,10 +142,14 @@ class AstrGuidanceCard extends StatelessWidget {
   /// The words of the pill while [retryBusy] is true.
   final String busyText;
 
+  /// Whether the card draws its one pill. A screen that says the same words another way, such as a toast
+  /// behind an eye mark, turns it off; the verdict, reason and Retry are unchanged.
+  final bool showWords;
+
   @override
   Widget build(BuildContext context) {
     final bool busy = retryBusy && state.canRetry;
-    final String? words = busy ? busyText : note ?? state.words;
+    final String? words = !showWords ? null : (busy ? busyText : note ?? state.words);
     final bool spinning =
         state == AstrGuidanceState.loading || (busy && !state.hasVerdict);
     final bool retry = !busy && state.canRetry && onRetry != null && words != null;

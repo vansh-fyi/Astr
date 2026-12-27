@@ -333,9 +333,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     // Verify Catalog Screen is displayed
-    // The screen's own subtitle and its search field label both say so.
+    // The screen's title is Celestial Objects (owner-directed, Phase 18 UAT) and its field is labelled.
     expect(find.text('Search the catalogue'), findsWidgets);
-    expect(find.text('Celestial Objects'), findsNothing);
+    expect(find.text('Celestial Objects'), findsOneWidget);
 
     // Navigate to Forecast
     await tester.tap(find.bySemanticsLabel('Forecast').first);

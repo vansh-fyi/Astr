@@ -311,4 +311,904 @@ const List<LegacyIdEntryData> legacyGenesisData = <LegacyIdEntryData>[
       LegacyKeyData('legacy_sqlite_star', '4'),
     ],
   ),
+  LegacyIdEntryData(
+    idText: '18EGWB6709RRY',
+    name: 'Aquila',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'aquila'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '03W6NKCX5CDAJ',
+    name: 'Sculptor',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'sculptor'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '2Z4Z96Q9RTA27',
+    name: 'Ara',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'ara'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '3BP75A6VJZDRJ',
+    name: 'Libra',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'libra'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '06NP01J0XK02X',
+    name: 'Cetus',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'cetus'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '1NFJV37DWFGRC',
+    name: 'Aries',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'aries'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '2DSXAN4D0GF1P',
+    name: 'Scutum',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'scutum'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '1JT1TZH8Q2SAA',
+    name: 'Pyxis',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'pyxis'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '28RBH6H3HQ9TP',
+    name: 'Bootes',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'bootes'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '3FPPEFM7ACQ63',
+    name: 'Caelum',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'caelum'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '1ZD66RRMDZWJ3',
+    name: 'Chamaeleon',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'chamaeleon'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '14ERP7EXEPJSJ',
+    name: 'Cancer',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'cancer'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '30PY7X50HGFWM',
+    name: 'Capricornus',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'capricornus'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '2JT8W990XNTR9',
+    name: 'Carina',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'carina'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '004PGHJQCADKS',
+    name: 'Centaurus',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'centaurus'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '2NBR9JX0DNYNJ',
+    name: 'Cepheus',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'cepheus'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '0TT6FT5XKRKDN',
+    name: 'Coma Berenices',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'coma-berenices'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '291JGV5T06YW6',
+    name: 'Canes Venatici',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'canes-venatici'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '1TJ8V0PY9KKDS',
+    name: 'Auriga',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'auriga'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '3HN02N19MKPK5',
+    name: 'Columba',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'columba'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '3NGBD4KNVTVKN',
+    name: 'Circinus',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'circinus'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '1HAKH8ERGQ8Z3',
+    name: 'Crater',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'crater'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '01FZ5TT5BHFBY',
+    name: 'Corona Australis',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'corona-australis'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '19H6WTT817MZZ',
+    name: 'Corona Borealis',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'corona-borealis'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '1ZERZP2K5RWWD',
+    name: 'Corvus',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'corvus'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '2GG0TGXW8EK7S',
+    name: 'Delphinus',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'delphinus'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '1868CZDMVS65H',
+    name: 'Dorado',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'dorado'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '054RP5V53VEBF',
+    name: 'Draco',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'draco'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '33035DSBYWPR7',
+    name: 'Norma',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'norma'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '0SMYMQ6SV4XXA',
+    name: 'Eridanus',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'eridanus'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '3ZR922PZFRFDG',
+    name: 'Sagitta',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'sagitta'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '03F2XWKNGXJAD',
+    name: 'Fornax',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'fornax'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '1SP99CXYRPZDB',
+    name: 'Camelopardalis',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'camelopardalis'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '3HNAMYC1XPRTK',
+    name: 'Canis Major',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'canis-major'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '3BGBHWQ41XD39',
+    name: 'Grus',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'grus'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '2MPZPM355QFSK',
+    name: 'Hercules',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'hercules'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '2XGHA593W4SZK',
+    name: 'Horologium',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'horologium'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '20VGMC5MFMY3D',
+    name: 'Hydra',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'hydra'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '3GJN78B2RV2GF',
+    name: 'Hydrus',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'hydrus'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '3BCBFAD3ZCYK2',
+    name: 'Indus',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'indus'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '1GARQ1FY5WZZ6',
+    name: 'Lacerta',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'lacerta'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '1JF5Z5VPC9VE7',
+    name: 'Monoceros',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'monoceros'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '0DJSNY15RZZ01',
+    name: 'Lepus',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'lepus'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '2XY44AC3T7ZDY',
+    name: 'Lupus',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'lupus'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '05K03RC51CJZY',
+    name: 'Lynx',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'lynx'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '370XPEJZ4V9TS',
+    name: 'Antlia',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'antlia'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '1FZFGEFFCSM90',
+    name: 'Microscopium',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'microscopium'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '3ZDWQMSAANZDC',
+    name: 'Musca',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'musca'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '1125367A50DW7',
+    name: 'Octans',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'octans'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '1D45SFH3FEJM0',
+    name: 'Apus',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'apus'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '39XRM6WY0H2WG',
+    name: 'Ophiuchus',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'ophiuchus'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '1X163JVADXXXS',
+    name: 'Pavo',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'pavo'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '2FG9AS072MDXH',
+    name: 'Pegasus',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'pegasus'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '2WTXMB48MW18S',
+    name: 'Pictor',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'pictor'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '226TC99DA8HH8',
+    name: 'Perseus',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'perseus'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '1Z1YFENZF6045',
+    name: 'Equuleus',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'equuleus'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '3J3RAT2K9QV9Q',
+    name: 'Canis Minor',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'canis-minor'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '11J2WZAEA0GG8',
+    name: 'Leo Minor',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'leo-minor'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '1AACMBF3N9T2F',
+    name: 'Vulpecula',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'vulpecula'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '07NV8DV5C7DPE',
+    name: 'Ursa Minor',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'ursa-minor'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '2VCXEPQEXDBZ7',
+    name: 'Phoenix',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'phoenix'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '348666FFZTT7Q',
+    name: 'Pisces',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'pisces'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '1BQPZV61BQTBY',
+    name: 'Piscis Austrinus',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'piscis-austrinus'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '08X885YJB5Z41',
+    name: 'Volans',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'volans'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '3PGFPQY2PR83Q',
+    name: 'Puppis',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'puppis'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '0JNQKERFPNGGQ',
+    name: 'Reticulum',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'reticulum'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '28P6B4Z1943WD',
+    name: 'Sagittarius',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'sagittarius'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '3QENG36ESZ6NZ',
+    name: 'Serpens',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'serpens'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '0PGREKZFV5EWY',
+    name: 'Sextans',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'sextans'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '2C5J8F6D9ABSV',
+    name: 'Mensa',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'mensa'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '3YB2G7Z4S36BE',
+    name: 'Taurus',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'taurus'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '1FVGCGVWXS098',
+    name: 'Telescopium',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'telescopium'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '301EVSZTY364H',
+    name: 'Tucana',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'tucana'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '06WTHSAE83GQZ',
+    name: 'Triangulum',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'triangulum'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '1K9A4817C8462',
+    name: 'Triangulum Australe',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'triangulum-australe'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '2WHNDA0WXS1BJ',
+    name: 'Aquarius',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'aquarius'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '0EYWCYPKQ49CD',
+    name: 'Virgo',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'virgo'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '3V6TQSSDMRYH8',
+    name: 'Vela',
+    family: 'constellation',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'vela'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '3T2HEEEZF14RP',
+    name: 'Triangulum Galaxy (M33)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'triangulum-galaxy'),
+      LegacyKeyData('messier', 'M33'),
+      LegacyKeyData('ngc', 'NGC598'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '2VG6NXN82V0AS',
+    name: 'Whirlpool Galaxy (M51)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'whirlpool-galaxy'),
+      LegacyKeyData('messier', 'M51'),
+      LegacyKeyData('ngc', 'NGC5194'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '0WWDYFJ4PZVXZ',
+    name: 'Bode’s Galaxy (M81)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'bodes-galaxy'),
+      LegacyKeyData('messier', 'M81'),
+      LegacyKeyData('ngc', 'NGC3031'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '2A6SZJMG925GK',
+    name: 'Cigar Galaxy (M82)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'cigar-galaxy'),
+      LegacyKeyData('messier', 'M82'),
+      LegacyKeyData('ngc', 'NGC3034'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '20S4TTES56DS7',
+    name: 'Pinwheel Galaxy (M101)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'pinwheel-galaxy'),
+      LegacyKeyData('messier', 'M101'),
+      LegacyKeyData('ngc', 'NGC5457'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '2R1VABH8GBWVG',
+    name: 'Sombrero Galaxy (M104)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'sombrero-galaxy'),
+      LegacyKeyData('messier', 'M104'),
+      LegacyKeyData('ngc', 'NGC4594'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '2FZ0VHXXCBZD6',
+    name: 'Virgo A (M87)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'virgo-a'),
+      LegacyKeyData('messier', 'M87'),
+      LegacyKeyData('ngc', 'NGC4486'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '1226P5N0TMBW8',
+    name: 'Sunflower Galaxy (M63)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'sunflower-galaxy'),
+      LegacyKeyData('messier', 'M63'),
+      LegacyKeyData('ngc', 'NGC5055'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '019Y6RFE4VFF2',
+    name: 'Crab Nebula (M1)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'crab-nebula'),
+      LegacyKeyData('messier', 'M1'),
+      LegacyKeyData('ngc', 'NGC1952'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '0A7X1EKTJ375J',
+    name: 'Lagoon Nebula (M8)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'lagoon-nebula'),
+      LegacyKeyData('messier', 'M8'),
+      LegacyKeyData('ngc', 'NGC6523'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '289E8NJMSQ205',
+    name: 'Eagle Nebula (M16)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'eagle-nebula'),
+      LegacyKeyData('messier', 'M16'),
+      LegacyKeyData('ngc', 'NGC6611'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '14VXY5T38KXDX',
+    name: 'Omega Nebula (M17)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'omega-nebula'),
+      LegacyKeyData('messier', 'M17'),
+      LegacyKeyData('ngc', 'NGC6618'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '3EHR2HZC311NG',
+    name: 'Trifid Nebula (M20)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'trifid-nebula'),
+      LegacyKeyData('messier', 'M20'),
+      LegacyKeyData('ngc', 'NGC6514'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '0QGWFY62NJB9B',
+    name: 'Dumbbell Nebula (M27)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'dumbbell-nebula'),
+      LegacyKeyData('messier', 'M27'),
+      LegacyKeyData('ngc', 'NGC6853'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '2JH8SZVGBCEA7',
+    name: 'Ring Nebula (M57)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'ring-nebula'),
+      LegacyKeyData('messier', 'M57'),
+      LegacyKeyData('ngc', 'NGC6720'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '1JXVPDPEEXBMT',
+    name: 'Owl Nebula (M97)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'owl-nebula'),
+      LegacyKeyData('messier', 'M97'),
+      LegacyKeyData('ngc', 'NGC3587'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '0GQ8TKMQNFFZJ',
+    name: 'Hercules Cluster (M13)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'hercules-cluster'),
+      LegacyKeyData('messier', 'M13'),
+      LegacyKeyData('ngc', 'NGC6205'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '2GCVP4RVMM1MX',
+    name: 'Messier 3 (M3)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'm3-cluster'),
+      LegacyKeyData('messier', 'M3'),
+      LegacyKeyData('ngc', 'NGC5272'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '115K8V217ZGAK',
+    name: 'Messier 5 (M5)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'm5-cluster'),
+      LegacyKeyData('messier', 'M5'),
+      LegacyKeyData('ngc', 'NGC5904'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '28BV40TFBPKGJ',
+    name: 'Sagittarius Cluster (M22)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'sagittarius-cluster'),
+      LegacyKeyData('messier', 'M22'),
+      LegacyKeyData('ngc', 'NGC6656'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '32BGZEQRYS459',
+    name: 'Beehive Cluster (M44)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'beehive-cluster'),
+      LegacyKeyData('messier', 'M44'),
+      LegacyKeyData('ngc', 'NGC2632'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '11X3BDHE88ANC',
+    name: 'Ptolemy’s Cluster (M7)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'ptolemy-cluster'),
+      LegacyKeyData('messier', 'M7'),
+      LegacyKeyData('ngc', 'NGC6475'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '1TZQ25Y0AYQ8X',
+    name: 'Butterfly Cluster (M6)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'butterfly-cluster'),
+      LegacyKeyData('messier', 'M6'),
+      LegacyKeyData('ngc', 'NGC6405'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '03911X4JV30V6',
+    name: 'Wild Duck Cluster (M11)',
+    family: 'deepSky',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'wild-duck-cluster'),
+      LegacyKeyData('messier', 'M11'),
+      LegacyKeyData('ngc', 'NGC6705'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '34CT8K6E5MCQW',
+    name: 'Hubble Space Telescope',
+    family: 'artificialSatellite',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'hubble-space-telescope'),
+      LegacyKeyData('norad', '20580'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '2JVY84M27W5J4',
+    name: 'Tiangong Space Station',
+    family: 'artificialSatellite',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'tiangong-space-station'),
+      LegacyKeyData('norad', '48274'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '3HECFQKX9467S',
+    name: 'Chandra X-ray Observatory',
+    family: 'artificialSatellite',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'chandra-x-ray-observatory'),
+      LegacyKeyData('norad', '25867'),
+    ],
+  ),
+  LegacyIdEntryData(
+    idText: '034M6N8M5S6H3',
+    name: 'Aqua',
+    family: 'artificialSatellite',
+    keys: <LegacyKeyData>[
+      LegacyKeyData('legacy_seed', 'aqua'),
+      LegacyKeyData('norad', '27424'),
+    ],
+  ),
 ];

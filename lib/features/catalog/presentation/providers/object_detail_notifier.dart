@@ -7,6 +7,7 @@ import '../../data/owned_cache/catalogue_owned_cache.dart';
 import '../../data/owned_cache/catalogue_recents_store.dart';
 import '../../domain/entities/celestial_object.dart';
 import '../../domain/entities/celestial_type.dart';
+import '../../domain/identity/small_body_kind.dart';
 import '../../domain/identity/catalog_lookup.dart';
 import '../../domain/identity/catalog_object.dart';
 import '../../domain/identity/identity_record.dart';
@@ -39,8 +40,10 @@ final class CatalogueDetailIdentity extends Equatable {
   /// are read.
   factory CatalogueDetailIdentity.fromObject(CelestialObject object) => CatalogueDetailIdentity(
         name: object.name,
-        family: _familyOf(object.type),
-        subtype: object.type == CelestialType.satellite ? 'naturalSatellite' : null,
+        family: _familyOf(object),
+        // Only the Moon is a natural satellite here (it carries an ephemeris id); any other listed satellite is a
+        // man-made one.
+        subtype: object.type == CelestialType.satellite && object.ephemerisId != null ? 'naturalSatellite' : null,
         magnitude: object.magnitude,
       );
 
@@ -74,7 +77,7 @@ final class CatalogueDetailIdentity extends Equatable {
       ObjectFamily.star => 'Star',
       ObjectFamily.deepSky => 'Deep sky',
       ObjectFamily.solarSystem => 'Solar system',
-      ObjectFamily.smallBody => 'Small body',
+      ObjectFamily.smallBody => smallBodyKindLabel(name),
       ObjectFamily.artificialSatellite => 'Satellite',
       ObjectFamily.constellation => 'Constellation',
     };
@@ -83,7 +86,10 @@ final class CatalogueDetailIdentity extends Equatable {
   /// The exact NORAD number a note or record holds, or null.
   String? get noradNumber {
     final IdentityAlias? held = providerAlias;
-    if (held != null && held.namespaceWire == AliasNamespace.norad.wire) return held.text;
+    if (held != null &&
+        (held.namespaceWire == AliasNamespace.norad.wire || held.namespaceWire == AliasNamespace.satcat.wire)) {
+      return held.text;
+    }
     return null;
   }
 
@@ -111,12 +117,14 @@ final class CatalogueDetailIdentity extends Equatable {
   List<Object?> get props =>
       <Object?>[name, family, subtype, aliases, sourceLabel, magnitude, noteOnly, id, providerAlias];
 
-  static ObjectFamily _familyOf(CelestialType type) => switch (type) {
-        CelestialType.planet || CelestialType.satellite => ObjectFamily.solarSystem,
-        CelestialType.star => ObjectFamily.star,
-        CelestialType.galaxy || CelestialType.nebula || CelestialType.cluster => ObjectFamily.deepSky,
-        CelestialType.constellation => ObjectFamily.constellation,
-      };
+  static ObjectFamily _familyOf(CelestialObject object) => object.type == CelestialType.satellite && object.ephemerisId == null
+      ? ObjectFamily.artificialSatellite
+      : switch (object.type) {
+          CelestialType.planet || CelestialType.satellite => ObjectFamily.solarSystem,
+          CelestialType.star => ObjectFamily.star,
+          CelestialType.galaxy || CelestialType.nebula || CelestialType.cluster => ObjectFamily.deepSky,
+          CelestialType.constellation => ObjectFamily.constellation,
+        };
 }
 
 /// The identity a resolved record states, with the aliases and source it

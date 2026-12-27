@@ -290,8 +290,8 @@
 .app-graph svg { display: block; width: 100%; overflow: visible; }
 .app-graph text { font-family: inherit; }
 .app-legend { display: flex; flex-wrap: wrap; gap: var(--spacing-f8) var(--spacing-f21); margin-top: var(--spacing-f13); }
-.app-legend span { display: inline-flex; align-items: center; gap: var(--spacing-f8); font-size: var(--text-s-2); line-height: var(--text-s-2--line-height); letter-spacing: var(--text-s-2--letter-spacing); color: var(--c-muted); }
-.app-legend i { width: var(--spacing-f8); height: var(--spacing-f8); border-radius: var(--radius-full); display: block; }
+.app-legend span { display: inline-flex; align-items: center; min-width: 0; overflow-wrap: anywhere; gap: var(--spacing-f8); font-size: var(--text-s-2); line-height: var(--text-s-2--line-height); letter-spacing: var(--text-s-2--letter-spacing); color: var(--c-muted); }
+.app-legend i { flex: none; width: var(--spacing-f8); height: var(--spacing-f8); border-radius: var(--radius-full); display: block; }
 /* The Atmospherics sheet's graph region: the legend, the plot frame and the one note under it, f13 apart as in the
    sheet's column. The frame always holds a plot: the graph, or the empty plot while the night is missing. */
 .app-graph-region { display: grid; gap: var(--spacing-f13); width: 100%; min-width: 0; }

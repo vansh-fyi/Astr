@@ -28,7 +28,7 @@ export const meta = {
 
 Choose **Sky path** to explore a local noon-to-noon window. The example uses illustrative hourly positions, with the present set to 21:00. The centre line marks the horizon. A hollow circle marks the current sample and a filled one follows the selected time. In the app the steps are five minutes and the window follows local clock changes.
 
-Tap a satellite in Sky Map to open its path directly. Diagonal strokes and small squares both open the same graph. Drag in five-second steps to explore up to fifteen minutes before or after the selected time, including positions below the horizon. The path ends if a sample would fall more than one day from the orbit epoch. Opening a specific ISS pass from Objects shows just that pass.
+Tap a satellite in Sky Map to open its path directly. Diagonal strokes and small squares both open the same graph. Drag in five-second steps to explore up to fifteen minutes before or after the selected time, including positions below the horizon. The path ends if a sample would fall more than two days from the orbit epoch. Opening a specific ISS pass from Objects shows just that pass.
 
 Choose **Pass preview** to drag through one pass. This example uses illustrative altitudes a minute apart. The night, Moon and rise controls apply to the other variants. In Sky Map, the ISS marker and sky follow the selected sample. The curve shows height above the horizon from zero to ninety degrees. It makes no prediction of brightness. Choosing **Now** restores the live map and leaves the shared observing date unchanged.
 
@@ -91,7 +91,7 @@ The shared [Status](/components/status) occupies the frame when the plot is unav
   ["an empty curve", "No visibility data for this night", "nothing"],
 ]} />
 
-The plotted graph keeps its fixed height, axes, legend and scrubber. A status has room to wrap at 200% text.
+The plotted graph keeps its fixed height, axes, legend and scrubber. Legend labels and status text can wrap at 200% text.
 
 On a plotted night, each Moon layer keeps its own outcome, as on the [Conditions graph](/components/conditions-graph). A missing layer never hides the object curve, the cloud or another certified marker, and it never reads as "no Moon interference". The axis and the legend stay, MOON included, and one quiet info [Pill](/components/pill) under the axis says what is missing, in the Conditions graph's words. When several things are missing, they share the pill, joined with a middle dot. While a layer loads, nothing is drawn in its place and the pill does not mention it.
 

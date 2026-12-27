@@ -192,15 +192,43 @@ final class HiveActiveGroupCache {
     }
   }
 
+  Future<CelestrakActiveCopy?> latest() async {
+    try {
+      final LazyBox<Uint8List> box = await _open();
+      final List<String> keys = box.keys.whereType<String>().toList()..sort();
+      for (final String key in keys.reversed) {
+        final DateTime? requestedAt = DateTime.tryParse(key);
+        final Uint8List? body = await box.get(key);
+        if (requestedAt != null && body != null && body.isNotEmpty && body.length <= _maxActiveGroupBytes) {
+          return CelestrakActiveCopy(requestedAt: requestedAt, body: body);
+        }
+      }
+    } on Object {
+      return null;
+    }
+    return null;
+  }
+
   Future<void> write(DateTime requestedAt, Uint8List bytes) async {
     try {
       final LazyBox<Uint8List> box = await _open();
-      await box.clear();
-      await box.put(requestedAt.toIso8601String(), bytes);
+      final String key = requestedAt.toIso8601String();
+      await box.put(key, bytes);
       await box.flush();
+      await box.deleteAll(box.keys.where((dynamic prior) => prior != key).toList());
     } on Object {
       // The in-memory response is still usable for this process.
     }
+  }
+}
+
+const int _maxActiveGroupBytes = 8 * 1024 * 1024;
+
+bool _hasActiveOrbit((Uint8List, DateTime) snapshot) {
+  try {
+    return CelestrakParser.active(snapshot.$1, fetchedAt: snapshot.$2).isNotEmpty;
+  } on FormatException {
+    return false;
   }
 }
 
@@ -694,8 +722,22 @@ final class CelestrakOrbitClient implements ICatalogueServicePolicy, ISavedActiv
   int _transportFailures = 0;
 
   static const String _activeKey = 'gp:active';
-  static const int _groupBytes = 8 * 1024 * 1024;
-  Uint8List? _active;
+  CelestrakActiveCopy? _active;
+  Future<CelestrakActiveCopy?>? _openingActive;
+
+  /// Opens the last successful snapshot regardless of the request cadence.
+  /// The caller checks each orbit against the selected sky time.
+  Future<CelestrakActiveCopy?> latestActiveGroup() async {
+    if (_active != null) return _active;
+    final Future<CelestrakActiveCopy?> read = _openingActive ??=
+        groupCache?.latest() ?? Future<CelestrakActiveCopy?>.value();
+    try {
+      final CelestrakActiveCopy? saved = await read;
+      return _active ??= saved;
+    } finally {
+      if (identical(_openingActive, read)) _openingActive = null;
+    }
+  }
 
   /// A map request uses the same durable cadence and stop as the catalogue.
   /// Only the response corresponding to the recorded request can be reused.
@@ -716,20 +758,22 @@ final class CelestrakOrbitClient implements ICatalogueServicePolicy, ISavedActiv
         if (stop != null) return (body: null, failure: _stopped(stop));
         final DateTime? sent = policy.sent[_activeKey];
         if (sent != null && _within(sent, _now().toUtc(), CelestrakDataset.gp.cadence)) {
-          _active ??= await groupCache?.read(sent);
-          final Uint8List? bytes = _active;
-          if (bytes != null && bytes.isNotEmpty && bytes.length <= _groupBytes) {
+          final CelestrakActiveCopy? saved = await latestActiveGroup();
+          final Uint8List? bytes = saved?.requestedAt == sent ? saved?.body : null;
+          if (bytes != null) {
             return (body: bytes, failure: null);
           }
           return refused(OrbitFetchFailure.cadenceWait, retryAt: sent.add(CelestrakDataset.gp.cadence));
         }
-        _active = null;
         final CelestrakResponse answer = await _send(policy, CelestrakDataset.gp, null, agent);
         final Uint8List? body = answer.body;
         if (body == null) return answer;
-        if (body.isEmpty) return refused(OrbitFetchFailure.malformed);
-        _active = body;
-        await groupCache?.write(policy.sent[_activeKey]!, body);
+        final DateTime requestedAt = policy.sent[_activeKey]!;
+        if (body.isEmpty || !await compute(_hasActiveOrbit, (body, requestedAt))) {
+          return refused(OrbitFetchFailure.malformed);
+        }
+        _active = CelestrakActiveCopy(requestedAt: requestedAt, body: body);
+        await groupCache?.write(requestedAt, body);
         return answer;
       });
 
@@ -762,8 +806,9 @@ final class CelestrakOrbitClient implements ICatalogueServicePolicy, ISavedActiv
   Future<CelestrakActiveCopy?> savedActiveGroup() async {
     final DateTime? sent = await savedActiveGroupRequestedAt();
     if (sent == null) return null;
-    final Uint8List? bytes = _active ?? await groupCache?.read(sent);
-    if (bytes == null || bytes.isEmpty || bytes.length > _groupBytes) return null;
+    final CelestrakActiveCopy? active = _active;
+    final Uint8List? bytes = active?.requestedAt == sent ? active?.body : await groupCache?.read(sent);
+    if (bytes == null || bytes.isEmpty || bytes.length > _maxActiveGroupBytes) return null;
     return CelestrakActiveCopy(requestedAt: sent, body: bytes);
   }
 
@@ -1124,7 +1169,7 @@ final class CelestrakOrbitClient implements ICatalogueServicePolicy, ISavedActiv
           ? Uri.https('celestrak.org', dataset.path, <String, String>{'GROUP': 'active', 'FORMAT': 'CSV'})
           : dataset.uri(number);
       response = await _transport.get(uri,
-          userAgent: userAgent, timeout: timeout, maxBytes: number == null ? _groupBytes : maxBytes);
+          userAgent: userAgent, timeout: timeout, maxBytes: number == null ? _maxActiveGroupBytes : maxBytes);
     } on OrbitTransportException catch (error) {
       if (attempted != null) {
         // No complete answer: the stop stands and waits again from here.

@@ -133,7 +133,7 @@ final class SatcatDiscovery implements CatalogueRemoteSource, CatalogueRemoteSou
       query.route == CatalogueSearchRoute.satcat && query.isExplicitDesignation && query.designation != null;
 
   bool _isNameSearch(CatalogueSearchQuery query) =>
-      query.route == CatalogueSearchRoute.nameCandidates && query.onlineFamily == ObjectFamily.artificialSatellite;
+      query.asksFamily(ObjectFamily.artificialSatellite);
 
   @override
   bool handles(CatalogueSearchQuery query) => _isExact(query) || _isNameSearch(query);

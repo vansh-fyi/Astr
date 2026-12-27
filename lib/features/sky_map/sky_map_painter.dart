@@ -896,18 +896,21 @@ class SkyMapPainter extends CustomPainter {
     if (point == null || !bounds.contains(point)) return;
     _stationHit = Rect.fromCenter(
         center: point, width: AstrSpace.f55, height: AstrSpace.f55);
-    _diagonal(canvas, point);
+    _diagonal(canvas, point, _satellitePaint(frame, direction));
   }
 
-  static void _diagonal(Canvas canvas, Offset point) {
+  static void _diagonal(Canvas canvas, Offset point, Paint paint) {
     const Offset half = Offset(AstrSpace.f3, -AstrSpace.f3);
-    canvas.drawLine(point - half, point + half, _markerPaint);
+    canvas.drawLine(point - half, point + half, paint);
   }
 
   static final Paint _markerPaint = Paint()
     ..strokeWidth = AstrSpace.f2
     ..strokeCap = StrokeCap.round
     ..color = AstrRoles.accentInk;
+
+  Paint _satellitePaint(SkyFrame frame, SkyVector direction) => _markerPaint
+    ..color = AstrRoles.accentInk.withValues(alpha: _skyBrightness(frame, direction));
 
   List<SatelliteMarker> satellites = const <SatelliteMarker>[];
   final Map<Offset, SatelliteMarker> _satelliteHits =
@@ -936,16 +939,17 @@ class SkyMapPainter extends CustomPainter {
       if (id == selected || (map.station != null && id == kIssNoradNumber)) {
         continue;
       }
-      final Offset? point = view.project(frame.horizontalDirection(
-          satellite.look.altitude, satellite.look.azimuth));
+      final SkyVector direction = frame.horizontalDirection(satellite.look.altitude, satellite.look.azimuth);
+      final Offset? point = view.project(direction);
       if (point == null || !bounds.contains(point)) continue;
+      final Paint paint = _satellitePaint(frame, direction);
       if (majorSatelliteIds.contains(id)) {
-        _diagonal(canvas, point);
+        _diagonal(canvas, point, paint);
       } else {
         canvas.drawRect(
             Rect.fromCenter(
                 center: point, width: AstrSpace.f3, height: AstrSpace.f3),
-            _markerPaint);
+            paint);
       }
       _satelliteHits[point] = satellite;
     }

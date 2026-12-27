@@ -17,7 +17,7 @@ import '../../data/repositories/catalogue_active_satellites.dart';
 import '../../data/repositories/catalogue_search_provider_registry.dart';
 import '../../data/repositories/catalogue_search_repository.dart';
 import '../../data/repositories/fixed_sky_discovery.dart';
-import '../../data/repositories/orbit_provider_transport.dart' show createDiscoveryProviderTransport;
+import '../../data/repositories/orbit_provider_transport.dart' show OrbitProviderAccess, createDiscoveryProviderTransport;
 import '../../data/repositories/satcat_discovery.dart';
 import '../../data/repositories/sbdb_discovery.dart';
 import '../../domain/entities/celestial_object.dart';
@@ -27,9 +27,10 @@ import '../../domain/identity/catalogue_search.dart';
 import '../../domain/identity/identity_record.dart';
 import '../../domain/identity/namespaced_alias.dart';
 import '../../domain/identity/object_id.dart';
+import '../../domain/identity/small_body_kind.dart';
 import 'catalog_lookup_provider.dart';
 import 'catalogue_artifacts_provider.dart';
-import 'catalogue_observing_provider.dart' show orbitClockProvider, orbitProviderClientsProvider;
+import 'catalogue_observing_provider.dart' show orbitAppVersionProvider, orbitClockProvider, orbitProviderClientsProvider;
 import 'catalogue_recents_provider.dart';
 
 /// The most rows one group of results holds (the 50-result budget of the
@@ -154,11 +155,11 @@ String catalogueFamilyLabel(ObjectFamily family) => switch (family) {
       ObjectFamily.constellation => 'Constellations',
     };
 
-String _familyKind(ObjectFamily family) => switch (family) {
+String _familyKind(ObjectFamily family, {String? name}) => switch (family) {
       ObjectFamily.star => 'Star',
       ObjectFamily.deepSky => 'Deep sky',
       ObjectFamily.solarSystem => 'Solar system',
-      ObjectFamily.smallBody => 'Small body',
+      ObjectFamily.smallBody => name == null ? 'Small body' : smallBodyKindLabel(name),
       ObjectFamily.artificialSatellite => 'Satellite',
       ObjectFamily.constellation => 'Constellation',
     };
@@ -428,7 +429,7 @@ final class CatalogueSearch {
     final String? name = entry?.displayName ?? note?.name;
     final ObjectFamily? family = entry?.family ?? note?.family;
     if (name == null || family == null) return null;
-    return CatalogueSearchHit(routeKey: id.value, name: name, family: family, kind: _familyKind(family));
+    return CatalogueSearchHit(routeKey: id.value, name: name, family: family, kind: _familyKind(family, name: name));
   }
 }
 
@@ -838,7 +839,11 @@ final class CatalogueSearchController extends StateNotifier<CatalogueSearchState
       state = CatalogueSearchState(text: text);
       return;
     }
-    _begin(text, _repository.parse(text), asked: false);
+    final CatalogueSearchQuery query = _repository.parse(text);
+    // A name is not put to the person as a choice of service: once the text rests, every family's service is
+    // asked in the background and what each finds arrives in its own group.
+    final bool name = query.route == CatalogueSearchRoute.nameCandidates && query.aliasKey.isNotEmpty;
+    _begin(text, name ? query.withAllFamilies() : query, asked: false);
   }
 
   /// The person chose the namespace of a bare number (`25544` as NORAD). The
@@ -1084,16 +1089,45 @@ final Provider<CatalogueAbsenceCache> catalogueAbsenceCacheProvider = Provider<C
 /// was last asked for), which the gate asks before every SATCAT request, so the
 /// search, an element refresh and the Sky Map are one client of one policy.
 final Provider<CatalogueSearchProviderRegistry> catalogueSearchProviderRegistryProvider =
-    Provider<CatalogueSearchProviderRegistry>(
-        (Ref ref) => CatalogueSearchProviderRegistry(
-              transport: createDiscoveryProviderTransport(),
-              policies: <String, ICatalogueServicePolicy>{
-                // Read when a request is about to leave, not when this provider is built: the
-                // orbit clients are built from this registry.
-                kSatcatSourceId: DeferredCatalogueServicePolicy(
-                    () async => (await ref.read(orbitProviderClientsProvider.future)).celestrak),
-              },
-            ));
+    Provider<CatalogueSearchProviderRegistry>((Ref ref) {
+  // Starts reading the app version now, so the contact string is there by the first request.
+  ref.read(catalogueSearchUserAgentProvider);
+  return CatalogueSearchProviderRegistry(
+    transport: createDiscoveryProviderTransport(),
+    clearance: ref.watch(catalogueSearchClearanceProvider),
+    // The same approved contact string the orbit providers send, read when a request is about to leave. Until
+    // the version is known there is none, so nothing is asked. It is read, not watched: the registry is built once.
+    userAgentSource: () => ref.read(catalogueSearchUserAgentProvider),
+    policies: <String, ICatalogueServicePolicy>{
+      // Read when a request is about to leave, not when this provider is built: the
+      // orbit clients are built from this registry.
+      kSatcatSourceId: DeferredCatalogueServicePolicy(
+          () async => (await ref.read(orbitProviderClientsProvider.future)).celestrak),
+    },
+  );
+});
+
+/// The owner's clearance of the live operations: all of them, as decided 2026-12-27 when name search moved into the
+/// background. A test overrides it to clear fewer.
+final Provider<CatalogueSearchClearance> catalogueSearchClearanceProvider = Provider<CatalogueSearchClearance>(
+    (Ref ref) => CatalogueSearchClearance.of(<String>[
+          for (final CatalogueSearchOperation operation in CatalogueSearchProviderRegistry.operations) operation.id,
+        ]));
+
+/// The app's version, read once, for the contact string.
+final FutureProvider<String> catalogueSearchAppVersionProvider = FutureProvider<String>((Ref ref) async {
+  try {
+    return await ref.watch(orbitAppVersionProvider)();
+  } on Object {
+    return '';
+  }
+});
+
+/// The contact string every live request carries, or null before the version is known.
+final Provider<String?> catalogueSearchUserAgentProvider = Provider<String?>((Ref ref) {
+  final String version = ref.watch(catalogueSearchAppVersionProvider).valueOrNull ?? '';
+  return version.isEmpty ? null : OrbitProviderAccess.userAgentFor(version);
+});
 
 /// The controller for the Objects search field. A newer text cancels the older
 /// one, and leaving the screen cancels everything.
@@ -1301,7 +1335,7 @@ CatalogueSearchHit _hitOf(CatalogueSearchRow row, CatalogueSearch popular, {bool
     routeKey: row.id?.value ?? row.identityKey,
     name: row.displayName,
     family: row.family,
-    kind: _familyKind(row.family),
+    kind: _familyKind(row.family, name: row.displayName),
     matchedAlias: matched,
     suggestion: suggestion,
     digitChange: digit,
@@ -1358,7 +1392,10 @@ CatalogueSearchView buildCatalogueSearchView({
   // A name the person chose a family for has no declared source group, so while its service is being
   // asked the repository holds no placeholder for it: the screen says it is searching.
   final ObjectFamily? chosen = query.route == CatalogueSearchRoute.nameCandidates ? query.onlineFamily : null;
-  final bool chosenPending = chosen != null && !settled && remotes[chosen] == null;
+  final bool chosenPending = !settled &&
+      query.route == CatalogueSearchRoute.nameCandidates &&
+      <ObjectFamily>[ObjectFamily.star, ObjectFamily.smallBody, ObjectFamily.artificialSatellite]
+          .any((ObjectFamily f) => query.asksFamily(f) && remotes[f] == null);
   final bool remotePending =
       chosenPending || standings.any((CatalogueSearchSourceResult r) => r.state == CatalogueSourceState.pending);
   final List<CatalogueSearchHit> hits = <CatalogueSearchHit>[for (final CatalogueSearchRow r in snapshot.rows) _hitOf(r, popular)];
@@ -1372,7 +1409,7 @@ CatalogueSearchView buildCatalogueSearchView({
     ];
     final List<CatalogueSearchSourceResult>? list = remotes[family];
     CatalogueGroupView group = CatalogueGroupView(family: family, hits: rows);
-    if (list == null && chosenPending && chosen == family) {
+    if (list == null && chosenPending && query.asksFamily(family)) {
       final String service = _familyService(family);
       group = CatalogueGroupView(
           family: family,
@@ -1471,7 +1508,7 @@ CatalogueSearchView buildCatalogueSearchView({
 
   // Explicit choices: a family for a name, a namespace for a number.
   final List<CatalogueOnlineChoice> online = <CatalogueOnlineChoice>[];
-  if (query.route == CatalogueSearchRoute.nameCandidates) {
+  if (query.route == CatalogueSearchRoute.nameCandidates && !query.askAllFamilies) {
     final bool activeCopy = searched(kActiveSatellitesSourceId);
     for (final (ObjectFamily family, String title, String subtitle) row in <(ObjectFamily, String, String)>[
       (ObjectFamily.star, 'Search stars online', 'Sesame and VizieR'),
@@ -1560,7 +1597,7 @@ String _pendingService(List<CatalogueSearchSourceResult> standings, ObjectFamily
   for (final CatalogueSearchSourceResult r in standings) {
     if (r.state == CatalogueSourceState.pending) return _kServices[r.sourceId]!.label;
   }
-  return chosen == null ? '' : _familyService(chosen);
+  return chosen == null ? 'catalogues' : _familyService(chosen);
 }
 
 /// The one service that answers a name for [family] (D-06).

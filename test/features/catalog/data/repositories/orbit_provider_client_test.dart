@@ -1757,7 +1757,7 @@ void main() {
       expect(transport.asked, hasLength(2));
     });
 
-    test('the active map group survives a process restart and expires with its request', () async {
+    test('the active group keeps the last good snapshot across a failed refresh and restart', () async {
       final Directory directory = Directory.systemTemp.createTempSync('astr_active_map');
       addTearDown(() async {
         await Hive.close();
@@ -1785,15 +1785,25 @@ void main() {
       transport.answers.add(OrbitTransportFault.timeout);
       expect((await (await open()).activeGroup()).failure!.failure, OrbitFetchFailure.timeout);
       await Hive.close();
-      expect((await (await open()).activeGroup()).failure!.failure, OrbitFetchFailure.cadenceWait);
+      final CelestrakOrbitClient afterFailure = await open();
+      final CelestrakActiveCopy saved = (await afterFailure.latestActiveGroup())!;
+      expect(saved.requestedAt, _start);
+      expect(saved.body, orderedEquals(first));
+      expect((await afterFailure.activeGroup()).failure!.failure, OrbitFetchFailure.cadenceWait);
+      expect(await afterFailure.savedActiveGroup(), isNull);
       expect(transport.asked, hasLength(2));
+      clock.advance(const Duration(hours: 2));
+      transport.body('not an orbital catalogue');
+      expect((await (await open()).activeGroup()).failure!.failure, OrbitFetchFailure.malformed);
+      await Hive.close();
+      expect((await (await open()).latestActiveGroup())!.body, orderedEquals(first));
       clock.advance(const Duration(hours: 2));
       final String replacement = _csv(_gp(<String, String>{'OBJECT_NAME': 'NEW'}));
       transport.body(replacement);
       expect((await (await open()).activeGroup()).body, orderedEquals(utf8.encode(replacement)));
       await Hive.close();
       expect((await (await open()).activeGroup()).body, orderedEquals(utf8.encode(replacement)));
-      expect(transport.asked, hasLength(3));
+      expect(transport.asked, hasLength(4));
     });
 
     test('asks for one object by number, in CSV', () async {

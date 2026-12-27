@@ -609,6 +609,7 @@ class AstrReadout extends StatelessWidget {
     this.detail,
     this.icon,
     this.badge,
+    this.badgeTone,
     this.meter,
     this.bars,
     this.state = AstrDataState.data,
@@ -618,6 +619,8 @@ class AstrReadout extends StatelessWidget {
     this.wrap = false,
     this.spokenValue,
     this.spokenDetail,
+    this.largeLabel = false,
+    this.centered = false,
   })  : assert(meter == null || (meter >= 0 && meter <= 1),
             'meter is a fraction from 0 to 1'),
         assert(onInfo == null || infoLabel != null,
@@ -633,6 +636,9 @@ class AstrReadout extends StatelessWidget {
   /// Hidden while loading, and while unavailable unless a [placeholder] is
   /// set, when the [icon] shows instead.
   final String? badge;
+
+  /// The tint of the [badge] pill (see [AstrPill.tone]); null for the default look.
+  final AstrTone? badgeTone;
 
   /// The lit fraction of the track, 0 to 1. Null draws no track.
   final double? meter;
@@ -663,6 +669,12 @@ class AstrReadout extends StatelessWidget {
   /// Heard instead of [detail].
   final String? spokenDetail;
 
+  /// Draws the label one type step up ([AstrText.labelMd]) for a readout that stands on its own on a page.
+  final bool largeLabel;
+
+  /// Centres the label, value and detail in the card.
+  final bool centered;
+
   @override
   Widget build(BuildContext context) {
     final bool loading = state == AstrDataState.loading;
@@ -676,6 +688,26 @@ class AstrReadout extends StatelessWidget {
             : detail;
 
     final bool info = onInfo != null && !loading;
+    final Widget head = Row(
+      spacing: AstrSpace.f5,
+      children: <Widget>[
+        Expanded(
+            child: Text(label,
+                maxLines: wrap ? null : 1,
+                overflow: wrap ? null : TextOverflow.ellipsis,
+                textAlign: centered ? TextAlign.center : null,
+                style: largeLabel ? AstrText.labelMd.copyWith(color: AstrRoles.muted) : AstrText.labelSm)),
+        if (info)
+          const SizedBox(
+            width: AstrSize.icon,
+            height: AstrSpace.f21 - AstrSpace.f1,
+          )
+        else if (badge != null && !loading && (!unavailable || dashed))
+          AstrPill(badge!, compact: true, tone: badgeTone)
+        else if (icon != null)
+          Icon(icon, size: AstrSize.iconSmall, color: AstrRoles.muted),
+      ],
+    );
     final Widget cell = Container(
         padding: const EdgeInsets.symmetric(
             horizontal: AstrSpace.f13, vertical: AstrSpace.f8),
@@ -686,44 +718,29 @@ class AstrReadout extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: AstrSpace.f2,
           children: <Widget>[
-            Row(
-              spacing: AstrSpace.f5,
-              children: <Widget>[
-                Expanded(
-                    child: Text(label,
-                        maxLines: wrap ? null : 1,
-                        overflow: wrap ? null : TextOverflow.ellipsis,
-                        style: AstrText.labelSm)),
-                if (info)
-                  const SizedBox(
-                    width: AstrSize.icon,
-                    height: AstrSpace.f21 - AstrSpace.f1,
-                  )
-                else if (badge != null && !loading && (!unavailable || dashed))
-                  AstrPill(badge!, compact: true)
-                else if (icon != null)
-                  Icon(icon, size: AstrSize.iconSmall, color: AstrRoles.muted),
-              ],
-            ),
+            head,
             if (loading)
-              const Align(alignment: Alignment.centerLeft, child: AstrSpinner())
+              Align(alignment: centered ? Alignment.center : Alignment.centerLeft, child: const AstrSpinner())
             else if (unavailable)
               Text(placeholder ?? 'Unavailable',
                   semanticsLabel: spokenValue,
                   maxLines: wrap ? null : 1,
                   overflow: wrap ? null : TextOverflow.ellipsis,
+                  textAlign: centered ? TextAlign.center : null,
                   style: AstrText.title)
             else if (value != null)
               Text(value!,
                   semanticsLabel: spokenValue,
                   maxLines: wrap ? null : 1,
                   overflow: wrap ? null : TextOverflow.ellipsis,
+                  textAlign: centered ? TextAlign.center : null,
                   style: AstrText.title),
             if (note != null)
               Text(note,
                   semanticsLabel: spokenDetail,
                   maxLines: wrap ? null : 2,
                   overflow: wrap ? null : TextOverflow.ellipsis,
+                  textAlign: centered ? TextAlign.center : null,
                   style: AstrText.labelSm),
             if (bars != null && !loading && !unavailable)
               AstrRatingBars(lit: bars!)

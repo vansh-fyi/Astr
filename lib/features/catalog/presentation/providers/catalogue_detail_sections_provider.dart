@@ -26,8 +26,22 @@ import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../data/repositories/fixed_sky_seed_inputs.dart';
 import '../../domain/entities/celestial_object.dart';
+import '../../domain/entities/celestial_type.dart';
 import '../../domain/identity/catalog_object.dart';
 import 'catalogue_recents_provider.dart';
+import 'package:flutter/foundation.dart' show immutable;
+import '../../../dashboard/presentation/providers/home_facts_provider.dart' show observerCivilDate;
+import '../../../dashboard/presentation/providers/night_window_provider.dart' show availabilityOf;
+import 'package:timezone/timezone.dart' as tz;
+import '../../data/repositories/horizons_ephemeris.dart';
+import '../../data/repositories/orbit_provider_transport.dart';
+import '../../data/repositories/orbit_solution_repository.dart' show OrbitProviderClients;
+import '../../data/repositories/sbdb_orbit_client.dart' show SbdbTarget;
+import '../../data/services/catalogue_observing_impl.dart' show CatalogueDeviceObserving;
+import '../../domain/identity/object_id.dart';
+import '../../domain/services/i_catalogue_observing.dart';
+import 'catalogue_observing_provider.dart' show catalogueObservingProvider, orbitProviderClientsProvider;
+import 'catalogue_search_provider.dart' show catalogueSearchProviderRegistryProvider;
 import 'rise_set_provider.dart';
 
 /// Why an object has no position, in the one pill a page shows (UI-SPEC
@@ -51,6 +65,15 @@ enum CataloguePositionLimit {
 
   /// The calculation needs a verified WGS84 height for this place.
   needsHeight('Needs verified height'),
+
+  /// The orbit solution is too far from this date for two-body motion to be trusted.
+  orbitOutsideDates('Orbit not valid for this date'),
+
+  /// The source rates the orbit too poorly determined to place the object.
+  orbitUncertain('Orbit not known well enough'),
+
+  /// A close approach to the Sun, the Earth or Jupiter that two-body motion cannot follow.
+  orbitOutsideModel('Too close to the Sun or a planet to predict'),
 
   /// The calculation failed.
   unavailable('Calculation unavailable');
@@ -237,8 +260,12 @@ final FutureProviderFamily<CurrentInput<CatalogueObjectPosition>, CatalogueObjec
   if (key == null || observer == null || site == null) return const CurrentInput<CatalogueObjectPosition>.pending(null);
   final CelestialBody? body = _bodyOf(object);
   if (body == null && !_fixed(object)) {
+    // A man-made satellite has an orbit, not a stored direction: its limit is the orbit's, as for the station.
+    final CataloguePositionLimit limit = object.type == CelestialType.satellite && object.ephemerisId == null
+        ? CataloguePositionLimit.orbitNotVerified
+        : CataloguePositionLimit.noDirection;
     return CurrentInput<CatalogueObjectPosition>.failed(
-        key, const CataloguePositionRefused(CataloguePositionLimit.noDirection),
+        key, CataloguePositionRefused(limit),
         availability: Availability.missingCoverage, limits: const <InputLimit>[_kNotRetryable]);
   }
   final DateTime instant = observer.isCurrentTime ? ref.read(cataloguePositionClockProvider)() : observer.selectedDate;
@@ -366,3 +393,251 @@ final ProviderFamily<CatalogueDetailSections, CatalogueObjectKey> catalogueDetai
     guidance: catalogueGuidanceFor(position, magnitude: object.magnitude),
   );
 });
+
+
+// ---------------------------------------------------------------------------
+// A comet or asteroid found by search: no catalogue object, but JPL holds its orbit
+// ---------------------------------------------------------------------------
+
+/// A small body the person opened from an online search. It is an identity with a JPL designation and no
+/// [CelestialObject], so the usual sections have nothing to read; this key lets the page ask JPL for the
+/// orbit and compute from it instead.
+@immutable
+final class SmallBodyIdentityKey extends Equatable {
+  const SmallBodyIdentityKey({required this.objectId, required this.designation, required this.name});
+
+  /// The identity's canonical ID, which the observing service resolves from the saved identity note.
+  final String objectId;
+
+  /// JPL's designation, such as `C/2014 OG392`, the one thing the orbit is asked by.
+  final String designation;
+
+  final String name;
+
+  @override
+  List<Object?> get props => <Object?>[objectId, designation];
+}
+
+/// The designation JPL takes for a comet or asteroid, from what the saved identity holds, or null. The
+/// identity's JPL alias is a normalised key (`2014OE4`: no `C/`, no space), which JPL does not accept, so the
+/// name (`C/2014 OE4 (PANSTARRS)`, `433 Eros`, `73P-B/Schwassmann-Wachmann 3`) is read for it as well. Every
+/// candidate passes the same check the sender applies.
+String? smallBodyProviderDesignation({required String aliasText, required String name}) {
+  final String head = name.split(' (').first.trim();
+  final List<String?> candidates = <String?>[
+    aliasText,
+    head,
+    RegExp(r'^[CPDXI]/[0-9]{4} [A-Z]{1,2}[0-9]{0,4}(-[A-Z]{1,2})?').firstMatch(head)?.group(0),
+    RegExp(r'^[1-9][0-9]{0,3}[PDI](-[A-Z]{1,2})?').firstMatch(head)?.group(0),
+    RegExp(r'^[0-9]{4} [A-Z]{2}[0-9]{0,4}').firstMatch(head)?.group(0),
+    RegExp(r'^[1-9][0-9]{0,6}(?= |$)').firstMatch(head)?.group(0),
+  ];
+  for (final String? candidate in candidates) {
+    if (candidate != null && SbdbTarget.designation(candidate) != null) return candidate;
+  }
+  return null;
+}
+
+/// The orbit solution of one designation, fetched once and kept for the life of the app, so a change of
+/// place or date recomputes from it and asks JPL for nothing. Null when the designation cannot be sent.
+final FutureProviderFamily<OrbitFetchResult?, String> smallBodyOrbitProvider =
+    FutureProvider.family<OrbitFetchResult?, String>((Ref ref, String designation) async {
+  final SbdbTarget? target = SbdbTarget.designation(designation);
+  if (target == null) return null;
+  final OrbitProviderClients clients = await ref.watch(orbitProviderClientsProvider.future);
+  return clients.sbdb.fetch(target);
+});
+
+CataloguePositionLimit _limitOfCause(CatalogueUnsupportedCause cause) => switch (cause) {
+      CatalogueUnsupportedCause.orbitOutsideValidity => CataloguePositionLimit.orbitOutsideDates,
+      CatalogueUnsupportedCause.orbitQualityInsufficient => CataloguePositionLimit.orbitUncertain,
+      CatalogueUnsupportedCause.orbitOutsideModel => CataloguePositionLimit.orbitOutsideModel,
+      _ => CataloguePositionLimit.unavailable,
+    };
+
+CatalogueDetailSections _smallBodyLoading() => const CatalogueDetailSections(
+      position: CurrentInput<CatalogueObjectPosition>.pending(null),
+      events: CurrentInput<ObjectEvents>.pending(null),
+      guidance: CatalogueGuidanceSection(CatalogueGuidanceState.loading),
+    );
+
+/// The JPL Horizons client, over the one registry every live request goes through.
+final Provider<HorizonsEphemeris> horizonsEphemerisProvider =
+    Provider<HorizonsEphemeris>((Ref ref) => HorizonsEphemeris(ref.watch(catalogueSearchProviderRegistryProvider)));
+
+/// The position and the day's events from JPL Horizons, for a small body the device's own model cannot place
+/// (an orbit too far from the date, or none held). Null when Horizons does not answer with a table, so the
+/// caller keeps the model's own reason.
+Future<CatalogueDetailSections?> _viaHorizons(
+  Ref ref,
+  SmallBodyIdentityKey identity, {
+  required AstrContext observer,
+  required AstronomyObserverSite site,
+  required DateTime instant,
+  required ObserverInputKey positionKey,
+  required ObserverInputKey eventsKey,
+}) async {
+  final HorizonsEphemeris horizons = ref.read(horizonsEphemerisProvider);
+  final double height = site.verifiedHeight?.metres ?? 0;
+  Future<HorizonsAnswer> ask(DateTime start, DateTime stop, Duration step) => horizons.table(
+      designation: identity.designation,
+      latitudeDegrees: site.latitudeDegrees,
+      longitudeDegrees: site.longitudeDegrees,
+      heightMetres: height,
+      startUtc: start,
+      stopUtc: stop,
+      step: step);
+
+  final HorizonsAnswer now = await ask(instant, instant.add(const Duration(minutes: 1)), const Duration(minutes: 1));
+  if (now.kind != HorizonsAnswerKind.table) return null;
+  final HorizonsRow here = now.rows.first;
+  final CurrentInput<CatalogueObjectPosition> position = CurrentInput<CatalogueObjectPosition>.ready(
+      positionKey,
+      CatalogueObjectPosition(instantUtc: here.utc, altitudeDegrees: here.elevationDegrees, azimuthDegrees: here.azimuthDegrees),
+      availability: Availability.available);
+
+  // The observer's civil day, as the rest of the page reads it.
+  DateTime dayStart = instant.toUtc();
+  DateTime dayEnd = dayStart.add(const Duration(days: 1));
+  try {
+    final tz.Location zone = tz.getLocation(site.timeZoneId);
+    final tz.TZDateTime local = tz.TZDateTime.from(observer.selectedDate, zone);
+    dayStart = tz.TZDateTime(zone, local.year, local.month, local.day).toUtc();
+    dayEnd = tz.TZDateTime(zone, local.year, local.month, local.day + 1).toUtc();
+  } on tz.LocationNotFoundException {
+    // Without the zone the day is the next 24 hours.
+  }
+  final HorizonsAnswer table = await ask(dayStart, dayEnd, const Duration(minutes: 10));
+  CurrentInput<ObjectEvents> events;
+  if (table.kind != HorizonsAnswerKind.table) {
+    events = CurrentInput<ObjectEvents>.failed(eventsKey, ObjectInputUnsupported(CataloguePositionLimit.unavailable.pill),
+        availability: Availability.unavailable);
+  } else {
+    final HorizonsDay day = deriveHorizonsDay(table.rows);
+    final List<AstronomyCrossing> crossings = <AstronomyCrossing>[
+      for (final DateTime t in day.rises) AstronomyCrossing(AstronomyCrossingKind.rise, t),
+      for (final DateTime t in day.sets) AstronomyCrossing(AstronomyCrossingKind.set, t),
+    ]..sort((AstronomyCrossing a, AstronomyCrossing b) => a.utc.compareTo(b.utc));
+    AstronomyEventSlot slot(List<DateTime> times, AstronomyCrossingKind kind) => times.isEmpty
+        ? const AstronomyEventAbsent()
+        : AstronomyEventCrossings(<AstronomyCrossing>[for (final DateTime t in times) AstronomyCrossing(kind, t)]);
+    final DailyAstronomyEvents value = DailyAstronomyEvents(
+      startUtc: dayStart,
+      endUtc: dayEnd,
+      crossings: crossings,
+      rise: slot(day.rises, AstronomyCrossingKind.rise),
+      set: slot(day.sets, AstronomyCrossingKind.set),
+      wholeDayState: switch (day.wholeDay) {
+        'above' => AstronomyHorizonState.alwaysAbove,
+        'below' => AstronomyHorizonState.alwaysBelow,
+        _ => null,
+      },
+      peakAltitudeUtc: day.peakUtc,
+    );
+    events = CurrentInput<ObjectEvents>.ready(
+        eventsKey,
+        ObjectEvents(AstronomyComputed<DailyAstronomyEvents>(
+            value,
+            AstronomyProvenance(
+                kernelSha256: 'jpl-horizons',
+                timeSource: 'jpl-horizons',
+                frame: 'apparent-azimuth-elevation',
+                targetIdentity: AstronomyTargetIdentity.bodyCentre,
+                site: site))),
+        availability: Availability.available);
+  }
+  return CatalogueDetailSections(position: position, events: events, guidance: catalogueGuidanceFor(position, magnitude: null));
+}
+
+final FutureProviderFamily<CatalogueDetailSections, SmallBodyIdentityKey> _smallBodySectionsResultProvider =
+    FutureProvider.family<CatalogueDetailSections, SmallBodyIdentityKey>((Ref ref, SmallBodyIdentityKey identity) async {
+  final CatalogueDetailSections noOrbit = CatalogueDetailSections.identityOnly(CataloguePositionLimit.orbitNotLoaded);
+  final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
+  final AstronomyObserverSite? site = ref.watch(astronomyObserverSiteProvider);
+  if (observer == null || site == null) return _smallBodyLoading();
+  final ObjectId? objectId = ObjectId.tryParse(identity.objectId);
+  if (objectId == null) return noOrbit;
+  final OrbitFetchResult? fetched = await ref.watch(smallBodyOrbitProvider(identity.designation).future);
+
+  final DateTime now = ref.read(cataloguePositionClockProvider)();
+  final DateTime instant = observer.isCurrentTime ? now : observer.selectedDate;
+  final CatalogueDeviceObserving device = ref.read(catalogueObservingProvider);
+  final AstronomyHeight? height = const JplOperationCoverage().effectiveHeight(site);
+  final ObserverInputKey positionKey = ObserverInputKey.fromAstronomySite(site,
+      model: 'object-position-smallbody-v1',
+      effectiveHeight: height,
+      instant: observer.isCurrentTime ? null : observer.selectedDate,
+      identity: '${site.timeZoneId}|${identity.objectId}|${observer.isCurrentTime ? 'live' : 'selected'}');
+  final ObserverInputKey eventsKey = ObserverInputKey.fromAstronomySite(site,
+      model: 'object-events-smallbody-v1',
+      effectiveHeight: height,
+      instant: observerCivilDate(observer),
+      identity: '${site.timeZoneId}|${identity.objectId}');
+
+  Future<CatalogueDetailSections?> horizons() => _viaHorizons(ref, identity,
+      observer: observer,
+      site: site,
+      instant: instant,
+      positionKey: positionKey,
+      eventsKey: eventsKey);
+
+  // JPL did not give an orbit: Horizons can still place the object, so it is asked before giving up.
+  if (fetched is! OrbitFetched) return await horizons() ?? noOrbit;
+  final OrbitInput orbit = fetched.orbit.inputFor(objectId);
+
+  CurrentInput<CatalogueObjectPosition> position;
+  CurrentInput<ObjectEvents> events;
+  try {
+    final CatalogueObservation<CelestialPosition> seen =
+        await device.position(CatalogueObservationRequest(objectId: objectId, site: site, instant: instant, orbit: orbit));
+    position = switch (seen) {
+      CatalogueObservationComputed<CelestialPosition>(:final CelestialPosition value) => CurrentInput<CatalogueObjectPosition>.ready(
+          positionKey,
+          CatalogueObjectPosition(instantUtc: value.time.toUtc(), altitudeDegrees: value.altitude, azimuthDegrees: value.azimuth),
+          availability: Availability.available),
+      CatalogueObservationNotComputed<CelestialPosition>(:final AstronomyOutcome<CelestialPosition> outcome) =>
+        _failed(positionKey, outcome),
+      CatalogueObservationUnsupported<CelestialPosition>(:final CatalogueUnsupportedCause cause) =>
+        CurrentInput<CatalogueObjectPosition>.failed(
+            positionKey, CataloguePositionRefused(_limitOfCause(cause)),
+            availability: Availability.missingCoverage, limits: const <InputLimit>[_kNotRetryable]),
+      _ => CurrentInput<CatalogueObjectPosition>.failed(
+          positionKey, const CataloguePositionRefused(CataloguePositionLimit.unavailable),
+          availability: Availability.missingCoverage, limits: const <InputLimit>[_kNotRetryable]),
+    };
+    final CatalogueObservation<DailyAstronomyEvents> day = await device
+        .dailyEvents(CatalogueObservationRequest(objectId: objectId, site: site, instant: observer.selectedDate, orbit: orbit));
+    events = switch (day) {
+      CatalogueObservationComputed<DailyAstronomyEvents>(:final DailyAstronomyEvents value, :final AstronomyProvenance? astronomy)
+          when astronomy != null =>
+        CurrentInput<ObjectEvents>.ready(eventsKey, ObjectEvents(AstronomyComputed<DailyAstronomyEvents>(value, astronomy)),
+            availability: value.isComplete ? Availability.available : Availability.partial),
+      CatalogueObservationNotComputed<DailyAstronomyEvents>(:final AstronomyOutcome<DailyAstronomyEvents> outcome) =>
+        CurrentInput<ObjectEvents>.ready(eventsKey, ObjectEvents(outcome), availability: availabilityOf(outcome)),
+      CatalogueObservationUnsupported<DailyAstronomyEvents>(:final CatalogueUnsupportedCause cause) =>
+        CurrentInput<ObjectEvents>.failed(eventsKey, ObjectInputUnsupported(_limitOfCause(cause).pill),
+            availability: Availability.missingCoverage, limits: const <InputLimit>[_kNotRetryable]),
+      _ => CurrentInput<ObjectEvents>.failed(eventsKey, ObjectInputUnsupported(identity.name), availability: Availability.missingCoverage),
+    };
+  } on Object catch (error) {
+    position = _failed(positionKey, AstronomyFailure<CatalogueObjectPosition>(AstronomyFailureKind.calculation, recoverable: false, cause: error));
+    events = CurrentInput<ObjectEvents>.failed(eventsKey, ObjectInputUnsupported(identity.name), availability: Availability.unavailable);
+  }
+  // The device's own model refused (an orbit too far from the date, say): Horizons places the object instead.
+  if (position.value == null) {
+    final CatalogueDetailSections? placed = await horizons();
+    if (placed != null) return placed;
+  }
+  // A comet's total magnitude is no basis for a naked-eye verdict, so guidance stays at "brightness unknown".
+  return CatalogueDetailSections(position: position, events: events, guidance: catalogueGuidanceFor(position, magnitude: null));
+});
+
+/// The sections of an opened comet or asteroid: loading while JPL is asked, then its position and events
+/// from the orbit, or the one limit that says why not.
+final ProviderFamily<CatalogueDetailSections, SmallBodyIdentityKey> catalogueSmallBodySectionsProvider =
+    Provider.family<CatalogueDetailSections, SmallBodyIdentityKey>((Ref ref, SmallBodyIdentityKey identity) =>
+        ref.watch(_smallBodySectionsResultProvider(identity)).when(
+              data: (CatalogueDetailSections sections) => sections,
+              loading: _smallBodyLoading,
+              error: (Object _, StackTrace __) => CatalogueDetailSections.identityOnly(CataloguePositionLimit.orbitNotLoaded),
+            ));

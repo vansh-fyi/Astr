@@ -342,7 +342,7 @@ void main() {
       expect(t.remote.calls, 1);
     });
 
-    test('a bare number or a name asks no service until a namespace or family is chosen', () async {
+    test('a bare number asks no service until a namespace is chosen; a name is asked of every family once it rests', () async {
       final _T t = _build();
 
       t.controller.setText('25544');
@@ -358,17 +358,15 @@ void main() {
       expect(t.remote.asked, <String>['25544'], reason: 'a choice is an explicit action: no pause');
       expect(t.controller.state.query!.designation, '25544');
 
+      // A name is no longer put to the person as a choice of service (owner-directed, Phase 18 UAT): once the text
+      // rests, every family's service is asked in the background.
       t.controller.setText('panstarrs');
       await _pump();
-      t.controller.submit();
+      expect(t.remote.calls, 1, reason: 'nothing is asked while the pause is running');
+      expect(t.controller.state.query!.askAllFamilies, isTrue);
       t.clock.advance(const Duration(seconds: 30));
       await _pump();
-      expect(t.remote.calls, 1, reason: 'a name with no family reaches no service, even on submit');
-
-      t.controller.chooseFamily(ObjectFamily.smallBody);
-      await _pump();
-      expect(t.remote.calls, 2);
-      expect(t.controller.state.query!.onlineFamily, ObjectFamily.smallBody);
+      expect(t.remote.calls, 2, reason: 'the services are asked once the text has rested');
       expect(t.controller.state.text, 'panstarrs', reason: 'the typed text never changes');
     });
 

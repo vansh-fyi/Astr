@@ -3,17 +3,24 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
+import '../../../../core/design/astr_colors.dart' show AstrColors;
 import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_glass.dart';
 import '../../../../core/design/astr_list.dart';
+import '../../../../core/design/astr_nav.dart' show AstrNavBar;
 import '../../../../core/design/astr_screen.dart';
 import '../../../../core/design/astr_search.dart';
 import '../../../../core/design/astr_spacing.dart';
 import '../../../../core/design/astr_widgets.dart';
+import '../../domain/entities/celestial_object.dart';
+import '../../domain/entities/celestial_type.dart';
 import '../../domain/identity/catalog_object.dart' show ObjectFamily;
 import '../providers/catalog_lookup_provider.dart' show catalogueRouteCandidatesProvider;
+import '../providers/catalog_notifier.dart';
 import '../providers/catalogue_search_provider.dart';
 import '../providers/catalogue_visibility_provider.dart';
+import '../widgets/family_placeholder.dart';
+import '../widgets/object_list_item.dart';
 
 /// The text the Sky Map hands to Objects, and which hand-over it is.
 ///
@@ -70,6 +77,9 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
 
   /// The controller the running search belongs to. A rebuilt repository makes a new one.
   CatalogueSearchController? _bound;
+
+  /// The field has focus: with nothing typed, the Recents show under it.
+  bool _focused = false;
 
   /// The online step has been asked for the text in the field (a submit or a hand-over).
   bool _submitted = false;
@@ -169,9 +179,11 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
     }
     ref.listen<CatalogueSearchView>(catalogueSearchViewProvider, (CatalogueSearchView? _, CatalogueSearchView next) => _announce(next));
     final CatalogueSearchView view = ref.watch(catalogueSearchViewProvider);
+    final CatalogState browse = ref.watch(catalogNotifierProvider);
+    final bool searching = _controller.text.trim().isNotEmpty;
     return AstrScreen(
-        header: const AstrScreenHeader(title: 'Objects', subtitle: 'Search the catalogue'),
-        // The header scrolls away; the field and the scope line stay at the top.
+        header: const AstrScreenHeader(title: 'Celestial Objects', subtitle: 'Explore the cosmos'),
+        // The header scrolls away; the field and the category tabs stay at the top.
         scrollHeader: true,
         pinned: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f21),
@@ -184,13 +196,31 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                   clearable: true,
                   clearIcon: TablerIcons.x,
                   onChanged: _edited,
-                  onSubmitted: _submit),
-              AstrScopeLine(view.scopeText, note: view.scopeNote, spokenNote: view.scopeSpokenNote),
+                  onSubmitted: _submit,
+                  unfocusOnTapOutside: true,
+                  clearWhenFocused: true,
+                  onFocusChanged: (bool focused) {
+                    if (mounted) setState(() => _focused = focused);
+                  }),
+              if (!searching && !_focused)
+                AstrChoiceGroup<CelestialType>(
+                    scroll: true,
+                    choices: CelestialType.values
+                        .map((CelestialType t) => AstrChoice<CelestialType>(value: t, label: t.displayName))
+                        .toList(),
+                    selected: browse.selectedType,
+                    onSelected: (CelestialType t) => ref.read(catalogNotifierProvider.notifier).switchCategory(t)),
             ])),
-        body: _body(context, search, view));
+        // With the field focused or holding text the list sits on a dark deep-space gradient that starts and ends on the page's own background colour, so a search reads apart from
+        // the category lists. The decoration is always there (empty when unused), so the list is never rebuilt
+        // from scratch when it appears.
+        body: DecoratedBox(
+            decoration: BoxDecoration(
+                gradient: searching || _focused ? _searchBackdrop : null),
+            child: _body(context, search, view, browse, ref.watch(catalogueSearchControllerProvider).phase)));
   }
 
-  Widget _body(BuildContext context, CatalogueSearch search, CatalogueSearchView view) {
+  Widget _body(BuildContext context, CatalogueSearch search, CatalogueSearchView view, CatalogState browse, CatalogueSearchPhase phase) {
     switch (search.state) {
       case CataloguePopularState.loading:
         return const AstrStatus(kind: AstrStatusKind.loading, title: 'Loading objects');
@@ -200,44 +230,73 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
         break;
     }
     if (_controller.text.trim().isEmpty) {
-      return _list(context, <Widget>[
-        if (search.recents.isNotEmpty) ..._section('Recents', search.recents.take(kCatalogueRecentsShown).toList()),
-        const AstrSectionHeader('Popular'),
-        for (final CatalogueSearchGroup group in search.popular)
-          AstrSearchGroup(label: group.label, rows: <Widget>[for (final CatalogueSearchHit hit in group.hits) _HitRow(hit: hit, onOpen: _open)]),
-      ]);
+      // A focused empty field offers the Recents; a press inside them is not "outside" the field.
+      if (_focused && search.recents.isNotEmpty) {
+        return TextFieldTapRegion(
+            child: _list(context, <Widget>[
+              for (final CatalogueSearchHit hit in search.recents.take(kCatalogueRecentsShown)) _HitRow(hit: hit, onOpen: _open),
+            ]));
+      }
+      return _browse(context, browse);
     }
-    return _list(context, <Widget>[
-      for (final CatalogueGroupView group in view.groups) _group(group),
-      if (view.body != null) _bodyStatus(view.body!),
+    // Only what was found: no scope line, no per-source status. A spinner while the services are asked, then
+    // the rows, or "No results found".
+    final bool busy = phase == CatalogueSearchPhase.searching || phase == CatalogueSearchPhase.waiting;
+    final List<Widget> found = <Widget>[
+      for (final CatalogueGroupView group in view.groups)
+        if (group.hits.isNotEmpty) _group(group),
       if (view.namespaceChoices.isNotEmpty) ..._choices(view),
-      if (view.onlineChoices.isNotEmpty) ..._online(view),
-      if (view.suggestions.isNotEmpty) ..._section('Did you mean', view.suggestions),
-    ]);
+      if (view.suggestions.isNotEmpty) ..._section('Did you mean', view.suggestions, glyph: true),
+    ];
+    if (found.isEmpty) {
+      if (busy) return _searching(context);
+      return _inView(context, view.body == null ? const AstrStatus(kind: AstrStatusKind.empty, title: 'No results found') : _bodyStatus(view.body!));
+    }
+    return _list(context, <Widget>[...found, if (busy) _searchingMore()]);
   }
 
-  Widget _group(CatalogueGroupView group) {
-    final bool retry = group.retrySourceId != null;
-    return AstrSearchGroup(
-        label: group.label,
-        rows: <Widget>[for (final CatalogueSearchHit hit in group.hits) _HitRow(hit: hit, onOpen: _open)],
-        status: group.status,
-        statusText: group.statusText,
-        spokenStatus: group.spokenStatus,
-        retryLabel: group.retryLabel,
-        retryBusy: group.retryBusy,
-        busyText: group.retryLabel.replaceFirst('Retry', 'Searching'),
-        onRetry: retry ? () => _search.retry(group.retrySourceId!) : null);
+  /// Centres [child] in the free space between the search field and the top edge of the nav bar: the body runs
+  /// under the bar, so a plain Center would sit lower than the middle of what the person can see.
+  Widget _inView(BuildContext context, Widget child) => Padding(
+      padding: EdgeInsets.only(bottom: AstrNavBar.height + AstrNavBar.bottomGap + MediaQuery.paddingOf(context).bottom),
+      child: Center(child: child));
+
+  /// The Astr mark turning, alone on the screen, while nothing has been found yet.
+  Widget _searching(BuildContext context) => _inView(
+      context,
+      Semantics(
+          label: 'Searching',
+          child: const AstrSpinner(shape: AstrSpinnerShape.logo, logo: AssetImage('assets/icons/astr/logo.png'))));
+
+  /// The same mark under rows that are already there while more may still arrive.
+  Widget _searchingMore() => Center(
+      child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AstrSpace.f21),
+          child: Semantics(
+              label: 'Searching',
+              child: const AstrSpinner(shape: AstrSpinnerShape.logo, logo: AssetImage('assets/icons/astr/logo.png')))));
+
+  /// With nothing typed: the objects of the chosen category, as before the search work.
+  Widget _browse(BuildContext context, CatalogState state) {
+    if (state.isLoading) return const AstrStatus(kind: AstrStatusKind.loading, title: 'Loading objects');
+    if (state.error != null) return AstrStatus(kind: AstrStatusKind.error, title: 'Objects unavailable', detail: state.error);
+    if (state.objects.isEmpty) return const AstrStatus(kind: AstrStatusKind.empty, title: 'No objects found');
+    return ListView.separated(
+        padding: AstrScreen.scrollPadding(context).copyWith(top: AstrSpace.f8),
+        itemCount: state.objects.length,
+        separatorBuilder: (_, __) => const SizedBox(height: AstrSpace.f8),
+        itemBuilder: (BuildContext context, int i) => ObjectListItem(
+            object: state.objects[i], onTap: () => context.push('/catalog/${state.objects[i].id}')));
   }
 
-  Widget _bodyStatus(CatalogueBody body) => AstrStatus(
-      kind: switch (body.kind) {
-        CatalogueBodyKind.noMatch => AstrStatusKind.empty,
-        CatalogueBodyKind.offline => AstrStatusKind.offline,
-        CatalogueBodyKind.unavailable => AstrStatusKind.unavailable,
-      },
-      title: body.title,
-      detail: body.detail);
+  Widget _group(CatalogueGroupView group) =>
+      AstrSearchGroup(label: group.label, rows: <Widget>[for (final CatalogueSearchHit hit in group.hits) _HitRow(hit: hit, onOpen: _open, glyph: true)]);
+
+  Widget _bodyStatus(CatalogueBody body) => switch (body.kind) {
+        CatalogueBodyKind.noMatch => const AstrStatus(kind: AstrStatusKind.empty, title: 'No results found'),
+        CatalogueBodyKind.offline => const AstrStatus(kind: AstrStatusKind.offline, title: 'No connection'),
+        CatalogueBodyKind.unavailable => const AstrStatus(kind: AstrStatusKind.unavailable, title: "Couldn't search right now"),
+      };
 
   /// "Choose what 25544 is": one row per namespace that accepts the number, none chosen for the person.
   List<Widget> _choices(CatalogueSearchView view) => <Widget>[
@@ -251,25 +310,10 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
               onPressed: () => _search.chooseNamespace(choice.namespace)),
       ];
 
-  /// "Search online": one row per family, each sending the typed text to its one service when tapped.
-  List<Widget> _online(CatalogueSearchView view) => <Widget>[
-        const AstrSectionHeader('Search online'),
-        for (final CatalogueOnlineChoice choice in view.onlineChoices)
-          AstrListRow(
-              title: choice.title,
-              subtitle: choice.subtitle,
-              subtitleMaxLines: null,
-              trailingIcon: TablerIcons.world,
-              enabled: choice.enabled,
-              semanticLabel:
-                  '${catalogueFamilyLabel(choice.family)} online search${choice.enabled ? '' : ', not available'}',
-              onPressed: choice.enabled ? () => _search.chooseFamily(choice.family) : null),
-      ];
-
   /// One heading and its rows, then the gap before the next section.
-  List<Widget> _section(String label, List<CatalogueSearchHit> hits) => <Widget>[
+  List<Widget> _section(String label, List<CatalogueSearchHit> hits, {bool glyph = false}) => <Widget>[
         AstrSectionHeader(label),
-        for (final CatalogueSearchHit hit in hits) _HitRow(hit: hit, onOpen: _open),
+        for (final CatalogueSearchHit hit in hits) _HitRow(hit: hit, onOpen: _open, glyph: glyph),
       ];
 
   Widget _list(BuildContext context, List<Widget> children) {
@@ -286,6 +330,20 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
         });
   }
 }
+
+/// The gradient behind a focused or typed search: the page's own background colour at both ends, so it has no
+/// edge, through the darker deep-space shades. Only existing design-system colours.
+final LinearGradient _searchBackdrop = LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: <Color>[
+    AstrColors.spaceGrey[950]!,
+    AstrColors.deepSpace[900]!,
+    AstrColors.deepSpace[800]!,
+    AstrColors.spaceGrey[950]!,
+  ],
+  stops: const <double>[0, 0.3, 0.65, 1],
+);
 
 /// The most Recents the screen lists, the ledger's own bound.
 const int kCatalogueRecentsShown = 40;
@@ -309,39 +367,41 @@ IconData _familyGlyph(ObjectFamily family) => switch (family) {
 /// with no model (a satellite, a small body, an online result not yet opened)
 /// draws no tag.
 class _HitRow extends ConsumerWidget {
-  const _HitRow({required this.hit, required this.onOpen});
+  const _HitRow({required this.hit, required this.onOpen, this.glyph = false});
 
   final CatalogueSearchHit hit;
   final ValueChanged<CatalogueSearchHit> onOpen;
 
+  /// A search result is marked by its family's glyph; Recents and the lists are marked by the object's picture. The
+  /// two read apart at a glance.
+  final bool glyph;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final String? icon = hit.iconPath;
-    final CatalogueVisibilityTag? tag = hit.suggestion
-        ? null
-        : ref.watch(
-            catalogueRowTagProvider(CatalogueRowRef(hit.routeKey, hit.family)));
-    final AstrRowVisibility? visibility = tag == null
-        ? null
-        : AstrRowVisibility(tag.label,
-            window: tag.window, note: tag.note, quiet: tag.quiet);
+    final CatalogueRowRef row = CatalogueRowRef(hit.routeKey, hit.family);
+    // An object the catalogue holds is drawn by the same row as the category list, so Recents, search results
+    // and the lists agree: its picture, its rise and set, its verdict at the end.
+    final CelestialObject? object =
+        hit.suggestion || glyph ? null : ref.watch(catalogueRowSubjectProvider(row)).valueOrNull?.object;
+    if (!glyph && object != null) return ObjectListItem(object: object, onTap: () => onOpen(hit));
+    // An identity with no catalogue object (a comet, a satellite found online): the same card, with the family's
+    // placeholder picture and its kind under the name.
+    final CatalogueVisibilityTag? tag = hit.suggestion ? null : ref.watch(catalogueRowTagProvider(row));
+    final String icon = hit.iconPath ?? catalogueFamilyPlaceholder(hit.family, name: hit.name);
     return AstrListRow(
         title: hit.name,
         subtitle: hit.subtitle,
         subtitleMaxLines: null,
-        // The row is one control: it hears its identity, then its tag and window once.
-        semanticLabel:
-            visibility == null ? hit.spoken : '${hit.spoken}, ${visibility.heard}',
-        icon: icon == null ? _familyGlyph(hit.family) : null,
-        leading: icon == null
+        semanticLabel: tag == null ? hit.spoken : '${hit.spoken}, ${tag.label}',
+        icon: glyph ? _familyGlyph(hit.family) : null,
+        leading: glyph
             ? null
             : Image.asset(icon,
                 fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => Icon(_familyGlyph(hit.family))),
-        trailing: hit.magnitude == null
+                errorBuilder: (_, __, ___) => Image.asset(catalogueFamilyPlaceholder(hit.family, name: hit.name), fit: BoxFit.contain)),
+        trailing: tag == null || tag.label == kCatalogueBrightnessNotComparable
             ? null
-            : AstrPill('Mag ${hit.magnitude!.toStringAsFixed(1)}'),
-        visibility: visibility,
+            : ExcludeSemantics(child: AstrPill(tag.label, quiet: tag.quiet, info: tag.quiet, tone: tag.tone)),
         trailingIcon: TablerIcons.chevronRight,
         onPressed: () => onOpen(hit));
   }

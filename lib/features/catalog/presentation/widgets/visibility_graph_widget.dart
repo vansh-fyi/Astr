@@ -14,14 +14,17 @@ import '../../../../core/design/astr_spacing.dart';
 import '../../../../core/design/astr_widgets.dart';
 import '../../../../core/providers/observer_input_provider.dart';
 import '../../../astronomy/domain/entities/astronomy_outcome.dart';
+import '../../../astronomy/domain/entities/moon_phase_info.dart';
 import '../../../astronomy/domain/entities/observing_night.dart';
 import '../../../astronomy/domain/repositories/i_astro_engine.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../../dashboard/domain/entities/hourly_forecast.dart';
 import '../../../dashboard/presentation/providers/weather_provider.dart';
+import '../../../dashboard/presentation/providers/home_facts_provider.dart' show moonPhaseStateProvider;
 import '../../domain/entities/graph_point.dart';
 import '../../domain/entities/visibility_graph_data.dart';
 import '../providers/rise_set_provider.dart';
+import '../providers/satellite_detail_position_provider.dart';
 import '../providers/visibility_graph_notifier.dart';
 import 'visibility_graph_painter.dart';
 
@@ -35,9 +38,14 @@ import 'visibility_graph_painter.dart';
 /// with Retry beside it only for a recoverable curve failure (WR-01).
 class VisibilityGraphWidget extends ConsumerStatefulWidget {
   const VisibilityGraphWidget(
-      {super.key, required this.objectId, this.tone = AstrTone.deepSpace});
+      {super.key, required this.objectId, this.tone = AstrTone.deepSpace})
+      : satellite = false, orbit = null;
+  const VisibilityGraphWidget.satellite({super.key, required this.orbit, this.tone = AstrTone.deepSpace})
+      : satellite = true, objectId = '';
   final String objectId;
   final AstrTone tone;
+  final bool satellite;
+  final SatelliteElements? orbit;
   @override
   ConsumerState<VisibilityGraphWidget> createState() =>
       _VisibilityGraphWidgetState();
@@ -73,18 +81,15 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
       ObserverInputKey? key) {
     if (width <= 0 || data.objectCurve.isEmpty) return;
     final double position = (dx / width).clamp(0, 1);
-    final int span = data.objectCurve.last.time
-        .difference(data.objectCurve.first.time)
-        .inMilliseconds;
-    final DateTime time = data.objectCurve.first.time
-        .add(Duration(milliseconds: (position * span).round()));
-    final GraphPoint nearest = data.objectCurve.reduce((GraphPoint a,
-            GraphPoint b) =>
+    final DateTime start = _start(data);
+    final int span = _end(data).difference(start).inMilliseconds;
+    final DateTime time = start.add(Duration(milliseconds: (position * span).round()));
+    final GraphPoint nearest = data.objectCurve.reduce((GraphPoint a, GraphPoint b) =>
         a.time.difference(time).abs() < b.time.difference(time).abs() ? a : b);
     setState(() {
       _scrubberPosition = position;
       _scrubbedTime = time;
-      _scrubbedAltitude = nearest.value;
+      _scrubbedAltitude = nearest.value.isFinite ? nearest.value : null;
       _scrubbedKey = key;
     });
   }
@@ -98,11 +103,13 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final CurrentInput<VisibilityGraphData> sky =
-        ref.watch(visibilityGraphStateProvider(widget.objectId));
+    final bool satellite = widget.satellite;
+    final CurrentInput<VisibilityGraphData> sky = satellite
+        ? ref.watch(satelliteVisibilityGraphStateProvider(widget.orbit))
+        : ref.watch(visibilityGraphStateProvider(widget.objectId));
     // Retry is running: the graph is exactly its Loading variant until the
     // answer, with no separate busy look (owner decision, 4 December 2026).
-    final bool retrying = sky.hasError &&
+    final bool retrying = !satellite && sky.hasError &&
         ref.watch(visibilityGraphResultProvider(widget.objectId)).isLoading;
     final CurrentInput<List<HourlyForecast>> weather =
         ref.watch(weatherHoursStateProvider);
@@ -110,17 +117,18 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
         weather.hasValue && !weather.hasError ? weather.value : null;
     final VisibilityGraphData? data = sky.value;
     final bool hasCurve = data != null &&
-        data.objectCurve.isNotEmpty &&
-        data.objectCurve.last.time.isAfter(data.objectCurve.first.time);
+        (satellite ? data.night != null : data.objectCurve.isNotEmpty) &&
+        _end(data).isAfter(_start(data));
     final bool hasCloud = hasCurve &&
         forecasts != null &&
         forecasts.any((HourlyForecast hour) =>
-            !hour.time.isBefore(data.objectCurve.first.time
+            !hour.time.isBefore(_start(data)
                 .subtract(const Duration(hours: 1))) &&
             !hour.time.isAfter(
-                data.objectCurve.last.time.add(const Duration(hours: 1))));
+                _end(data).add(const Duration(hours: 1))));
     final bool showGraph = hasCurve && !sky.isLoading && !sky.hasError;
-    final ({String text, bool retry})? note = showGraph ? moonNote(data) : null;
+    final ({String text, bool retry})? note = showGraph && !satellite ? moonNote(data) : null;
+    final MoonPhaseInfo? phase = satellite ? ref.watch(moonPhaseStateProvider).value : null;
     // The plotted graph keeps its fixed height. A status grows with the text
     // scale instead, so it stays readable at 200 %.
     final double frameHeight = showGraph
@@ -128,7 +136,9 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
         : math.max(AstrGraph.height,
             MediaQuery.textScalerOf(context).scale(AstrGraph.height));
     Widget body;
-    if (sky.isLoading || retrying) {
+    if (satellite && !showGraph) {
+      body = const AstrGraphEmpty();
+    } else if (sky.isLoading || retrying) {
       body = const AstrStatus(
           kind: AstrStatusKind.loading, title: 'Calculating visibility');
     } else if (sky.hasError) {
@@ -157,7 +167,7 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
                       label: 'CLOUD', kind: AstrLegendKind.cloud),
               ])),
           AstrGraphFrame(wash: widget.tone, height: frameHeight, child: body),
-          if (sky.hasError &&
+          if (!satellite && sky.hasError &&
               !retrying &&
               canRetryCalculation(sky.error)) ...<Widget>[
             Text('The graph could not be calculated for this place and night.',
@@ -171,7 +181,10 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
           if (showGraph) ...<Widget>[
             AstrGraphAxis(
                 labels: _buildTimeLabels(
-                    data.objectCurve.first.time, data.objectCurve.last.time)),
+                    _start(data), _end(data))),
+            if (phase != null)
+              Text(AstrMoonCard.phase(phase.phaseAngle).label,
+                  textAlign: TextAlign.center, style: AstrText.labelSm),
             // One plain pill for what the Moon layer is missing, with Retry
             // beside it only when a new attempt can help.
             if (note != null)
@@ -192,7 +205,7 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
                   ]),
             // Weather is a separate input: say whether it is still coming or
             // could not cover this night.
-            if (!hasCloud)
+            if (!satellite && !hasCloud)
               Text(
                   weather.isLoading
                       ? 'Cloud forecast loading'
@@ -267,7 +280,7 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
   Widget _buildGraph(VisibilityGraphData data, List<HourlyForecast>? clouds,
       ObserverInputKey? key) {
     final bool hasScrubber = _scrubbedKey == key && _scrubberPosition >= 0;
-    final DateTime start = data.objectCurve.first.time;
+    final DateTime start = _start(data);
     // The observer's "now", like the verdict and Home's graph (WR-06).
     final DateTime now = ref.watch(observerClockProvider)();
     final String label = <String>[
@@ -305,8 +318,8 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
                                     data: data,
                                     scrubberPosition:
                                         hasScrubber ? _scrubberPosition : -1,
-                                    startTime: data.objectCurve.first.time,
-                                    endTime: data.objectCurve.last.time,
+                                    startTime: start,
+                                    endTime: _end(data),
                                     currentTime: now,
                                     tone: widget.tone,
                                     pulse: pulse,
@@ -329,6 +342,10 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
                   ])),
         ));
   }
+
+  DateTime _start(VisibilityGraphData data) => widget.satellite ? data.night!.start : data.objectCurve.first.time;
+
+  DateTime _end(VisibilityGraphData data) => widget.satellite ? data.night!.end : data.objectCurve.last.time;
 
   List<String> _buildTimeLabels(DateTime start, DateTime end) => <String>[
         for (int i = 0; i <= axisIntervals; i++)

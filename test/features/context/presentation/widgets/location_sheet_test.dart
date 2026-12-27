@@ -274,87 +274,48 @@ void main() {
     expect(selected.selectedDate.isAtSameMomentAs(manual.selectedDate), isTrue);
   });
 
-  testWidgets('with no stored fix only Enter location manually shows',
+  testWidgets('the sheet offers one action, Select Location, whether or not a fix is stored',
       (WidgetTester tester) async {
-    await open(tester, manualAtHill());
-    expect(find.widgetWithText(AstrGlassButton, 'Enter location manually'),
-        findsOneWidget);
-    expect(find.text('Choose last known Location'), findsNothing);
-    expect(find.textContaining('Recorded'), findsNothing);
-  });
-
-  testWidgets(
-      'two buttons of identical size and full width, with a caption naming the place and age',
-      (WidgetTester tester) async {
-    await open(tester, manualAtHill(),
-        last: lastKnown(age: const Duration(minutes: 3)));
-    final Finder manual =
-        find.widgetWithText(AstrGlassButton, 'Enter location manually');
-    final Finder previous =
-        find.widgetWithText(AstrGlassButton, 'Choose last known Location');
-    expect(manual, findsOneWidget);
-    expect(previous, findsOneWidget);
-    expect(tester.getSize(manual), tester.getSize(previous));
-    expect(tester.getSize(manual).width, 390 - AstrSpace.f21 * 2,
-        reason: 'full width inside the sheet footer');
-    expect(
-        tester.getTopLeft(manual).dy < tester.getTopLeft(previous).dy, isTrue,
-        reason: 'Enter location manually above Choose last known Location');
-    expect(tester.getTopLeft(previous).dy - tester.getBottomLeft(manual).dy,
-        AstrSpace.f8);
-    expect(manual.evaluate().single.widget, isA<AstrGlassButton>());
-    expect((manual.evaluate().single.widget as AstrGlassButton).variant,
-        AstrButtonVariant.filled);
-    expect((previous.evaluate().single.widget as AstrGlassButton).variant,
-        AstrButtonVariant.glass);
-    final Finder caption = find.text('Ridge · Recorded 3 minutes ago');
-    expect(caption, findsOneWidget);
-    expect(
-        tester.getBottomLeft(caption).dy < tester.getTopLeft(manual).dy, isTrue,
-        reason: 'the caption sits above the pair');
-  });
-
-  testWidgets('the buttons are on screen without scrolling at 390 by 844',
-      (WidgetTester tester) async {
-    await open(tester, manualAtHill(),
-        last: lastKnown(age: const Duration(hours: 5)));
-    final Rect screen = Offset.zero & const Size(390, 844);
-    for (final String label in <String>[
-      'Enter location manually',
-      'Choose last known Location'
-    ]) {
-      final Rect rect =
-          tester.getRect(find.widgetWithText(AstrGlassButton, label));
-      expect(screen.contains(rect.topLeft) && screen.contains(rect.bottomRight),
-          isTrue,
-          reason: label);
+    for (final bool stored in <bool>[false, true]) {
+      await open(tester, manualAtHill(),
+          last: stored ? lastKnown(age: const Duration(minutes: 3)) : null);
+      expect(find.widgetWithText(AstrGlassButton, 'Select Location'),
+          findsOneWidget);
+      // The last-known action and its caption are gone: they were never useful.
+      expect(find.text('Choose last known Location'), findsNothing);
+      expect(find.textContaining('Recorded'), findsNothing);
+      expect(find.text('Enter location manually'), findsNothing);
     }
   });
 
-  testWidgets(
-      'Enter location manually closes the sheet and opens the add route',
+  testWidgets('Select Location is full width, filled, and on screen without scrolling at 390 by 844',
+      (WidgetTester tester) async {
+    await open(tester, manualAtHill(),
+        last: lastKnown(age: const Duration(hours: 5)));
+    final Finder select = find.widgetWithText(AstrGlassButton, 'Select Location');
+    expect(select, findsOneWidget);
+    expect(tester.getSize(select).width, 390 - AstrSpace.f21 * 2,
+        reason: 'full width inside the sheet footer');
+    expect((select.evaluate().single.widget as AstrGlassButton).variant,
+        AstrButtonVariant.filled);
+    final Rect screen = Offset.zero & const Size(390, 844);
+    final Rect rect = tester.getRect(select);
+    expect(screen.contains(rect.topLeft) && screen.contains(rect.bottomRight),
+        isTrue);
+  });
+
+  testWidgets('Select Location closes the sheet and opens the add route',
       (WidgetTester tester) async {
     final Completer<AstrContext> pending = Completer<AstrContext>();
     await open(tester, pending.future);
     expect(pending.isCompleted, isFalse);
-    await tester.tap(find.text('Enter location manually'));
+    await tester.tap(find.text('Select Location'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Manual search'), findsOneWidget);
     expect(find.byType(LocationSheet), findsNothing);
     expect(pending.isCompleted, isFalse,
         reason: 'manual entry does not wait for the device fix');
-  });
-
-  testWidgets('Choose last known Location uses the stored fix and closes',
-      (WidgetTester tester) async {
-    await open(tester, manualAtHill(),
-        last: lastKnown(age: const Duration(days: 1)));
-    await tester.tap(find.text('Choose last known Location'));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    expect(observer.lastKnownChosen, 1);
-    expect(find.byType(LocationSheet), findsNothing);
   });
 
   testWidgets('choosing a saved place closes the sheet',
@@ -364,28 +325,6 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(LocationSheet), findsNothing);
-  });
-
-  testWidgets(
-      'a long last-known place and an unknown age stay complete at 200 percent',
-      (WidgetTester tester) async {
-    const String name =
-        'A very long last-known observing place beside the northern mountain ridge';
-    // A current fix, so the saved row is not the selected one; no saved row
-    // draws a Selected or a Stale pill (only Pinned is a pill).
-    await open(
-        tester,
-        Future<AstrContext>.value(AstrContext(
-            selectedDate: DateTime(2025),
-            location: const GeoLocation(latitude: 1, longitude: 2))),
-        last: lastKnown(name: name),
-        textScale: 2);
-    final Text caption = tester.widget<Text>(find.text('$name · Age unknown'));
-    expect(caption.maxLines, isNull);
-    expect(caption.overflow, isNull);
-    expect(find.text('Choose last known Location'), findsOneWidget);
-    expect(find.text('Enter location manually'), findsOneWidget);
-    expect(tester.takeException(), isNull);
   });
 
   group('recordedLocationAge', () {

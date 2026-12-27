@@ -100,6 +100,11 @@ GoRouter goRouter(Ref ref) {
           passId: int.tryParse(state.uri.queryParameters['pass'] ?? ''),
           // Only an exact NORAD number is a hand-over; any other text is ignored.
           satellite: NoradCatalogNumber.tryParse(state.uri.queryParameters['satellite'] ?? '')?.value,
+          // An Objects page asking the Map to point at the object by its name; anything long is ignored.
+          find: switch (state.uri.queryParameters['find']?.trim()) {
+            final String text when text.isNotEmpty && text.length <= 80 => text,
+            _ => null,
+          },
         ),
       ),
       StatefulShellRoute.indexedStack(

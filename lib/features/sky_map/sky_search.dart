@@ -53,6 +53,21 @@ class SkySearchTarget implements SkySearchOutcome {
   final SkyVector? direction;
 }
 
+/// Whether the Sky Map can show [object], by the same rules its search index is built on: a body of the Solar System
+/// (the Sun, the Moon, the planets, Pluto), a galaxy, nebula or cluster with a stored direction, a constellation, or
+/// a named star. Every other satellite is not on the Map (only the station is, by its own route), so an Objects page
+/// offers "Show on Sky Map" only where this is true.
+bool skyMapHolds(CelestialObject object) {
+  final String name = object.name.toLowerCase();
+  if (CelestialBody.values.any((CelestialBody body) => body.name == name)) return true;
+  return switch (object.type) {
+    CelestialType.galaxy || CelestialType.nebula || CelestialType.cluster =>
+      (object.ra?.isFinite ?? false) && (object.dec?.isFinite ?? false),
+    CelestialType.constellation || CelestialType.star => true,
+    CelestialType.planet || CelestialType.satellite => false,
+  };
+}
+
 class SkySearchIndex {
   SkySearchIndex(SkyCatalogue catalogue,
       {List<CelestialObject> deepSky = const <CelestialObject>[]})

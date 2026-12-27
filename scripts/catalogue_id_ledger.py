@@ -46,9 +46,11 @@ DB_PATH = ROOT / "assets/db/astr.db"
 MINTED_IN = "genesis-2026-12"
 FIXTURE_PREFIX = "1FXT"
 KINDS = {"mint", "bind", "merge", "split", "retire"}
-FAMILIES = {"solarSystem", "star", "constellation", "deepSky"}
+FAMILIES = {"solarSystem", "star", "constellation", "deepSky", "artificialSatellite"}
 ID_SHAPE = "13 Crockford Base32 characters; 62 random bits plus scope bit; first character 0-3 hosted, 4-7 device"
 SCOPE_MODELS = {"two-scope", "hosted-only"}
+GROWTH_PATH = ROOT / "docs/data/catalogue-growth-2026-12.json"
+GROWTH_MINTED_IN = "growth-2026-12"
 GENESIS_FIELDS ={"seq", "id", "ns", "key", "kind", "minted_in", "target", "fixture", "prev"}
 
 # Family of every legacy seed slug. A new seed slug without an entry here is an error, so a
@@ -65,6 +67,11 @@ SEED_FAMILY = {
          "cygnus", "lyra"], "constellation"),
     **dict.fromkeys(["andromeda-galaxy", "orion-nebula", "pleiades"], "deepSky"),
 }
+
+# Objects added after genesis are listed in one reviewable data file (name, family, centre, alias binds). Their
+# families are decided there by a person, exactly as above.
+if GROWTH_PATH.exists():
+    SEED_FAMILY.update({entry["slug"]: entry["family"] for entry in json.loads(GROWTH_PATH.read_text(encoding="utf-8"))["entries"]})
 
 
 class LedgerError(Exception):
@@ -455,10 +462,67 @@ def check_dart(target, source):
     print(f"ok   legacy id table data ({count} entries)")
 
 
+# ----------------------------------------------------------------------------- append
+
+def append_growth():
+    """Append the objects of the growth file that the ledger does not hold yet.
+
+    The ledger only grows: existing lines are never read back into a new file, they are left exactly as they
+    are and new lines are added after the last one, chained from its hash. Each new object is one `mint` of its
+    seed slug followed by its alias `bind` lines. The decision record (the owner's genesis approval) is not
+    touched: `check_head_against_decisions` already allows the ledger to be longer than the approved head.
+    """
+    growth = json.loads(GROWTH_PATH.read_text(encoding="utf-8"))["entries"]
+    check_ledger_without_inventory(LEDGER_PATH)
+    raw = read_ledger_bytes(LEDGER_PATH)
+    records = [json.loads(line) for line in raw]
+    have = {(record["ns"], record["key"]) for record in records if record["kind"] in ("mint", "bind")}
+    taken = {record["id"] for record in records} | fixture_ids()
+    prev = hashlib.sha256(raw[-1]).hexdigest()
+    seq = len(raw)
+    new_lines = []
+    for entry in growth:
+        if ("legacy_seed", entry["slug"]) in have:
+            continue
+        object_id = mint_id(taken)
+        taken.add(object_id)
+        lines = [{"id": object_id, "ns": "legacy_seed", "key": entry["slug"], "kind": "mint",
+                  "name": entry["name"], "family": entry["family"]}]
+        for bind in entry["binds"]:
+            if (bind["ns"], bind["key"]) in have:
+                raise LedgerError(f"alias {bind['ns']}:{bind['key']} of {entry['slug']} is already bound")
+            have.add((bind["ns"], bind["key"]))
+            lines.append({"id": object_id, "ns": bind["ns"], "key": bind["key"], "kind": "bind"})
+        for record in lines:
+            seq += 1
+            record.update({"seq": seq, "minted_in": GROWTH_MINTED_IN, "target": [], "fixture": False, "prev": prev})
+            line = canonical_bytes(record)
+            new_lines.append(line)
+            prev = hashlib.sha256(line).hexdigest()
+    if not new_lines:
+        print("nothing to append")
+        return 0
+    with LEDGER_PATH.open("ab") as handle:
+        handle.write(b"\n".join(new_lines) + b"\n")
+    print(f"appended {len(new_lines)} lines ({seq} in all)")
+    return 0
+
+
+def check_ledger_without_inventory(path):
+    """The chain, uniqueness and anchor checks of `check_ledger`, before the seed file lists the new objects."""
+    saved = globals()["check_inventory"]
+    globals()["check_inventory"] = lambda keyed: None
+    try:
+        return check_ledger(path)
+    finally:
+        globals()["check_inventory"] = saved
+
+
 # ----------------------------------------------------------------------------- main
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--append-growth", action="store_true", help="append the growth file's new objects to the ledger")
     parser.add_argument("--propose", metavar="OUT", help="write a genesis proposal outside the repository")
     parser.add_argument("--table", action="store_true", help="print the owner-readable table")
     parser.add_argument("--check", action="store_true", help="verify a ledger")
@@ -470,6 +534,12 @@ def main():
                         help="owner's scope decision recorded by --commit-proposal (default: two-scope)")
     parser.add_argument("--approved-on", metavar="YYYY-MM-DD", help="approval date (default: today)")
     args = parser.parse_args()
+    if args.append_growth:
+        try:
+            return append_growth()
+        except (LedgerError, ValueError, OSError) as error:
+            print(f"FAIL id ledger: {error}", file=sys.stderr)
+            return 1
     if not (args.propose or args.table or args.check or args.commit_proposal or args.emit_dart or args.check_dart):
         parser.error("one of --propose, --table, --check, --commit-proposal, --emit-dart, --check-dart is required")
     try:

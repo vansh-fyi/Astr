@@ -1,6 +1,19 @@
 # Phase 18 review disposition
 
-Source: 18-REVIEW.md (standard depth, 42 files, 2 critical, 6 warning, 4 info). Advisory; nothing blocked. Every finding is `open` (not triaged by the owner yet). Written by the orchestrator during the unattended run; no finding was fixed.
+## Incremental review of `43cdb880..dff161b9`
+
+The [incremental review](18-REVIEW.md) covered 37 files. The [fix report](18-REVIEW-FIX.md) records the commits and automated regression checks for all four findings.
+
+| ID | Severity | Status | Finding | Commit |
+|----|----------|--------|---------|--------|
+| CR-01 | critical | fixed | Rise and set can describe the previous version of the object | `9560f75c` |
+| WR-01 | warning | fixed | A full SATCAT name record loses a valid cooldown on cancellation | `a836a87a` |
+| WR-02 | warning | fixed | A missing HTTP status can erase the count for a SATCAT request that reached the service | `2c0b77fa` |
+| WR-03 | warning | fixed | A body failure can shorten a provider's stated wait | `153e0356` |
+
+## Original review at `43cdb880`
+
+The original review covered 42 files. The table below preserves the recorded dispositions for that review. Finding IDs in this table refer to the original report.
 
 | ID | Severity | Status | Note |
 |----|----------|--------|------|

@@ -769,6 +769,7 @@ Color _pillToneInk(AstrTone tone) => switch (tone) {
       AstrTone.auroraGreen => AstrColors.auroraGreen[50]!,
       AstrTone.sodiumAirglow => AstrColors.sodiumAirglow[50]!,
       AstrTone.oxygenAirglow => AstrColors.oxygenAirglow[50]!,
+      AstrTone.spaceGrey => AstrColors.spaceGrey[50]!,
       _ => AstrRoles.accentInk,
     };
 
@@ -778,7 +779,7 @@ Color _pillToneInk(AstrTone tone) => switch (tone) {
 /// hairline and muted text, so the words carry the meaning, not the hue.
 /// [tone] (`.is-toned`) is optional and limited to [AstrTone.deepSpace] (the
 /// default look), [AstrTone.auroraGreen], [AstrTone.sodiumAirglow] and
-/// [AstrTone.oxygenAirglow]: the stroke is the tone's colour
+/// [AstrTone.oxygenAirglow] and [AstrTone.spaceGrey]: the stroke is the tone's colour
 /// ([AstrTone.color], its 400 stop), the fill that colour at [Mag.m4] and the
 /// words the tone palette's 50 stop. Null keeps today's look exactly, and
 /// [quiet] wins over [tone]. The tint is supplementary: the words carry the
@@ -800,8 +801,9 @@ class AstrPill extends StatelessWidget {
               tone == AstrTone.deepSpace ||
               tone == AstrTone.auroraGreen ||
               tone == AstrTone.sodiumAirglow ||
-              tone == AstrTone.oxygenAirglow,
-          'A pill takes deepSpace, auroraGreen, sodiumAirglow or oxygenAirglow',
+              tone == AstrTone.oxygenAirglow ||
+              tone == AstrTone.spaceGrey,
+          'A pill takes deepSpace, auroraGreen, sodiumAirglow, oxygenAirglow or spaceGrey',
         );
 
   final String text;

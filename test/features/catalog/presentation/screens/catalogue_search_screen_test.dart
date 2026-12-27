@@ -12,7 +12,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:astr/core/data/data_envelope.dart' show FailureReason;
+import 'package:astr/core/data/data_envelope.dart' show DataEnvelope, FailureReason;
 import 'package:astr/core/design/astr_guidance.dart';
 import 'package:astr/core/data/data_envelope.dart' show Availability;
 import 'package:astr/core/providers/observer_input_provider.dart';
@@ -34,7 +34,7 @@ import 'package:astr/core/design/astr_screen.dart';
 import 'package:astr/core/design/astr_search.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/widgets/red_mode_overlay.dart';
-import 'package:astr/features/catalog/data/repositories/catalog_repository_impl.dart' show kIssObjectId;
+import 'package:astr/features/catalog/data/repositories/catalog_repository_impl.dart' show CatalogRepositoryImpl, kIssObjectId;
 import 'package:astr/features/catalog/data/repositories/catalogue_search_repository.dart';
 import 'package:astr/features/catalog/domain/identity/catalog_object.dart' show ObjectFamily;
 import 'package:astr/features/catalog/domain/identity/catalogue_search.dart';
@@ -43,6 +43,10 @@ import 'package:astr/features/catalog/presentation/providers/catalog_lookup_prov
     show CatalogueCandidateSnapshot, CatalogueRouteCandidates, catalogueRouteCandidatesProvider;
 import 'package:astr/features/catalog/presentation/providers/catalogue_search_provider.dart';
 import 'package:astr/features/catalog/presentation/screens/catalog_screen.dart';
+import 'package:astr/core/error/failure.dart';
+import 'package:astr/features/catalog/domain/repositories/i_catalog_repository.dart';
+import 'package:astr/features/catalog/presentation/providers/catalog_repository_provider.dart';
+import 'package:fpdart/fpdart.dart' show Either, Left, Right;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
@@ -195,15 +199,15 @@ final class _Names extends CatalogueLocalSource {
 final class _Remote implements CatalogueRemoteSource {
   _Remote(this.id, {bool Function(CatalogueSearchQuery query)? handles}) : _handles = handles ?? _own(id);
 
-  /// What the real adapter of that service answers: its own grammar route, or the family the person chose.
+  /// What the real adapter of that service answers: its own grammar route, or a name asked of its family.
   static bool Function(CatalogueSearchQuery query) _own(String id) => switch (id) {
-        'jpl_sbdb' => (CatalogueSearchQuery q) => q.route == CatalogueSearchRoute.smallBody || q.onlineFamily == ObjectFamily.smallBody,
+        'jpl_sbdb' => (CatalogueSearchQuery q) => q.route == CatalogueSearchRoute.smallBody || q.asksFamily(ObjectFamily.smallBody),
         'celestrak_satcat' => (CatalogueSearchQuery q) =>
-            q.route == CatalogueSearchRoute.satcat || q.onlineFamily == ObjectFamily.artificialSatellite,
+            q.route == CatalogueSearchRoute.satcat || q.asksFamily(ObjectFamily.artificialSatellite),
         'sesame' => (CatalogueSearchQuery q) =>
             q.route == CatalogueSearchRoute.fixedCatalogue ||
-            q.onlineFamily == ObjectFamily.star ||
-            q.onlineFamily == ObjectFamily.deepSky,
+            q.asksFamily(ObjectFamily.star) ||
+            q.asksFamily(ObjectFamily.deepSky),
         _ => (CatalogueSearchQuery q) => true,
       };
 
@@ -267,6 +271,24 @@ Future<void> _flush(WidgetTester tester) async {
 }
 
 /// Real asset reads (the Popular metadata) finish in real time.
+/// The bundled seed for search (the Popular index reads all of it), but a category list that lists nothing, so the
+/// screen under an empty field draws no row and asks no plugin.
+class _NoCatalog implements ICatalogRepository {
+  @override
+  Future<Either<Failure, List<CelestialObject>>> getObjectsByType(CelestialType type) async =>
+      const Right<Failure, List<CelestialObject>>(<CelestialObject>[]);
+
+  @override
+  Future<Either<Failure, List<CelestialObject>>> getAllObjects() => CatalogRepositoryImpl().getAllObjects();
+
+  @override
+  Future<Either<Failure, CelestialObject>> getObjectById(String id) async =>
+      const Left<Failure, CelestialObject>(CacheFailure('none'));
+
+  @override
+  Future<DataEnvelope<CelestialObject>> getObjectData(String id) => throw UnimplementedError();
+}
+
 Future<void> _loadReal(WidgetTester tester) async {
   for (int i = 0; i < 6; i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
@@ -294,6 +316,8 @@ Future<_App> _mount(
   final ProviderContainer container = ProviderContainer(overrides: <Override>[
     // Rows are identity only here: the visibility tag has its own cases (18-12, part 3).
     catalogueRowTagProvider.overrideWith((Ref ref, CatalogueRowRef row) => null),
+    // The category list under an empty field is not the subject of this file: it lists nothing.
+    catalogRepositoryProvider.overrideWithValue(_NoCatalog()),
     catalogueSearchClockProvider.overrideWithValue(clock),
     catalogueOnlineAvailabilityProvider.overrideWithValue(cleared),
     if (!useProductionRepository)
@@ -410,14 +434,19 @@ void main() {
             _cand('sol:1', 'Test Planet', ObjectFamily.solarSystem, source: 'catalogue_portions'),
           ]);
       final _App app = await _mount(tester, locals: <CatalogueLocalSource>[names]);
-      await _type(tester, 'panstarrs');
+      await _type(tester, 'xqzvk');
       expect(_groupLabels(tester), <String>['Stars', 'Deep sky', 'Solar system', 'Small bodies', 'Satellites']);
       // One row each, in the one row form, never a count.
       for (final String label in <String>['Stars', 'Deep sky', 'Solar system', 'Small bodies', 'Satellites']) {
         expect(_inGroup(label, find.byType(AstrListRow)), findsOneWidget, reason: label);
       }
       expect(find.textContaining('1 result'), findsNothing);
-      expect(app.container.read(catalogueSearchViewProvider).groups.map((CatalogueGroupView g) => g.family),
+      expect(
+          app.container
+              .read(catalogueSearchViewProvider)
+              .groups
+              .where((CatalogueGroupView g) => g.hits.isNotEmpty)
+              .map((CatalogueGroupView g) => g.family),
           <ObjectFamily>[ObjectFamily.star, ObjectFamily.deepSky, ObjectFamily.solarSystem, ObjectFamily.smallBody, ObjectFamily.artificialSatellite]);
     });
 
@@ -449,9 +478,8 @@ void main() {
       final _Remote jpl = _Remote('jpl_sbdb');
       jpl.then((CatalogueSearchQuery q) => _jplRows(q));
       final _App app = await _mount(tester, remotes: <CatalogueRemoteSource>[jpl]);
-      await _type(tester, 'panstarrs');
-      await tester.tap(find.text('Search small bodies online'));
-      await _flush(tester);
+      // A name is asked of every service in the background once the text rests: no choice to tap.
+      await _typeAndAsk(tester, app, 'panstarrs');
       final CatalogueRouteCandidates offered = app.container.read(catalogueRouteCandidatesProvider);
       expect(offered.peek('sbdb:C/2025R3-A'), isNull, reason: 'ranking and typing offer nothing');
       await tester.tap(_row('C/2025 R3-A (PANSTARRS)'));
@@ -466,12 +494,12 @@ void main() {
       _release(<_Remote>[jpl]);
     });
 
-    testWidgets('a Popular row shows its magnitude pill only when known and matches by alias', (WidgetTester tester) async {
+    testWidgets('a Popular row matches by alias and shows no magnitude pill', (WidgetTester tester) async {
       await _mount(tester);
       await _type(tester, 'ngc 224');
       expect(find.text('NGC 224 · Galaxy'), findsOneWidget);
       final AstrListRow andromeda = tester.widget<AstrListRow>(_row('Andromeda Galaxy (M31)'));
-      expect(andromeda.trailing, isA<AstrPill>(), reason: 'Andromeda has a catalogue magnitude');
+      expect(andromeda.trailing, isNull, reason: 'a row ends in its verdict, never the magnitude; the tag is not under test here');
       expect(andromeda.subtitleMaxLines, isNull, reason: 'the subtitle wraps and is never cut short');
     });
 
@@ -485,233 +513,29 @@ void main() {
           release: 'sesame-1',
           rows: <CatalogueSearchCandidate>[_cand(hosted.value, 'Rosette Nebula', ObjectFamily.deepSky, source: 'sesame')]));
       final _App app = await _mount(tester, locals: <CatalogueLocalSource>[names], remotes: <CatalogueRemoteSource>[sesame]);
-      await _type(tester, 'rosette');
-      await tester.tap(find.text('Search stars online'));
-      await _flush(tester);
+      await _typeAndAsk(tester, app, 'rosette');
       expect(_row('Rosette Nebula'), findsOneWidget);
       expect(app.container.read(catalogueSearchViewProvider).groups.single.hits, hasLength(1));
     });
   });
 
   group('independent states and Retry', () {
-    testWidgets('each service answers in its own group; only a recoverable one offers the small Retry',
-        (WidgetTester tester) async {
-      bool all(CatalogueSearchQuery q) => true;
-      final _Remote jpl = _Remote('jpl_sbdb', handles: all);
-      final _Remote satcat = _Remote('celestrak_satcat', handles: all);
-      final _Remote sesame = _Remote('sesame', handles: all);
-      jpl.then((CatalogueSearchQuery q) => _result('jpl_sbdb', q, CatalogueSourceState.timeout, reason: FailureReason.timeout));
-      satcat.then((CatalogueSearchQuery q) =>
-          _result('celestrak_satcat', q, CatalogueSourceState.rateLimited, reason: FailureReason.rateLimited));
-      sesame.then((CatalogueSearchQuery q) => _result('sesame', q, CatalogueSourceState.match, release: 's-1', rows: <CatalogueSearchCandidate>[
-            _cand('hip:77', 'Panstarrs Star', ObjectFamily.star, source: 'sesame'),
-          ]));
-      final _App app = await _mount(tester, remotes: <CatalogueRemoteSource>[jpl, satcat, sesame]);
-      await _type(tester, 'panstarrs');
-      await tester.tap(find.text('Search stars online'));
-      await _flush(tester);
-      app.clock.advance(const Duration(milliseconds: 600));
-      await _flush(tester);
-
-      // Stars answered with a row and no status line at all.
-      expect(_inGroup('Stars', _row('Panstarrs Star')), findsOneWidget);
-      expect(_inGroup('Stars', find.byType(AstrPill)), findsNothing);
-      // Small bodies timed out: the words name the service, never read as a miss, and Retry is the small icon.
-      expect(_inGroup('Small bodies', find.text('JPL took too long')), findsOneWidget);
-      expect(_inGroup('Small bodies', _retry()), findsOneWidget);
-      // Satellites are paused: no retry and no promised time.
-      expect(_inGroup('Satellites', find.text('Satellite search paused')), findsOneWidget);
-      expect(_inGroup('Satellites', _retry()), findsNothing);
-      expect(find.textContaining('No match'), findsNothing, reason: 'a failure is never a miss');
-      expect(app.container.read(catalogueSearchViewProvider).body, isNull);
-    });
-
-    testWidgets('Retry asks only the failed service again, shows its own searching state, and a recovered answer replaces the pill',
-        (WidgetTester tester) async {
-      final _Remote jpl = _Remote('jpl_sbdb');
-      final _Remote satcat = _Remote('celestrak_satcat');
-      jpl.then((CatalogueSearchQuery q) => _result('jpl_sbdb', q, CatalogueSourceState.timeout, reason: FailureReason.timeout));
-      satcat.then((CatalogueSearchQuery q) =>
-          _result('celestrak_satcat', q, CatalogueSourceState.match, release: 'sat-1', rows: <CatalogueSearchCandidate>[
-            _cand('norad:25544', 'Satellite One', ObjectFamily.artificialSatellite, source: 'celestrak_satcat'),
-          ]));
-      final _App app = await _mount(tester, remotes: <CatalogueRemoteSource>[jpl, satcat]);
-      await _type(tester, 'panstarrs');
-      await tester.tap(find.text('Search small bodies online'));
-      await _flush(tester);
-      app.clock.advance(const Duration(milliseconds: 600));
-      await _flush(tester);
-      expect(_inGroup('Small bodies', find.text('JPL took too long')), findsOneWidget);
-      final int asked = jpl.asked.length;
-
-      await tester.tap(_retry());
-      await tester.pump();
-      // While it runs the group is searching: the pill says so and the Retry is gone, so it cannot be pressed twice.
-      expect(_inGroup('Small bodies', find.text('Searching JPL')), findsOneWidget);
-      expect(_retry(), findsNothing);
-      expect(jpl.asked.length, asked + 1);
-      jpl.waiting.single.complete(_jplRows(CatalogueSearchQuery.parse('panstarrs')));
-      await _flush(tester);
-      expect(_inGroup('Small bodies', find.byType(AstrPill)), findsNothing, reason: 'recovered: no status, no toast');
-      expect(_row('C/2025 R3-A (PANSTARRS)'), findsOneWidget);
-      expect(satcat.asked, isEmpty, reason: 'the other service was not asked again');
-      _release(<_Remote>[jpl]);
-    });
-
-    testWidgets('an offline answer is its own state, not a failure to reach, and says Popular objects only',
-        (WidgetTester tester) async {
-      final _Remote jpl = _Remote('jpl_sbdb');
-      jpl.then((CatalogueSearchQuery q) => _result('jpl_sbdb', q, CatalogueSourceState.unavailable, reason: FailureReason.offline));
-      final _App app = await _mount(tester, remotes: <CatalogueRemoteSource>[jpl]);
-      await _type(tester, 'zzzzq');
-      await tester.tap(find.text('Search small bodies online'));
-      await _flush(tester);
-      app.clock.advance(const Duration(milliseconds: 600));
-      await _flush(tester);
-      expect(_inGroup('Small bodies', find.text('Offline')), findsOneWidget);
-      expect(find.textContaining("Couldn't reach"), findsNothing);
-      expect(_scope(tester), 'Popular objects only');
-      expect(find.text('Offline'), findsWidgets);
-      expect(find.textContaining('not a confirmed miss'), findsOneWidget);
-      expect(find.text('No match'), findsNothing);
-      // Popular still answers while offline.
-      await _type(tester, 'mars');
-      expect(_row('Mars'), findsOneWidget);
-    });
-
-    testWidgets('an outage reads Couldn\'t reach with Retry, and the whole body says Search unavailable, never No match',
-        (WidgetTester tester) async {
-      final _Remote jpl = _Remote('jpl_sbdb');
-      jpl.then((CatalogueSearchQuery q) =>
-          _result('jpl_sbdb', q, CatalogueSourceState.unavailable, reason: FailureReason.providerUnavailable));
-      final _App app = await _mount(tester, remotes: <CatalogueRemoteSource>[jpl]);
-      await _type(tester, 'zzzzq');
-      await tester.tap(find.text('Search small bodies online'));
-      await _flush(tester);
-      app.clock.advance(const Duration(milliseconds: 600));
-      await _flush(tester);
-      expect(_inGroup('Small bodies', find.text("Couldn't reach JPL")), findsOneWidget);
-      expect(_inGroup('Small bodies', _retry()), findsOneWidget);
-      expect(find.text('Search unavailable'), findsOneWidget);
-      expect(find.text('No match'), findsNothing);
-      expect(find.byType(AstrStatus), findsOneWidget, reason: 'the whole-body status appears at most once');
-    });
-
-    testWidgets('a service that is not cleared is visibly unavailable and a rate limit says so without a time',
-        (WidgetTester tester) async {
-      final _Remote sesame = _Remote('sesame');
-      sesame.then((CatalogueSearchQuery q) => _result('sesame', q, CatalogueSourceState.unavailable, reason: FailureReason.denied));
-      final _Remote jpl = _Remote('jpl_sbdb', handles: (CatalogueSearchQuery q) => true);
-      jpl.then((CatalogueSearchQuery q) => _result('jpl_sbdb', q, CatalogueSourceState.rateLimited, reason: FailureReason.rateLimited));
-      final _App app = await _mount(tester, remotes: <CatalogueRemoteSource>[sesame, jpl]);
-      await _type(tester, 'zzzzq');
-      await tester.tap(find.text('Search stars online'));
-      await _flush(tester);
-      app.clock.advance(const Duration(milliseconds: 600));
-      await _flush(tester);
-      expect(_inGroup('Stars', find.text('Star search not available')), findsOneWidget);
-      expect(_inGroup('Small bodies', find.text('JPL is busy · Try again shortly')), findsOneWidget);
-      expect(_retry(), findsNothing);
-      // Not cleared was not asked, so it is never named in the scope.
-      expect(_scope(tester), isNot(contains('Sesame')));
-    });
-
     testWidgets('a confirmed miss is claimed only inside the declared complete scope, by name', (WidgetTester tester) async {
       final _Remote jpl = _Remote('jpl_sbdb', handles: (CatalogueSearchQuery q) => q.route == CatalogueSearchRoute.smallBody);
       jpl.then((CatalogueSearchQuery q) => _result('jpl_sbdb', q, CatalogueSourceState.noMatch, complete: true, release: 'sbdb-1'));
       final _App app = await _mount(tester, remotes: <CatalogueRemoteSource>[jpl], locals: <CatalogueLocalSource>[_Exact()]);
       await _type(tester, 'C/2025 R3');
-      // Before the pause nothing is claimed: the service is pending.
-      expect(find.text('No match'), findsNothing);
-      expect(find.text('Searching JPL'), findsOneWidget);
+      // Before the pause nothing is claimed: the service is pending, and the screen says so with the spinner alone.
+      expect(find.text('No results found'), findsNothing);
+      expect(find.byType(AstrSpinner), findsOneWidget);
       app.clock.advance(const Duration(milliseconds: 600));
       await _flush(tester);
-      expect(find.text('No match'), findsOneWidget);
-      expect(find.textContaining('Nothing matched in Popular objects and live JPL'), findsOneWidget);
-      expect(_scope(tester), 'Searched Popular objects and live JPL');
-    });
-  });
-
-  group('scope line', () {
-    testWidgets('names what ran: Popular while typing, the service only once it answered, nothing for a pending one',
-        (WidgetTester tester) async {
-      final _Remote jpl = _Remote('jpl_sbdb');
-      final _App app = await _mount(tester, remotes: <CatalogueRemoteSource>[jpl]);
-      expect(_scope(tester), '', reason: 'an empty field shows no scope');
-      await _type(tester, 'panstarrs');
-      expect(_scope(tester), 'Searched Popular objects');
-      await tester.tap(find.text('Search small bodies online'));
-      await tester.pump();
-      app.clock.advance(const Duration(milliseconds: 600));
-      await _flush(tester);
-      expect(_scope(tester), startsWith('Searching Popular objects'));
-      jpl.waiting.single.complete(_jplRows(CatalogueSearchQuery.parse('panstarrs')));
-      await _flush(tester);
-      expect(_scope(tester), 'Searched Popular objects and live JPL');
-      await _type(tester, '');
-      expect(_scope(tester), '');
-      _release(<_Remote>[jpl]);
-    });
-
-    testWidgets('a truncated group and a truncated search both say Showing the first 50 and keep their rows',
-        (WidgetTester tester) async {
-      final _Remote jpl = _Remote('jpl_sbdb');
-      jpl.then((CatalogueSearchQuery q) => _jplRows(q, n: 3, truncated: true));
-      final _App app = await _mount(tester, remotes: <CatalogueRemoteSource>[jpl]);
-      await _type(tester, 'panstarrs');
-      await tester.tap(find.text('Search small bodies online'));
-      await _flush(tester);
-      app.clock.advance(const Duration(milliseconds: 600));
-      await _flush(tester);
-      expect(_inGroup('Small bodies', find.text('Showing the first 50 · Refine your search')), findsOneWidget);
-      expect(_inGroup('Small bodies', find.byType(AstrListRow)), findsNWidgets(3));
-      expect(find.text('No match'), findsNothing);
+      expect(find.text('No results found'), findsOneWidget);
+      expect(find.textContaining('Nothing matched'), findsNothing, reason: 'no scope sentence, no per-source words');
     });
   });
 
   group('explicit online choices', () {
-    testWidgets('a bare name sends nothing; each Search online row sends the text to its one service once',
-        (WidgetTester tester) async {
-      final _Remote jpl = _Remote('jpl_sbdb');
-      final _Remote satcat = _Remote('celestrak_satcat');
-      final _Remote sesame = _Remote('sesame');
-      final _App app = await _mount(tester, remotes: <CatalogueRemoteSource>[jpl, satcat, sesame]);
-      await _type(tester, 'panstarrs');
-      app.clock.advance(const Duration(seconds: 5));
-      await _flush(tester);
-      expect(<int>[jpl.asked.length, satcat.asked.length, sesame.asked.length], <int>[0, 0, 0],
-          reason: 'D-06: bare input is never sent on its own, not even after the pause');
-      expect(_heading('Search online'), findsOneWidget);
-      expect(find.text('Search stars online'), findsOneWidget);
-      expect(find.text('Search small bodies online'), findsOneWidget);
-      expect(find.text('Search satellites online'), findsOneWidget);
-
-      await tester.tap(find.text('Search small bodies online'));
-      await _flush(tester);
-      expect(jpl.asked, <String>['panstarrs'], reason: 'one explicit service, asked at once');
-      expect(satcat.asked, isEmpty);
-      expect(sesame.asked, isEmpty);
-      expect(find.text('Search small bodies online'), findsNothing, reason: 'the row is replaced by its group');
-      expect(find.text('Search stars online'), findsOneWidget);
-      _release(<_Remote>[jpl]);
-    });
-
-    testWidgets('a family that is not cleared keeps its row, says Not available and sends nothing', (WidgetTester tester) async {
-      final _Remote jpl = _Remote('jpl_sbdb');
-      final _App app = await _mount(tester,
-          remotes: <CatalogueRemoteSource>[jpl],
-          cleared: const <ObjectFamily, bool>{ObjectFamily.star: false, ObjectFamily.smallBody: false, ObjectFamily.artificialSatellite: false});
-      await _type(tester, 'panstarrs');
-      expect(find.text('Not available'), findsNWidgets(3));
-      final AstrListRow row = tester.widget<AstrListRow>(_row('Search small bodies online'));
-      expect(row.enabled, isFalse);
-      expect(row.semanticLabel, 'Small bodies online search, not available');
-      await tester.tap(_row('Search small bodies online'), warnIfMissed: false);
-      app.clock.advance(const Duration(seconds: 5));
-      await _flush(tester);
-      expect(jpl.asked, isEmpty);
-    });
-
     testWidgets('a bare number offers only the namespaces that can hold it, asks nothing, and routes the chosen one',
         (WidgetTester tester) async {
       final _Remote satcat = _Remote('celestrak_satcat', handles: (CatalogueSearchQuery q) => q.route == CatalogueSearchRoute.satcat);
@@ -747,7 +571,7 @@ void main() {
       final _App app = await _mount(tester, remotes: <CatalogueRemoteSource>[sesame]);
       await _typeAndAsk(tester, app, 'NGC 99999');
       expect(sesame.asked, isEmpty);
-      expect(find.text('No match'), findsOneWidget);
+      expect(find.text('No results found'), findsOneWidget);
       await _typeAndAsk(tester, app, '99999999');
       expect(find.textContaining('NGC 99999999'), findsNothing);
       expect(_row('PGC 99999999'), findsOneWidget, reason: 'only the catalogue that can hold it');
@@ -857,11 +681,8 @@ void main() {
         (WidgetTester tester) async {
       final _Remote jpl = _Remote('jpl_sbdb');
       final _App app = await _mount(tester, remotes: <CatalogueRemoteSource>[jpl]);
-      await _type(tester, 'panstarrs');
-      await tester.tap(find.text('Search small bodies online'));
-      await _flush(tester);
-      app.clock.advance(const Duration(milliseconds: 600));
-      await _flush(tester);
+      // The name is asked of every service in the background once the text rests.
+      await _typeAndAsk(tester, app, 'panstarrs');
       final Completer<CatalogueSearchSourceResult> old = jpl.waiting.single;
       // The person edits: the old request is abandoned, and its late answer shows nowhere.
       await _type(tester, 'atlas');
@@ -869,16 +690,13 @@ void main() {
       await _flush(tester);
       expect(_row('C/2025 R3-A (PANSTARRS)'), findsNothing);
       expect(find.text('Small bodies'), findsNothing);
-      expect(_scope(tester), isNot(contains('JPL')));
       _release(<_Remote>[jpl]);
     });
 
     testWidgets('leaving the screen while a service is still answering is quiet', (WidgetTester tester) async {
       final _Remote jpl = _Remote('jpl_sbdb');
       final _App app = await _mount(tester, remotes: <CatalogueRemoteSource>[jpl]);
-      await _type(tester, 'panstarrs');
-      await tester.tap(find.text('Search small bodies online'));
-      await _flush(tester);
+      await _typeAndAsk(tester, app, 'panstarrs');
       await tester.pumpWidget(const SizedBox());
       // The answer arrives after the screen is gone: nothing is drawn, nothing throws.
       jpl.waiting.single.complete(_jplRows(CatalogueSearchQuery.parse('panstarrs')));
@@ -907,50 +725,21 @@ void main() {
   });
 
   group('layout and accessibility', () {
-    testWidgets('at 320 wide with 200 percent text the field, scope line, pills, long names and choices wrap and overflow nothing',
+    testWidgets('at 320 wide with 200 percent text the field, rows, long names and choices wrap and overflow nothing',
         (WidgetTester tester) async {
       final _Remote jpl = _Remote('jpl_sbdb');
       jpl.then((CatalogueSearchQuery q) => _result('jpl_sbdb', q, CatalogueSourceState.match, release: 'sbdb-1', rows: <CatalogueSearchCandidate>[
             _cand('sbdb:C/2025R3-B', 'C/2025 R3-B (PANSTARRS) with an unusually long fragment name that must wrap', ObjectFamily.smallBody,
                 matched: 'C/2025 R3-B', source: 'jpl_sbdb'),
           ]));
-      // The empty-field Popular rows (a leading image beside a magnitude pill) overflow the shared list row by
-      // 12 px at this width and scale. It was so before this plan and is a deferred item. They are on screen only
-      // until the first character is typed, so that overflow alone is ignored until then.
-      final void Function(FlutterErrorDetails)? original = FlutterError.onError;
-      bool popularRows = true;
-      FlutterError.onError = (FlutterErrorDetails details) {
-        if (popularRows && details.exceptionAsString().contains('overflowed')) return;
-        original!(details);
-      };
-      addTearDown(() => FlutterError.onError = original);
       final _App app = await _mount(tester, remotes: <CatalogueRemoteSource>[jpl], size: const Size(320, 2400), textScale: 2);
-      popularRows = false;
-      await _type(tester, 'panstarrs');
-      await tester.tap(find.text('Search small bodies online'));
-      await _flush(tester);
-      app.clock.advance(const Duration(milliseconds: 600));
-      await _flush(tester);
+      await _typeAndAsk(tester, app, 'panstarrs');
       expect(tester.takeException(), isNull, reason: 'no overflow in any state this screen draws for a search');
       final AstrListRow row = tester.widget<AstrListRow>(find.byWidgetPredicate(
           (Widget w) => w is AstrListRow && w.title.startsWith('C/2025 R3-B')));
       expect(row.subtitleMaxLines, isNull);
-      expect(find.text('C/2025 R3-B · Small body'), findsOneWidget, reason: 'the distinguishing suffix is kept whole');
+      expect(find.text('C/2025 R3-B · Comet'), findsOneWidget, reason: 'the distinguishing suffix is kept whole; a comet says Comet');
       expect(find.byType(SingleChildScrollView), findsNothing, reason: 'nothing scrolls sideways');
-    });
-
-    testWidgets('every row is one focus stop with one spoken label; the search online row names its family and state',
-        (WidgetTester tester) async {
-      final SemanticsHandle handle = tester.ensureSemantics();
-      await _mount(tester);
-      await _type(tester, 'ngc 224');
-      expect(tester.getSemantics(_row('Andromeda Galaxy (M31)')).label,
-          startsWith('Andromeda Galaxy (M31), Galaxy, NGC 224, magnitude 3.4'),
-          reason: 'one label names the object, its kind, the matched designation and its magnitude');
-      await _type(tester, 'mars');
-      expect(tester.getSemantics(_row('Search stars online')).label, startsWith('Stars online search'));
-      expect(tester.getSemantics(_row('Search small bodies online')).label, startsWith('Small bodies online search'));
-      handle.dispose();
     });
 
     testWidgets('a settled online answer is announced once, politely; local edits and rebuilds say nothing',
@@ -969,34 +758,12 @@ void main() {
       await _type(tester, 'panstarrs c');
       await _type(tester, 'panstarrs');
       expect(said, isEmpty, reason: 'local edits are never narrated');
-      await tester.tap(find.text('Search small bodies online'));
-      await _flush(tester);
       app.clock.advance(const Duration(milliseconds: 600));
       await _flush(tester);
       expect(said, <String>['Small bodies: 2 results']);
       await tester.pump(const Duration(seconds: 2));
       await _flush(tester);
       expect(said, hasLength(1), reason: 'once per settlement');
-    });
-  });
-
-  group('the production repository', () {
-    testWidgets('nothing is cleared: Satellites and Deep sky read as not available, no row is a miss, and the online rows are disabled',
-        (WidgetTester tester) async {
-      final _App app = await _mount(tester, useProductionRepository: true, cleared: const <ObjectFamily, bool>{});
-      await _typeAndAsk(tester, app, 'NORAD 25545');
-      await _loadReal(tester);
-      expect(_inGroup('Satellites', find.text('Satellite search not available')), findsOneWidget);
-      expect(find.text('No match'), findsOneWidget, reason: 'a local miss inside Popular objects only, said as such');
-      expect(find.textContaining('Nothing matched in Popular objects'), findsOneWidget);
-      expect(_scope(tester), 'Searched Popular objects');
-
-      await _typeAndAsk(tester, app, 'PGC 12345');
-      await _loadReal(tester);
-      expect(_inGroup('Deep sky', find.text('Deep-sky search not available')), findsOneWidget);
-
-      await _typeAndAsk(tester, app, 'panstarrs');
-      expect(tester.widget<AstrListRow>(_row('Search small bodies online')).enabled, isFalse);
     });
   });
 
@@ -1044,16 +811,18 @@ void main() {
       expect(_inGroup('Satellites', _row('International Space Station')), findsOneWidget);
     });
 
-    testWidgets('a bare name is prefilled and shows local rows, but nothing is sent until a family is chosen',
+    testWidgets('a bare name is prefilled and shows local rows, and is asked of the services at once, as if submitted',
         (WidgetTester tester) async {
       final _Remote jpl = _Remote('jpl_sbdb');
       await _mount(tester, remotes: <CatalogueRemoteSource>[jpl], location: CatalogueHandoff.location('mars', token: '1'));
       await _flush(tester);
       expect(field(tester), 'mars');
       expect(_row('Mars'), findsOneWidget);
-      expect(jpl.asked, isEmpty);
+      // A hand-over is a submit: with no choice of service to make, the name goes to every service, once.
+      expect(jpl.asked, hasLength(1));
       expect(keyboardRaised(tester), isFalse);
-      expect(find.text('Search small bodies online'), findsOneWidget);
+      expect(find.textContaining('Search small bodies online'), findsNothing, reason: 'there are no Search online rows');
+      _release(<_Remote>[jpl]);
     });
 
     testWidgets('a later hand-over into the retained screen prefills again, even with the same text', (WidgetTester tester) async {
@@ -1093,7 +862,9 @@ void main() {
     testWidgets('Objects without a hand-over starts empty and unchanged', (WidgetTester tester) async {
       await _mount(tester);
       expect(field(tester), '');
-      expect(_heading('Popular'), findsOneWidget);
+      expect(find.text('Celestial Objects'), findsOneWidget);
+      expect(find.text('Planets'), findsOneWidget, reason: 'the category tabs sit under the field');
+      expect(find.byType(AstrSearchGroup), findsNothing, reason: 'nothing is searched');
       expect(keyboardRaised(tester), isFalse);
     });
   });
@@ -1124,6 +895,13 @@ void main() {
         iconPath: '',
         ra: 101.287,
         dec: -16.716);
+
+    /// Types [text] into the field, so its rows are on screen.
+    Future<void> search(WidgetTester tester, String text) async {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pump();
+      await _flush(tester);
+    }
 
     Future<VisibilityRig> mountRoute(
       WidgetTester tester, {
@@ -1219,11 +997,23 @@ void main() {
       await _loadReal(tester);
       await _flush(tester);
       _router = router;
+      // The rows are search results now: type the name so Sirius is on screen.
+      await search(tester, 'sirius');
       return rig;
     }
 
     AstrListRow siriusRow(WidgetTester tester) =>
         tester.widget<AstrListRow>(_row('Sirius'));
+
+    /// A row ends in its verdict pill (owner-directed, Phase 18 UAT): the window and note it once carried under the name
+    /// are gone, and a verdict that is "can't be compared" is not drawn at all.
+    AstrPill? pillOf(WidgetTester tester, String title) {
+      final Widget? trailing = tester.widget<AstrListRow>(_row(title)).trailing;
+      return trailing is ExcludeSemantics ? trailing.child as AstrPill : null;
+    }
+
+    String? tagLabel(WidgetTester tester) => pillOf(tester, 'Sirius')?.text;
+    bool tagQuiet(WidgetTester tester) => pillOf(tester, 'Sirius')!.quiet;
 
     Future<void> move(WidgetTester tester, VisibilityRig rig, DateTime to,
         {DateTime? clock}) async {
@@ -1252,11 +1042,10 @@ void main() {
       final VisibilityRig rig = await mountRoute(tester);
       // Before the window: from. Every identity is on screen; the tag is its own line under the subtitle.
       expect(_row('Sirius'), findsOneWidget);
-      expect(siriusRow(tester).visibility, isNotNull);
-      expect(siriusRow(tester).visibility!.label, 'Excellent');
-      expect(siriusRow(tester).visibility!.window, 'from 22:55');
-      expect(siriusRow(tester).visibility!.quiet, isFalse);
-      expect(siriusRow(tester).semanticLabel, contains('Excellent, from 22:55'),
+      expect(tagLabel(tester), isNotNull);
+      expect(tagLabel(tester), 'Excellent');
+      expect(tagQuiet(tester), isFalse);
+      expect(siriusRow(tester).semanticLabel, contains('Excellent'),
           reason: 'one spoken name carries the tag');
       expect(rig.targets.fixedSkyBySource['HIP 32349'], 1);
       expect(rig.weather.reads, 1);
@@ -1278,13 +1067,11 @@ void main() {
       expect(card(tester).verdict, 'Visible now');
       expect(card(tester).mark, AstrGuidanceMark.eye);
       await back(tester);
-      expect(siriusRow(tester).visibility!.window, 'until 00:50 tomorrow');
-      expect(siriusRow(tester).visibility!.label, 'Excellent');
+      expect(tagLabel(tester), 'Excellent');
 
       // Beyond it: ended, on the row and on the detail.
       await move(tester, rig, visibilityUtc(12, 0, 30));
-      expect(siriusRow(tester).visibility!.label, 'Ended');
-      expect(siriusRow(tester).visibility!.window, 'ended 00:55');
+      expect(tagLabel(tester), 'Ended');
       await openSirius(tester);
       expect(card(tester).state, AstrGuidanceState.noWindow);
       expect(card(tester).verdict, 'Ended at 00:55');
@@ -1302,8 +1089,7 @@ void main() {
         (WidgetTester tester) async {
       await mountRoute(tester,
           targets: VisibilityTargets()..altitude = (DateTime t) => -20);
-      expect(siriusRow(tester).visibility!.label, 'Not visible');
-      expect(siriusRow(tester).visibility!.window, isNull);
+      expect(tagLabel(tester), 'Not visible');
       await openSirius(tester);
       expect(card(tester).state, AstrGuidanceState.noWindow);
       expect(card(tester).verdict, 'Not observable tonight');
@@ -1313,7 +1099,7 @@ void main() {
     testWidgets('cloud-only: Too cloudy is not Not visible, on both surfaces',
         (WidgetTester tester) async {
       await mountRoute(tester, weather: VisibilityWeather()..cloud = 95);
-      expect(siriusRow(tester).visibility!.label, 'Too cloudy');
+      expect(tagLabel(tester), 'Too cloudy');
       await openSirius(tester);
       expect(card(tester).state, AstrGuidanceState.cloudOnly);
       expect(card(tester).verdict, 'Too cloudy');
@@ -1324,8 +1110,7 @@ void main() {
         'a forecast gap keeps the clear-sky answer and says clouds are not included on both surfaces',
         (WidgetTester tester) async {
       await mountRoute(tester, weather: VisibilityWeather()..hours = 6);
-      expect(siriusRow(tester).visibility!.label, 'Excellent');
-      expect(siriusRow(tester).visibility!.note, 'Clouds not included');
+      expect(tagLabel(tester), 'Excellent');
       await openSirius(tester);
       expect(card(tester).note,
           'Cloud forecast unavailable · Clouds not included');
@@ -1337,23 +1122,27 @@ void main() {
         'an unknown brightness is a quiet statement on the row and no verdict on the detail',
         (WidgetTester tester) async {
       await mountRoute(tester, object: siriusUnknown);
-      expect(siriusRow(tester).visibility!.label, 'Brightness unknown');
-      expect(siriusRow(tester).visibility!.quiet, isTrue);
+      expect(tagLabel(tester), 'Brightness unknown');
+      expect(tagQuiet(tester), isTrue);
       await openSirius(tester);
       expect(card(tester).state, AstrGuidanceState.unknownBrightness);
       expect(card(tester).verdict, isNull);
     });
 
-    testWidgets('rows with no model are identity only; a deep-sky row says plainly it has no verdict', (WidgetTester tester) async {
+    testWidgets('rows with no model are identity only; a deep-sky row draws no verdict at all', (WidgetTester tester) async {
       final VisibilityRig rig = await mountRoute(tester);
-      AstrRowVisibility? tag(String title) => tester.widget<AstrListRow>(_row(title)).visibility;
+      Future<AstrPill?> pill(String query, String title) async {
+        await search(tester, query);
+        return pillOf(tester, title);
+      }
+
       // The Sun is not scored (its daytime visibility is excluded) and a constellation has no brightness.
-      expect(tag('Sun'), isNull);
-      expect(tag('Orion'), isNull);
-      // A planet is scored through its canonical identity and a deep-sky object is an extended source.
-      expect(tag('Mars'), isNotNull);
-      expect(tag('Andromeda Galaxy (M31)')!.quiet, isTrue);
-      expect(tag('Andromeda Galaxy (M31)')!.label, "Brightness can't be compared · No naked-eye verdict");
+      expect(await pill('sun', 'Sun'), isNull);
+      expect(await pill('orion', 'Orion'), isNull);
+      // A planet is scored through its canonical identity.
+      expect(await pill('mars', 'Mars'), isNotNull);
+      // A deep-sky object is an extended source: "Brightness can't be compared" is never drawn on a row.
+      expect(await pill('andromeda', 'Andromeda Galaxy (M31)'), isNull);
       expect(rig.targets.fixedSkyBySource, isNotEmpty);
       // No row asked more than once for its geometry.
       expect(rig.targets.fixedSkyBySource.values.every((int n) => n == 1), isTrue);
@@ -1368,16 +1157,16 @@ void main() {
       final VisibilityRig rig = await mountRoute(tester, targets: targets);
       expect(_row('Sirius'), findsOneWidget,
           reason: 'identity is on screen before any verdict');
-      expect(siriusRow(tester).visibility!.label, 'Checking visibility');
-      expect(siriusRow(tester).visibility!.quiet, isTrue);
+      expect(tagLabel(tester), 'Checking visibility');
+      expect(tagQuiet(tester), isTrue);
 
       await move(tester, rig, visibilityUtc(12, 20, 30));
-      expect(siriusRow(tester).visibility!.label, 'Not visible',
+      expect(tagLabel(tester), 'Not visible',
           reason: 'the next night, from its own calculation');
       hold.complete();
       await _flush(tester);
       await _flush(tester);
-      expect(siriusRow(tester).visibility!.label, 'Not visible',
+      expect(tagLabel(tester), 'Not visible',
           reason: 'the late answer for the first night was dropped');
       expect(rig.targets.fixedSkyBySource['HIP 32349'], 2, reason: 'one calculation for each night, no more');
     });

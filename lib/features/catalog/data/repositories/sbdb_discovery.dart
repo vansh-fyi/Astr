@@ -146,6 +146,16 @@ SbdbEnvelope parseSbdbDiscovery(Uint8List body, {required int status}) {
     return malformed;
   }
   if (decoded is! Map<String, Object?>) return malformed;
+  // JPL's own "no such object" reply is a bare error document with no signature block, so it is read
+  // first and only in that exact shape: the message, the code JPL puts in it, and nothing else.
+  if (decoded['message'] == _kNotFound &&
+      !decoded.containsKey('signature') &&
+      !decoded.containsKey('list') &&
+      !decoded.containsKey('object') &&
+      !decoded.containsKey('orbit') &&
+      decoded['code'] == '200') {
+    return const SbdbEnvelope(SbdbEnvelopeKind.notFound);
+  }
   final Object? signature = decoded['signature'];
   if (signature is! Map<String, Object?> ||
       signature['version'] != SbdbOrbitParser.apiVersion ||
@@ -265,7 +275,7 @@ final class SbdbDiscovery implements CatalogueRemoteSource, CatalogueRemoteSourc
       query.route == CatalogueSearchRoute.smallBody && query.isExplicitDesignation && query.designation != null;
 
   bool _isNameSearch(CatalogueSearchQuery query) =>
-      query.route == CatalogueSearchRoute.nameCandidates && query.onlineFamily == ObjectFamily.smallBody;
+      query.asksFamily(ObjectFamily.smallBody);
 
   @override
   bool handles(CatalogueSearchQuery query) => _isExact(query) || _isNameSearch(query);

@@ -234,6 +234,7 @@ final class HttpOrbitProviderTransport implements IOrbitProviderTransport, IDisc
     'tapvizier.cds.unistra.fr',
     'gea.esac.esa.int',
     'ssd-api.jpl.nasa.gov',
+    'ssd.jpl.nasa.gov',
     'celestrak.org',
   };
 

@@ -37,7 +37,9 @@ import 'package:astr/features/catalog/presentation/providers/catalog_repository_
 import 'package:astr/features/catalog/presentation/providers/catalogue_artifacts_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/catalogue_observing_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/catalogue_recents_provider.dart';
-import 'package:astr/features/catalog/presentation/providers/catalogue_search_provider.dart' show catalogueActiveSatellitesSourceProvider;
+import 'package:astr/features/catalog/data/repositories/catalogue_search_provider_registry.dart' show CatalogueSearchClearance;
+import 'package:astr/features/catalog/presentation/providers/catalogue_search_provider.dart'
+    show catalogueActiveSatellitesSourceProvider, catalogueSearchClearanceProvider;
 import 'package:astr/features/catalog/presentation/providers/iss_tracking_provider.dart';
 import 'package:astr/features/catalog/presentation/screens/catalog_screen.dart';
 import 'package:astr/features/catalog/presentation/screens/object_detail_screen.dart';
@@ -167,7 +169,7 @@ void main() {
       expect(naturalSatelliteData.map((NaturalSatelliteData moon) => moon.idText), isNot(contains(kIssObjectId)));
     });
 
-    test('the bundled catalogue answers it by id and lists it in no category', () async {
+    test('the bundled catalogue answers it by id and lists it under Satellites after the Moon, but not in the seed', () async {
       final CatalogRepositoryImpl repository = CatalogRepositoryImpl();
       final DataEnvelope<CelestialObject> answer = await repository.getObjectData(kIssObjectId);
       expect(answer.availability, Availability.available);
@@ -176,8 +178,13 @@ void main() {
       expect(answer.payload!.type, CelestialType.satellite);
 
       final List<CelestialObject> all = (await repository.getAllObjects()).getOrElse((_) => <CelestialObject>[]);
-      expect(all, hasLength(32));
-      expect(all.map((CelestialObject o) => o.id), isNot(contains(kIssObjectId)));
+      expect(all, hasLength(138));
+      expect(all.map((CelestialObject o) => o.id), isNot(contains(kIssObjectId)), reason: 'it is not a seed row');
+
+      // It is listed under Satellites: the Moon first, then the station (owner-directed, Phase 18 UAT).
+      final List<CelestialObject> satellites =
+          (await repository.getObjectsByType(CelestialType.satellite)).getOrElse((_) => <CelestialObject>[]);
+      expect(satellites.take(2).map((CelestialObject o) => o.id), <String>['moon', kIssObjectId]);
     });
 
     test('the lookup contract answers NORAD 25544 and the id with that one identity', () async {
@@ -269,6 +276,8 @@ void main() {
       final ProviderContainer scope = ProviderContainer(overrides: <Override>[
         // Rows are identity only in this route: the visibility tag has its own cases (18-12).
         catalogueRowTagProvider.overrideWith((Ref ref, CatalogueRowRef row) => null),
+        // A name is asked of every service in the background; this route asks none.
+        catalogueSearchClearanceProvider.overrideWithValue(const CatalogueSearchClearance.none()),
         locationServiceProvider.overrideWithValue(MockLocationService()),
         astrContextProvider.overrideWith(FakeAstrContextNotifier.new),
         weatherProvider.overrideWith(MockWeatherNotifier.new),
@@ -398,7 +407,16 @@ void main() {
         await type(tester, query);
         expect(find.byType(ObjectDetailScreen), findsNothing, reason: query);
         expect(issRow(), findsNothing, reason: query);
-        expect(find.text('No match'), findsOneWidget, reason: query);
+        if (query == '25544') {
+          // A bare number is never guessed: the person is asked what it is, and nothing is opened or asked.
+          expect(find.text('Choose what 25544 is'), findsOneWidget, reason: query);
+        } else if (query == 'NORAD') {
+          // With all 88 constellations listed, Dorado is a spelling away: a suggestion a tap alone would open.
+          expect(find.text('Did you mean'), findsOneWidget, reason: query);
+          expect(find.text('Dorado'), findsOneWidget, reason: query);
+        } else {
+          expect(find.text('No results found'), findsOneWidget, reason: query);
+        }
       }
       expect(repository.asked, isEmpty);
       expect(lookup.calls, isEmpty);
@@ -423,26 +441,31 @@ void main() {
       await back(tester);
     }
 
-    testWidgets('an empty field lists Recents, newest first, before Popular; nothing before the first visit',
+    /// Taps the field so it has focus: the Recents show (when there are any), with no heading.
+    Future<void> focusField(WidgetTester tester) async {
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      await settleIo(tester);
+    }
+
+    testWidgets('a focused empty field lists Recents, newest first, with no heading; the category list before the first visit',
         (WidgetTester tester) async {
       await app(tester);
-      // UI considerations: the section is omitted while the ledger is empty, and Popular still shows.
+      // Before any visit a focused field still shows the category list: there are no Recents to show.
+      await focusField(tester);
       expect(heading('Recents'), findsNothing);
-      expect(heading('Popular'), findsOneWidget);
-      expect(heading('Stars'), findsOneWidget);
-      expect(rowTitles(tester).first, 'Sirius', reason: 'the first Popular row, with no Recents above it');
+      expect(rowTitles(tester).first, 'Mercury', reason: 'the first row of the first category, Planets');
 
       await visit(tester, 'ISS', 'International Space Station');
       await visit(tester, 'NGC 224', 'Andromeda Galaxy (M31)');
       expect(container(tester).read(catalogueRecentsStoreProvider)!.recents,
           <ObjectId>[canonical('andromeda-galaxy'), _issId]);
 
-      // Clearing the field returns the empty state: Recents, newest first, then Popular.
+      // Clearing the field and focusing it shows Recents, newest first, and no heading.
       await type(tester, '');
-      expect(heading('Recents'), findsOneWidget);
-      expect(tester.getTopLeft(heading('Recents')).dy, lessThan(tester.getTopLeft(heading('Popular')).dy));
+      await focusField(tester);
+      expect(heading('Recents'), findsNothing, reason: 'the list is the Recents, unlabelled (owner-directed)');
       expect(rowTitles(tester).take(2), <String>['Andromeda Galaxy (M31)', 'International Space Station']);
-      expect(find.text('Sirius'), findsOneWidget);
       expect(find.byType(ObjectDetailScreen), findsNothing, reason: 'clearing is not a visit');
       expect(container(tester).read(catalogueRecentsStoreProvider)!.recents,
           <ObjectId>[canonical('andromeda-galaxy'), _issId]);
@@ -454,6 +477,7 @@ void main() {
       await back(tester);
       expect(container(tester).read(catalogueRecentsStoreProvider)!.recents,
           <ObjectId>[_issId, canonical('andromeda-galaxy')]);
+      await focusField(tester);
       expect(rowTitles(tester).take(2), <String>['International Space Station', 'Andromeda Galaxy (M31)']);
       expect(lookup.calls, isEmpty);
       expect(orbitClients, 0);
@@ -470,11 +494,11 @@ void main() {
           <ObjectId>[canonical('orion-nebula'), _issId], reason: 'three aliases, one slot');
       await finish(tester);
 
-      // A new run over the same storage lists them again before Popular.
+      // A new run over the same storage lists them again when the field is focused.
       await app(tester);
-      expect(heading('Recents'), findsOneWidget);
+      await focusField(tester);
+      expect(heading('Recents'), findsNothing);
       expect(rowTitles(tester).take(2), <String>['Orion Nebula (M42)', 'International Space Station']);
-      expect(tester.getTopLeft(heading('Recents')).dy, lessThan(tester.getTopLeft(heading('Popular')).dy));
       expect(container(tester).read(catalogueRecentsStoreProvider)!.recents,
           <ObjectId>[canonical('orion-nebula'), _issId]);
       await finish(tester);

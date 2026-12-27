@@ -100,7 +100,7 @@ void main() {
     expect(majorSatelliteIds, isNot(contains('90001')));
   });
 
-  test('ISS and other marker paths clip each sample to one day around epoch',
+  test('ISS and other marker paths clip each sample to two days around epoch',
       () async {
     final List<CelestrakSolution> orbits =
         CelestrakParser.active(_feed(), fetchedAt: _now).toList();
@@ -111,7 +111,7 @@ void main() {
       expect(path.samples, hasLength(361));
       expect(path.nearest(_now), 180);
       for (final int sign in <int>[-1, 1]) {
-        final DateTime edge = _now.add(Duration(days: sign));
+        final DateTime edge = _now.add(Duration(days: 2 * sign));
         expect(SkyPath.satellite(target, _site, edge)!.samples, hasLength(181));
         expect(
             SkyPath.satellite(
@@ -129,8 +129,7 @@ void main() {
     final SatellitePositions positions =
         await result.future.timeout(const Duration(seconds: 10));
     expect(positions.markers.length, greaterThan(1));
-    expect(positions.markers.every((SatelliteMarker m) => m.look.altitude >= 0),
-        isTrue);
+    expect(positions.markers.any((SatelliteMarker m) => m.look.altitude < 0), isTrue);
   });
 
   test('the local night spans midnight and both clock changes', () {
@@ -461,8 +460,7 @@ void main() {
 }
 
 /// 18-10, D-09: Objects hands one satellite to the Map by its exact NORAD number. The Map shows its own
-/// satellite layer and selects the satellite only where its provisional position is usable; where it is
-/// not, it says so and centres nothing. Objects fetches and computes nothing for it. It runs at the end of
+/// satellite layer and selects the satellite where its provisional position is usable on either side of the horizon. It runs at the end of
 /// the Map test above because a second Map cannot be built in one test run: its sky assets do not load again.
 Future<void> _handedOverSatellite(WidgetTester tester) async {
   // Which feed satellites the Map can place above the horizon at the test place and time.
@@ -476,7 +474,7 @@ Future<void> _handedOverSatellite(WidgetTester tester) async {
     layer.dispose();
     return got;
   }))!;
-  final Set<String> up = <String>{for (final SatelliteMarker m in positions.markers) m.orbit.identity.providerId};
+  final Set<String> up = <String>{for (final SatelliteMarker m in positions.markers) if (m.look.altitude >= 0) m.orbit.identity.providerId};
   final String aboveId = up.firstWhere((String id) => id != '25544');
   final String belowId = List<String>.generate(23, (int i) => '${90001 + i}').firstWhere((String id) => !up.contains(id));
 
@@ -518,7 +516,7 @@ Future<void> _handedOverSatellite(WidgetTester tester) async {
     }
   }
 
-  final Finder unavailable = find.text('Satellite position unavailable on the Map');
+  final Finder unavailable = find.text('Satellite position unavailable right now');
 
   // 1. A satellite the Map can place: selected, with its own path, and nothing else is.
   _Feed feed = _Feed()..policy = null;
@@ -531,13 +529,14 @@ Future<void> _handedOverSatellite(WidgetTester tester) async {
   expect(find.text('Showing Satellites'), findsOneWidget);
   expect(unavailable, findsNothing);
 
-  // 2. A satellite on the feed that is below the horizon: said so, nothing centred, the layer stays.
+  // 2. A satellite below the horizon can still be selected from Objects.
   await tester.pumpWidget(const SizedBox());
   feed = _Feed()..policy = null;
   painter = await openMap(belowId, feed);
-  await until(() => unavailable.evaluate().isNotEmpty);
-  expect(unavailable, findsOneWidget);
-  expect(painter.map.preview, isNull, reason: 'nothing is centred or selected');
+  await until(() => painter.map.preview != null);
+  expect(unavailable, findsNothing);
+  expect(painter.map.preview!.path.target.orbit!.identity.providerId, belowId);
+  expect(painter.satellites.any((SatelliteMarker marker) => marker.look.altitude < 0), isTrue);
   expect(painter.satellites, isNotEmpty, reason: 'the other satellites are still on the Map');
 
   // 3. A satellite the feed does not hold at all.

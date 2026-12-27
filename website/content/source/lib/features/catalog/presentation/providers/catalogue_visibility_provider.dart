@@ -32,6 +32,7 @@ import 'package:flutter/foundation.dart' show immutable, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/data/data_envelope.dart';
+import '../../../../core/design/astr_glass.dart' show AstrTone;
 import '../../../../core/engine/ephemeris/fixed_sky_astrometry.dart'
     show FixedSkyInput;
 import '../../../../core/providers/astronomy_observer_site_provider.dart';
@@ -934,6 +935,19 @@ final class CatalogueVisibilityTag extends Equatable {
   /// A state with no verdict (pending, unavailable) reads as the quiet info pill.
   final bool quiet;
 
+  /// The pill's tint for a verdict label; null for a state with no verdict. The tint is supplementary:
+  /// the words carry the meaning.
+  AstrTone? get tone => quiet
+      ? null
+      : switch (label) {
+          'Excellent' => AstrTone.auroraGreen,
+          'Good' => AstrTone.deepSpace,
+          'Fair' => AstrTone.sodiumAirglow,
+          'Poor' || 'Very poor' => AstrTone.oxygenAirglow,
+          'Too cloudy' || 'Not visible' || 'Ended' => AstrTone.spaceGrey,
+          _ => null,
+        };
+
   @override
   List<Object?> get props => <Object?>[label, window, note, quiet];
 }
@@ -1288,9 +1302,14 @@ CatalogueVisibilityRead projectCatalogueVisibility(
       return CatalogueVisibilityRead._(CatalogueVisibilityPhase.settled,
           visibility: v,
           tag: CatalogueVisibilityTag(
-              cause == CatalogueVisibilityCause.noAstronomicalNight
-                  ? 'No astronomical night'
-                  : words,
+              switch (cause) {
+                CatalogueVisibilityCause.noAstronomicalNight =>
+                  'No astronomical night',
+                // A row has little room: the card keeps the full sentence.
+                CatalogueVisibilityCause.incompatibleBrightness =>
+                  kCatalogueBrightnessNotComparable,
+                _ => words,
+              },
               quiet: true),
           guidance: guidance);
   }
@@ -1383,6 +1402,10 @@ final AutoDisposeFutureProviderFamily<CatalogueVisibilitySubject?,
           recorder.canonicalIdFor(row.routeKey));
   return subject.scored ? subject : null;
 });
+
+/// A row's pill for an extended source (a galaxy, nebula, cluster or comet), whose total magnitude cannot be
+/// held against the point-source limit. The browse list draws nothing for it.
+const String kCatalogueBrightnessNotComparable = "Brightness can't be compared";
 
 /// The tag of one displayed row, or null when the row has none to draw. It is asked only for rows the list
 /// builds, so work follows what is on screen and the scheduler's limits.

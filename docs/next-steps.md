@@ -205,6 +205,14 @@ For every screen, in this order: confirm the components it needs exist, build th
 
 **Acceptance for each screen:** zero hex, `Colors.*`, numeric size or numeric font in its files; every state has a test; a screenshot at one phone width and one narrow width is reviewed; no regressions in the other tests.
 
+### Object visibility and the event calendar
+
+- **Phase 18, Objects.** Add a text visibility label to the object row using the same observer-specific guidance as object detail. Use the selected place and observing night. Show the next or current observing window in local time where supported. Account for the target's brightness and the observer's sky conditions so a planet above the horizon does not imply naked-eye visibility. Give missing photometry, unavailable positions and missing weather explicit states. Compute labels progressively for visible rows and reuse results for the same scientific inputs.
+- **Phase 19, Home.** Replace Tonight's highlights with **Events of today**. Use the selected observing night so an event after midnight can still belong to that night's list. Show the event name, local event time, and visibility or the best local viewing window when supported. Keep the event's occurrence time and its viewing window as separate facts. Use Astr's shared event rows and pills.
+- **Phase 19, Forecast.** Add **Upcoming events** for the seven observing nights following Home's selected night. Group events by observing date and use the same rows, visibility guidance and state handling as Home. Use civil date arithmetic in the observer's zone. A valid empty period, a missing event catalogue and weather beyond forecast coverage each need their own state. When conditions cannot be forecast, show the astronomical window with weather marked unavailable.
+
+Home and Forecast need one event source with documented provenance, supported event types and date coverage. Use Astr's own qualified calculations or a source with redistribution terms. Evaluate overlapping visibility for events with multiple targets. Qualify the first event types against independent reference times, and test event ownership across midnight and DST, location and date changes, no-night cases and incomplete weather coverage. Asteria's public calendar and client code informed the feature structure. Astr uses its own observing model and component system.
+
 ## 7. Phase D: extensive catalogue and observing support (launch requirement)
 
 Implementation contract: [Extensive catalogue specification](catalogue-spec.md). The former combined corpus/star-map phase is replaced by:

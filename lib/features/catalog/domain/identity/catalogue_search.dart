@@ -254,6 +254,7 @@ final class CatalogueSearchQuery extends Equatable {
     required this.invalid,
     required this.choices,
     this.onlineFamily,
+    this.askAllFamilies = false,
   });
 
   /// Classifies [input]. [legacySlugs] are the seed keys the detail route still
@@ -368,6 +369,14 @@ final class CatalogueSearchQuery extends Equatable {
   /// The family the person chose for a name, which routes the name to that provider.
   final ObjectFamily? onlineFamily;
 
+  /// A name asked of every family's service at once, in the background: the person is not made to choose a
+  /// service, only receives what each one found. Only a name carries it.
+  final bool askAllFamilies;
+
+  /// Whether the name is being asked of [family]'s service: chosen by the person, or asked of every one.
+  bool asksFamily(ObjectFamily family) =>
+      route == CatalogueSearchRoute.nameCandidates && (onlineFamily == family || askAllFamilies);
+
   /// How the query is matched, which decides whether a miss can ever be final.
   QueryMode get mode => route == CatalogueSearchRoute.nameCandidates ? QueryMode.name : QueryMode.exact;
 
@@ -385,7 +394,7 @@ final class CatalogueSearchQuery extends Equatable {
         CatalogueSearchRoute.smallBody ||
         CatalogueSearchRoute.fixedCatalogue =>
           invalid == null && designation != null,
-        CatalogueSearchRoute.nameCandidates => onlineFamily != null && aliasKey.isNotEmpty,
+        CatalogueSearchRoute.nameCandidates => (onlineFamily != null || askAllFamilies) && aliasKey.isNotEmpty,
         _ => false,
       };
 
@@ -430,6 +439,19 @@ final class CatalogueSearchQuery extends Equatable {
         onlineFamily: route == CatalogueSearchRoute.nameCandidates ? family : null,
       );
 
+  /// The query for a name asked of every family's service in the background.
+  CatalogueSearchQuery withAllFamilies() => CatalogueSearchQuery._(
+        input: input,
+        route: route,
+        key: key,
+        aliasKey: aliasKey,
+        namespace: namespace,
+        designation: designation,
+        invalid: invalid,
+        choices: choices,
+        askAllFamilies: route == CatalogueSearchRoute.nameCandidates,
+      );
+
   /// The text of the shared vectors for one query field, for tests and tooling.
   Map<String, Object?> toVector() => <String, Object?>{
         'route': route.wire,
@@ -443,7 +465,7 @@ final class CatalogueSearchQuery extends Equatable {
       };
 
   @override
-  List<Object?> get props => <Object?>[input, route, key, aliasKey, namespace, designation, invalid, choices, onlineFamily];
+  List<Object?> get props => <Object?>[input, route, key, aliasKey, namespace, designation, invalid, choices, onlineFamily, askAllFamilies];
 }
 
 /// Digit-changed forms of [aliasKey], nearest first, for a labelled "Did you

@@ -1667,6 +1667,7 @@ void main() {
       AstrTone.auroraGreen: AstrColors.auroraGreen[50]!,
       AstrTone.sodiumAirglow: AstrColors.sodiumAirglow[50]!,
       AstrTone.oxygenAirglow: AstrColors.oxygenAirglow[50]!,
+      AstrTone.spaceGrey: AstrColors.spaceGrey[50]!,
     };
 
     for (final AstrTone tone in palette50.keys) {
@@ -1713,10 +1714,7 @@ void main() {
     });
 
     test('a tone the pill does not allow fails the assert', () {
-      for (final AstrTone tone in <AstrTone>[
-        AstrTone.auroraPink,
-        AstrTone.spaceGrey
-      ]) {
+      for (final AstrTone tone in <AstrTone>[AstrTone.auroraPink]) {
         expect(() => AstrPill('x', tone: tone), throwsAssertionError,
             reason: tone.name);
       }

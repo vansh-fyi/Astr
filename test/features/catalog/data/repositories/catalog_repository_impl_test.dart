@@ -54,7 +54,7 @@ void main() {
       result.fold(
         (Failure failure) => fail('Expected Right but got Left: ${failure.message}'),
         (List<CelestialObject> objects) {
-          expect(objects.length, 10); // Top 10 constellations
+          expect(objects.length, 88); // every IAU constellation
           expect(objects.every((CelestialObject obj) => obj.type == CelestialType.constellation), true);
           expect(objects.any((CelestialObject obj) => obj.name == 'Orion'), true);
           expect(objects.any((CelestialObject obj) => obj.name == 'Ursa Major'), true);
@@ -70,7 +70,7 @@ void main() {
       result.fold(
         (Failure failure) => fail('Expected Right but got Left: ${failure.message}'),
         (List<CelestialObject> objects) {
-          expect(objects.length, 1);
+          expect(objects.length, 9); // Andromeda plus eight more
           expect(objects.first.name, contains('Andromeda'));
         },
       );
@@ -84,7 +84,7 @@ void main() {
       result.fold(
         (Failure failure) => fail('Expected Right but got Left: ${failure.message}'),
         (List<CelestialObject> objects) {
-          expect(objects.length, 1);
+          expect(objects.length, 9); // Orion Nebula plus eight more
           expect(objects.first.name, contains('Orion Nebula'));
         },
       );
@@ -98,7 +98,7 @@ void main() {
       result.fold(
         (Failure failure) => fail('Expected Right but got Left: ${failure.message}'),
         (List<CelestialObject> objects) {
-          expect(objects.length, 1);
+          expect(objects.length, 9); // Pleiades plus eight more
           expect(objects.first.name, contains('Pleiades'));
         },
       );
@@ -140,8 +140,8 @@ void main() {
       result.fold(
         (Failure failure) => fail('Expected Right but got Left: ${failure.message}'),
         (List<CelestialObject> objects) {
-          // 2 (Sun/Moon) + 7 planets + 10 stars + 10 constellations + 1 galaxy + 1 nebula + 1 cluster = 32
-          expect(objects.length, 32); 
+          // 2 (Sun/Moon) + 7 planets + 10 stars + 88 constellations + 9 galaxies + 9 nebulae + 9 clusters + 4 satellites = 138
+          expect(objects.length, 138);
         },
       );
     });

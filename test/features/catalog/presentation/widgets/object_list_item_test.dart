@@ -70,8 +70,9 @@ void main() {
                 body: ObjectListItem(object: object, onTap: () => taps++)))));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Rises 18:40 · Sets 05:12 · UTC+5:30'), findsOneWidget);
-    expect(find.text('Mag 1.2'), findsOneWidget);
+    expect(find.text('Rises 18:40 · Sets 05:12'), findsOneWidget);
+    // The end of the row carries the verdict (Good, Too cloudy...), never the magnitude (owner-directed, Phase 18 UAT).
+    expect(find.text('Mag 1.2'), findsNothing);
     await tester.tap(find.text('Star'));
     expect(taps, 1);
   });
@@ -100,7 +101,7 @@ void main() {
             key,
             computedDay(DateTime.utc(2025, 1, 1),
                 rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(2025, 1, 1, 13, 10)), set: unknownSlot)));
-    expect(find.text('Rises 18:40 · Set unavailable · UTC+5:30'), findsOneWidget);
+    expect(find.text('Rises 18:40 · Set unavailable'), findsOneWidget);
   });
 
   testWidgets('a confirmed absence and a whole day are stated as answers for the date', (WidgetTester tester) async {
@@ -110,7 +111,7 @@ void main() {
             key,
             computedDay(DateTime.utc(2025, 1, 1),
                 rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(2025, 1, 1, 13, 10)))));
-    expect(find.text('Rises 18:40 · No set on this date · UTC+5:30'), findsOneWidget);
+    expect(find.text('Rises 18:40 · No set on this date'), findsOneWidget);
     await pump(tester,
         (ObserverInputKey? key) => day(key, computedDay(DateTime.utc(2025, 1, 1), whole: AstronomyHorizonState.alwaysAbove)));
     expect(find.text('Stays above the horizon'), findsOneWidget);
@@ -150,11 +151,11 @@ void main() {
     for (int i = 0; i < 6; i++) {
       await tester.pump();
     }
-    expect(find.text('Rises 08:06 · Sets 20:06 · UTC+0'), findsOneWidget, reason: 'the fixed direction at the standard altitude');
+    expect(find.text('Rises 08:06 · Sets 20:06'), findsOneWidget, reason: 'the fixed direction at the standard altitude');
     sky.release(delhi.latitude);
     for (int i = 0; i < 6; i++) {
       await tester.pump();
     }
-    expect(find.text('Rises 08:06 · Sets 20:06 · UTC+0'), findsOneWidget, reason: 'the late reply for Delhi is dropped');
+    expect(find.text('Rises 08:06 · Sets 20:06'), findsOneWidget, reason: 'the late reply for Delhi is dropped');
   });
 }

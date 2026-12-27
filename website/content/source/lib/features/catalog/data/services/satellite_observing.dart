@@ -21,6 +21,7 @@ enum SatelliteOrbitClass { nearEarth, deepSpace, synchronousResonance, halfDayRe
 
 /// Where a satellite is from a site: geometric, no refraction or light time.
 typedef SatelliteLook = ({double altitude, double azimuth, double rangeKm});
+typedef SatelliteGroundPoint = ({double latitude, double longitude, double heightKm});
 
 /// What ended a track: the end asked for, the longest search, the element-age
 /// limit, or the end of the verified UTC and Earth rotation data.
@@ -78,8 +79,8 @@ final class _Refused implements Exception {
 /// measured for any orbit class, so no class has one. The single exception is
 /// the International Space Station's provisional limit
 /// ([provisionalElementAge]), enabled by the owner's decision of 2026-12-25 and
-/// not qualified. The independent [mapMarker] allowance supplies points
-/// for the optional Sky Map layer only.
+/// not qualified. The independent [provisionalPosition] allowance supplies points
+/// for Sky Map and satellite details.
 final class SatelliteObserving {
   SatelliteObserving({JplOperationCoverage coverage = const JplOperationCoverage()})
       : _coverage = coverage,
@@ -296,17 +297,20 @@ final class SatelliteObserving {
         bstar: el.bstar,
       );
 
-  /// Provisional map positions only, including individual points along a
-  /// tapped marker's trace. Never supplies a pass window or catalogue result.
-  SatelliteLook? Function(DateTime)? mapMarker(
+  static const Duration provisionalPositionWindow = Duration(days: 2);
+
+  /// Approximate positions for the sky map, its traces and object details.
+  /// Pass predictions use the separate observing limits.
+  SatelliteLook? Function(DateTime)? provisionalPosition(
       AstronomyObserverSite site, DateTime epoch, SatelliteMeanElements elements) {
     if (!site.hasValidCoordinates || epoch.isBefore(_anyEpoch)) return null;
     try {
       final Sgp4Propagator propagator = _propagator(elements, epoch);
       final _Geometry geometry = _observer(propagator, epoch, site, _height(propagator, site));
-      return (DateTime utc) {
+      return (DateTime instant) {
+        final DateTime utc = instant.toUtc();
         final Duration offset = utc.difference(epoch);
-        if (offset.abs() > const Duration(days: 1) || _coverage.topocentricTimeLimit(utc) != null) return null;
+        if (offset.abs() > provisionalPositionWindow || _coverage.topocentricTimeLimit(utc) != null) return null;
         try {
           if (propagator.meanPerigeeAltitudeKmAt(offset.inMicroseconds / Duration.microsecondsPerMinute) < 0) {
             return null;
@@ -322,6 +326,52 @@ final class SatelliteObserving {
     } on Sgp4Exception {
       return null;
     }
+  }
+
+  /// The WGS84 point directly beneath the same propagated orbit. This is
+  /// independent of the observer and uses the approximation's time coverage.
+  SatelliteGroundPoint? Function(DateTime)? provisionalGroundPoint(DateTime epoch, SatelliteMeanElements elements) {
+    if (epoch.isBefore(_anyEpoch)) return null;
+    try {
+      final Sgp4Propagator propagator = _propagator(elements, epoch);
+      return (DateTime instant) {
+        final DateTime utc = instant.toUtc();
+        final Duration offset = utc.difference(epoch);
+        if (offset.abs() > provisionalPositionWindow || _coverage.topocentricTimeLimit(utc) != null) return null;
+        try {
+          if (propagator.meanPerigeeAltitudeKmAt(offset.inMicroseconds / Duration.microsecondsPerMinute) < 0) return null;
+          final List<double> point = _earthFixedPosition(propagator, epoch, utc);
+          if (point.any((double component) => !component.isFinite)) return null;
+          const double a = 6378.137;
+          const double f = 1 / 298.257223563;
+          const double b = a * (1 - f);
+          const double e2 = f * (2 - f);
+          final double radius = math.sqrt(point[0] * point[0] + point[1] * point[1]);
+          final double angle = math.atan2(point[2] * a, radius * b);
+          final double sin = math.sin(angle);
+          final double cos = math.cos(angle);
+          final double latitude = math.atan2(point[2] + e2 * a * a / b * sin * sin * sin,
+              radius - e2 * a * cos * cos * cos);
+          final double sinLat = math.sin(latitude);
+          final double cosLat = math.cos(latitude);
+          final double height = radius * cosLat + point[2] * sinLat - a * math.sqrt(1 - e2 * sinLat * sinLat);
+          if (height < 0) return null;
+          return (latitude: latitude * 180 / math.pi, longitude: math.atan2(point[1], point[0]) * 180 / math.pi, heightKm: height);
+        } on Sgp4Exception {
+          return null;
+        }
+      };
+    } on Sgp4Exception {
+      return null;
+    }
+  }
+
+  static List<double> _earthFixedPosition(Sgp4Propagator propagator, DateTime epoch, DateTime utc) {
+    final List<double> teme = propagator.propagate(utc.difference(epoch).inMicroseconds / Duration.microsecondsPerMinute).positionKm;
+    final double angle = greenwichMeanSiderealTime1982(2451545 + utc.difference(_j2000).inMicroseconds / Duration.microsecondsPerDay);
+    final double c = math.cos(angle);
+    final double s = math.sin(angle);
+    return <double>[c * teme[0] + s * teme[1], -s * teme[0] + c * teme[1], teme[2]];
   }
 
   /// Every check for the interval from [from] to [to], cheapest first.
@@ -410,15 +460,7 @@ final class SatelliteObserving {
     final double cosLat = math.cos(lat);
     final double sinLon = math.sin(lon);
     final double cosLon = math.cos(lon);
-    List<double> positionKm(DateTime utc) {
-      final List<double> teme =
-          propagator.propagate(utc.difference(epoch).inMicroseconds / Duration.microsecondsPerMinute).positionKm;
-      final double angle =
-          greenwichMeanSiderealTime1982(2451545 + utc.difference(_j2000).inMicroseconds / Duration.microsecondsPerDay);
-      final double c = math.cos(angle);
-      final double s = math.sin(angle);
-      return <double>[c * teme[0] + s * teme[1], -s * teme[0] + c * teme[1], teme[2]];
-    }
+    List<double> positionKm(DateTime utc) => _earthFixedPosition(propagator, epoch, utc);
 
     SatelliteLook look(DateTime utc) {
       final List<double> position = positionKm(utc);

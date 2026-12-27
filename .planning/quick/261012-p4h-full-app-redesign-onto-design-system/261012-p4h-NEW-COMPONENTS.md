@@ -134,3 +134,34 @@ Rule conflicts and deliberate replacements: pressable mini cards are replaced by
 Out-of-scope follow-ups: native splash and web-manifest colours in pubspec need generation; unused rive/flutter_animate/google_fonts dependencies and assets/rive plus assets/lottie/loader.json can be audited separately; Forecast per-day night-state logic; the map-less nav variant. App compositions (NightPickerSheet, AtmosphericsSheet, LocationSheet, showLocationOptions) use shared components and need examples, not additional design components.
 
 Validation limitations: no connected mobile simulator/device was available for the planned visual walk-through. The desktop suite's twelve existing native-FFI tests remain skipped. Shared interaction and Red Mode semantics tests pass; this does not establish device visual acceptance or scientific release qualification.
+
+## Option changes after the Phase 18 UAT (2026-12-27)
+
+Owner-directed, made while fixing the Objects and object-detail screens by hand on the simulator. Each row is an **optional parameter on an existing component**; every default leaves the component exactly as it was, so no other screen changed. The Dart files were edited in `lib/core/design/` and then copied byte for byte into `website/content/flutter/` (mirror test and `npm run check` both pass).
+
+**Process note for the next agent.** The rule is website first, then the app design system, then the screen (`website/AGENTS.md`, owner memory "component pipeline: website first"). These options went into the Dart source first and the screens second, and the website pages and React versions have **not** been updated: they are still owed in the separate docs pass this ledger feeds. Do not add another option to any of these components without doing the website step first.
+
+| Component | File | Option | What it does | Tokens and roles | Used by |
+| --- | --- | --- | --- | --- | --- |
+| `AstrReadout` | `astr_list.dart` | `largeLabel` (bool, default false) | Draws the label one type step up, `AstrText.labelMd`, kept in `AstrRoles.muted` (the step's own colour is the text role, so the muted colour is set explicitly) | `AstrText.labelMd`, `AstrRoles.muted` | Object detail: Family, Brightness, Altitude, Azimuth, Range |
+| `AstrReadout` | `astr_list.dart` | `centered` (bool, default false) | Centres the label, the value (and the loading spinner) and the detail line inside the card | none new | Object detail: Altitude, Azimuth; every satellite Position cell |
+| `AstrReadout` | `astr_list.dart` | `badgeTone` (`AstrTone?`, default null) | Tints the existing compact `badge` pill (see `AstrPill.tone`) | `AstrTone` through `AstrPill` | Object detail: the Brightness card's verdict pill (Good, Poor, Too cloudy...) |
+| `AstrPill` | `astr_widgets.dart` | `tone` now also accepts `AstrTone.spaceGrey` | Stroke `spaceGrey` 300 (`AstrTone.color`), fill that stop at `Mag.m4`, words `spaceGrey` 50. `auroraPink` stays refused. The assert and the `_pillToneInk` switch name the five allowed tones | `AstrColors.spaceGrey[300]`, `[50]`, `Mag.m4` | Verdict labels Too cloudy, Not visible, Ended |
+| `AstrSectionHeader` | `astr_screen.dart` | `prominent` (bool, default false) | Centred and one type step up, `AstrText.labelMd` (text colour); for the headings that open a major part of a page | `AstrText.labelMd` | Object detail: Position; satellite page: Position now, Next likely visible pass, Upcoming passes, Other passes, Orbit details |
+| `AstrGlassTextField` | `astr_glass.dart` | `onFocusChanged` (`ValueChanged<bool>?`) | Called when the field gains or loses focus | none | Objects search field |
+| `AstrGlassTextField` | `astr_glass.dart` | `unfocusOnTapOutside` (bool, default false) | A press outside the field (not inside a `TextFieldTapRegion`) drops its focus and puts the keyboard away | none | Objects search field |
+| `AstrGlassTextField` | `astr_glass.dart` | `clearWhenFocused` (bool, default false) | The Clear tile shows while the field has focus even when empty; pressing it on an empty field unfocuses it, on a field with text it clears and keeps focus | existing Clear tile (`AstrGlassTile`, 55 hit area) | Objects search field |
+| `AstrGuidanceCard` | `astr_guidance.dart` | `showWords` (bool, default true) | When false the card draws no pill (verdict, reason and Retry are unchanged); for a screen that says the same words another way | none | Object detail, unknown brightness (the words are a toast behind the Brightness card's info button) |
+
+Existing options used in a new way, with no change to the component: `AstrReadout.onInfo` / `infoLabel` (the info button in the Brightness card's head), `AstrReadout.badge` (the verdict pill), `AstrReadout.wrap`.
+
+### Not design-system components, and why
+
+- **Objects search backdrop** (`_searchBackdrop` in `lib/features/catalog/presentation/screens/catalog_screen.dart`): a `LinearGradient` over the list while the search field is focused or holds text, built from stops only: `spaceGrey` 950 (the page ground) at both ends and `deepSpace` 900 and 800 between, so it has no edge. It is a **gradient that is not one of the two design-system gradient utilities**, so it breaks "use the component that exists". The owner approved how it looks on screen. Resolution still owed: either the owner adds it to the website as a third documented utility (then `AstrGradients` and the website change together), or it is replaced by `AstrGradients.extinction`.
+- **`catalogueFamilyPlaceholder`** (`lib/features/catalog/presentation/widgets/family_placeholder.dart`): app code, not a component. It is the one table from a family (and a comet or asteroid name) to the bundled placeholder picture; rows and the detail page both call it.
+- **`smallBodyKindLabel`** (`lib/features/catalog/domain/identity/small_body_kind.dart`): the one rule that words a small body as Comet, Asteroid or Interstellar object.
+- **`skyMapHolds`** (`lib/features/sky_map/sky_search.dart`): the one rule for which objects the Map's search holds; the "Show on Sky Map" button reads it.
+
+### Option removed again
+
+`AstrReadout.labelOutside` (label above the card) was built and then dropped when the owner chose labels inside the cards; it is not in the source.

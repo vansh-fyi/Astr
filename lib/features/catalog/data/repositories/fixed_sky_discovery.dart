@@ -352,7 +352,7 @@ final class SesameDiscovery implements CatalogueRemoteSource, CatalogueRemoteSou
 
   bool _isNameSearch(CatalogueSearchQuery query) =>
       query.route == CatalogueSearchRoute.nameCandidates &&
-      (query.onlineFamily == ObjectFamily.star || query.onlineFamily == ObjectFamily.deepSky);
+      (query.asksFamily(ObjectFamily.star) || query.asksFamily(ObjectFamily.deepSky));
 
   @override
   bool handles(CatalogueSearchQuery query) => _isDesignation(query) || _isNameSearch(query);
@@ -444,7 +444,7 @@ final class SesameDiscovery implements CatalogueRemoteSource, CatalogueRemoteSou
   }
 
   CatalogueSearchSourceResult _records(CatalogueSearchQuery query, bool designation, List<SesameRecord> records, int bytes) {
-    final ObjectFamily fallback = designation ? query.providerFamily ?? ObjectFamily.deepSky : query.onlineFamily!;
+    final ObjectFamily fallback = designation ? query.providerFamily ?? ObjectFamily.deepSky : query.onlineFamily ?? ObjectFamily.deepSky;
     final String typed = catalogueNormalise(query.input);
     final List<CatalogueSearchCandidate> candidates = <CatalogueSearchCandidate>[];
     for (final SesameRecord record in records) {

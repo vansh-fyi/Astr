@@ -426,13 +426,15 @@ final class CatalogueSearchProviderRegistry {
     required IDiscoveryProviderTransport transport,
     CatalogueSearchClearance clearance = const CatalogueSearchClearance.none(),
     String? userAgent,
+    String? Function()? userAgentSource,
     DateTime Function()? now,
     Duration timeout = kCatalogueDiscoveryTimeout,
     void Function(String sourceId, int status)? onStatus,
     Map<String, ICatalogueServicePolicy> policies = const <String, ICatalogueServicePolicy>{},
   })  : _transport = transport,
         _clearance = clearance,
-        _userAgent = OrbitProviderAccess.from(sourceApproved: true, userAgent: userAgent ?? '').userAgent,
+        _fixedUserAgent = OrbitProviderAccess.from(sourceApproved: true, userAgent: userAgent ?? '').userAgent,
+        _userAgentSource = userAgentSource,
         _now = now ?? DateTime.now,
         _timeout = timeout,
         _onStatus = onStatus,
@@ -515,6 +517,45 @@ final class CatalogueSearchProviderRegistry {
     answerStatuses: <int>{300},
   );
 
+  /// A comet or asteroid's altitude and azimuth for one place over an interval (JPL Horizons), asked only for an
+  /// object whose SBDB orbit is too far from the date for the device's own two-body model. It belongs to the same
+  /// JPL queue and wait as the SBDB operations: JPL asks for serial requests.
+  static const CatalogueSearchOperation jplHorizons = CatalogueSearchOperation(
+    id: 'jpl_horizons_ephemeris',
+    sourceId: 'jpl_sbdb',
+    label: 'JPL',
+    host: 'ssd.jpl.nasa.gov',
+    path: '/api/horizons.api',
+    families: <ObjectFamily>{ObjectFamily.smallBody},
+    allowedParameters: <String>{
+      'format',
+      'COMMAND',
+      'OBJ_DATA',
+      'MAKE_EPHEM',
+      'EPHEM_TYPE',
+      'CENTER',
+      'SITE_COORD',
+      'START_TIME',
+      'STOP_TIME',
+      'STEP_SIZE',
+      'QUANTITIES',
+      'ANG_FORMAT',
+      'CSV_FORMAT',
+    },
+    requiredParameters: <String>{
+      'format',
+      'COMMAND',
+      'MAKE_EPHEM',
+      'EPHEM_TYPE',
+      'CENTER',
+      'SITE_COORD',
+      'START_TIME',
+      'STOP_TIME',
+      'STEP_SIZE',
+      'QUANTITIES',
+    },
+  );
+
   /// One exact SATCAT record by catalogue number (CelesTrak).
   static const CatalogueSearchOperation celestrakSatcatExact = CatalogueSearchOperation(
     id: 'celestrak_satcat_exact',
@@ -549,13 +590,23 @@ final class CatalogueSearchProviderRegistry {
     esaGaiaDr3,
     jplSbdbExact,
     jplSbdbName,
+    jplHorizons,
     celestrakSatcatExact,
     celestrakSatcatName,
   ];
 
   final IDiscoveryProviderTransport _transport;
   final CatalogueSearchClearance _clearance;
-  final String? _userAgent;
+  final String? _fixedUserAgent;
+
+  /// Where the contact string comes from when it is not known at construction (the app version is read
+  /// asynchronously). It is asked when a request is about to leave, so the registry is built once and never
+  /// rebuilt, which would rebuild every orbit client that shares its queue.
+  final String? Function()? _userAgentSource;
+
+  /// The approved contact string, or null while there is none (nothing is asked without one).
+  String? get _userAgent =>
+      _fixedUserAgent ?? OrbitProviderAccess.from(sourceApproved: true, userAgent: _userAgentSource?.call() ?? '').userAgent;
   final DateTime Function() _now;
   final Duration _timeout;
   final void Function(String sourceId, int status)? _onStatus;

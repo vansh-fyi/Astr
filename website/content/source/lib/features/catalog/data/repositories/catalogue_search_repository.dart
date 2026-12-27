@@ -1036,6 +1036,7 @@ final class CatalogueAbsenceCache {
         query.namespace?.wire ?? '',
         query.mode.name,
         query.onlineFamily?.name ?? '',
+        query.askAllFamilies ? 'all' : '',
         kCatalogueSearchGrammarVersion,
         kCatalogueNormaliserVersion,
         localRelease,

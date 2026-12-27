@@ -121,6 +121,7 @@ flutter:
     - assets/data/solar_cycle_predicted.json
     # EGM2008 geoid heights for the ISS observer height; built by scripts/ephemeris/qualify_iss_elevation.py.
     - assets/data/egm2008_undulation_30min.bin
+    - assets/data/natural_earth_oceans.json
     - assets/icons/planets/
     - assets/icons/stars/
     - assets/icons/constellations/

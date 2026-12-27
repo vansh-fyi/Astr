@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -19,9 +20,11 @@ import '../../domain/entities/graph_point.dart';
 import '../../domain/entities/time_range.dart';
 import '../../domain/entities/visibility_graph_data.dart';
 import '../../domain/services/i_visibility_service.dart';
+import '../../data/services/satellite_observing.dart';
 import 'catalogue_recents_provider.dart';
 import 'object_detail_notifier.dart';
 import 'rise_set_provider.dart';
+import 'satellite_detail_position_provider.dart';
 import 'visibility_service_provider.dart';
 
 final ProviderFamily<ObserverInputKey?, String>
@@ -186,6 +189,14 @@ final AutoDisposeProviderFamily<CurrentInput<VisibilityGraphData>, String>
     }
     final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
     if (site == null) return requiredPlot;
+    return CurrentInput<VisibilityGraphData>.ready(
+        requiredPlot.key, _withNightLayers(ref, plot, night, site),
+        availability: requiredPlot.availability);
+  },
+);
+
+VisibilityGraphData _withNightLayers(Ref ref, VisibilityGraphData plot, NightInterval night,
+    AstronomyObserverSite site, {bool satellite = false}) {
     final _LayerInput interval =
         (site: site, start: night.start.toUtc(), end: night.end.toUtc());
     final tz.Location zone = tz.getLocation(site.timeZoneId);
@@ -223,16 +234,64 @@ final AutoDisposeProviderFamily<CurrentInput<VisibilityGraphData>, String>
                 cause: moon.error)
             : moon.valueOrNull;
 
-    return CurrentInput<VisibilityGraphData>.ready(
-        requiredPlot.key,
-        plot.withLayers(
+    return plot.withLayers(
           moonLayer: moonLayer,
           sunDays: events(CelestialBody.sun),
           moonDays: events(CelestialBody.moon),
-        ),
-        availability: requiredPlot.availability);
-  },
-);
+          includeOptimalWindows: !satellite,
+        );
+}
+
+typedef _SatelliteNight = ({AstronomyObserverSite site, DateTime date, SatelliteElements? orbit});
+
+final _satelliteNightPlotProvider = FutureProvider.autoDispose.family<VisibilityGraphData?, _SatelliteNight>(
+    (Ref ref, _SatelliteNight input) async {
+  final AstronomyOutcome<ObservingNight> result = await ref.watch(qualifiedObservingEphemerisProvider)
+      .observingNightForSite(civilDate: input.date, site: input.site);
+  if (result case AstronomyComputed<ObservingNight>(value: final NightInterval night)
+      when result.provenance.site == input.site) {
+    final SatelliteElements? orbit = input.orbit;
+    final List<GraphPoint> points = orbit == null ? const <GraphPoint>[] : await compute(
+        _satelliteNightCurve, (orbit: orbit, site: input.site, start: night.start.toUtc(), end: night.end.toUtc()));
+    return VisibilityGraphData(night: night, objectCurve: points, moonCurve: const <GraphPoint>[],
+        optimalWindows: const <TimeRange>[]);
+  }
+  return null;
+});
+
+List<GraphPoint> _satelliteNightCurve(({SatelliteElements orbit, AstronomyObserverSite site, DateTime start, DateTime end}) input) {
+  final SatelliteLook? Function(DateTime)? sample = SatelliteObserving().provisionalPosition(
+      input.site, input.orbit.epoch, input.orbit.elements);
+  if (sample == null) return const <GraphPoint>[];
+  const Duration step = Duration(seconds: 30);
+  final List<GraphPoint> points = <GraphPoint>[];
+  for (DateTime utc = input.start; utc.isBefore(input.end); utc = utc.add(step)) {
+    final SatelliteLook? look = sample(utc);
+    // Keep coverage gaps so the plot never joins two separate valid intervals.
+    points.add(GraphPoint(time: utc, value: look?.altitude ?? double.nan));
+  }
+  points.add(GraphPoint(time: input.end, value: sample(input.end)?.altitude ?? double.nan));
+  return points;
+}
+
+final satelliteVisibilityGraphStateProvider = Provider.autoDispose.family<CurrentInput<VisibilityGraphData>, SatelliteElements?>(
+    (Ref ref, SatelliteElements? orbit) {
+  final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
+  final AstronomyObserverSite? site = ref.watch(satelliteDetailSiteProvider);
+  if (observer == null || site == null) return const CurrentInput<VisibilityGraphData>.pending(null);
+  final DateTime date = observingFrameDate(observer);
+  final ObserverInputKey key = ObserverInputKey.fromAstronomySite(site,
+      model: 'satellite-visibility', effectiveHeight: site.verifiedHeight,
+      instant: date, identity: '${site.timeZoneId}|${orbit?.epoch}|${orbit?.elements.hashCode}');
+  final AsyncValue<VisibilityGraphData?> status = ref.watch(_satelliteNightPlotProvider((site: site, date: date, orbit: orbit)));
+  final VisibilityGraphData? plot = status.valueOrNull;
+  if (status.isLoading) return CurrentInput<VisibilityGraphData>.pending(key);
+  if (plot == null || plot.night == null) {
+    return CurrentInput<VisibilityGraphData>.failed(key, const NoObservingNight(), availability: Availability.unavailable);
+  }
+  return CurrentInput<VisibilityGraphData>.ready(key, _withNightLayers(ref, plot, plot.night!, site, satellite: true),
+      availability: Availability.available);
+});
 
 VisibilityEventLayer? _settledDay(
     DateTime day, AsyncValue<VisibilityEventLayer> layer) {

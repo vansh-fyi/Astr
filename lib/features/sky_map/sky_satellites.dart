@@ -41,7 +41,7 @@ class SkySatellites {
   bool _busy = false;
   bool _closed = false;
 
-  Future<void> start(Uint8List body) async {
+  Future<void> start(Uint8List body, {DateTime? fetchedAt}) async {
     if (_closed) return;
     try {
       _results.listen((dynamic message) {
@@ -62,7 +62,7 @@ class SkySatellites {
         _send();
       });
       final Isolate worker = await Isolate.spawn(
-          _run, (_results.sendPort, body),
+          _run, (_results.sendPort, body, fetchedAt ?? DateTime.now().toUtc()),
           onError: _results.sendPort, onExit: _results.sendPort);
       if (_closed) {
         worker.kill(priority: Isolate.immediate);
@@ -74,8 +74,8 @@ class SkySatellites {
     }
   }
 
-  void update(SatelliteFrame frame) {
-    if (_latest == frame) return;
+  void update(SatelliteFrame frame, {bool force = false}) {
+    if (!force && _latest == frame) return;
     _latest = frame;
     _send();
   }
@@ -92,10 +92,10 @@ class SkySatellites {
     _worker?.kill(priority: Isolate.immediate);
   }
 
-  static void _run((SendPort, Uint8List) input) {
-    final (SendPort results, Uint8List bytes) = input;
+  static void _run((SendPort, Uint8List, DateTime) input) {
+    final (SendPort results, Uint8List bytes, DateTime fetchedAt) = input;
     final List<CelestrakSolution> orbits =
-        CelestrakParser.active(bytes, fetchedAt: DateTime.now().toUtc())
+        CelestrakParser.active(bytes, fetchedAt: fetchedAt)
             .toList();
     if (orbits.isEmpty) {
       results.send(null);
@@ -113,20 +113,18 @@ class SkySatellites {
         samplers.clear();
         for (final CelestrakSolution orbit in orbits) {
           final SatelliteLook? Function(DateTime)? sample =
-              model.mapMarker(frame.site, orbit.epochUtc, orbit.elements);
+              model.provisionalPosition(frame.site, orbit.epochUtc, orbit.elements);
           if (sample != null) samplers[orbit] = sample;
         }
       }
       final List<SatelliteMarker> markers = <SatelliteMarker>[];
-      bool hasData = false;
       samplers.forEach(
           (CelestrakSolution orbit, SatelliteLook? Function(DateTime) sample) {
         final SatelliteLook? p = sample(frame.utc);
         if (p == null) return;
-        hasData = true;
-        if (p.altitude >= 0) markers.add((orbit: orbit, look: p));
+        markers.add((orbit: orbit, look: p));
       });
-      results.send((frame: frame, markers: markers, hasData: hasData));
+      results.send((frame: frame, markers: markers, hasData: markers.isNotEmpty));
     });
   }
 }

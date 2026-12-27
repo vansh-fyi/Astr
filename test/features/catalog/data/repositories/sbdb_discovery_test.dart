@@ -316,6 +316,18 @@ void main() {
       expect(read(_list(_panstarrs)).kind, SbdbEnvelopeKind.list);
     });
 
+    test('the live "not found" reply has no signature block and is still an empty answer', () {
+      // Captured from ssd-api.jpl.nasa.gov for a misspelt name, 2026-12-27.
+      final String live = jsonEncode(<String, Object?>{
+        'message': 'specified object was not found',
+        'code': '200',
+        'moreInfo': 'https://ssd-api.jpl.nasa.gov/doc/sbdb.html',
+      });
+      expect(read(live).kind, SbdbEnvelopeKind.notFound);
+      // Any other bare document is still unreadable, never an empty answer.
+      expect(read(jsonEncode(<String, Object?>{'message': 'specified object was not found'})).kind, SbdbEnvelopeKind.malformed);
+    });
+
     test('"specified object was not found" is an empty answer', () {
       expect(read(_notFound()).kind, SbdbEnvelopeKind.notFound);
     });

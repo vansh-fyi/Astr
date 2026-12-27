@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,8 @@ import 'package:go_router/go_router.dart';
 import 'app/router/app_router.dart';
 import 'core/design/astr_theme.dart';
 import 'core/widgets/red_mode_overlay.dart';
+import 'features/catalog/data/repositories/orbit_solution_repository.dart' show OrbitProviderClients;
+import 'features/catalog/presentation/providers/catalogue_observing_provider.dart';
 import 'features/context/presentation/providers/gps_reminder_provider.dart';
 import 'features/context/presentation/providers/observer_lifecycle_provider.dart';
 import 'features/dashboard/data/repositories/cached_weather_repository.dart';
@@ -18,6 +21,7 @@ import 'features/dashboard/presentation/providers/input_recovery_provider.dart';
 import 'features/dashboard/presentation/providers/space_weather_provider.dart';
 import 'features/dashboard/presentation/providers/weather_provider.dart';
 import 'features/profile/presentation/providers/settings_provider.dart';
+import 'features/splash/presentation/providers/startup_intro_provider.dart';
 
 class MyApp extends ConsumerStatefulWidget {
   const MyApp({super.key});
@@ -39,7 +43,25 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
     // Quiet foreground recovery of weather and zone inputs that failed by
     // transport (docs/runtime-contracts.md, "Reconnect recovery").
     ref.read(inputRecoveryProvider);
+    if (!kIsWeb) {
+      ref.listenManual<bool>(startupIntroProvider, (bool? previous, bool ready) {
+        if (ready) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) unawaited(_warmSatelliteCache());
+          });
+        }
+      }, fireImmediately: true);
+    }
     _startWeatherTimer();
+  }
+
+  Future<void> _warmSatelliteCache() async {
+    try {
+      final OrbitProviderClients clients = await ref.read(orbitProviderClientsProvider.future);
+      if (mounted) await clients.celestrak.latestActiveGroup();
+    } on Object catch (error) {
+      debugPrint('Satellite cache warm-up failed: $error');
+    }
   }
 
   void _startWeatherTimer() {

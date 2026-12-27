@@ -107,6 +107,7 @@ docs/data/*
 !docs/data/catalogue-d0-benchmark-5m.json
 !docs/data/catalogue-d0-costs.json
 !docs/data/catalogue-paths-vectors.json
+!docs/data/catalogue-growth-2026-12.json
 !docs/data/catalogue-paths-measurements.json
 !docs/data/catalogue-search-feasibility.json
 !docs/data/execution-baseline.json

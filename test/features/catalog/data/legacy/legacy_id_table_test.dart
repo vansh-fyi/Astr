@@ -48,11 +48,12 @@ ObjectId? _canonical(AliasNamespace namespace, String key) => LegacyIdTable.gene
 void main() {
   final LegacyIdTable table = LegacyIdTable.genesis;
 
-  test('the table has 34 entries with 34 distinct hosted ObjectIds and no fixture id', () {
+  test('the table has 140 entries with 140 distinct hosted ObjectIds and no fixture id', () {
     final List<LegacyIdEntry> entries = table.entries.toList();
 
-    expect(entries, hasLength(34));
-    expect(entries.map((LegacyIdEntry e) => e.id).toSet(), hasLength(34));
+    // 34 from genesis, then 106 appended in December 2026 (docs/data/catalogue-growth-2026-12.json).
+    expect(entries, hasLength(140));
+    expect(entries.map((LegacyIdEntry e) => e.id).toSet(), hasLength(140));
     for (final LegacyIdEntry entry in entries) {
       expect(entry.id.scope, ObjectIdScope.hosted, reason: entry.displayName);
       expect(entry.id.value.startsWith('1FXT'), isFalse, reason: entry.displayName);
@@ -63,7 +64,7 @@ void main() {
     test('every seed object has a legacy_seed key in the table', () async {
       final List<CelestialObject> seed = (await CatalogRepositoryImpl().getAllObjects()).getOrElse((_) => <CelestialObject>[]);
 
-      expect(seed, hasLength(32));
+      expect(seed, hasLength(138));
       for (final CelestialObject object in seed) {
         expect(_canonical(AliasNamespace.legacySeed, object.id), isNotNull, reason: object.id);
       }

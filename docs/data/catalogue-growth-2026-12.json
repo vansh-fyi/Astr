@@ -1,0 +1,1407 @@
+{
+ "about": "Objects added to the bundled seed and the identity ledger in December 2026 (Objects list growth). Constellation centres are the mean direction of each pattern's stars (assets/sky_map). Deep-sky centres and V magnitudes: OpenNGC (CC BY-SA 4.0, Mattia Verga). Satellite NORAD numbers checked against the CelesTrak SATCAT on 2026-12-27.",
+ "entries": [
+  {
+   "slug": "aquila",
+   "name": "Aquila",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/aquila.webp",
+   "ra": 293.7,
+   "dec": 6.0,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "sculptor",
+   "name": "Sculptor",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/sculptor.webp",
+   "ra": 359.5,
+   "dec": -33.7,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "ara",
+   "name": "Ara",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/ara.webp",
+   "ra": 261.3,
+   "dec": -55.5,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "libra",
+   "name": "Libra",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/libra.webp",
+   "ra": 230.1,
+   "dec": -16.5,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "cetus",
+   "name": "Cetus",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/cetus.webp",
+   "ra": 32.8,
+   "dec": -4.2,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "aries",
+   "name": "Aries",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/aries.webp",
+   "ra": 32.7,
+   "dec": 22.8,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "scutum",
+   "name": "Scutum",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/scutum.webp",
+   "ra": 280.7,
+   "dec": -9.8,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "pyxis",
+   "name": "Pyxis",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/pyxis.webp",
+   "ra": 131.2,
+   "dec": -32.1,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "bootes",
+   "name": "Bootes",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/bootes.webp",
+   "ra": 217.6,
+   "dec": 26.4,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "caelum",
+   "name": "Caelum",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/caelum.webp",
+   "ra": 69.5,
+   "dec": -41.3,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "chamaeleon",
+   "name": "Chamaeleon",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/chamaeleon.webp",
+   "ra": 154.0,
+   "dec": -79.3,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "cancer",
+   "name": "Cancer",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/cancer.webp",
+   "ra": 129.6,
+   "dec": 19.5,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "capricornus",
+   "name": "Capricornus",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/capricornus.webp",
+   "ra": 316.1,
+   "dec": -18.9,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "carina",
+   "name": "Carina",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/carina.webp",
+   "ra": 137.8,
+   "dec": -60.5,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "centaurus",
+   "name": "Centaurus",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/centaurus.webp",
+   "ra": 203.0,
+   "dec": -48.8,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "cepheus",
+   "name": "Cepheus",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/cepheus.webp",
+   "ra": 332.2,
+   "dec": 67.4,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "coma-berenices",
+   "name": "Coma Berenices",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/coma_berenices.webp",
+   "ra": 194.2,
+   "dec": 24.6,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "canes-venatici",
+   "name": "Canes Venatici",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/canes_venatici.webp",
+   "ra": 191.3,
+   "dec": 39.9,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "auriga",
+   "name": "Auriga",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/auriga.webp",
+   "ra": 81.6,
+   "dec": 38.7,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "columba",
+   "name": "Columba",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/columba.webp",
+   "ra": 89.2,
+   "dec": -36.1,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "circinus",
+   "name": "Circinus",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/circinus.webp",
+   "ra": 227.3,
+   "dec": -61.1,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "crater",
+   "name": "Crater",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/crater.webp",
+   "ra": 171.8,
+   "dec": -16.3,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "corona-australis",
+   "name": "Corona Australis",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/corona_australis.webp",
+   "ra": 284.6,
+   "dec": -39.2,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "corona-borealis",
+   "name": "Corona Borealis",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/corona_borealis.webp",
+   "ra": 236.0,
+   "dec": 28.1,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "corvus",
+   "name": "Corvus",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/corvus.webp",
+   "ra": 185.5,
+   "dec": -20.2,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "delphinus",
+   "name": "Delphinus",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/delphinus.webp",
+   "ra": 310.0,
+   "dec": 14.6,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "dorado",
+   "name": "Dorado",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/dorado.webp",
+   "ra": 76.6,
+   "dec": -60.0,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "draco",
+   "name": "Draco",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/draco.webp",
+   "ra": 252.7,
+   "dec": 66.6,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "norma",
+   "name": "Norma",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/norma.webp",
+   "ra": 244.0,
+   "dec": -50.4,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "eridanus",
+   "name": "Eridanus",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/eridanus.webp",
+   "ra": 55.1,
+   "dec": -26.8,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "sagitta",
+   "name": "Sagitta",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/sagitta.webp",
+   "ra": 297.6,
+   "dec": 18.7,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "fornax",
+   "name": "Fornax",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/fornax.webp",
+   "ra": 45.2,
+   "dec": -30.7,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "camelopardalis",
+   "name": "Camelopardalis",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/camelopardalis.webp",
+   "ra": 62.3,
+   "dec": 68.3,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "canis-major",
+   "name": "Canis Major",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/canis_major.webp",
+   "ra": 103.3,
+   "dec": -22.7,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "grus",
+   "name": "Grus",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/grus.webp",
+   "ra": 338.8,
+   "dec": -45.4,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "hercules",
+   "name": "Hercules",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/hercules.webp",
+   "ra": 257.1,
+   "dec": 32.9,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "horologium",
+   "name": "Horologium",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/horologium.webp",
+   "ra": 51.2,
+   "dec": -52.7,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "hydra",
+   "name": "Hydra",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/hydra.webp",
+   "ra": 149.7,
+   "dec": -9.0,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "hydrus",
+   "name": "Hydrus",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/hydrus.webp",
+   "ra": 34.5,
+   "dec": -70.5,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "indus",
+   "name": "Indus",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/indus.webp",
+   "ra": 314.1,
+   "dec": -53.1,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "lacerta",
+   "name": "Lacerta",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/lacerta.webp",
+   "ra": 336.4,
+   "dec": 46.8,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "monoceros",
+   "name": "Monoceros",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/monoceros.webp",
+   "ra": 103.5,
+   "dec": -2.8,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "lepus",
+   "name": "Lepus",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/lepus.webp",
+   "ra": 82.9,
+   "dec": -16.6,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "lupus",
+   "name": "Lupus",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/lupus.webp",
+   "ra": 230.3,
+   "dec": -42.5,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "lynx",
+   "name": "Lynx",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/lynx.webp",
+   "ra": 126.3,
+   "dec": 46.2,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "antlia",
+   "name": "Antlia",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/antlia.webp",
+   "ra": 153.4,
+   "dec": -33.5,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "microscopium",
+   "name": "Microscopium",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/microscopium.webp",
+   "ra": 315.8,
+   "dec": -32.8,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "musca",
+   "name": "Musca",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/musca.webp",
+   "ra": 186.1,
+   "dec": -69.1,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "octans",
+   "name": "Octans",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/octans.webp",
+   "ra": 314.5,
+   "dec": -83.6,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "apus",
+   "name": "Apus",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/apus.webp",
+   "ra": 240.9,
+   "dec": -78.8,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "ophiuchus",
+   "name": "Ophiuchus",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/ophiuchus.webp",
+   "ra": 256.8,
+   "dec": -4.1,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "pavo",
+   "name": "Pavo",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/pavo.webp",
+   "ra": 291.1,
+   "dec": -66.3,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "pegasus",
+   "name": "Pegasus",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/pegasus.webp",
+   "ra": 340.9,
+   "dec": 21.0,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "pictor",
+   "name": "Pictor",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/pictor.webp",
+   "ra": 91.3,
+   "dec": -56.6,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "perseus",
+   "name": "Perseus",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/perseus.webp",
+   "ra": 51.8,
+   "dec": 42.5,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "equuleus",
+   "name": "Equuleus",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/equuleus.webp",
+   "ra": 319.0,
+   "dec": 8.1,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "canis-minor",
+   "name": "Canis Minor",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/canis_minor.webp",
+   "ra": 113.3,
+   "dec": 6.8,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "leo-minor",
+   "name": "Leo Minor",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/leo_minor.webp",
+   "ra": 154.0,
+   "dec": 35.9,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "vulpecula",
+   "name": "Vulpecula",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/vulpecula.webp",
+   "ra": 296.2,
+   "dec": 26.3,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "ursa-minor",
+   "name": "Ursa Minor",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/ursa_minor.webp",
+   "ra": 236.4,
+   "dec": 80.0,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "phoenix",
+   "name": "Phoenix",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/phoenix.webp",
+   "ra": 15.1,
+   "dec": -46.9,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "pisces",
+   "name": "Pisces",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/pisces.webp",
+   "ra": 11.4,
+   "dec": 9.9,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "piscis-austrinus",
+   "name": "Piscis Austrinus",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/piscis_austrinus.webp",
+   "ra": 336.6,
+   "dec": -30.6,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "volans",
+   "name": "Volans",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/volans.webp",
+   "ra": 119.9,
+   "dec": -69.0,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "puppis",
+   "name": "Puppis",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/puppis.webp",
+   "ra": 112.6,
+   "dec": -37.9,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "reticulum",
+   "name": "Reticulum",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/reticulum.webp",
+   "ra": 61.0,
+   "dec": -62.0,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "sagittarius",
+   "name": "Sagittarius",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/sagittarius.webp",
+   "ra": 284.5,
+   "dec": -29.4,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "serpens",
+   "name": "Serpens",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/serpens.webp",
+   "ra": 250.5,
+   "dec": 2.4,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "sextans",
+   "name": "Sextans",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/sextans.webp",
+   "ra": 154.8,
+   "dec": -0.5,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "mensa",
+   "name": "Mensa",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/mensa.webp",
+   "ra": 75.9,
+   "dec": -73.7,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "taurus",
+   "name": "Taurus",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/taurus.webp",
+   "ra": 67.0,
+   "dec": 18.6,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "telescopium",
+   "name": "Telescopium",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/telescopium.webp",
+   "ra": 277.0,
+   "dec": -47.5,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "tucana",
+   "name": "Tucana",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/tucana.webp",
+   "ra": 353.5,
+   "dec": -62.2,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "triangulum",
+   "name": "Triangulum",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/triangulum.webp",
+   "ra": 31.6,
+   "dec": 32.8,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "triangulum-australe",
+   "name": "Triangulum Australe",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/triangulum_australe.webp",
+   "ra": 240.1,
+   "dec": -67.3,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "aquarius",
+   "name": "Aquarius",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/aquarius.webp",
+   "ra": 337.1,
+   "dec": -9.2,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "virgo",
+   "name": "Virgo",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/virgo.webp",
+   "ra": 202.2,
+   "dec": -1.0,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "vela",
+   "name": "Vela",
+   "family": "constellation",
+   "type": "constellation",
+   "icon": "assets/icons/constellations/vela.webp",
+   "ra": 143.0,
+   "dec": -49.5,
+   "mag": null,
+   "binds": []
+  },
+  {
+   "slug": "triangulum-galaxy",
+   "name": "Triangulum Galaxy (M33)",
+   "family": "deepSky",
+   "type": "galaxy",
+   "icon": "assets/icons/placeholders/galaxy.webp",
+   "ra": 23.462042,
+   "dec": 30.660222,
+   "mag": 5.79,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M33"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC598"
+    }
+   ]
+  },
+  {
+   "slug": "whirlpool-galaxy",
+   "name": "Whirlpool Galaxy (M51)",
+   "family": "deepSky",
+   "type": "galaxy",
+   "icon": "assets/icons/placeholders/galaxy.webp",
+   "ra": 202.469625,
+   "dec": 47.195167,
+   "mag": 8.36,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M51"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC5194"
+    }
+   ]
+  },
+  {
+   "slug": "bodes-galaxy",
+   "name": "Bode’s Galaxy (M81)",
+   "family": "deepSky",
+   "type": "galaxy",
+   "icon": "assets/icons/placeholders/galaxy.webp",
+   "ra": 148.888208,
+   "dec": 69.065306,
+   "mag": 6.92,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M81"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC3031"
+    }
+   ]
+  },
+  {
+   "slug": "cigar-galaxy",
+   "name": "Cigar Galaxy (M82)",
+   "family": "deepSky",
+   "type": "galaxy",
+   "icon": "assets/icons/placeholders/galaxy.webp",
+   "ra": 148.969708,
+   "dec": 69.679389,
+   "mag": 8.3,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M82"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC3034"
+    }
+   ]
+  },
+  {
+   "slug": "pinwheel-galaxy",
+   "name": "Pinwheel Galaxy (M101)",
+   "family": "deepSky",
+   "type": "galaxy",
+   "icon": "assets/icons/placeholders/galaxy.webp",
+   "ra": 210.80225,
+   "dec": 54.348944,
+   "mag": 7.9,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M101"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC5457"
+    }
+   ]
+  },
+  {
+   "slug": "sombrero-galaxy",
+   "name": "Sombrero Galaxy (M104)",
+   "family": "deepSky",
+   "type": "galaxy",
+   "icon": "assets/icons/placeholders/galaxy.webp",
+   "ra": 189.997625,
+   "dec": -11.623056,
+   "mag": 8.59,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M104"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC4594"
+    }
+   ]
+  },
+  {
+   "slug": "virgo-a",
+   "name": "Virgo A (M87)",
+   "family": "deepSky",
+   "type": "galaxy",
+   "icon": "assets/icons/placeholders/galaxy.webp",
+   "ra": 187.705917,
+   "dec": 12.391111,
+   "mag": 9.0,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M87"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC4486"
+    }
+   ]
+  },
+  {
+   "slug": "sunflower-galaxy",
+   "name": "Sunflower Galaxy (M63)",
+   "family": "deepSky",
+   "type": "galaxy",
+   "icon": "assets/icons/placeholders/galaxy.webp",
+   "ra": 198.955542,
+   "dec": 42.029278,
+   "mag": 8.61,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M63"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC5055"
+    }
+   ]
+  },
+  {
+   "slug": "crab-nebula",
+   "name": "Crab Nebula (M1)",
+   "family": "deepSky",
+   "type": "nebula",
+   "icon": "assets/icons/placeholders/nebula.webp",
+   "ra": 83.633208,
+   "dec": 22.014472,
+   "mag": 8.4,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M1"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC1952"
+    }
+   ]
+  },
+  {
+   "slug": "lagoon-nebula",
+   "name": "Lagoon Nebula (M8)",
+   "family": "deepSky",
+   "type": "nebula",
+   "icon": "assets/icons/placeholders/nebula.webp",
+   "ra": 270.921958,
+   "dec": -24.380167,
+   "mag": 5.8,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M8"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC6523"
+    }
+   ]
+  },
+  {
+   "slug": "eagle-nebula",
+   "name": "Eagle Nebula (M16)",
+   "family": "deepSky",
+   "type": "nebula",
+   "icon": "assets/icons/placeholders/nebula.webp",
+   "ra": 274.700708,
+   "dec": -13.807222,
+   "mag": 6.0,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M16"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC6611"
+    }
+   ]
+  },
+  {
+   "slug": "omega-nebula",
+   "name": "Omega Nebula (M17)",
+   "family": "deepSky",
+   "type": "nebula",
+   "icon": "assets/icons/placeholders/nebula.webp",
+   "ra": 275.196292,
+   "dec": -16.171528,
+   "mag": 7.0,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M17"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC6618"
+    }
+   ]
+  },
+  {
+   "slug": "trifid-nebula",
+   "name": "Trifid Nebula (M20)",
+   "family": "deepSky",
+   "type": "nebula",
+   "icon": "assets/icons/placeholders/nebula.webp",
+   "ra": 270.675458,
+   "dec": -22.971889,
+   "mag": 8.5,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M20"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC6514"
+    }
+   ]
+  },
+  {
+   "slug": "dumbbell-nebula",
+   "name": "Dumbbell Nebula (M27)",
+   "family": "deepSky",
+   "type": "nebula",
+   "icon": "assets/icons/placeholders/nebula.webp",
+   "ra": 299.901583,
+   "dec": 22.721028,
+   "mag": 7.4,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M27"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC6853"
+    }
+   ]
+  },
+  {
+   "slug": "ring-nebula",
+   "name": "Ring Nebula (M57)",
+   "family": "deepSky",
+   "type": "nebula",
+   "icon": "assets/icons/placeholders/nebula.webp",
+   "ra": 283.395875,
+   "dec": 33.028583,
+   "mag": 8.8,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M57"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC6720"
+    }
+   ]
+  },
+  {
+   "slug": "owl-nebula",
+   "name": "Owl Nebula (M97)",
+   "family": "deepSky",
+   "type": "nebula",
+   "icon": "assets/icons/placeholders/nebula.webp",
+   "ra": 168.698792,
+   "dec": 55.019028,
+   "mag": 9.9,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M97"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC3587"
+    }
+   ]
+  },
+  {
+   "slug": "hercules-cluster",
+   "name": "Hercules Cluster (M13)",
+   "family": "deepSky",
+   "type": "cluster",
+   "icon": "assets/icons/placeholders/cluster.webp",
+   "ra": 250.423458,
+   "dec": 36.461306,
+   "mag": 5.8,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M13"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC6205"
+    }
+   ]
+  },
+  {
+   "slug": "m3-cluster",
+   "name": "Messier 3 (M3)",
+   "family": "deepSky",
+   "type": "cluster",
+   "icon": "assets/icons/placeholders/cluster.webp",
+   "ra": 205.546792,
+   "dec": 28.375444,
+   "mag": 6.39,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M3"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC5272"
+    }
+   ]
+  },
+  {
+   "slug": "m5-cluster",
+   "name": "Messier 5 (M5)",
+   "family": "deepSky",
+   "type": "cluster",
+   "icon": "assets/icons/placeholders/cluster.webp",
+   "ra": 229.640625,
+   "dec": 2.082694,
+   "mag": 5.95,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M5"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC5904"
+    }
+   ]
+  },
+  {
+   "slug": "sagittarius-cluster",
+   "name": "Sagittarius Cluster (M22)",
+   "family": "deepSky",
+   "type": "cluster",
+   "icon": "assets/icons/placeholders/cluster.webp",
+   "ra": 279.100833,
+   "dec": -23.903417,
+   "mag": 5.1,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M22"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC6656"
+    }
+   ]
+  },
+  {
+   "slug": "beehive-cluster",
+   "name": "Beehive Cluster (M44)",
+   "family": "deepSky",
+   "type": "cluster",
+   "icon": "assets/icons/placeholders/cluster.webp",
+   "ra": 130.0925,
+   "dec": 19.672056,
+   "mag": 3.1,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M44"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC2632"
+    }
+   ]
+  },
+  {
+   "slug": "ptolemy-cluster",
+   "name": "Ptolemy’s Cluster (M7)",
+   "family": "deepSky",
+   "type": "cluster",
+   "icon": "assets/icons/placeholders/cluster.webp",
+   "ra": 268.46325,
+   "dec": -34.792833,
+   "mag": 3.3,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M7"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC6475"
+    }
+   ]
+  },
+  {
+   "slug": "butterfly-cluster",
+   "name": "Butterfly Cluster (M6)",
+   "family": "deepSky",
+   "type": "cluster",
+   "icon": "assets/icons/placeholders/cluster.webp",
+   "ra": 265.086458,
+   "dec": -32.254167,
+   "mag": 4.2,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M6"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC6405"
+    }
+   ]
+  },
+  {
+   "slug": "wild-duck-cluster",
+   "name": "Wild Duck Cluster (M11)",
+   "family": "deepSky",
+   "type": "cluster",
+   "icon": "assets/icons/placeholders/cluster.webp",
+   "ra": 282.774958,
+   "dec": -6.270028,
+   "mag": 5.8,
+   "binds": [
+    {
+     "ns": "messier",
+     "key": "M11"
+    },
+    {
+     "ns": "ngc",
+     "key": "NGC6705"
+    }
+   ]
+  },
+  {
+   "slug": "hubble-space-telescope",
+   "name": "Hubble Space Telescope",
+   "family": "artificialSatellite",
+   "type": "satellite",
+   "icon": "assets/icons/placeholders/satellite.webp",
+   "ra": null,
+   "dec": null,
+   "mag": null,
+   "binds": [
+    {
+     "ns": "norad",
+     "key": "20580"
+    }
+   ]
+  },
+  {
+   "slug": "tiangong-space-station",
+   "name": "Tiangong Space Station",
+   "family": "artificialSatellite",
+   "type": "satellite",
+   "icon": "assets/icons/placeholders/satellite.webp",
+   "ra": null,
+   "dec": null,
+   "mag": null,
+   "binds": [
+    {
+     "ns": "norad",
+     "key": "48274"
+    }
+   ]
+  },
+  {
+   "slug": "chandra-x-ray-observatory",
+   "name": "Chandra X-ray Observatory",
+   "family": "artificialSatellite",
+   "type": "satellite",
+   "icon": "assets/icons/placeholders/satellite.webp",
+   "ra": null,
+   "dec": null,
+   "mag": null,
+   "binds": [
+    {
+     "ns": "norad",
+     "key": "25867"
+    }
+   ]
+  },
+  {
+   "slug": "aqua",
+   "name": "Aqua",
+   "family": "artificialSatellite",
+   "type": "satellite",
+   "icon": "assets/icons/placeholders/satellite.webp",
+   "ra": null,
+   "dec": null,
+   "mag": null,
+   "binds": [
+    {
+     "ns": "norad",
+     "key": "27424"
+    }
+   ]
+  }
+ ]
+}

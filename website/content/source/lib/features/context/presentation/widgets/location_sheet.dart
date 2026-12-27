@@ -7,7 +7,6 @@ import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_glass.dart';
 import '../../../../core/design/astr_layout.dart';
 import '../../../../core/design/astr_list.dart';
-import '../../../../core/design/astr_roles.dart';
 import '../../../../core/design/astr_spacing.dart';
 import '../../../../core/design/astr_widgets.dart';
 import '../../../../core/error/failure.dart';
@@ -18,7 +17,7 @@ import '../../domain/entities/astr_context.dart';
 import '../../domain/entities/geo_location.dart';
 import '../providers/astr_context_provider.dart';
 
-/// The device location and saved places above the manual and last-known actions.
+/// The device location and saved places above the one manual action.
 class LocationSheet extends ConsumerWidget {
   const LocationSheet({super.key});
 
@@ -37,7 +36,6 @@ class LocationSheet extends ConsumerWidget {
         acquisition.phase == ObserverAcquisitionPhase.acquiring;
     final GeoLocation? deviceFix =
         activeFix ? current!.location : acquisition.deviceFix;
-    final LastLocation? last = acquisition.lastKnown;
 
     Future<void> selectCurrentLocation() async {
       if (!activeFix) {
@@ -79,27 +77,10 @@ class LocationSheet extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: AstrSpace.f8,
                     children: <Widget>[
-                      if (last != null)
-                        Text(
-                            '${locationIdentity(last.location)} · ${recordedLocationAge(last.recordedAt, ref.read(observerClockProvider)())}',
-                            style: AstrText.labelSm),
                       AstrGlassButton(
-                          label: 'Enter location manually',
+                          label: 'Select Location',
                           wrapLabel: true,
                           onPressed: enterManually),
-                      if (last != null)
-                        AstrGlassButton(
-                            label: 'Choose last known Location',
-                            variant: AstrButtonVariant.glass,
-                            wrapLabel: true,
-                            onPressed: () async {
-                              final NavigatorState navigator =
-                                  Navigator.of(context);
-                              await ref
-                                  .read(astrContextProvider.notifier)
-                                  .useLastKnownLocation();
-                              if (context.mounted) navigator.pop();
-                            }),
                     ]))),
         children: <Widget>[
           AstrListRow(

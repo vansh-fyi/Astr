@@ -8,6 +8,7 @@
 // with loading cells in the first frame while the name and magnitude stay,
 // and times and the UTC offset are the observed place's, not the phone's.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -33,10 +34,14 @@ import 'package:astr/features/astronomy/presentation/providers/observing_ephemer
 import 'package:astr/features/catalog/data/legacy/legacy_id_table.dart';
 import 'package:astr/features/catalog/data/legacy/legacy_route_id.dart';
 import 'package:astr/features/catalog/data/repositories/catalog_repository_impl.dart' show kIssNoradNumber, kIssObjectId;
+import 'package:astr/features/catalog/data/repositories/celestrak_orbit_client.dart';
+import 'package:astr/features/catalog/data/services/satellite_observing.dart';
 import 'package:astr/features/catalog/data/owned_cache/catalogue_detail_snapshot.dart';
 import 'package:astr/features/catalog/data/owned_cache/catalogue_owned_cache.dart';
 import 'package:astr/features/catalog/data/owned_cache/catalogue_recents_store.dart';
 import 'package:astr/features/catalog/data/repositories/orbit_provider_transport.dart';
+import 'package:astr/features/catalog/presentation/providers/satellite_detail_position_provider.dart';
+import 'package:astr/features/catalog/presentation/widgets/iss_tracking_section.dart' show IssWords;
 import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
 import 'package:astr/features/catalog/domain/entities/graph_point.dart';
@@ -442,7 +447,7 @@ void main() {
               envelope: envelope(Availability.unavailable, reason: FailureReason.offline),
               error: 'offline'));
       expect(find.text('Mars'), findsOneWidget);
-      expect(find.text('Magnitude'), findsOneWidget);
+      expect(find.text('Brightness'), findsOneWidget);
       expect(find.text('Object unavailable'), findsNothing);
     });
   });
@@ -452,7 +457,7 @@ void main() {
       await pump(tester, state: const ObjectDetailState(object: tObject));
       expect(find.text('Mars'), findsOneWidget);
       expect(find.text('Planet'), findsNWidgets(2), reason: 'the family pill and the Family readout');
-      expect(find.text('Magnitude'), findsOneWidget);
+      expect(find.text('Brightness'), findsOneWidget);
       expect(find.text('-2.9'), findsOneWidget, reason: 'to one decimal');
       expect(find.text('Details'), findsNothing);
       expect(find.text('Distance'), findsNothing, reason: 'the invented Variable and N/A are gone');
@@ -472,7 +477,7 @@ void main() {
       expect(cell(tester, 'SETS'), '23:30');
       onlyTimesOrDashes(tester);
       expect(note(tester), isNull, reason: 'both cells have a time');
-      expect(find.text('UTC+5:30'), findsOneWidget);
+      expect(find.text('UTC+5:30'), findsNothing, reason: 'no offset pill under Rises and Sets');
     });
 
     testWidgets('pending events are loading cells, never --:--', (WidgetTester tester) async {
@@ -538,7 +543,7 @@ void main() {
       expect(find.descendant(of: find.byType(AstrEventTimes), matching: find.text('--:--')), findsNWidgets(2));
       expect(note(tester), 'Rise and set times not supported for this date');
       expect(retry(), findsNothing);
-      expect(find.text('Magnitude'), findsOneWidget);
+      expect(find.text('Brightness'), findsOneWidget);
       expect(find.text('Visibility'), findsOneWidget, reason: 'the graph is its own region');
 
       day = const AstronomyVerifiedHeightRequired<DailyAstronomyEvents>();
@@ -578,7 +583,7 @@ void main() {
       expect(cells(tester).every((AstrTimeCell c) => c.state == AstrDataState.loading), isTrue);
       expect(note(tester), isNull, reason: 'no note while loading');
       expect(retry(), findsNothing, reason: 'nothing to press twice');
-      expect(find.text('UTC+5:30'), findsOneWidget, reason: 'the offset pill stays, as in Loading');
+      expect(find.text('UTC+5:30'), findsNothing, reason: 'the offset pill is gone (owner-directed, Phase 18 UAT)');
       expect(find.text('Mars'), findsOneWidget);
       second.complete(times(current, rise: DateTime.utc(2025, 1, 1, 6, 30), set: DateTime.utc(2025, 1, 1, 18)));
       await tester.pump();
@@ -633,7 +638,7 @@ void main() {
           reason: 'Delhi\'s times never appear under London');
       expect(find.text('UTC+5:30'), findsNothing);
       expect(find.text('Mars'), findsOneWidget);
-      expect(find.text('Magnitude'), findsOneWidget);
+      expect(find.text('Brightness'), findsOneWidget);
     });
 
     testWidgets('at 200% text on a phone-width screen the cells, the pill and Retry reflow without overflow',
@@ -707,7 +712,7 @@ void main() {
       sky.release(delhi.latitude);
       await settle(tester);
       expect(cell(tester, 'RISES'), '06:30', reason: 'the late reply for Delhi is never shown under London');
-      expect(find.text('UTC+0'), findsOneWidget);
+      expect(find.text('UTC+0'), findsNothing, reason: 'no offset pill under Rises and Sets');
       expect(find.text('Mars'), findsOneWidget);
     });
   });
@@ -716,7 +721,8 @@ void main() {
     const GeoLocation tokyo = GeoLocation(latitude: 35.6762, longitude: 139.6503);
     const GeoLocation greenwich = GeoLocation(latitude: 51.4779, longitude: -0.0015);
     const CelestialObject moon = CelestialObject(
-        id: 'moon', name: 'Moon', type: CelestialType.satellite, iconPath: '', magnitude: -12.74);
+        // The catalogue's Moon carries its ephemeris id; without one a satellite is a man-made one.
+        id: 'moon', name: 'Moon', type: CelestialType.satellite, iconPath: '', magnitude: -12.74, ephemerisId: 1);
     const CelestialObject sun = CelestialObject(id: 'sun', name: 'Sun', type: CelestialType.star, iconPath: '', magnitude: -26.74);
     const CelestialObject sirius = CelestialObject(
         id: 'sirius', name: 'Sirius', type: CelestialType.star, iconPath: '', magnitude: -1.46, ra: 101.287155, dec: -16.716116);
@@ -744,7 +750,7 @@ void main() {
       expect(spoken(tester, 'SETS'), 'No set on this date');
       onlyTimesOrDashes(tester);
       expect(note(tester), "The Moon doesn't set on this date");
-      expect(find.text('UTC+9'), findsOneWidget);
+      expect(find.text('UTC+9'), findsNothing, reason: 'no offset pill');
       expect(find.text('Moon'), findsOneWidget, reason: 'the identity stays');
     });
 
@@ -849,11 +855,12 @@ void main() {
       expect(find.text('Mars'), findsOneWidget);
       expect(find.text('Also known as Red Planet'), findsOneWidget);
       expect(readout(tester, 'Family').value, 'Planet');
-      expect(readout(tester, 'Magnitude').value, '-2.9');
-      expect(readout(tester, 'Source').value, 'Astr bundled catalogue');
+      expect(readout(tester, 'Brightness').value, '-2.9');
+      expect(find.text('Source'), findsNothing, reason: 'the Source cell is gone: too much information');
       expect(find.text('Distance'), findsNothing, reason: 'the invented Variable and N/A are gone');
-      // Position, guidance and rise and set: space reserved, Loading variant, one pill each.
-      expect(find.text('Observing guidance'), findsOneWidget);
+      // Position, guidance and rise and set: space reserved, Loading variant, one pill each. The "Observing
+      // guidance" heading is gone (owner-directed): the card stands on its own.
+      expect(find.text('Observing guidance'), findsNothing);
       expect(readout(tester, 'Altitude').state, AstrDataState.loading);
       expect(readout(tester, 'Azimuth').state, AstrDataState.loading);
       expect(guidanceCard(tester).state, AstrGuidanceState.loading, reason: 'the verdict card is reserved and loading');
@@ -879,7 +886,7 @@ void main() {
       expect(find.text('Position now'), findsOneWidget);
       expect(readout(tester, 'Altitude').value, '62°');
       expect(readout(tester, 'Azimuth').value, '184°');
-      expect(readout(tester, 'Azimuth').detail, 'S');
+      expect(readout(tester, 'Azimuth').detail, 'South (S)', reason: 'the full compass name with its letters');
       expect(readout(tester, 'Azimuth').spokenDetail, 'south');
       expect(readout(tester, 'Altitude').spokenValue, '62 degrees');
       expect(pills(tester).where((String t) => t.startsWith('Loading')), isEmpty);
@@ -895,10 +902,12 @@ void main() {
       const CelestialObject unknown = CelestialObject(
           id: 'tycho', name: 'Tycho star', type: CelestialType.star, iconPath: '', ra: 10, dec: 20);
       await pump(tester, object: unknown, state: const ObjectDetailState(object: unknown));
-      expect(readout(tester, 'Magnitude').state, AstrDataState.unavailable);
-      expect(readout(tester, 'Magnitude').placeholder, '--:--');
-      expect(find.text('Brightness unknown'), findsOneWidget);
-      expect(pills(tester), contains('Brightness unknown · No naked-eye verdict'));
+      expect(readout(tester, 'Brightness').state, AstrDataState.unavailable);
+      expect(readout(tester, 'Brightness').placeholder, '--:--');
+      // The two "Brightness unknown" pills are one info button on the Brightness card; tapping it shows a toast.
+      expect(find.text('Brightness unknown'), findsNothing);
+      expect(pills(tester), isNot(contains('Brightness unknown · No naked-eye verdict')));
+      expect(readout(tester, 'Brightness').onInfo, isNotNull, reason: 'the info button sits in the Brightness card head');
       expect(guidanceCard(tester).state, AstrGuidanceState.unknownBrightness);
       expect(guidanceCard(tester).verdict, isNull, reason: 'no verdict is invented');
       expect(guidanceCard(tester).reason, 'At 62° in the south.', reason: 'position only');
@@ -1149,7 +1158,7 @@ void main() {
       expect(find.text('Position at selected time'), findsOneWidget);
     });
 
-    testWidgets('a station keeps its own section first with no second Position or Guidance and no placeholder facts',
+    testWidgets('a station is one satellite page: its own Position now, no second Position, no Guidance, no placeholder facts',
         (WidgetTester tester) async {
       const CelestialObject station = CelestialObject(
           id: kIssObjectId, name: 'International Space Station', type: CelestialType.satellite, iconPath: '');
@@ -1158,8 +1167,8 @@ void main() {
       ]);
       await settle(tester);
       expect(find.text('Observing guidance'), findsNothing);
-      expect(find.text('Position now'), findsNothing);
-      expect(find.text('Position at selected time'), findsNothing);
+      expect(find.text('Position now'), findsOneWidget, reason: 'its own Position section, the one every satellite page has');
+      expect(find.text('Position'), findsNothing, reason: 'no second, standard Position section');
       expect(find.text('Distance'), findsNothing);
     });
   });
@@ -1183,30 +1192,67 @@ void main() {
 
     Finder mapButton() => find.byWidgetPredicate((Widget w) => w is AstrGlassButton && w.label == 'Show on Sky Map');
 
-    testWidgets('another satellite shows identity only, one shared pill, no pass and no computation, and a Map action',
+    testWidgets('another satellite uses the shared identity and position cards, with a Map action',
         (WidgetTester tester) async {
-      await pump(tester, routeId: 'norad:48274', state: ObjectDetailState(identity: satellite()));
+      await pump(tester, routeId: 'norad:48274', state: ObjectDetailState(identity: satellite()), extra: <Override>[
+        satelliteDetailOrbitProvider((norad: '48274', savedOnly: false)).overrideWith(
+            (Ref ref) async => (orbit: null, failure: OrbitFetchFailure.noCurrentElements)),
+      ]);
+      await settle(tester);
       expect(find.text('TIANHE'), findsOneWidget);
       expect(find.text('Also known as NORAD 48274'), findsOneWidget);
-      expect(find.text('Satellite'), findsNWidgets(2), reason: 'the family pill and the Family readout');
-      expect(find.text('CelesTrak'), findsOneWidget);
-      expect(pills(tester).where((String t) => t == 'Orbit accuracy not yet verified'), hasLength(1),
-          reason: 'one shared pill for the whole page, never repeated');
+      expect(find.text('Satellite'), findsNWidgets(2));
+      expect(find.text('Family'), findsOneWidget);
+      expect(find.text('Brightness'), findsOneWidget);
+      expect(find.text('CelesTrak'), findsNothing, reason: 'the Source cell is gone');
+      expect(pills(tester).where((String t) => t == 'No current orbit data'), isEmpty,
+          reason: 'technical satellite states stay out of the page');
       expect(find.text('Next likely visible pass'), findsNothing);
       expect(find.textContaining('pass'), findsNothing);
+      // One page for every satellite: no Rises and Sets, no verdict, no graph; only Position now with its three cells.
       expect(find.byType(AstrEventTimes), findsOneWidget);
-      expect(find.descendant(of: find.byType(AstrEventTimes), matching: find.byType(AstrPill)), findsNothing,
-          reason: 'the events show --:-- with no pill of their own');
+      expect(find.text('Naked-eye verdict'), findsNothing);
       expect(find.text('Altitude'), findsOneWidget);
-      expect(find.text('Position'), findsOneWidget);
-      expect(find.text('Position now'), findsNothing);
-      for (final String label in <String>['Altitude', 'Azimuth', 'Naked-eye verdict']) {
+      expect(find.text('Distance from you'), findsOneWidget);
+      expect(find.text('Position now'), findsOneWidget);
+      for (final String label in <String>['Altitude', 'Azimuth', 'Distance from you']) {
         expect(tester.widgetList<AstrReadout>(find.byType(AstrReadout)).firstWhere((AstrReadout r) => r.label == label).state,
             AstrDataState.unavailable);
       }
-      expect(find.byType(VisibilityGraphWidget), findsNothing);
+      expect(find.byType(VisibilityGraphWidget), findsOneWidget);
       expect(mapButton(), findsOneWidget);
       expect(find.text('Retry'), findsNothing);
+    });
+
+    testWidgets('an artificial satellite shows the shared map estimate and advances locally', (WidgetTester tester) async {
+      DateTime clock = DateTime.utc(2026, 12, 8, 16, 30);
+      const AstronomyObserverSite site = AstronomyObserverSite(
+          latitudeDegrees: 20, longitudeDegrees: 75, timeZoneId: 'Asia/Kolkata');
+      final CelestrakSolution orbit = CelestrakParser.active(utf8.encode(
+        'OBJECT_NAME,OBJECT_ID,NORAD_CAT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,'
+        'ARG_OF_PERICENTER,MEAN_ANOMALY,BSTAR,EPHEMERIS_TYPE\n'
+        'TIANHE,2099-001A,48274,2026-12-08T16:30:00,2.1,.001,2,10,20,0,0,0',
+      ), fetchedAt: clock).single;
+      int reads = 0;
+      await pump(tester, routeId: 'norad:48274', state: ObjectDetailState(identity: satellite()), extra: <Override>[
+        observerClockProvider.overrideWithValue(() => clock),
+        satelliteDetailSiteProvider.overrideWithValue(site),
+        satelliteDetailOrbitProvider((norad: '48274', savedOnly: false)).overrideWith((Ref ref) async {
+          reads++;
+          return (orbit: orbit, failure: null);
+        }),
+      ]);
+      await settle(tester);
+      expect(find.text('Approximate position'), findsNothing);
+      expect(find.textContaining('km above Earth'), findsOneWidget);
+      final SatelliteLook? Function(DateTime) sample = SatelliteObserving().provisionalPosition(site, orbit.epochUtc, orbit.elements)!;
+      String range() => tester.widgetList<AstrReadout>(find.byType(AstrReadout))
+          .singleWhere((AstrReadout cell) => cell.label == 'Distance from you').value!;
+      expect(range(), IssWords.kilometres(sample(clock)!.rangeKm));
+      clock = clock.add(kLivePositionRefresh);
+      await tester.pump(kLivePositionRefresh);
+      expect(range(), IssWords.kilometres(sample(clock)!.rangeKm));
+      expect(reads, 1);
     });
 
     testWidgets('the Map action hands the exact NORAD number over, URI-safely', (WidgetTester tester) async {
@@ -1235,7 +1281,7 @@ void main() {
 
     testWidgets('a satellite with no exact NORAD identity has no Map action', (WidgetTester tester) async {
       await pump(tester, routeId: 'x', state: ObjectDetailState(identity: satellite(norad: null)));
-      expect(find.text('Orbit accuracy not yet verified'), findsOneWidget);
+      expect(find.text('Orbit data unavailable'), findsNothing);
       expect(mapButton(), findsNothing);
     });
 
@@ -1299,12 +1345,17 @@ void main() {
       await settle(tester);
       expect(find.text('International Space Station'), findsOneWidget);
       expect(find.text('NORAD $kIssNoradNumber'), findsOneWidget);
-      expect(find.text('Next likely visible pass'), findsOneWidget);
-      expect(find.byType(AstrEventTimes), findsNothing);
+      expect(find.text('Next likely visible pass'), findsNothing);
+      expect(find.text('Upcoming passes'), findsNothing);
+      expect(find.text('Tracking temporarily unavailable'), findsNothing);
+      expect(find.text('Station manoeuvres can shift pass times.'), findsNothing);
+      expect(find.byType(AstrEventTimes), findsOneWidget);
       expect(find.byType(AstrStatus), findsNothing);
-      // The tracking comes before the identity facts.
-      expect(tester.getTopLeft(find.text('Next likely visible pass')).dy, lessThan(tester.getTopLeft(find.text('Family')).dy));
-      expect(find.text('Position now'), findsNothing, reason: 'the station draws no second Position section');
+      // One page for every satellite: the identity first, then Position, rise and set, and Visibility.
+      expect(find.text('Family'), findsOneWidget);
+      expect(find.text('Brightness'), findsOneWidget);
+      expect(find.text('Position now'), findsOneWidget, reason: 'the station draws one Position section, its own');
+      expect(tester.getTopLeft(find.text('Position now')).dy, lessThan(tester.getTopLeft(find.text('Visibility')).dy));
       expect(find.text('Observing guidance'), findsNothing, reason: 'the station draws no Guidance section');
     });
 
@@ -1601,7 +1652,7 @@ void main() {
         await open(tester, id.value);
         expect(find.text('Gaia DR3 4472832130942575872'), findsOneWidget);
         expect(find.text('Star'), findsNWidgets(2));
-        expect(find.text('Gaia DR3'), findsOneWidget, reason: 'the Source readout, from the kept detail');
+        expect(find.text('Gaia DR3'), findsNothing, reason: 'the Source cell is gone; the kept detail still holds its source');
         final ObjectDetailState again = detailOf(tester, id.value);
         expect(again.identity!.id, id, reason: 'the same stable identity');
         expect(again.identity!.family, ObjectFamily.star);
@@ -1625,7 +1676,7 @@ void main() {
         container(tester).read(catalogueRouteCandidatesProvider).offer(juno);
         await open(tester, juno.routeKey);
         expect(find.text('3 Juno (A804 RA)'), findsOneWidget);
-        expect(find.text('Small body'), findsNWidgets(2));
+        expect(find.text('Asteroid'), findsNWidgets(2), reason: 'the family pill and the Family card name what it is');
         final ObjectId id = store(tester).recents.single;
         expect(find.text('Orbit data not loaded'), findsOneWidget);
         // The same row chosen again, in a later route: the alias replays to the held identity.
@@ -1639,7 +1690,7 @@ void main() {
         await restart(tester);
         await open(tester, id.value);
         expect(find.text('3 Juno (A804 RA)'), findsOneWidget);
-        expect(find.text('JPL'), findsOneWidget);
+        expect(find.text('JPL'), findsNothing, reason: 'no Source cell');
         expect(detailOf(tester, id.value).identity!.providerAlias, const IdentityAlias(namespaceWire: 'sbdb', text: '3 juno'));
         expect(store(tester).recents, <ObjectId>[id]);
         expect(transport.asked, 0);
@@ -1664,7 +1715,7 @@ void main() {
         await restart(tester);
         await open(tester, hosted.value);
         expect(find.text('NGC 6946 (Fireworks Galaxy)'), findsOneWidget);
-        expect(find.text('Saved on this device'), findsOneWidget, reason: 'a note only, said so');
+        expect(find.text('Saved on this device'), findsNothing, reason: 'the Source cell is gone, so a note is not labelled on the page');
         final ObjectDetailState again = detailOf(tester, hosted.value);
         expect(again.identity!.id, hosted);
         expect(again.identity!.noteOnly, isTrue);
@@ -1674,7 +1725,7 @@ void main() {
         await finish(tester);
       });
 
-      testWidgets('an expired detail leaves the identity and labels the source as a note only', (WidgetTester tester) async {
+      testWidgets('an expired detail leaves the identity, held as a note only', (WidgetTester tester) async {
         await app(tester, extra: offline);
         container(tester).read(catalogueRouteCandidatesProvider).offer(gaia);
         await open(tester, gaia.routeKey);
@@ -1693,7 +1744,8 @@ void main() {
         await drive(tester, cache.putFetched(ticket, old.key!, old.encode()));
         await restart(tester);
         await open(tester, id.value);
-        expect(find.text('Saved on this device'), findsOneWidget);
+        expect(detailOf(tester, id.value).identity!.noteOnly, isTrue, reason: 'only the note survives');
+        expect(find.text('Saved on this device'), findsNothing, reason: 'no Source cell');
         expect(find.text('9.1'), findsNothing, reason: 'an expired brightness is not shown');
         expect(find.text(gaia.name), findsOneWidget);
         await finish(tester);

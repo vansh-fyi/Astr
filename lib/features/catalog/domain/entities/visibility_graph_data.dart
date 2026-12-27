@@ -64,6 +64,7 @@ class VisibilityGraphData {
     required AstronomyOutcome<List<GraphPoint>>? moonLayer,
     List<VisibilityEventLayer> sunDays = const <VisibilityEventLayer>[],
     List<VisibilityEventLayer> moonDays = const <VisibilityEventLayer>[],
+    bool includeOptimalWindows = true,
   }) {
     final List<GraphPoint> moonCurve = switch (moonLayer) {
       AstronomyComputed<List<GraphPoint>>(:final List<GraphPoint> value) =>
@@ -74,7 +75,7 @@ class VisibilityGraphData {
       night: night,
       objectCurve: objectCurve,
       moonCurve: moonCurve,
-      optimalWindows: _optimalWindows(objectCurve, moonCurve),
+      optimalWindows: includeOptimalWindows ? _optimalWindows(objectCurve, moonCurve) : const <TimeRange>[],
       moonLayer: moonLayer,
       sunDays: sunDays,
       moonDays: moonDays,

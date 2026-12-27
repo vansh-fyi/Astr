@@ -10,6 +10,9 @@ created: "2026-12-25"
 
 # Phase 18 — UI Design Contract
 
+> **READ THIS FIRST (added 2026-12-27, after the owner's hands-on UAT).** The owner reworked the Objects screen and the object-detail page by hand on the simulator. The section **"Post-UAT amendments (owner-directed)"** at the end of this file **supersedes every earlier section that it contradicts** (the scope line, per-source status pills, "Search online" rows, the Recents-and-Popular empty state, the Mag pill, the two Brightness pills, the satellite pages). Where this file and the amendments disagree, the amendments win. Do not "restore" anything described below that the amendments removed.
+
+
 This contract covers CAT-03, CAT-04 and CAT-08: catalogue search in Objects, the Sky Map hand-over row, and the progressive object detail page with naked-eye guidance. It binds to `18-CONTEXT.md` D-01 to D-17, `docs/catalogue-spec.md` s5 and s9, `website/AGENTS.md`, and the Phase 17 contract (the `--:--` plus one (i) pill rule, Retry as the small replay icon, ISS section left unchanged).
 
 Source of each decision: **CONTEXT** = locked by the owner in 18-CONTEXT.md; **STANDING** = owner's standing rule or an existing component page; **DEFAULT** = chosen here from the design system (Claude's discretion, labelled so the planner can challenge it); **PROPOSAL** = a number or wording that is not measured.
@@ -396,3 +399,56 @@ Applicable state considerations resolved: 36 covered, 4 backstop, 3 unresolved.
 - [ ] Dimension 7 Inventory Provenance: PASS
 
 **Approval:** pending
+
+---
+
+## Post-UAT amendments (owner-directed)
+
+Date: 2026-12-27. Source of every item: **the owner, by hand, looking at the running app**. They are decisions, not suggestions. They sit on top of the design system and use only its components and tokens (see "Guardrails" below).
+
+### Objects screen
+
+| Area | Decision |
+| --- | --- |
+| Header | Title **Celestial Objects**, subtitle **Explore the cosmos**. |
+| Search field | Label "Search the catalogue". While focused it shows the Clear tile even when empty; pressing Clear on an empty field drops the focus (same as pressing outside it). A press outside the field drops focus and the keyboard. |
+| Category tabs | Planets, Satellites, Stars, Constellations, Galaxies, Nebulae, Clusters, directly under the field. **Hidden while the field is focused or holds text.** |
+| Empty field, not focused | The list of the chosen category. One row component for every object (see Rows). |
+| Empty field, focused | The Recents list, newest first, **with no "Recents" heading**. No category tabs. If there are no Recents, the category list stays. |
+| Typed text | Local results at once; after the 600 ms pause every family's service is asked **in the background** (names go to all three; a designation to its one service). There are **no "Search online" rows and no choice of service**. See Search states. |
+| Backdrop | While the field is focused or holds text the list sits on a gradient that starts and ends on the page ground (`spaceGrey` 950) through `deepSpace` 900 and 800, so it has no edge. (A documented exception, see the component ledger.) |
+| Rows | One card for every object the catalogue holds: its **picture** (or the family placeholder), name, and the rise and set line, with the **verdict label at the end** (Excellent, Good, Fair, Poor, Very poor, Not visible, Too cloudy, Ended). No "Mag" pill, no UTC offset, no verdict under the name. A comet or other identity with no catalogue object uses the same card with its kind under the name. **"Brightness can't be compared" is never drawn on a row.** |
+| Row marks | **Search results show the family glyph; Recents and the category lists show the picture.** The two must stay distinguishable at a glance. Pictures come from the family placeholder table (`catalogueFamilyPlaceholder`), never from an icon. |
+| Verdict tones | Excellent `aurora-green`; Good `deep-space`; Fair `sodium-airglow`; Poor and Very poor `oxygen-airglow`; Too cloudy, Not visible and Ended `space-grey`; states with no verdict are quiet and untinted. The words carry the meaning (red mode). |
+
+### Search states (replaces the scope line, per-group status pills and per-group Retry)
+
+Show only: the Astr mark spinner (centred in the free space between the field and the top edge of the nav bar) while nothing has arrived; then rows grouped under the family name; then **"No results found"** when nothing matched. A search that could not be asked at all shows one short line ("No connection" or "Couldn't search right now"), because an outage must never read as a miss. "Did you mean" rows and the "Choose what 25544 is" choice for a bare number stay. Nothing else: no "Searched Popular objects and live JPL", no "Partial results", no "Sesame is busy", no truncation notice, no Retry.
+
+### Object-detail page
+
+| Area | Decision |
+| --- | --- |
+| Identity | Picture, family tag, and "Also known as" line, **all centred**. No Source cell, no Family card on a satellite. A small body says **Comet**, **Asteroid** or **Interstellar object**, never "Small body". |
+| Cards | Labels stay **inside** their cards (label above the card was tried and rejected). Family, Brightness, Altitude, Azimuth and Range labels are one type step up and stay muted. Altitude and Azimuth (and every satellite cell) are centred. |
+| Brightness | The card is called **Brightness**, not Magnitude. With a known value it carries the **verdict pill** (same words and tint as the list row) in its head. With no value it shows `--:--` and the design system's **info button** in its head; tapping it shows the toast "Brightness unknown · No naked-eye verdict". There is no "Brightness unknown" pill anywhere. |
+| Altitude and Azimuth lines | A line under the Altitude number in plain words (Below the horizon, Low in the sky, Mid-sky, High in the sky, Almost overhead); under Azimuth the **full compass name with its letters**: North-North-East (NNE). The Sky Map's compact panels keep the short letters. |
+| Headings | "Position" and "Position now" are centred and one step up (`AstrSectionHeader.prominent`). The "Observing guidance" heading is **removed**. |
+| Sky Map button | "Show on Sky Map" sits below the Family and Brightness cards and above the guidance. It appears **only for what the Map can show** (`skyMapHolds`) or a satellite with a NORAD number; never for a comet or asteroid. |
+| Rise and set | No UTC offset pill under Rises and Sets. |
+| Small bodies | A comet or asteroid found by search computes its position from JPL: first the device's own two-body model, and when that refuses (orbit too far from its epoch) JPL Horizons. See `docs/catalogue-spec.md`. |
+| Satellites | **One page for every satellite, the ISS included**: picture, tag, aka, the Sky Map button, then Position now (Altitude, Azimuth, Range), then, only where there is data (the ISS), Next likely visible pass, Upcoming passes, Other passes and Orbit details. No Family card, no naked-eye verdict, no Rises and Sets, no visibility graph. |
+
+### Guardrails for any agent touching this UI
+
+1. **The owner is hands-on and exacting about design. Do exactly what was asked, no more.** A request about one card is not a request about its neighbours. When unsure, ask in one line.
+2. **Use the component that exists, with the options it has.** Never draw a second version of a card, pill, header, field or gradient. If something needs an option, **stop and follow the pipeline**: website page and roles, then `website/content/flutter/astr_*.dart`, mirrored byte for byte into `lib/core/design/`, then the screen. Then run `flutter test test/core/design/token_mirror_test.dart` and `cd website && npm run check`; if the check says the source copies differ, run `npm run sync`. Never edit a check, a hash or a stop.
+3. **No literal colours, sizes or fonts.** Stops, Fibonacci lengths, type steps and `Mag` opacities only. Tones by name.
+4. **Never invent copy** for a state. Reuse the words in this file, in the component ledger and in `docs/catalogue-spec.md`.
+5. **Look at it running.** A UI change is not done until you have seen it on the simulator, in the state it is for (loading, empty, unavailable, loaded). Report a step you did not run as not run.
+6. **Do not "tidy" owner-chosen decisions** listed above: the wording, the order, what is hidden when, what is centred. They were chosen on purpose.
+7. **Do not delete or restructure the shared components' existing behaviour** to suit one screen. Add an option with a default that changes nothing.
+
+### Satellite page, final form (owner-approved 2026-12-27)
+
+Supersedes the "Position now" description above for non-station satellites. Order: identity (no Family card), Show on Sky Map, Position readouts (Altitude, Azimuth, Range), the ground-track card (`AstrGuidanceCard`: "Passing over the <ocean>", or "Above 12.34° N, 56.78° E" outside the seven bundled ocean outlines), the Visibility graph, then ISS passes and orbit details for the station only. No orbit-status or refresh message is shown; a position that cannot be had reads `--:--` with the usual single pill. Do not restyle this page; the owner finished it by hand.

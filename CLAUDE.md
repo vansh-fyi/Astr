@@ -370,6 +370,17 @@ Astr is a Flutter stargazing conditions app for iOS and Android. It tells you ex
 
 <!-- GSD:skills-start source:skills/ -->
 
+## UI Guardrails (owner-directed, Phase 18 post-UAT)
+
+Read `.planning/phases/18-extensive-catalogue-discovery-and-observing-details/18-POST-UAT-CHANGES.md` and the "Post-UAT amendments" in `18-UI-SPEC.md` before touching the Objects, object-detail or satellite screens. Their current look is intended; do not "restore" an older plan.
+
+- Do exactly what the owner asks, no more. Do not extend a change to neighbouring screens or cards, and do not invent copy, labels, pills, status lines or explanatory sentences.
+- The design system is the authority and is not altered casually. Never change colour stops, never add a gradient, never create a one-off widget. Use the existing `Astr*` component and its options; if an option is missing, follow website docs, then `lib/core/design/` (mirrored byte for byte into `website/content/flutter/`, run `cd website && npm run sync && npm run check`), then the screen.
+- A row says one thing once: no per-row sentences, no repeated info pills, no value shown in two places. Unavailable values are `--:--` with one short pill.
+- Never express meaning by colour alone; verdict tones are named by their words.
+- Look at the running app (iPhone 17 Pro simulator, hot restart for provider changes) before reporting a screen done.
+- Do not run `dart format` on files that are not already machine-formatted (`object_list_item.dart`, `object_detail_notifier.dart`, `catalogue_search_provider.dart`); it rewrites hundreds of lines.
+
 ## Project Skills
 
 No project skills found. Add skills to any of: `.claude/skills/`, `.agents/skills/`, `.cursor/skills/`, `.github/skills/`, or `.codex/skills/` with a `SKILL.md` index file.

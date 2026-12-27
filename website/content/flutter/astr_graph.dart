@@ -378,7 +378,7 @@ class AstrLegend extends StatelessWidget {
                       decoration: ShapeDecoration(
                           color: colorOf(item.kind, objectTone: objectTone),
                           shape: const CircleBorder())),
-                  Text(item.label, style: AstrText.labelSm)
+                  Flexible(child: Text(item.label, style: AstrText.labelSm))
                 ])
         ]);
   }

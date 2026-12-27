@@ -65,7 +65,7 @@ class SkyPath {
       SkyPathTarget target, AstronomyObserverSite site, DateTime anchor) {
     final CelestrakSolution orbit = target.orbit!;
     final SatelliteLook? Function(DateTime)? sample =
-        SatelliteObserving().mapMarker(site, orbit.epochUtc, orbit.elements);
+        SatelliteObserving().provisionalPosition(site, orbit.epochUtc, orbit.elements);
     if (sample == null) return null;
     SkyPathSample? point(int i) {
       final DateTime at = anchor.add(Duration(seconds: i * 5));

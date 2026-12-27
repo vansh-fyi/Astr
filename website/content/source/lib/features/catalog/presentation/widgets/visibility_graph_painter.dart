@@ -49,10 +49,16 @@ class VisibilityGraphPainter extends CustomPainter {
       ];
   Path _line(List<Offset> points) {
     final Path path = Path();
-    if (points.isEmpty) return path;
-    path.moveTo(points.first.dx, points.first.dy);
-    for (final Offset point in points.skip(1)) {
-      path.lineTo(point.dx, point.dy);
+    bool connected = false;
+    for (final Offset point in points) {
+      if (!point.dy.isFinite) {
+        connected = false;
+      } else if (connected) {
+        path.lineTo(point.dx, point.dy);
+      } else {
+        path.moveTo(point.dx, point.dy);
+        connected = true;
+      }
     }
     return path;
   }
@@ -176,7 +182,7 @@ class VisibilityGraphPainter extends CustomPainter {
         altitude = from.value + (to.value - from.value) * fraction;
       }
     }
-    if (altitude == null) return;
+    if (altitude == null || !altitude.isFinite) return;
     final Offset centre = Offset(_x(currentTime, size), _y(altitude, size));
     canvas
       ..drawCircle(
@@ -212,7 +218,7 @@ class VisibilityGraphPainter extends CustomPainter {
   void _drawPeakIndicator(Canvas canvas, Size size) {
     GraphPoint? peak;
     for (final GraphPoint point in data.objectCurve) {
-      if (point.time.isBefore(startTime) || point.time.isAfter(endTime)) {
+      if (!point.value.isFinite || point.time.isBefore(startTime) || point.time.isAfter(endTime)) {
         continue;
       }
       if (peak == null || point.value > peak.value) peak = point;

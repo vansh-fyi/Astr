@@ -265,6 +265,7 @@ final class IssOrbitDetails extends Equatable {
     this.refreshFailure,
     this.retryAt,
     this.provisionalLimit = false,
+    this.elements,
   });
 
   final String solutionId;
@@ -285,6 +286,7 @@ final class IssOrbitDetails extends Equatable {
   /// The element-age limit behind what is computed is the provisional one (the
   /// owner's decision of 2026-12-25), not a qualified one. The route says so.
   final bool provisionalLimit;
+  final SatelliteMeanElements? elements;
 
   IssOrbitNotice get notice => issOrbitNoticeFor(refreshFailure);
 
@@ -296,11 +298,12 @@ final class IssOrbitDetails extends Equatable {
         refreshFailure: failure,
         retryAt: retryAt,
         provisionalLimit: provisionalLimit,
+        elements: elements,
       );
 
   @override
   List<Object?> get props =>
-      <Object?>[solutionId, epochUtc, fetchedAt, reopened, refreshFailure, retryAt, provisionalLimit];
+      <Object?>[solutionId, epochUtc, fetchedAt, reopened, refreshFailure, retryAt, provisionalLimit, elements];
 }
 
 /// The projection a screen reads. While [isLoading] nothing depends on the
@@ -662,6 +665,7 @@ class IssTrackingController extends StateNotifier<IssTracking> {
       refreshFailure: found.refreshFailure,
       retryAt: found.retryAt,
       provisionalLimit: _ref.read(satelliteObservingProvider).isProvisionalFor(_id, SatelliteOrbitClass.nearEarth),
+      elements: input.elements,
     );
   }
 

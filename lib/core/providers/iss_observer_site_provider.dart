@@ -73,6 +73,17 @@ final class IssSiteQualified extends IssObserverSite {
   List<Object?> get props => <Object?>[site, orthometricMetres, undulationMetres, elevationFetchedAt];
 }
 
+/// The same height selection for approximate satellite positions on both screens.
+AstronomyObserverSite satellitePositionSite(AstronomyObserverSite base, IssObserverSite? height) {
+  if (height is IssSiteQualified &&
+      height.site.latitudeDegrees == base.latitudeDegrees &&
+      height.site.longitudeDegrees == base.longitudeDegrees &&
+      height.site.timeZoneId == base.timeZoneId) {
+    return height.site;
+  }
+  return base;
+}
+
 final class IssSiteUnavailable extends IssObserverSite {
   const IssSiteUnavailable(this.refusal, {this.reason});
 

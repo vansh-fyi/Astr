@@ -463,7 +463,7 @@ void main() {
     Future<void> openManualEntry() async {
       await tester.tap(find.text('Choose location'));
       await _elapse(tester, 550);
-      await tester.tap(find.text('Enter location manually'));
+      await tester.tap(find.text('Select Location'));
       await _elapse(tester, 550);
       expect(find.text('Add Location'), findsOneWidget);
       expect(find.byType(AstrDialog), findsNothing);

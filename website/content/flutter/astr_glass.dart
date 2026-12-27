@@ -784,6 +784,9 @@ class AstrGlassTextField extends StatefulWidget {
     this.keyboardType,
     this.clearable = false,
     this.clearIcon,
+    this.onFocusChanged,
+    this.unfocusOnTapOutside = false,
+    this.clearWhenFocused = false,
   })  : assert(!clearable || clearIcon != null, 'A clear action needs a clearIcon'),
         assert(!clearable || (!compact && maxLines == 1), 'The clear tile needs a single-line field at the default size'),
         assert(onSubmitted == null || maxLines == 1, 'Submit needs a single-line field: Enter in a multiline field starts a new line');
@@ -816,6 +819,17 @@ class AstrGlassTextField extends StatefulWidget {
   /// The close glyph of the Clear tile, supplied by the caller.
   final IconData? clearIcon;
 
+  /// Told when the field gains or loses focus, so a screen can show what belongs to a focused field.
+  final ValueChanged<bool>? onFocusChanged;
+
+  /// Whether a press anywhere outside the field, other than inside a [TextFieldTapRegion], ends its focus
+  /// and puts the keyboard away.
+  final bool unfocusOnTapOutside;
+
+  /// Offers the Clear tile for as long as the field has focus, even with no text. Pressing it on an empty field
+  /// ends the focus: the same as pressing outside it.
+  final bool clearWhenFocused;
+
   @override
   State<AstrGlassTextField> createState() => _AstrGlassTextFieldState();
 }
@@ -835,6 +849,7 @@ class _AstrGlassTextFieldState extends State<AstrGlassTextField> {
     if (widget.controller == null) _owned = TextEditingController();
     _controller.addListener(_onText);
     _hasText = _controller.text.isNotEmpty;
+    _focus.addListener(_onFocus);
   }
 
   @override
@@ -855,9 +870,20 @@ class _AstrGlassTextFieldState extends State<AstrGlassTextField> {
   @override
   void dispose() {
     _controller.removeListener(_onText);
+    _focus.removeListener(_onFocus);
     _owned?.dispose();
     _focus.dispose();
     super.dispose();
+  }
+
+  bool _hadFocus = false;
+
+  void _onFocus() {
+    final bool has = _focus.hasFocus;
+    if (has == _hadFocus) return;
+    _hadFocus = has;
+    if (widget.clearWhenFocused && mounted) setState(() {});
+    widget.onFocusChanged?.call(has);
   }
 
   /// Rebuilds only when the text turns empty or not empty: the tile comes and goes.
@@ -878,6 +904,10 @@ class _AstrGlassTextFieldState extends State<AstrGlassTextField> {
   void _keepFocus() {}
 
   void _clear() {
+    if (_controller.text.isEmpty) {
+      _focus.unfocus();
+      return;
+    }
     _controller.clear();
     widget.onChanged?.call('');
     _focus.requestFocus();
@@ -891,7 +921,7 @@ class _AstrGlassTextFieldState extends State<AstrGlassTextField> {
     final bool compact = widget.compact;
     final double radius = compact ? AstrRadius.f8 : AstrRadius.f13;
     final int step = compact ? -1 : 0;
-    final bool showClear = _offersClear && _hasText;
+    final bool showClear = _offersClear && (_hasText || (widget.clearWhenFocused && _hadFocus));
 
     OutlineInputBorder border(Color color) => OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius),
@@ -910,6 +940,7 @@ class _AstrGlassTextFieldState extends State<AstrGlassTextField> {
             focusNode: _focus,
             enabled: widget.enabled,
             onChanged: widget.onChanged,
+            onTapOutside: widget.unfocusOnTapOutside ? (PointerDownEvent _) => _focus.unfocus() : null,
             onSubmitted: widget.onSubmitted,
             // A supplied onEditingComplete replaces the default unfocus that Search, Done and Go would do.
             onEditingComplete: widget.onSubmitted == null ? null : _keepFocus,

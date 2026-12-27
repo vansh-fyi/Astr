@@ -254,12 +254,12 @@ void main() {
     });
   });
 
-  group('derived capabilities for the 32 seed objects (D-12)', () {
+  group('derived capabilities for the 138 seed objects (D-12)', () {
     const Set<String> ephemerisBodies = <String>{'sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'};
 
     test('every seed object follows the capability rule', () async {
       final List<CelestialObject> seed = (await CatalogRepositoryImpl().getAllObjects()).getOrElse((Failure _) => <CelestialObject>[]);
-      expect(seed, hasLength(32));
+      expect(seed, hasLength(138));
 
       for (final CelestialObject source in seed) {
         final CatalogLookup result = await adapter.resolveAlias(_alias(AliasNamespace.legacySeed, source.id));
@@ -269,7 +269,16 @@ void main() {
         final bool ephemeris = ephemerisBodies.contains(source.id);
         final bool constellation = source.type == CelestialType.constellation;
 
-        // Position and rise/set: every seed object has a direction or an ephemeris body.
+        // A man-made satellite has neither a stored direction nor an ephemeris body: nothing is computed for it from
+        // the seed, and its position is unsupported with the reason "no position".
+        if (source.type == CelestialType.satellite && !ephemeris) {
+          for (final ObjectCapability capability in <ObjectCapability>[ObjectCapability.position, ObjectCapability.riseSet]) {
+            expect(capabilities.statusOf(capability), isA<CapabilityUnsupported>(), reason: '${source.id} ${capability.name}');
+          }
+          continue;
+        }
+
+        // Position and rise/set: every other seed object has a direction or an ephemeris body.
         for (final ObjectCapability capability in <ObjectCapability>[ObjectCapability.position, ObjectCapability.riseSet]) {
           final CapabilityStatus status = capabilities.statusOf(capability);
           expect(status, isA<CapabilitySupported>(), reason: '${source.id} ${capability.name}');
@@ -304,7 +313,7 @@ void main() {
       }
     });
 
-    test('the ten constellations lack photometry and so an observing window', () async {
+    test('the constellations lack photometry and so an observing window', () async {
       final CatalogResolved orion = await adapter.resolveAlias(_alias(AliasNamespace.legacySeed, 'orion')) as CatalogResolved;
 
       expect(orion.object.family, ObjectFamily.constellation);

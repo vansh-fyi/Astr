@@ -58,15 +58,18 @@ import 'sky_satellites.dart';
 import 'sky_search.dart';
 
 class SkyMapScreen extends ConsumerStatefulWidget {
-  const SkyMapScreen({super.key, this.showIss = false, this.passId, this.satellite});
+  const SkyMapScreen({super.key, this.showIss = false, this.passId, this.satellite, this.find});
   final bool showIss;
   final int? passId;
 
   /// The exact NORAD catalogue number of one satellite the Objects detail page
   /// handed over. The Map shows its own satellite layer and selects that
-  /// satellite only where its provisional position is usable (D-09); Objects
-  /// computes and fetches nothing for it.
+  /// satellite where its provisional position is usable.
   final String? satellite;
+
+  /// The name of an object an Objects page handed over: the Map's own search finds it and points at it, as
+  /// if it had been picked there. Nothing is remembered, and an unknown name says so.
+  final String? find;
 
   @override
   ConsumerState<SkyMapScreen> createState() => _SkyMapScreenState();
@@ -107,6 +110,9 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
   bool _bodyRequestPending = false;
   int _bodyGeneration = 0;
   SkySatellites? _satellites;
+  CelestrakActiveCopy? _satelliteCopy;
+  bool _satelliteWorkerStarted = false;
+  bool _satelliteRefreshing = false;
   SatelliteFrame? _satelliteFrame;
   String? _satelliteStatus;
   DateTime? _satelliteRetry;
@@ -185,6 +191,7 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
       _syncFrame();
       if (widget.showIss) _enableIss(map, passId: widget.passId);
       if (widget.satellite case final String norad) _beginSatelliteHandoff(map, norad);
+      if (widget.find case final String text) unawaited(_findAndGuide(map, text));
       unawaited(map.loadSkyTextures());
       unawaited(_syncSensors());
     } on Object catch (error) {
@@ -680,6 +687,34 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
     return SkySearchIndex(catalogue, deepSky: objects);
   }
 
+  /// Points the Map at the object an Objects page named, through the same index the Map's search uses.
+  Future<void> _findAndGuide(SkyMapController map, String text) async {
+    final SkySearchIndex index = await (_search ??= _buildSearch(map.catalogue));
+    if (!mounted) return;
+    final List<SkySearchTarget> hits = index.search(text);
+    SkySearchTarget? target;
+    for (final SkySearchTarget hit in hits) {
+      if (hit.name.toLowerCase() == text.toLowerCase()) target = hit;
+    }
+    target ??= hits.isEmpty ? null : hits.first;
+    if (target == null) {
+      _toast('Not on the Sky Map');
+      return;
+    }
+    if (target.id == kIssObjectId) {
+      await _searchStation(map);
+      return;
+    }
+    map.guideTo(
+      name: target.name,
+      body: target.body,
+      star: target.star,
+      pattern: target.pattern,
+      direction: target.direction,
+    );
+    if (map.pointing == Pointing.unavailable) unawaited(_syncSensors());
+  }
+
   Future<void> _searchSky(SkyMapController map) async {
     if (_searchOpen) return;
     _searchOpen = true;
@@ -746,30 +781,33 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
         : 'Turning off Constellation art');
   }
 
-  AstronomyObserverSite _satelliteSite(AstronomyObserverSite base) {
-    final IssObserverSite? height = ref.read(issObserverSiteProvider).value;
-    if (height is IssSiteQualified &&
-        height.site.latitudeDegrees == base.latitudeDegrees &&
-        height.site.longitudeDegrees == base.longitudeDegrees &&
-        height.site.timeZoneId == base.timeZoneId) {
-      return height.site;
-    }
-    return base;
-  }
+  AstronomyObserverSite _satelliteSite(AstronomyObserverSite base) =>
+      satellitePositionSite(base, ref.read(issObserverSiteProvider).value);
 
   void _toggleSatellites(SkyMapController map) {
     final bool enable = _satellites == null;
     _toast(enable ? 'Showing Satellites' : 'Hiding Satellites');
     _satellites?.dispose();
     _satellites = null;
+    _satelliteCopy = null;
+    _satelliteWorkerStarted = false;
+    _satelliteRefreshing = false;
     _satelliteRetry = null;
     _satelliteFrame = null;
     _painter!.satellites = const <SatelliteMarker>[];
     setState(() => _satelliteStatus = enable ? 'Loading satellites…' : null);
     map.invalidate();
     if (!enable) return;
-    final SkySatellites layer = SkySatellites((SatellitePositions positions) {
-      if (!mounted || _satelliteFrame != positions.frame) return;
+    final SkySatellites layer = _newSatelliteLayer(map);
+    _satellites = layer;
+    _syncFrame();
+    unawaited(_loadSatellites(layer));
+  }
+
+  SkySatellites _newSatelliteLayer(SkyMapController map) {
+    late final SkySatellites layer;
+    return layer = SkySatellites((SatellitePositions positions) {
+      if (!mounted || !identical(_satellites, layer) || _satelliteFrame != positions.frame) return;
       _painter!.satellites = positions.markers;
       final String? status =
           positions.hasData ? null : 'No satellite positions for this time';
@@ -777,15 +815,30 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
       map.invalidate();
       _resolveSatelliteHandoff(map, positions);
     }, () {
-      if (!mounted) return;
+      if (!mounted || !identical(_satellites, layer)) return;
+      _satelliteCopy = null;
       _painter!.satellites = const <SatelliteMarker>[];
       setState(() => _satelliteStatus = 'Could not read satellite positions');
       map.invalidate();
-      _failSatelliteHandoff();
+      if (!_satelliteRefreshing) _failSatelliteHandoff();
     });
-    _satellites = layer;
-    _syncFrame();
-    unawaited(_loadSatellites(layer));
+  }
+
+  SkySatellites _useSatelliteCopy(SkySatellites layer, CelestrakActiveCopy copy) {
+    if (_satelliteCopy?.requestedAt == copy.requestedAt) return layer;
+    final SkySatellites worker;
+    if (_satelliteWorkerStarted) {
+      layer.dispose();
+      worker = _newSatelliteLayer(_map!);
+      _satellites = worker;
+    } else {
+      worker = layer;
+    }
+    _satelliteCopy = copy;
+    _satelliteWorkerStarted = true;
+    if (_satelliteFrame case final SatelliteFrame frame) worker.update(frame);
+    unawaited(worker.start(copy.body, fetchedAt: copy.requestedAt));
+    return worker;
   }
 
   /// Starts a hand-over from Objects: the Map's own satellite layer is shown and
@@ -793,29 +846,22 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
   /// keeps its own route. Nothing is fetched here that the layer would not fetch
   /// for a person who turned it on.
   void _beginSatelliteHandoff(SkyMapController map, String norad) {
-    if (norad == kIssNoradNumber) {
-      unawaited(_searchStation(map));
-      return;
-    }
     _handoff = norad;
     if (_satellites == null) _toggleSatellites(map);
   }
 
-  /// Selects the handed-over satellite when the layer has positions and the
-  /// satellite is one of them; otherwise says it is unavailable. A satellite
-  /// whose provisional position is not usable is never on the Map, so it is
-  /// never centred.
+  /// Selects a usable handed-over position on either side of the horizon.
   void _resolveSatelliteHandoff(SkyMapController map, SatellitePositions positions) {
     final String? norad = _handoff;
-    if (norad == null || !positions.hasData) return;
-    _handoff = null;
-    for (final SatelliteMarker marker in positions.markers) {
-      if (marker.orbit.identity.providerId == norad) {
-        unawaited(_showPath(map, SkyPathTarget.satellite(marker.orbit), positions.frame.utc));
+    if (norad == null) return;
+    for (final SatelliteMarker target in positions.markers) {
+      if (target.orbit.identity.providerId == norad) {
+        _handoff = null;
+        unawaited(_showPath(map, SkyPathTarget.satellite(target.orbit), positions.frame.utc));
         return;
       }
     }
-    _toast('Satellite position unavailable on the Map');
+    if (!_satelliteRefreshing) _failSatelliteHandoff();
   }
 
   /// The layer could not give positions at all: the hand-over ends with the
@@ -823,19 +869,28 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
   void _failSatelliteHandoff() {
     if (_handoff == null) return;
     _handoff = null;
-    _toast('Satellite position unavailable on the Map');
+    _toast('Satellite position unavailable right now');
   }
 
-  Future<void> _loadSatellites(SkySatellites layer) async {
+  Future<void> _loadSatellites(SkySatellites initialLayer) async {
+    SkySatellites layer = initialLayer;
     bool current() => mounted && identical(layer, _satellites);
+    _satelliteRefreshing = true;
     try {
       final OrbitProviderClients clients =
           await ref.read(orbitProviderClientsProvider.future);
       if (!current()) return;
-      final CelestrakResponse response = await clients.celestrak.activeGroup();
+      final CelestrakOrbitClient client = clients.celestrak;
+      final CelestrakActiveCopy? saved = await client.latestActiveGroup();
+      if (!current()) return;
+      if (saved != null) layer = _useSatelliteCopy(layer, saved);
+      final CelestrakResponse response = await client.activeGroup();
       if (!mounted || !current()) return;
-      if (response.body case final Uint8List bytes) {
-        await layer.start(bytes);
+      if (response.body != null) {
+        final CelestrakActiveCopy? refreshed = await client.latestActiveGroup();
+        if (!current() || refreshed == null) return;
+        layer = _useSatelliteCopy(layer, refreshed);
+        _satelliteRetry = refreshed.requestedAt.add(CelestrakDataset.gp.cadence);
         return;
       }
       final OrbitNotFetched failure = response.failure!;
@@ -863,12 +918,23 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
           _ => 'Could not read satellite data',
         };
       }
-      setState(() => _satelliteStatus = status);
-      _failSatelliteHandoff();
+      if (_satelliteCopy == null) {
+        setState(() => _satelliteStatus = status);
+        _failSatelliteHandoff();
+      }
     } on Object {
-      if (current()) {
+      if (current() && _satelliteCopy == null) {
         setState(() => _satelliteStatus = 'Could not load satellite data');
         _failSatelliteHandoff();
+      }
+    } finally {
+      if (current()) {
+        _satelliteRefreshing = false;
+        // The worker may already have answered while the refresh was pending.
+        // Recheck on the next position frame before closing the hand-off.
+        if (_satelliteFrame case final SatelliteFrame frame when _handoff != null) {
+          layer.update(frame, force: true);
+        }
       }
     }
   }
@@ -884,7 +950,7 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
         !ref.read(orbitClockProvider)().isBefore(retry) &&
         (ModalRoute.of(context)?.isCurrent ?? true)) {
       _satelliteRetry = null;
-      setState(() => _satelliteStatus = 'Loading satellites…');
+      if (_satelliteCopy == null) setState(() => _satelliteStatus = 'Loading satellites…');
       unawaited(_loadSatellites(layer));
     }
     final SatelliteFrame? frame =

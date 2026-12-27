@@ -257,13 +257,16 @@ class AstrScreenHeader extends StatelessWidget {
 /// spaces it. With [wrap] the label takes as many lines as it needs, as the
 /// web heading always does, for a label that must never be cut at large text.
 class AstrSectionHeader extends StatelessWidget {
-  const AstrSectionHeader(this.label, {super.key, this.trailing, this.wrap = false});
+  const AstrSectionHeader(this.label, {super.key, this.trailing, this.wrap = false, this.prominent = false});
 
   final String label;
   final Widget? trailing;
 
   /// Show every line of the label in place of one line with an ellipsis.
   final bool wrap;
+
+  /// Centred and one type step up ([AstrText.labelMd]), for the headings that open a major part of a page.
+  final bool prominent;
 
   @override
   Widget build(BuildContext context) {
@@ -276,7 +279,8 @@ class AstrSectionHeader extends StatelessWidget {
             child: Text(label,
                 maxLines: wrap ? null : 1,
                 overflow: wrap ? null : TextOverflow.ellipsis,
-                style: AstrText.labelSm),
+                textAlign: prominent ? TextAlign.center : null,
+                style: prominent ? AstrText.labelMd : AstrText.labelSm),
           ),
         ),
         if (trailing != null) trailing!,
