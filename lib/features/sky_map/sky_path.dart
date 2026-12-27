@@ -59,43 +59,51 @@ class SkyPath {
 
   Duration get interval => samples[1].utc.difference(samples.first.utc);
 
-  /// A sampled trace around the tapped marker, clipped at the first
-  /// unsupported position on each side. It never predicts a pass.
+  /// The same noon-to-noon trace every object gets, from the satellite's approximate position (the orbit's
+  /// mean elements, valid for two days around its epoch). The trace is clipped to the longest unbroken run
+  /// of supported positions that holds the anchor, and it never predicts a pass.
   static SkyPath? satellite(
       SkyPathTarget target, AstronomyObserverSite site, DateTime anchor) {
     final CelestrakSolution orbit = target.orbit!;
     final SatelliteLook? Function(DateTime)? sample =
         SatelliteObserving().provisionalPosition(site, orbit.epochUtc, orbit.elements);
     if (sample == null) return null;
-    SkyPathSample? point(int i) {
-      final DateTime at = anchor.add(Duration(seconds: i * 5));
+    final (DateTime start, DateTime end) = window(tz.getLocation(site.timeZoneId), anchor);
+    final List<SkyPathSample?> all = <SkyPathSample?>[];
+    for (DateTime at = start; !at.isAfter(end); at = at.add(step)) {
       final SatelliteLook? p = sample(at);
-      if (p == null) return null;
+      if (p == null) {
+        all.add(null);
+        continue;
+      }
       final double alt = p.altitude * degrees;
       final double az = p.azimuth * degrees;
-      return SkyPathSample(
+      all.add(SkyPathSample(
           at,
           SkyVector(math.cos(alt) * math.sin(az), math.cos(alt) * math.cos(az),
-              math.sin(alt)));
+              math.sin(alt))));
     }
-
-    final SkyPathSample? middle = point(0);
-    if (middle == null) return null;
-    Iterable<SkyPathSample> side(int sign) sync* {
-      for (int i = 1; i <= 180; i++) {
-        final SkyPathSample? p = point(i * sign);
-        if (p == null) break;
-        yield p;
+    final int held = ((anchor.difference(start).inMicroseconds) / step.inMicroseconds).round().clamp(0, all.length - 1);
+    // Unbroken runs of supported samples; the one holding the anchor wins, else the longest.
+    final List<(int, int)> runs = <(int, int)>[];
+    int? open;
+    for (int i = 0; i <= all.length; i++) {
+      final bool supported = i < all.length && all[i] != null;
+      if (supported) {
+        open ??= i;
+      } else if (open != null) {
+        runs.add((open, i));
+        open = null;
       }
     }
-
-    final List<SkyPathSample> samples = <SkyPathSample>[
-      ...side(-1).toList().reversed,
-      middle,
-      ...side(1),
-    ];
-    if (samples.length < 2) return null;
-    return SkyPath._(target, site, List<SkyPathSample>.unmodifiable(samples));
+    if (runs.isEmpty) return null;
+    final (int, int) run = runs.firstWhere(((int, int) r) => r.$1 <= held && held < r.$2,
+        orElse: () => runs.reduce(((int, int) a, (int, int) b) => b.$2 - b.$1 > a.$2 - a.$1 ? b : a));
+    final int bestStart = run.$1;
+    final int bestLength = run.$2 - run.$1;
+    if (bestLength < 2) return null;
+    return SkyPath._(target, site,
+        List<SkyPathSample>.unmodifiable(all.sublist(bestStart, bestStart + bestLength).whereType<SkyPathSample>()));
   }
 
   int nearest(DateTime instant) =>
@@ -180,7 +188,27 @@ class SkyPath {
 class SkyPathPreview {
   SkyPathPreview(this.path, DateTime initial, DateTime now, this.labels)
       : index = path.nearest(initial),
-        nowIndex = path.current(now);
+        nowIndex = path.current(now),
+        // A preview opened at the present moment keeps up with it until the person moves the slider.
+        following = initial.difference(now).abs() <= const Duration(minutes: 1) && path.current(now) != null;
+
+  /// True while the preview rides along with the live clock; the first scrub (or a night change) ends it.
+  bool following;
+
+  /// The live moment a following preview shows; set by the screen each tick.
+  DateTime? liveUtc;
+
+  /// Where the marker sits: at the live moment while following (blended between the two samples around it, so
+  /// it stays on the moving object), else on the chosen sample.
+  SkyVector get horizontal {
+    final DateTime? at = liveUtc;
+    if (!following || at == null) return selected.horizontal;
+    final List<SkyPathSample> samples = path.samples;
+    final double position = at.difference(samples.first.utc).inMicroseconds / path.interval.inMicroseconds;
+    final int low = position.floor().clamp(0, samples.length - 2);
+    final double t = (position - low).clamp(0.0, 1.0);
+    return (samples[low].horizontal * (1 - t) + samples[low + 1].horizontal * t).normalized;
+  }
 
   final SkyPath path;
   final Map<int, String> labels;

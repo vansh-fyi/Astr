@@ -19,43 +19,43 @@ class SkyPathPanel extends StatelessWidget {
     required this.onShift,
     required this.onScrub,
     required this.onNow,
-    required this.onCenter,
-    required this.onAim,
-    required this.centered,
+    required this.onClose,
   });
 
   final SkyPathTarget target;
   final SkyPathPreview? preview;
   final IssLocalTime? time;
   final bool failed;
-  final bool centered;
   final ValueChanged<int> onShift;
   final ValueChanged<int> onScrub;
-  final VoidCallback onNow;
-  final VoidCallback onCenter;
-  final VoidCallback? onAim;
 
-  Widget _step(int shift) {
-    void move() => onShift(shift);
-    return AstrHitTarget(
-      onPressed: move,
-      child: AstrGlassTile(
-        size: AstrTileSize.sm,
-        label: shift < 0 ? 'Previous night' : 'Next night',
-        icon: shift < 0 ? TablerIcons.chevronLeft : TablerIcons.chevronRight,
-        onPressed: move,
-      ),
-    );
-  }
+  /// Back to the live moment (the old Now): the preview stays open and follows the clock again.
+  final VoidCallback onNow;
+
+  /// Closes the preview.
+  final VoidCallback onClose;
+
+  Widget _tile(String label, IconData icon, VoidCallback onPressed, {AstrTone tone = AstrTone.deepSpace}) => AstrHitTarget(
+        onPressed: onPressed,
+        child: AstrGlassTile(
+          size: AstrTileSize.sm,
+          tone: tone,
+          label: label,
+          icon: icon,
+          onPressed: onPressed,
+        ),
+      );
+
+  Widget _step(int shift) => _tile(shift < 0 ? 'Previous night' : 'Next night',
+      shift < 0 ? TablerIcons.chevronLeft : TablerIcons.chevronRight, () => onShift(shift));
 
   @override
   Widget build(BuildContext context) {
-    final bool satellite = target.orbit != null;
     final SkyPathPreview? view = preview;
     final IssLocalTime? local = time;
     String describe(int index) {
       final SkyPathSample p = view!.path.samples[index];
-      return '${local!.day(p.utc)} · ${satellite ? local.preciseClock(p.utc) : local.clock(p.utc)} · '
+      return '${local!.date(p.utc)} · ${local.clock(p.utc)} · '
           '${IssWords.degrees(p.altitude)} ${IssWords.compass(p.azimuth)}'
           '${p.altitude < 0 ? ' · Below horizon' : ''}';
     }
@@ -67,18 +67,25 @@ class SkyPathPanel extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: AstrSpace.f5,
           children: <Widget>[
+            Row(children: <Widget>[
+              _tile('Back to live', TablerIcons.refresh, onNow, tone: AstrTone.spaceGrey),
+              Expanded(
+                  child: view != null && local != null
+                      ? Column(children: <Widget>[
+                          Text('${target.name} · Preview',
+                              style: AstrText.labelMd, textAlign: TextAlign.center),
+                          Text(describe(view.index),
+                              style: AstrText.labelSm, textAlign: TextAlign.center),
+                        ])
+                      : Text(
+                          failed
+                              ? 'Path unavailable for this night'
+                              : 'Calculating the path of ${target.name}…',
+                          textAlign: TextAlign.center,
+                          style: AstrText.labelMd)),
+              _tile('Close preview', TablerIcons.x, onClose, tone: AstrTone.spaceGrey),
+            ]),
             if (view != null && local != null) ...<Widget>[
-              Row(children: <Widget>[
-                if (!satellite) _step(-1),
-                Expanded(
-                    child: Column(children: <Widget>[
-                  Text('${target.name} · Preview',
-                      style: AstrText.labelMd, textAlign: TextAlign.center),
-                  Text(describe(view.index),
-                      style: AstrText.labelSm, textAlign: TextAlign.center),
-                ])),
-                if (!satellite) _step(1),
-              ]),
               AstrPassGraph(
                 wholeSky: true,
                 altitudes: view.path.altitudes,
@@ -87,38 +94,19 @@ class SkyPathPanel extends StatelessWidget {
                 labelForIndex: describe,
                 onChanged: onScrub,
               ),
-              AstrGraphAxis(labels: <String>[
-                if (satellite) ...<String>[
-                  local.clock(view.path.samples.first.utc),
-                  'Approximate',
-                  local.clock(view.path.samples.last.utc),
-                ] else ...<String>[
-                  local.day(view.path.samples.first.utc),
-                  'Noon to noon',
-                  local.day(view.path.samples.last.utc),
-                ],
-              ]),
-            ] else
-              Text(
-                  failed
-                      ? 'Path unavailable for this night'
-                      : 'Calculating the path of ${target.name}…',
-                  textAlign: TextAlign.center,
-                  style: AstrText.labelMd),
-            Row(spacing: AstrSpace.f8, children: <Widget>[
-              if (view != null && (!centered || onAim != null))
+              Row(children: <Widget>[
+                _step(-1),
                 Expanded(
-                    child: AstrGlassButton(
-                  label: centered ? 'Aim phone' : 'Center',
-                  variant: AstrButtonVariant.glass,
-                  wrapLabel: true,
-                  onPressed: centered ? onAim : onCenter,
-                )),
-              Expanded(
-                  key: const ValueKey<String>('sky-path-now'),
-                  child: AstrGlassButton(
-                      label: 'Now', wrapLabel: true, onPressed: onNow)),
-            ]),
+                    child: Padding(
+                        padding: const EdgeInsets.only(bottom: AstrSpace.f8),
+                        child: AstrGraphAxis(labels: <String>[
+                          local.date(view.path.samples.first.utc),
+                          'Noon to noon',
+                          local.date(view.path.samples.last.utc),
+                        ]))),
+                _step(1),
+              ]),
+            ],
           ],
         ),
       ),

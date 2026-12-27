@@ -793,7 +793,7 @@ class SkyMapPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
     final Rect clip = bounds.inflate(AstrSpace.f34);
     final Offset? selected =
-        view.project(frame.toSky(preview.selected.horizontal));
+        view.project(frame.toSky(preview.horizontal));
     final Offset? now = preview.nowIndex == null
         ? null
         : view.project(frame.toSky(samples[preview.nowIndex!].horizontal));

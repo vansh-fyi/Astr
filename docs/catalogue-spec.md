@@ -555,6 +555,8 @@ Ship only with a published coverage manifest, verified pack rights, independent 
 
 ### Phase 18 reconciliation: coverage, evidence and owner gates
 
+> **Update 2026-12-27:** the cells below that say the owner has not cleared a provider operation are out of date. All search operations are now cleared and name search runs in the background; see "Post-UAT changes" earlier in this document. The cells are kept as the evidence record of the reconciliation; live captures were not re-run, so their evidence statements stand until the verifier re-measures them.
+
 Recorded 2026-12-26 at the close of Phase 18 (CAT-03, CAT-04, CAT-08, decision D-14). The record is `reconciliation` in [the source matrix](data/catalogue-source-matrix.json); `python3 scripts/catalogue_matrix_check.py --check` validates it (every claim names a file that exists, no cell is promoted past its rights status) and fails when a table below differs from it. It reconciles the matrix's eight data families, which fall under the five Objects groups and the Constellations group, against exact, name, alias, prefix and typo. A first vertical slice never stands in for this table.
 
 <!-- catalogue-matrix:reconcile-coverage:begin -->

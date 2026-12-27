@@ -234,11 +234,18 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
     final DateTime live = _now;
     if (preview != null) {
       final int? current = preview.path.current(live);
-      if (current != preview.nowIndex) {
-        setState(() => preview.nowIndex = current);
+      if (current == null) preview.following = false;
+      if (current != preview.nowIndex ||
+          (preview.following && current != preview.index)) {
+        setState(() {
+          preview.nowIndex = current;
+          if (preview.following && current != null) preview.index = current;
+        });
       }
     }
-    final DateTime now = preview?.selected.utc ??
+    preview?.liveUtc = live;
+    // A following preview shows the live moment itself; a scrubbed one holds its chosen sample.
+    final DateTime now = (preview != null && !preview.following ? preview.selected.utc : null) ??
         map.station?.instantUtc ??
         _calendarUtc ??
         live;
@@ -638,9 +645,7 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
     final Map<int, String> labels = <int, String>{};
     for (int i = 0; i < path.samples.length; i++) {
       final DateTime utc = path.samples[i].utc;
-      if (target.orbit == null
-          ? tz.TZDateTime.from(utc, zone).minute == 0
-          : i % 60 == 0) {
+      if (tz.TZDateTime.from(utc, zone).minute == 0) {
         labels[i] = time.clock(utc);
       }
     }
@@ -653,7 +658,10 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
   void _scrubPath(SkyMapController map, int index) {
     final SkyPathPreview? view = map.preview;
     if (view == null || index < 0 || index >= view.path.samples.length) return;
-    setState(() => view.index = index);
+    setState(() {
+      view.index = index;
+      view.following = false;
+    });
     _syncFrame();
   }
 
@@ -957,15 +965,18 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
         site == null ? null : (site: _satelliteSite(site), utc: instant);
     final SatelliteFrame? prior = _satelliteFrame;
     if (frame == prior) return;
-    if (frame == null ||
+    final bool cleared = frame == null ||
         frame.site != prior?.site ||
         _previewUtc != null ||
-        frame.utc.difference(prior!.utc).abs() > const Duration(seconds: 2)) {
+        frame.utc.difference(prior!.utc).abs() > const Duration(seconds: 2);
+    if (cleared) {
       _painter!.satellites = const <SatelliteMarker>[];
       _map!.invalidate();
     }
     _satelliteFrame = frame;
-    if (frame != null) layer.update(frame);
+    // Markers just cleared must be placed again, even for the very frame the layer last answered (a preview's
+    // five-minute sample can be exactly that frame).
+    if (frame != null) layer.update(frame, force: cleared);
   }
 
   Future<void> _searchStation(SkyMapController map) async {
@@ -997,11 +1008,30 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
   }
 
   DateTime? get _previewUtc =>
-      _map?.preview?.selected.utc ??
+      (_map?.preview?.following ?? true ? null : _map!.preview!.selected.utc) ??
       ((_iss?.previewing ?? false) || !(_iss?.tracking.isLive ?? true)
           ? _map?.station?.instantUtc
           : null) ??
       _calendarUtc;
+
+  /// Back to the live moment without closing the preview: it follows the clock again from the present.
+  void _resumeLive(SkyMapController map) {
+    final SkyPathPreview? view = map.preview;
+    if (view == null) return;
+    _nightRequest++;
+    if (_night != null) setState(() => _night = null);
+    final int? current = view.path.current(_now);
+    if (current == null) {
+      unawaited(_showPath(map, view.path.target, _now));
+      return;
+    }
+    setState(() {
+      view.following = true;
+      view.index = current;
+      view.nowIndex = current;
+    });
+    _syncFrame();
+  }
 
   void _live(SkyMapController map) {
     _nightRequest++;
@@ -1438,15 +1468,8 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
                                             _shiftPath(map, days),
                                         onScrub: (int index) =>
                                             _scrubPath(map, index),
-                                        onNow: () => _live(map),
-                                        centered: map.centered,
-                                        onCenter: () =>
-                                            map.alignPreview(aim: false),
-                                        onAim: target.canAim &&
-                                                map.pointing !=
-                                                    Pointing.unavailable
-                                            ? () => map.alignPreview(aim: true)
-                                            : null,
+                                        onNow: () => _resumeLive(map),
+                                        onClose: () => _live(map),
                                       )
                                     else if (_iss == null &&
                                         map.guidedTargetName != null &&

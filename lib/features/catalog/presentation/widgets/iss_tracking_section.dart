@@ -167,6 +167,12 @@ final class IssLocalTime {
     return '${_kWeekdays[t.weekday - 1]} ${t.day} ${_kMonths[t.month - 1]}';
   }
 
+  /// `22 Dec`, the date without its weekday.
+  String date(DateTime utc) {
+    final tz.TZDateTime t = _wall(utc);
+    return '${t.day} ${_kMonths[t.month - 1]}';
+  }
+
   /// `19:41`, with the offset when it matters.
   String clock(DateTime utc) {
     final tz.TZDateTime t = _wall(utc);
@@ -264,22 +270,32 @@ class IssTrackingSection extends ConsumerWidget {
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: AstrSpace.f8, children: <Widget>[
       AstrSectionHeader(selected == null ? 'Position now' : 'Position at selected time', wrap: true, prominent: true),
       if (look != null) satellitePositionReadouts(look)
-      else const AstrReadoutGrid(children: <Widget>[
-        AstrReadout(label: 'Altitude', state: AstrDataState.unavailable, placeholder: '--:--', largeLabel: true, centered: true),
-        AstrReadout(label: 'Azimuth', state: AstrDataState.unavailable, placeholder: '--:--', largeLabel: true, centered: true),
-        AstrReadout(label: 'Distance from you', state: AstrDataState.unavailable, placeholder: '--:--', largeLabel: true, centered: true, wrap: true),
+      else const Column(mainAxisSize: MainAxisSize.min, spacing: AstrSpace.f8, children: <Widget>[
+        AstrReadoutGrid(children: <Widget>[
+          AstrReadout(label: 'Altitude', state: AstrDataState.unavailable, placeholder: '--:--', largeLabel: true, centered: true),
+          AstrReadout(label: 'Azimuth', state: AstrDataState.unavailable, placeholder: '--:--', largeLabel: true, centered: true),
+        ]),
+        // Distance spans the full width, as its own one-cell grid.
+        AstrReadoutGrid(children: <Widget>[
+          AstrReadout(label: 'Distance from you', state: AstrDataState.unavailable, placeholder: '--:--', largeLabel: true, centered: true, wrap: true),
+        ]),
       ]),
     ]));
   }
 }
 
-Widget satellitePositionReadouts(SatelliteLook look) => AstrReadoutGrid(children: <Widget>[
-      AstrReadout(label: 'Altitude', value: IssWords.degrees(look.altitude),
-          detail: IssWords.heightWords(look.altitude), spokenValue: IssWords.degreesSpoken(look.altitude),
-          largeLabel: true, centered: true, wrap: true),
-      AstrReadout(label: 'Azimuth', value: IssWords.degrees(look.azimuth),
-          detail: IssWords.compassFull(look.azimuth), spokenValue: IssWords.degreesSpoken(look.azimuth),
-          spokenDetail: IssWords.compassSpoken(look.azimuth), largeLabel: true, centered: true, wrap: true),
-      AstrReadout(label: 'Distance from you', value: IssWords.kilometres(look.rangeKm),
-          spokenValue: IssWords.kilometresSpoken(look.rangeKm), largeLabel: true, centered: true, wrap: true),
+Widget satellitePositionReadouts(SatelliteLook look) => Column(mainAxisSize: MainAxisSize.min, spacing: AstrSpace.f8, children: <Widget>[
+      AstrReadoutGrid(children: <Widget>[
+        AstrReadout(label: 'Altitude', value: IssWords.degrees(look.altitude),
+            detail: IssWords.heightWords(look.altitude), spokenValue: IssWords.degreesSpoken(look.altitude),
+            largeLabel: true, centered: true, wrap: true),
+        AstrReadout(label: 'Azimuth', value: IssWords.degrees(look.azimuth),
+            detail: IssWords.compassFull(look.azimuth), spokenValue: IssWords.degreesSpoken(look.azimuth),
+            spokenDetail: IssWords.compassSpoken(look.azimuth), largeLabel: true, centered: true, wrap: true),
+      ]),
+      // Distance spans the full width, as its own one-cell grid.
+      AstrReadoutGrid(children: <Widget>[
+        AstrReadout(label: 'Distance from you', value: IssWords.kilometres(look.rangeKm),
+            spokenValue: IssWords.kilometresSpoken(look.rangeKm), largeLabel: true, centered: true, wrap: true),
+      ]),
     ]);

@@ -100,7 +100,7 @@ void main() {
     expect(majorSatelliteIds, isNot(contains('90001')));
   });
 
-  test('ISS and other marker paths clip each sample to two days around epoch',
+  test('ISS and other marker paths are the same noon-to-noon trace, clipped to two days around epoch',
       () async {
     final List<CelestrakSolution> orbits =
         CelestrakParser.active(_feed(), fetchedAt: _now).toList();
@@ -108,16 +108,19 @@ void main() {
       final SkyPathTarget target = SkyPathTarget.satellite(o);
       expect(target.name, o == orbits.first ? 'ISS' : 'TEST 2');
       final SkyPath path = SkyPath.satellite(target, _site, _now)!;
-      expect(path.samples, hasLength(361));
-      expect(path.nearest(_now), 180);
-      for (final int sign in <int>[-1, 1]) {
-        final DateTime edge = _now.add(Duration(days: 2 * sign));
-        expect(SkyPath.satellite(target, _site, edge)!.samples, hasLength(181));
-        expect(
-            SkyPath.satellite(
-                target, _site, edge.add(Duration(microseconds: sign))),
-            isNull);
+      expect(path.samples, hasLength(289), reason: 'noon to noon in five-minute steps, as for every object');
+      expect(path.interval, SkyPath.step);
+      expect(path.samples.first.utc.isAfter(_now), isFalse);
+      expect(path.samples.last.utc.isBefore(_now), isFalse);
+      for (final SkyPathSample p in path.samples) {
+        expect(p.utc.difference(o.epochUtc).abs() <= const Duration(days: 2), isTrue);
       }
+      // A night whose positions are all beyond the supported two days is not drawn.
+      expect(SkyPath.satellite(target, _site, o.epochUtc.add(const Duration(days: 4))), isNull);
+      // A night half inside the limit is clipped to what is supported.
+      final SkyPath? edge = SkyPath.satellite(target, _site, o.epochUtc.add(const Duration(days: 2)).subtract(const Duration(hours: 1)));
+      expect(edge, isNotNull);
+      expect(edge!.samples.length, lessThan(289));
     }
     final Completer<SatellitePositions> result =
         Completer<SatellitePositions>();
@@ -319,7 +322,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Hiding Satellites'), findsNothing);
-    await tester.tap(find.text('Now'));
+    await tester.tap(find.bySemanticsLabel('Close preview').first);
     await tester.pump();
     for (final int day in <int>[9, 7]) {
       await button('Choose a night');
@@ -381,33 +384,33 @@ void main() {
     final SkyCamera phone = SkyCamera.level(SkyVector.north);
     painter.map.updatePose(phone, accurate: true);
     await tester.pump();
-    await tester.tap(find.text('Aim phone'));
-    await tester.pump();
     final Rect plot = tester.getRect(find.byType(AstrPassGraph));
     await tester.tapAt(Offset(plot.left + 2, plot.center.dy));
     await tester.pump();
-    expect(painter.map.camera, same(phone));
     expect(painter.map.preview!.selected.utc, DateTime.utc(2026, 12, 9, 6, 30));
     expect(container.read(astrContextProvider).requireValue.selectedDate, _now);
-    await tester.tap(find.text('Now'));
+    // The reload tile returns to the live moment and keeps the preview open and following the clock.
+    await tester.tap(find.bySemanticsLabel('Back to live').first);
+    await tester.pump();
+    await waitFor(find.byType(AstrPassGraph));
+    expect(painter.map.preview!.following, isTrue);
+    expect(painter.map.preview!.nowIndex, isNotNull);
+    await tester.tap(find.bySemanticsLabel('Close preview').first);
     await tester.pump();
     expect(painter.map.preview, isNull);
     expect(find.byType(AstrPassGraph), findsNothing);
     await open('Saturn', 'Saturn');
     expect(painter.map.preview!.path.target.body, CelestialBody.saturn);
-    await tester.tap(find.text('Center'));
-    await tester.pump();
-    expect(painter.map.centered, isTrue);
-    await tester.tap(find.text('Now'));
+    await tester.tap(find.bySemanticsLabel('Close preview').first);
     await tester.pump();
     await open('Ursa Major', 'Ursa Major');
     expect(painter.map.preview!.path.target.name, 'Ursa Major centre');
-    await tester.tap(find.text('Now'));
+    await tester.tap(find.bySemanticsLabel('Close preview').first);
     await tester.pump();
     await open('Sun', 'Sun');
     expect(find.text('Aim phone'), findsNothing);
     expect(painter.map.following, isFalse);
-    await tester.tap(find.text('Now'));
+    await tester.tap(find.bySemanticsLabel('Close preview').first);
     await tester.pump();
     await open('M31', 'Andromeda Galaxy (M31)');
     expect(painter.map.preview!.path.target.fixed, isNotNull);
@@ -424,7 +427,7 @@ void main() {
     final String? afterPick =
         Hive.box<String>('prefs').get('sky_map_recent_targets');
     expect(afterPick, isNot(history), reason: 'a pick on the map is remembered');
-    await tester.tap(find.text('Now'));
+    await tester.tap(find.bySemanticsLabel('Close preview').first);
     await tester.pump();
     final Object? preview = painter.map.preview;
     await tester.tap(find.bySemanticsLabel('Search sky map').first);
@@ -522,6 +525,8 @@ Future<void> _handedOverSatellite(WidgetTester tester) async {
   _Feed feed = _Feed()..policy = null;
   SkyMapPainter painter = await openMap(aboveId, feed);
   await until(() => painter.map.preview != null);
+  // The Map moves to the preview's five-minute sample, so the layer places its markers again for that time.
+  await until(() => painter.satellites.isNotEmpty);
   expect(feed.requests, 1, reason: 'the Map\'s own layer asked once, as for a person who turned it on');
   expect(painter.satellites, isNotEmpty);
   expect(painter.map.preview!.path.target.orbit!.identity.providerId, aboveId,
@@ -534,6 +539,7 @@ Future<void> _handedOverSatellite(WidgetTester tester) async {
   feed = _Feed()..policy = null;
   painter = await openMap(belowId, feed);
   await until(() => painter.map.preview != null);
+  await until(() => painter.satellites.isNotEmpty);
   expect(unavailable, findsNothing);
   expect(painter.map.preview!.path.target.orbit!.identity.providerId, belowId);
   expect(painter.satellites.any((SatelliteMarker marker) => marker.look.altitude < 0), isTrue);

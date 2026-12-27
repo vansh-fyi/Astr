@@ -97,7 +97,7 @@ class SkyMapController extends ChangeNotifier {
 
   SkyVector? get targetDirection {
     if (preview case final SkyPathPreview path) {
-      return frame?.toSky(path.selected.horizontal);
+      return frame?.toSky(path.horizontal);
     }
     if (stationSelected) return stationDirection;
     return bodies[selectedBody] ?? selected?.direction ?? _fixedTarget;
