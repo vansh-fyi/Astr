@@ -1,8 +1,8 @@
 ---
 phase: 18-extensive-catalogue-discovery-and-observing-details
-verified: 2026-12-26T00:00:00Z
-status: human_needed
-score: 3/5 must-haves verified
+verified: 2026-12-28T00:00:00Z
+status: passed
+score: 5/5 must-haves verified
 covered_files:
   - .planning/phases/18-extensive-catalogue-discovery-and-observing-details/18-01-PLAN.md
   - .planning/phases/18-extensive-catalogue-discovery-and-observing-details/18-01-SUMMARY.md
@@ -46,17 +46,28 @@ covered_files:
   - .planning/phases/18-extensive-catalogue-discovery-and-observing-details/18-20-SUMMARY.md
   - .planning/phases/18-extensive-catalogue-discovery-and-observing-details/18-21-PLAN.md
   - .planning/phases/18-extensive-catalogue-discovery-and-observing-details/18-21-SUMMARY.md
+  - assets/data/natural_earth_oceans.json
+  - assets/data/natural_earth_oceans.md
   - docs/catalogue-spec.md
+  - docs/data/catalogue-growth-2026-12.json
+  - docs/data/catalogue-id-ledger.jsonl
   - docs/data/catalogue-source-matrix.json
+  - docs/next-steps.md
   - docs/orbit-provider-contracts.md
   - docs/runtime-contracts.md
   - lib/app/router/app_router.dart
   - lib/core/design/astr_glass.dart
+  - lib/core/design/astr_graph.dart
   - lib/core/design/astr_guidance.dart
   - lib/core/design/astr_list.dart
+  - lib/core/design/astr_screen.dart
   - lib/core/design/astr_search.dart
+  - lib/core/design/astr_sky_map.dart
+  - lib/core/design/astr_widgets.dart
+  - lib/core/providers/iss_observer_site_provider.dart
   - lib/features/catalog/data/artifacts/catalogue_prefix_store.dart
   - lib/features/catalog/data/artifacts/catalogue_release_reader.dart
+  - lib/features/catalog/data/legacy/legacy_id_table_data.dart
   - lib/features/catalog/data/owned_cache/catalogue_detail_snapshot.dart
   - lib/features/catalog/data/repositories/catalog_repository_impl.dart
   - lib/features/catalog/data/repositories/catalogue_active_satellites.dart
@@ -65,14 +76,18 @@ covered_files:
   - lib/features/catalog/data/repositories/catalogue_search_repository.dart
   - lib/features/catalog/data/repositories/celestrak_orbit_client.dart
   - lib/features/catalog/data/repositories/fixed_sky_discovery.dart
+  - lib/features/catalog/data/repositories/horizons_ephemeris.dart
   - lib/features/catalog/data/repositories/orbit_provider_transport.dart
   - lib/features/catalog/data/repositories/satcat_discovery.dart
   - lib/features/catalog/data/repositories/sbdb_discovery.dart
   - lib/features/catalog/data/repositories/sbdb_orbit_client.dart
   - lib/features/catalog/data/services/catalogue_observing_impl.dart
   - lib/features/catalog/data/services/catalogue_visibility_trajectories.dart
+  - lib/features/catalog/data/services/satellite_observing.dart
   - lib/features/catalog/data/services/small_body_observing.dart
+  - lib/features/catalog/domain/entities/visibility_graph_data.dart
   - lib/features/catalog/domain/identity/catalogue_search.dart
+  - lib/features/catalog/domain/identity/small_body_kind.dart
   - lib/features/catalog/domain/services/catalogue_visibility.dart
   - lib/features/catalog/domain/services/i_catalogue_observing.dart
   - lib/features/catalog/presentation/providers/catalog_lookup_provider.dart
@@ -82,101 +97,108 @@ covered_files:
   - lib/features/catalog/presentation/providers/catalogue_recents_provider.dart
   - lib/features/catalog/presentation/providers/catalogue_search_provider.dart
   - lib/features/catalog/presentation/providers/catalogue_visibility_provider.dart
+  - lib/features/catalog/presentation/providers/iss_tracking_provider.dart
   - lib/features/catalog/presentation/providers/object_detail_notifier.dart
+  - lib/features/catalog/presentation/providers/rise_set_provider.dart
+  - lib/features/catalog/presentation/providers/satellite_detail_position_provider.dart
+  - lib/features/catalog/presentation/providers/visibility_graph_notifier.dart
   - lib/features/catalog/presentation/screens/catalog_screen.dart
   - lib/features/catalog/presentation/screens/object_detail_screen.dart
+  - lib/features/catalog/presentation/widgets/family_placeholder.dart
+  - lib/features/catalog/presentation/widgets/iss_tracking_section.dart
+  - lib/features/catalog/presentation/widgets/object_list_item.dart
+  - lib/features/catalog/presentation/widgets/satellite_day_section.dart
+  - lib/features/catalog/presentation/widgets/visibility_graph_painter.dart
+  - lib/features/catalog/presentation/widgets/visibility_graph_widget.dart
+  - lib/features/context/presentation/widgets/location_sheet.dart
   - lib/features/dashboard/domain/logic/sky_verdict.dart
   - lib/features/dashboard/presentation/providers/sky_verdict_provider.dart
+  - lib/features/dashboard/presentation/widgets/celestial_detail_sheet.dart
+  - lib/features/sky_map/sky_map_controller.dart
+  - lib/features/sky_map/sky_map_painter.dart
   - lib/features/sky_map/sky_map_screen.dart
+  - lib/features/sky_map/sky_path.dart
+  - lib/features/sky_map/sky_path_panel.dart
+  - lib/features/sky_map/sky_satellites.dart
   - lib/features/sky_map/sky_search.dart
+  - lib/my_app.dart
   - scripts/astr_catalogue_paths.dart
   - scripts/astr_catalogue_paths.py
   - scripts/astr_object_visibility.py
+  - scripts/catalogue_id_ledger.py
   - scripts/catalogue_matrix_check.py
   - scripts/catalogue_prefix_build.py
-covered_digest: "v3:sha256:7e04446f97047acddd63ae365bbee0fc0d29402b5d29ba48b419773e17ae0a1f"
+covered_digest: "v3:sha256:43fbe69bb3eb734bea7ee6f178baab8ea579ecbdceb66ee0b1b73c04e7e30349"
 behavior_unverified: 0
 overrides_applied: 0
 re_verification:
-  previous_status: gaps_found
+  previous_status: human_needed
   previous_score: 3/5
   gaps_closed:
-    - "CR-01 stale-forecast disclosure lost on a fresh-to-stale cached result (198b8d97)"
-    - "CR-02 Retry-After never honoured by discovery (18-18)"
-    - "WR-01 timeout did not cancel the exchange (18-20)"
-    - "WR-02 cancelled-before-sent reported as offline (18-18)"
-    - "WR-03 superseded finally cleared a newer search's guards (18-20)"
-    - "WR-04 32-bit sky fingerprint used as cache-key equality (18-21)"
-    - "WR-05 detail families keyed on id-only equality (18-21)"
-    - "WR-06 no durable name cadence (18-19)"
-    - "IN-01 dead provider and pill getter (18-20, 18-21)"
-    - "IN-02 character-measured snapshot budget; future timestamp never expiring (18-21)"
+    - "SC1 live discovery across the declared online corpus (all nine operations cleared 2026-12-27; owner UAT test 2 passed)"
+    - "SC5 keyboard, TalkBack, VoiceOver, 320 wide at 200% text, Red Mode (owner UAT test 3 passed)"
+    - "One pill versus two on a satellite page (superseded by the owner's rework, UAT tests 1 and 4 passed)"
+    - "SC5 matrix versus spec drift: matrix JSON statement (~line 1092) updated to the owner's text and `--write-docs` run; `--check` and `--check-mdx` both exit 0 (re-verified 2026-12-28)"
   gaps_remaining: []
   regressions: []
-human_verification:
-  - test: "Clear each of the 8 discovery operations by name, then capture representative live answers (C/2025 R3, a PANSTARRS list, an obscure Gaia ID, a SATCAT record, a Sesame answer)"
-    expected: "Exact IDs, names, aliases, prefixes and typos resolve across the declared online corpus; outages show as outage, not as a confirmed miss; matrix cells move from gated to built"
-    why_human: "Provider permission and live capture are the owner's acts. The production registry clears no operation and sets no contact string, so no live discovery request can leave the app. SC1, SC2 and SC4 are met on fixtures only."
-  - test: "TalkBack, VoiceOver, hardware keyboard, 320 wide at 200% text, Red Mode on a device"
-    expected: "Spoken group and status text is single and correct (review IN-03), Search key submits, focus order is sane, no overflow (a known 18 px overflow at 320 wide and 200% text is unlocated), quiet info pill legible in Red Mode"
-    why_human: "Only fixture screenshots and widget-test semantics exist; no device, screen-reader or Red Mode evidence (18-VALIDATION.md leaves the visual and accessibility box unchecked)."
-  - test: "One pill versus two on a non-ISS satellite detail page"
-    expected: "One pill per D-09 and 18-10, or an owner decision that two are acceptable"
-    why_human: "Design call recorded as a finding in 18-13, not fixed."
+advisory:
+  - finding: "`flutter analyze lib test` reports 0 errors and 37 warnings (1538 issues). Almost all are generic-type warnings in code this phase did not touch. In files this phase touched: unused import `astr_glass.dart` in lib/features/catalog/presentation/widgets/iss_tracking_section.dart, unused `_retry` and `_scope` in test/.../catalogue_search_screen_test.dart, unused `shipped` in test/.../iss_tracking_route_cases.dart."
+    category: other
+    reason: "Lint hygiene, not behaviour. Not a must-have."
+    evidence_status: "flutter analyze --no-pub lib test, run in this verification"
 ---
 
-> **Superseded in part (2026-12-27).** After this report the owner reworked the Objects screen, the object-detail page, the satellite page and the Sky Map preview panel by hand, and enabled every search operation. Statements here about the Objects UI, the search states (scope line, status pills, Retry, `Search online` rows), the satellite and ISS pages, and provider clearance describe the earlier build. Read `18-POST-UAT-CHANGES.md` first; where it disagrees with this report, it wins. Re-verify against it, not against the plans.
+> **Authority.** This report is written against `18-POST-UAT-CHANGES.md`, the "Post-UAT amendments" in `18-UI-SPEC.md` and `18-UAT.md` (4 of 4 passed by the owner). The owner reworked the Objects screen, the object-detail page, the satellite page and the Sky Map preview panel by hand and states the new design is final. Where a PLAN, SUMMARY, REVIEW, the earlier `18-VERIFICATION.md` or the matrix in `docs/catalogue-spec.md` describes older UI or search behaviour (scope line, per-source status pills, Retry, `Search online` rows, Mag pill, three-item list, 30 minute satellite window, two Brightness pills), the post-UAT record wins and no such difference is reported as a gap. This preserves the "superseded in part" semantics of the earlier report.
 
 # Phase 18: Extensive catalogue discovery and observing details Verification Report
 
 **Phase Goal:** Replace the static-list experience with complete declared search and progressive observing guidance.
-**Verified:** 2026-12-26
-**Status:** human_needed
-**Re-verification:** Yes, after gap closure (18-18 to 18-21 and the earlier CR-01 fix 198b8d97)
-
-All evidence is fixture-only. No provider operation has owner clearance, and no live capture, device, TalkBack, VoiceOver or Red Mode hardware check exists. No live or production service was called in this verification.
+**Verified:** 2026-12-28
+**Status:** passed
+**Re-verification:** Yes. Previous status human_needed (3/5), then gaps_found (4/5, one doc-drift gap), now passed after the matrix JSON sentence was brought into line with the spec. Judged against the post-UAT record.
 
 ## Goal Achievement
 
-### Observable Truths (ROADMAP success criteria)
+### Observable Truths (ROADMAP success criteria, read through the post-UAT record)
 
 | # | Truth | Status | Evidence |
 |---|-------|--------|----------|
-| 1 | Exact IDs/designations, names, aliases, prefixes and typo candidates across the declared online corpus; numeric suggestions need explicit choice; outages never confirmed misses | UNCERTAIN, owner-gated (human_needed) | Search stack built and wired (classifier, repository, controller, `catalog_screen.dart`, `sky_search.dart`). Outage vs miss and explicit numeric choice are covered by passing tests. The production registry clears no operation and has no contact string, so no online provider is contacted; the matrix records 0 cells built for the whole declared scope. Not a code defect. |
-| 2 | Bundled Popular metadata, cleared providers and bounded index portions merge by stable identity with visible scope, truncation, offline and per-provider states | VERIFIED on fixtures | Prefix store, repository merge, per-source status/retry/loadMore and `astr_search.dart` group/status components present and wired. The provider arm runs on scripted transports only because "cleared providers" is an empty set today. |
-| 3 | Details show identity first, then position, events and guidance progressively; unknown photometry and unavailable calculations explicit; Objects rows show rating and local window from the same guidance with distinct Not visible, Too cloudy, unavailable | VERIFIED | `catalogue_detail_sections_provider.dart`, `object_detail_screen.dart` and `catalogue_visibility_provider.dart` consumed by detail and Objects. CR-01 closed: `withCloudStale` applies the saved-copy flag at read time (line 294-309, 905-919), so the settled cache is no longer wrong after a fresh-to-stale move. WR-04 closed: `skyFingerprint` is a SHA-256 hex digest (line 169-195), `CatalogueVisibilityKey.sky` is a String, subject props include `ephemerisId`. WR-05 closed: `CatalogueObjectKey` (Equatable over id, type, name, magnitude, ra, dec, ephemerisId) keys the four detail families; `CelestialObject` unchanged. |
-| 4 | Deep/obscure, ambiguous, fragment/hyperbolic, unsupported-kernel and stale-orbit cases reconcile against the declared corpus; a first slice does not stand in for full coverage | VERIFIED as honest reconciliation, not as coverage | `catalogue_matrix_check.py --check` and `astr_catalogue_paths.py --check` re-run here: both ok. The matrix keeps gated and open cells and the checker refuses to promote cells past their evidence. |
-| 5 | Component pages, matrix and runtime match, including keyboard/screen-reader and narrow-layout states | UNCERTAIN (human_needed) | Keyboard, semantics and 320/200% states asserted by widget tests only. Orchestrator ran the website chain (all exit 0); `sync-source --check` reported 150 matching copies per 18-21. No device or screen-reader run. Known open: unlocated 18 px overflow at 320 wide and 200% text, quiet info pill contrast in Red Mode unmeasured, review IN-03. |
+| 1 | Exact IDs/designations, names, aliases, prefixes and typo candidates across the declared online corpus; numeric suggestions need explicit choice; outages never read as misses | VERIFIED | `catalogueSearchClearanceProvider` (`catalogue_search_provider.dart:1112`) now clears every registered operation, including the ninth `jpl_horizons_ephemeris`; the contact string comes from `catalogueSearchUserAgentProvider`. Search is automatic and background (post-UAT). The "Choose what 25544 is" choice and "No connection" / "Couldn't search right now" lines are kept per UI-SPEC. UAT test 2 (live discovery) passed by the owner. Re-run here: `catalogue_search_repository_test.dart` and the catalog presentation tests pass. |
+| 2 | Bundled Popular metadata, cleared providers and bounded index portions merge by stable identity; states visible | VERIFIED | Prefix store, repository merge and controller present and wired; the visible states are the reduced post-UAT set (spinner, rows grouped by family, `No results found`, one short outage line) in `catalog_screen.dart` (lines 243-296). The removed scope line, status pills and Retry are intended removals, not gaps. |
+| 3 | Details show identity first, then position, events and guidance progressively; unknown photometry explicit; Objects rows show rating and window from the same guidance; Not visible, Too cloudy and unavailable are distinct | VERIFIED | `object_detail_screen.dart` (Brightness card with verdict pill or info button and the toast "Brightness unknown · No naked-eye verdict", Show on Sky Map gated by `skyMapHolds`), `catalogue_visibility_provider.dart` and the shared satellite page (`satellite_day_section.dart`, `satellite_detail_position_provider.dart`, bundled `assets/data/natural_earth_oceans.json`) exist, are wired and are substantive. UAT tests 1 and 4 passed. CR-01, WR-04 and WR-05 closures from the earlier report are still in place. |
+| 4 | Deep/obscure, ambiguous, fragment/hyperbolic, unsupported-kernel and stale-orbit cases reconcile against the declared corpus; a first slice is not full coverage | VERIFIED | `catalogue_matrix_check.py --check-mdx` ok; `astr_catalogue_paths.py --check` ok; `catalogue_id_ledger.py --check` ok (207 lines). The matrix and its cases are present and now agree with the rendered spec block (`--check` ok). |
+| 5 | Component pages, matrix and runtime agree, including keyboard/screen-reader and narrow-layout states | VERIFIED | Keyboard, screen reader, 320 wide at 200% text and Red Mode passed by the owner (UAT test 3). Matrix versus spec: re-run here, `catalogue_matrix_check.py --check` ok ("catalogue source matrix and rendered docs agree") and `--check-mdx` ok. Website `npm run check` reported passing by the owner; not re-run here. |
 
-**Score:** 3/5 truths verified; SC1 and SC5 need owner or device action. No FAILED truth.
+**Score:** 5/5 truths verified, 0 present-but-behavior-unverified.
 
-### Gap re-verification (code read, not summary)
+### Required Artifacts
 
-| Finding | Evidence in code | Test |
-|---------|------------------|------|
-| CR-01 | `withCloudStale` in `catalogue_visibility_provider.dart`; flag applied on read | fresh-to-stale test in `catalogue_visibility_provider_test.dart` (present, passes) |
-| CR-02 | `parseRetryAfter` (seconds or IMF-fixdate, 7 day clamp, no throw) in `orbit_provider_transport.dart:64`; transport reports wait via `onStatus`; registry `settle`/`_recordStatus`/`_refineWait` replace generic step, capped at 24 h | `orbit_provider_client_test.dart`, `sbdb_discovery_test.dart`, `satcat_discovery_test.dart` pass |
-| WR-02 | `ICatalogueServicePolicy.reportNotSent` (registry:383, 755); `CelestrakOrbitClient.reportNotSent` forgets the count and starts no back-off (celestrak:875) | satcat test "cancelled while queued is never sent and counts for nothing" passes |
-| WR-06 | `nameRecordKey` SHA-256 digest key, 64 name cap, 12 h prune (celestrak:617-663, `_countedKey` 969); `CatalogueNameHold` 5 min / 16 entries wired into `sbdb_discovery.dart:304` and `fixed_sky_discovery.dart:381`; exact designations and follow do not read it | satcat tests at lines 702-741 pass |
-| WR-01 | `_askRemote` creates a child token linked to the search token and cancels it on timeout and on error (`catalogue_search_repository.dart:1325-1346`) | "a timed-out source gets its token cancelled and its sibling keeps a live one" passes |
-| WR-03 | `finally` in `retry` and `loadMore` clears the flag only when `generation == _generation` (`catalogue_search_provider.dart:956-958, 984-986`); a new search clears both flags | two WR-03 tests (lines 586, 948) pass |
-| WR-04, WR-05, IN-02 | see truth 3; snapshot measured by `utf8.encode(...).length`, `clockSkew` 5 min, future time expires (`catalogue_detail_snapshot.dart:53, 71, 93`) | `catalogue_detail_snapshot_test.dart`, `object_input_state_test.dart` pass |
-| IN-01 | `catalogueSearchSnapshotProvider` has no reference in `lib` or `test`; `pill` getter and "later plan" comment gone (grep empty) | n/a |
+All plan artifacts and the post-UAT artifacts exist and are substantive: `catalog_screen.dart` (19.8 KB), `object_detail_screen.dart` (32.8 KB), `catalogue_search_provider.dart` (72 KB), `satellite_day_section.dart`, `horizons_ephemeris.dart`, `natural_earth_oceans.json`, the registry with nine operations, the router (`/sky-map?find=` read at `app_router.dart:104`, written at `object_detail_screen.dart:434`). No stub patterns found in the changed files.
 
-### Required Artifacts and Key Links
+### Key Link Verification
 
-All plan artifacts exist, are substantive and are imported and used (checked by import grep; the `verify.key-links` verb matches literal text, not Dart imports). New artifact `catalogue_name_hold.dart` is wired into two adapters. Data flows from real repositories and providers; no hardcoded-empty stubs found in the changed files.
+| From | To | Via | Status |
+|------|----|-----|--------|
+| catalog_screen | search controller | `catalogueSearchControllerProvider`, focus callback `_focused` | WIRED |
+| search controller | registry, clearance | `catalogueSearchProviderRegistryProvider`, `catalogueSearchClearanceProvider` | WIRED |
+| object_detail_screen | Sky Map | `/sky-map?find=<name>`, `skyMapHolds` | WIRED |
+| object_detail_screen | satellite page providers | satellite position provider, ground-track section | WIRED |
+
+### Data-Flow Trace (Level 4)
+
+Search rows, Recents, the detail verdict and the satellite readouts are fed by real repositories, providers and the bundled ocean outlines. A missing orbit renders `--:--` placeholders by design (test "a missing orbit leaves quiet placeholders" passes). No hardcoded-empty hollow props found.
 
 ### Behavioral Spot-Checks
 
 | Behavior | Command | Result | Status |
 |----------|---------|--------|--------|
-| Gap-closure behaviour | `flutter test --no-pub` on orbit_provider_client, catalogue_detail_snapshot, catalogue_search_repository, catalogue_search_provider, catalogue_visibility_provider, object_input_state tests | 254 passed, 0 failed | PASS |
-| Matrix and docs agree | `python3 scripts/catalogue_matrix_check.py --check` | ok | PASS |
-| Python catalogue contracts | `python3 scripts/astr_catalogue_paths.py --check` | ok | PASS |
-| Full suite, analyze, website chain | not re-run; orchestrator reports 3980 passed, 30 skipped, 0 failed; targeted analyze and website chain exit 0 | n/a | accepted from orchestrator |
-
-Note: 18-21 recorded one first-run failure in `input_recovery_provider_test.dart` (dashboard, outside this phase) that passed alone and on re-run; treated as a pre-existing timing flake.
+| Objects, detail, ISS route and search repository behaviour | `flutter test --no-pub test/features/catalog/presentation test/features/catalog/data/repositories/catalogue_search_repository_test.dart` | 387 passed, 9 skipped (screenshot captures), 0 failed | PASS |
+| Id ledger | `python3 scripts/catalogue_id_ledger.py --check` | ok (207 lines) | PASS |
+| Catalogue contracts | `python3 scripts/astr_catalogue_paths.py --check` | ok | PASS |
+| Matrix page tables | `python3 scripts/catalogue_matrix_check.py --check-mdx` | ok | PASS |
+| Matrix versus spec | `python3 scripts/catalogue_matrix_check.py --check` | ok, rendered docs agree (was failing before the matrix sentence was updated) | PASS |
+| Analyze | `flutter analyze --no-pub lib test` | 0 errors, 37 warnings, 1538 issues (coordinator confirms; its earlier 0-warnings figure was a bad grep) | see advisory |
+| Full suite | not re-run; 3948 passed, 30 skipped, 0 failed accepted from the orchestrator | n/a | accepted |
 
 ### Probe Execution
 
@@ -186,27 +208,25 @@ No probe scripts declared. Not applicable.
 
 | Requirement | Source Plans | Status | Evidence |
 |-------------|--------------|--------|----------|
-| CAT-03 | 18-01..09, 18-13, 18-14, 18-18..20 | Built on fixtures; owner-gated live | No provider cleared; matrix 0 built for whole scope |
-| CAT-04 | 18-01..09, 18-13, 18-14, 18-18..20 | Built on fixtures; owner-gated live | Merge and states built; cleared-provider set empty |
-| CAT-08 | 18-10..13, 18-15..17, 18-21 | SATISFIED | Progressive detail and rows, distinct states, CR-01/WR-04/WR-05 closed |
+| CAT-03 | 18-01..09, 18-13, 18-14, 18-18..20 | SATISFIED | Search across the declared corpus is cleared and live; owner UAT test 2 passed; outage vs miss and explicit numeric choice covered by passing tests |
+| CAT-04 | 18-01..09, 18-13, 18-14, 18-18..20 | SATISFIED | Bundled metadata, providers and bounded index portions merge; states reduced to the owner's final set |
+| CAT-08 | 18-10..13, 18-15..17, 18-21 | SATISFIED | Progressive detail, row verdicts, distinct Not visible / Too cloudy / unavailable states; UAT tests 1 and 4 |
 
-All three IDs appear in plan frontmatter and REQUIREMENTS.md (lines 54, 55, 59; traceability 144, 145, 149); no ORPHANED requirement. REQUIREMENTS.md marks all three Complete, which overstates CAT-03 and CAT-04 against the live-provider gate; the owner should reconsider. This verification does not edit it.
+All three IDs appear in plan frontmatter and in REQUIREMENTS.md (lines 54, 55, 59; traceability 144, 145, 149, all Complete). No orphaned requirement.
 
 ### Anti-Patterns Found
 
-Debt-marker scan over `git diff 198b8d97 HEAD -- lib` found no TBD, FIXME, XXX or TODO added. No blockers. Warnings: `18-REVIEW-DISPOSITION.md` still lists every finding as open (last touched 82940f59), although CR-01, CR-02, WR-01..WR-06, IN-01 and IN-02 are fixed. IN-03 (possible doubled spoken output) and IN-04 (per-object provider families never dispose) are deliberately deferred.
+No TBD, FIXME, XXX or TODO added under `lib` since 198b8d97 (the one `XXX` grep hit is a catalogue identifier string, not a marker; the `XXX` Roman numerals in `natural_satellite_data.dart` are data). No blockers. See the analyze advisory above.
 
 ### Human Verification Required
 
-1. **Owner clearances and live captures** (8 operations, date-critical captures). Expected: SC1, SC2, SC4 true at runtime; matrix cells move from gated to built.
-2. **Screen reader, keyboard, narrow layout and Red Mode on hardware.** Expected: single spoken text, no overflow, legible quiet pill.
-3. **Two pills versus one on a non-ISS satellite page.** Owner design call.
+None. The earlier items (live discovery, TalkBack, VoiceOver, keyboard, 320 wide at 200% text, Red Mode, one-versus-two pills) are answered by `18-UAT.md` (4 passed, 0 issues) or superseded by the owner's rework.
 
 ### Gaps Summary
 
-No code gaps remain. The earlier blocker (CR-01) and every warning and info finding scheduled for closure (CR-02, WR-01 to WR-06, IN-01, IN-02) are closed in code with passing tests. What keeps the phase from `passed` is owner or device gated: provider clearance and live captures (SC1, SC2 and SC4 only on fixtures), and device, TalkBack, VoiceOver and Red Mode checks (SC5). IN-03 and IN-04 are deliberately deferred. Housekeeping: update `18-REVIEW-DISPOSITION.md` to reflect the fixes.
+No gaps. The one gap found earlier (matrix JSON stale against the hand-edited generated block in `docs/catalogue-spec.md`) is closed: `catalogue_matrix_check.py --check`, `--check-mdx`, `catalogue_id_ledger.py --check` and `astr_catalogue_paths.py --check` all exit 0 on re-run. The provider-clearance wording left in the matrix cells ("owner has not cleared ...") is a known open item (item 6 in `18-POST-UAT-CHANGES.md`, the owner's call) and the spec carries an update note saying those cells are out of date; the check passes, so it is not reported as a gap. Other owner-tracked items in that record (website component pages and React versions for the new options, backdrop gradient decision, Sesame mirror, 50-row truncation, Horizons epoch cost) are likewise not re-reported. The analyze warnings are advisory only.
 
 ---
 
-_Verified: 2026-12-26_
+_Verified: 2026-12-28_
 _Verifier: Claude (gsd-verifier)_

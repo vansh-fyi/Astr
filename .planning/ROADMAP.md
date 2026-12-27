@@ -47,7 +47,7 @@ No separate re-verification loop is required. Existing scientific accuracy, regr
 | 15 | Catalogue artifacts and owned caches | CAT-05, CAT-06 | Complete    |
 | 16 | Per-family observing support | CAT-07 | Complete    |
 | 17 | ISS tracking in Objects | ISS-01, ISS-02, ISS-03, ISS-04 | In Progress |
-| 18 | Extensive catalogue discovery and observing details | CAT-03, CAT-04, CAT-08 | In Progress |
+| 18 | Extensive catalogue discovery and observing details | CAT-03, CAT-04, CAT-08 | Complete    |
 | 19 | Forecast and migrated-screen acceptance | UX-01, UX-02, UX-03 | Not started |
 | 20 | Physical-device release qualification | QUAL-01, QUAL-02, QUAL-03 | Not started |
 | 21 | Privacy, release packaging and store submission | SHIP-01, SHIP-02, SHIP-03, SHIP-04 | Not started |
@@ -530,7 +530,7 @@ Plans:
 **Existing-plan mapping:** D5 / D6 catalogue acceptance; final C4
 **Depends on:** Phases 12, 15, 16 and 17; zone/sky inputs from Phases 13–14 for final guidance acceptance
 **Requirements:** CAT-03, CAT-04, CAT-08
-**Plans:** 21/21 plans executed in 17 verified waves. Execution follows the dependencies and qualification gates above.
+**Plans:** 21/21 plans complete in 17 verified waves. Execution follows the dependencies and qualification gates above.
 
 Plans:
 - [x] 18-18-PLAN.md
