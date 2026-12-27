@@ -8,7 +8,7 @@
 
 Finish shared nightly state behaviour and accept the already migrated screens without another redesign (UX-01, UX-02, UX-03).
 
-Home replaces **Tonight’s highlights** with **Events of today**. Forecast adds **Upcoming events** for the seven observing nights after Home’s selected night. Both use the same celestial-event source, visibility evaluation and Astr event rows. Forecast day rows adopt the Home nightly state/cause model. Legacy verdict/calculation paths are deleted as their callers migrate. Final physical-device acceptance stays in Phase 20.
+Home replaces **Tonight’s highlights** with **Events of today**. Forecast adds **Upcoming events** for the seven observing nights after Home’s selected night. Both use the same celestial-event source, visibility evaluation and Astr event rows. Forecast day rows adopt the Home nightly state/cause model. Legacy verdict/calculation paths are deleted as their callers migrate. The prediction range widens to at least ±7 days (D-11). Final physical-device acceptance stays in Phase 20.
 
 </domain>
 
@@ -43,6 +43,11 @@ Home replaces **Tonight’s highlights** with **Events of today**. Forecast adds
 
 - **D-09:** Each migrated screen (Home, graphs, Atmospherics, Objects/detail, Forecast, settings, locations, Splash, Terms) is accepted with: widget tests for loading, data, stale/offline, error, empty and polar/no-night states; the token guard (zero hex, `Colors.*`, numeric size or numeric font in its files); screenshots at one phone width and one narrow width on the iPhone 17 Pro simulator, reviewed under Red Mode; and no regressions in other tests. Screenshots are looked at in the running app before a screen is called done. Physical-device runs remain Phase 20.
 - **D-10:** Design improvements found during verify-work are implemented directly with matching docs, code and mirrors in that session, per the roadmap; no separate fix-planning cycle. Do exactly what is asked and do not extend changes to neighbouring screens (Phase 18 UI guardrails apply to Objects, object detail and satellite screens).
+
+### Prediction range (owner correction, 2026-12-28)
+
+- **D-11:** The phase **widens the forecast/prediction range to at least ±7 days** around today. Today weather and air quality are fetched with `forecast_days: 4` and `past_days: 3` (`lib/features/dashboard/data/datasources/open_meteo_weather_service.dart:42-43`, `open_meteo_air_quality_service.dart:40-41`), so the app can predict only about three days either way. After this phase, weather, air quality, nightly sky state, graphs, Atmospherics and Forecast days cover at least 7 days back and 7 days ahead, and the selected-night context can move across that whole range. Researcher to confirm Open-Meteo limits per endpoint (including air quality) and any hourly-resolution or accuracy limits. Where a provider cannot supply a day, D-04's `--:--` plus pill behaviour applies; the app must never imply coverage it lacks. — **Reversibility:** costly — changes request parameters, cache keys, cache pruning windows, payload size and every consumer of the weather envelope.
+- **D-12:** The plan must cover the knock-on effects of the wider range: cache keys and staleness windows (`cached_weather_repository.dart`, air-quality repository), cache pruning, background sync payloads, date-picker and selected-night bounds, and the Upcoming events window (+1 to +7) lining up with real weather coverage. The documented coverage in `docs/runtime-contracts.md` and website forecast pages must be updated to the new range.
 
 ### Claude's Discretion
 
