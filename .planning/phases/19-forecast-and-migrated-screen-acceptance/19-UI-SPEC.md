@@ -1,7 +1,8 @@
 ---
 phase: "19"
 slug: "forecast-and-migrated-screen-acceptance"
-status: draft
+status: approved
+reviewed_at: 2026-12-28
 shadcn_initialized: false
 preset: none
 created: "2026-12-28"
