@@ -165,3 +165,7 @@ Existing options used in a new way, with no change to the component: `AstrReadou
 ### Option removed again
 
 `AstrReadout.labelOutside` (label above the card) was built and then dropped when the owner chose labels inside the cards; it is not in the source.
+
+### Sky Map preview panel (2026-12-27): not yet a design-system component
+
+`SkyPathPanel` (`lib/features/sky_map/sky_path_panel.dart`) is a **feature widget**, not an `Astr*` component. It is composed only of design-system parts (`AstrGlassCard`, `AstrGlassTile` in space grey and deep space, `AstrPassGraph`, `AstrGraphAxis`, `AstrText` labels) and its behaviour is described in `website/content/components/nav-bar.mdx` and `object-graph.mdx`, but it has no component page and no website version. The Sky Map screen itself (painter, gestures, header controls, satellite and path layers) is outside the design system today. **Owed under the component pipeline** (website docs, then `lib/core/design`, then the screen): a Sky path panel page (reload tile, title and date line, close tile, graph, night arrows either side of the date axis) and its `Astr*` version. Until then do not copy this panel into other screens and do not restyle it; the owner finished its layout by hand.

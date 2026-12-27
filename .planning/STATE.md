@@ -36,7 +36,7 @@ Total Plans in Phase: 21
 Phase: 18 (Extensive catalogue discovery and observing details) — EXECUTING
 Plan: 5 of 21
 Status: Ready to execute
-Last activity: 2026-12-26 — Phase 18 execution started
+Last activity: 2026-12-27 — Phase 18 post-UAT rework by the owner (see .planning/phases/18-extensive-catalogue-discovery-and-observing-details/18-POST-UAT-CHANGES.md); ready for /gsd-verify-work 18
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
 
 Phase 18 planning complete on 2026-12-25. All 17 plans passed independent review and cover CAT-03, CAT-04, CAT-08 and D-01 through D-17. The plans are ready for execution subject to the Phase 18 roadmap dependencies. Phase 17 remains the active phase with its open gates.

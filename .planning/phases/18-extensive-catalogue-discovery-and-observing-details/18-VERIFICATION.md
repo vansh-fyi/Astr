@@ -125,6 +125,8 @@ human_verification:
     why_human: "Design call recorded as a finding in 18-13, not fixed."
 ---
 
+> **Superseded in part (2026-12-27).** After this report the owner reworked the Objects screen, the object-detail page, the satellite page and the Sky Map preview panel by hand, and enabled every search operation. Statements here about the Objects UI, the search states (scope line, status pills, Retry, `Search online` rows), the satellite and ISS pages, and provider clearance describe the earlier build. Read `18-POST-UAT-CHANGES.md` first; where it disagrees with this report, it wins. Re-verify against it, not against the plans.
+
 # Phase 18: Extensive catalogue discovery and observing details Verification Report
 
 **Phase Goal:** Replace the static-list experience with complete declared search and progressive observing guidance.
