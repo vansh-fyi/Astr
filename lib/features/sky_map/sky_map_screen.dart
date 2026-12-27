@@ -17,6 +17,7 @@ import '../../core/design/astr_glass.dart';
 import '../../core/design/astr_graph.dart';
 import '../../core/design/astr_layout.dart';
 import '../../core/design/astr_roles.dart';
+import '../../core/design/astr_sky_map.dart';
 import '../../core/design/astr_spacing.dart';
 import '../../core/design/astr_time.dart';
 import '../../core/providers/astronomy_observer_site_provider.dart';
@@ -31,7 +32,7 @@ import '../astronomy/domain/repositories/i_astro_engine.dart';
 import '../astronomy/presentation/providers/astro_engine_provider.dart';
 import '../astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import '../catalog/data/repositories/catalog_repository_impl.dart'
-    show kIssNoradNumber, kIssObjectId;
+    show kIssObjectId;
 import '../catalog/data/repositories/celestrak_orbit_client.dart';
 import '../catalog/data/repositories/orbit_provider_transport.dart';
 import '../catalog/data/repositories/orbit_solution_repository.dart';
@@ -1367,76 +1368,22 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     Column(key: _headerControls, children: <Widget>[
-                      Row(children: <Widget>[
-                        AstrHitTarget(
-                          onPressed: _close,
-                          child: AstrGlassTile(
-                            icon: TablerIcons.chevronLeft,
-                            label: 'Back to previous screen',
-                            size: AstrTileSize.sm,
-                            onPressed: _close,
-                          ),
-                        ),
-                        if (map != null && site != null)
-                          AstrHitTarget(
-                            onPressed: () => _chooseNight(map, site),
-                            child: AstrGlassTile(
-                              icon: future
-                                  ? TablerIcons.calendarFilled
-                                  : TablerIcons.calendar,
-                              label: 'Choose a night',
-                              size: AstrTileSize.sm,
-                              onPressed: () => _chooseNight(map, site),
-                            ),
-                          ),
-                        Expanded(
-                          child: Semantics(
-                            customSemanticsActions: <CustomSemanticsAction,
-                                VoidCallback>{
-                              const CustomSemanticsAction(
-                                  label: 'Sky map credits'): _credits,
-                            },
-                            child: GestureDetector(
-                              onLongPress: _credits,
-                              child: Column(children: <Widget>[
-                                Text('Sky Map',
-                                    style: AstrText.title,
-                                    textAlign: TextAlign.center),
-                                if (place != null)
-                                  Text(place,
-                                      style: AstrText.labelSm,
-                                      textAlign: TextAlign.center,
-                                      maxLines: shown == null ? 1 : 2,
-                                      overflow: TextOverflow.ellipsis),
-                              ]),
-                            ),
-                          ),
-                        ),
-                        if (map != null) ...<Widget>[
-                          AstrHitTarget(
-                            onPressed: () => _toggleSatellites(map),
-                            child: AstrGlassTile(
-                              icon: TablerIcons.satellite,
-                              label: _satellites == null
-                                  ? 'Show satellites'
-                                  : 'Hide satellites',
-                              size: AstrTileSize.sm,
-                              selected: _satellites != null,
-                              onPressed: () => _toggleSatellites(map),
-                            ),
-                          ),
-                          AstrHitTarget(
-                            onPressed: () => _toggleArt(map),
-                            child: AstrGlassTile(
-                              icon: TablerIcons.hierarchy,
-                              label: 'Show constellations',
-                              size: AstrTileSize.sm,
-                              selected: map.showArt,
-                              onPressed: () => _toggleArt(map),
-                            ),
-                          ),
-                        ],
-                      ]),
+                      AstrSkyMapHeader(
+                        onBack: _close,
+                        line: place,
+                        lineMaxLines: shown == null ? 1 : 2,
+                        onNight: map != null && site != null
+                            ? () => _chooseNight(map, site)
+                            : null,
+                        nightFilled: future,
+                        onSatellites:
+                            map == null ? null : () => _toggleSatellites(map),
+                        satellitesOn: _satellites != null,
+                        onConstellations:
+                            map == null ? null : () => _toggleArt(map),
+                        constellationsOn: map?.showArt ?? false,
+                        onCredits: _credits,
+                      ),
                       if (map != null && (future || past))
                         Center(
                             child: Semantics(
@@ -1507,10 +1454,16 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
                                     if (_pathTarget == null &&
                                         !(_iss?.previewing ?? false))
                                       Center(
-                                        child: _SkySearchCompass(
-                                          map: map,
-                                          onPressed: () =>
-                                              unawaited(_searchSky(map)),
+                                        child: ListenableBuilder(
+                                          listenable: map,
+                                          builder: (BuildContext context,
+                                                  Widget? child) =>
+                                              AstrSkyCompass(
+                                            heading: map.heading,
+                                            following: map.following,
+                                            onSearch: () =>
+                                                unawaited(_searchSky(map)),
+                                          ),
                                         ),
                                       ),
                                   ]),
@@ -1563,72 +1516,6 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
     unawaited(_sensor?.cancel());
     _map?.dispose();
     super.dispose();
-  }
-}
-
-class _SkySearchCompass extends StatelessWidget {
-  const _SkySearchCompass({required this.map, required this.onPressed});
-
-  final SkyMapController map;
-  final VoidCallback onPressed;
-  static const List<String> _directions = <String>['N', 'E', 'S', 'W'];
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox.square(
-      dimension: AstrSpace.f89,
-      child: Stack(
-        alignment: Alignment.center,
-        children: <Widget>[
-          Positioned.fill(
-            child: IgnorePointer(
-              child: ExcludeSemantics(
-                child: ListenableBuilder(
-                  listenable: map,
-                  builder: (BuildContext context, Widget? child) {
-                    return Stack(
-                      alignment: Alignment.center,
-                      children: <Widget>[
-                        for (int i = 0; i < 8; i++)
-                          Transform.translate(
-                            offset: Offset(
-                                  math.sin(i * math.pi / 4 - map.heading),
-                                  -math.cos(i * math.pi / 4 - map.heading),
-                                ) *
-                                AstrSpace.f34,
-                            child: i.isEven
-                                ? Text(_directions[i ~/ 2],
-                                    style: AstrText.labelSm)
-                                : DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: AstrRoles.muted,
-                                    ),
-                                    child: const SizedBox.square(
-                                        dimension: AstrSpace.f3),
-                                  ),
-                          ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-          AstrHitTarget(
-            onPressed: onPressed,
-            child: AstrGlassTile(
-              icon: TablerIcons.search,
-              label: 'Search sky map',
-              round: true,
-              size: AstrTileSize.sm,
-              selected: map.following,
-              onPressed: onPressed,
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 

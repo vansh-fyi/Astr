@@ -21,6 +21,7 @@ void main() {
       'guidance',
       'feedback',
       'graph',
+      'sky_map',
       'time'
     ]) {
       expect(File('lib/core/design/astr_$name.dart').readAsBytesSync(),
