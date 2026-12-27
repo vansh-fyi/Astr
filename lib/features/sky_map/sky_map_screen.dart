@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -157,6 +159,7 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(_keepAwake(true));
     _clock = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
       if (_foreground && (_satellites != null || timer.tick % 3 == 0)) {
         _syncFrame();
@@ -420,8 +423,20 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
     final bool foreground = state == AppLifecycleState.resumed;
     if (foreground == _foreground) return;
     _foreground = foreground;
+    unawaited(_keepAwake(foreground));
     if (foreground) _syncFrame();
     unawaited(_syncSensors());
+  }
+
+  /// Looking at the sky is hands-off: the screen stays on while the Map is open and in the foreground, so the phone
+  /// does not sleep mid-view. It is released when the Map closes or the app goes to the background.
+  Future<void> _keepAwake(bool on) async {
+    if (kIsWeb) return;
+    try {
+      await (on ? WakelockPlus.enable() : WakelockPlus.disable());
+    } on Object catch (error) {
+      debugPrint('[SkyMap] Screen wake lock unavailable: $error');
+    }
   }
 
   void _openObject(SkyMapController map, Offset point) {
@@ -1541,6 +1556,7 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(_keepAwake(false));
     _issSubscription?.close();
     _satellites?.dispose();
     _clock?.cancel();
