@@ -12,7 +12,14 @@
 import 'package:timezone/timezone.dart' as tz;
 
 import '../entities/celestial_event.dart';
+import '../entities/event_type.dart';
 import 'event_frames.dart';
+
+/// The event types an observing night lists only under the night that contains the occurrence (owner
+/// decision OQ-4C, `19-OWNER-DECISIONS.md`: greatest-night). A lunar eclipse that straddles two nights
+/// appears under its greatest-eclipse night only; its contact interval stays whole, and the night it is
+/// listed under rates the part of it that falls in that night.
+const Set<EventType> kOccurrenceNightOnlyTypes = <EventType>{EventType.lunarEclipse};
 
 /// How a frame relates to an event.
 enum EventFrameRole {
@@ -31,12 +38,13 @@ typedef EventFrameEntry = ({EventFrame frame, EventFrameRole role});
 /// plus, for a kind with a viewing window, each other frame whose half-open
 /// noon-to-noon interval overlaps the allowed window.
 ///
-/// An informational event only ever has the occurrence frame.
+/// An informational event only ever has the occurrence frame, and so does a type in
+/// [kOccurrenceNightOnlyTypes] (a lunar eclipse, OQ-4C).
 List<EventFrameEntry> eventFramesOf(CelestialEvent event, tz.Location zone) {
   final EventFrame occurrence = eventFrameContaining(zone, event.occurrenceUtc);
   final DateTime? start = event.allowedStartUtc;
   final DateTime? end = event.allowedEndUtc;
-  if (start == null || end == null) {
+  if (start == null || end == null || kOccurrenceNightOnlyTypes.contains(event.type)) {
     return <EventFrameEntry>[
       (frame: occurrence, role: EventFrameRole.occurrence),
     ];

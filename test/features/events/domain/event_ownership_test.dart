@@ -334,6 +334,35 @@ void main() {
       );
     });
 
+    test('a lunar eclipse that straddles local noon is listed under its greatest-eclipse night only (OQ-4C)',
+        () {
+      // Greatest eclipse at 11:00 local on the 11th: the frame of the 10th. The contact interval runs on
+      // past local noon, so it also overlaps the frame of the 11th.
+      CelestialEvent bounded(EventType type) => CelestialEvent.bounded(
+            id: 'bounded-${type.name}',
+            type: type,
+            name: 'Straddling',
+            occurrenceUtc: local(2026, 3, 11, 11),
+            startUtc: local(2026, 3, 11, 9),
+            endUtc: local(2026, 3, 11, 14),
+          );
+      final CelestialEvent eclipse = bounded(EventType.lunarEclipse);
+      final List<EventFrameEntry> frames = eventFramesOf(eclipse, zone);
+      expect(frames, hasLength(1));
+      expect(frames.single.role, EventFrameRole.occurrence);
+      expect(frames.single.frame.civilDate, DateTime.utc(2026, 3, 10));
+      expect(eventsOwnedBy(<CelestialEvent>[eclipse], zone, DateTime.utc(2026, 3, 10), includeOverlap: true),
+          <CelestialEvent>[eclipse]);
+      expect(eventsOwnedBy(<CelestialEvent>[eclipse], zone, DateTime.utc(2026, 3, 11), includeOverlap: true),
+          isEmpty);
+      // Any other bounded event keeps both nights, so the rule is the eclipse's alone.
+      final CelestialEvent other = bounded(EventType.conjunction);
+      expect(eventFramesOf(other, zone), hasLength(2));
+      expect(eventsOwnedBy(<CelestialEvent>[other], zone, DateTime.utc(2026, 3, 11), includeOverlap: true),
+          <CelestialEvent>[other]);
+      expect(kOccurrenceNightOnlyTypes, <EventType>{EventType.lunarEclipse});
+    });
+
     test('never lists an informational event outside its occurrence frame', () {
       final CelestialEvent event = _informational('eq', local(2026, 3, 11, 2));
       expect(
