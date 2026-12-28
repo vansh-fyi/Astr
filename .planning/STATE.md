@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 19
 current_phase_name: Forecast and migrated-screen acceptance
-current_plan: 4
+current_plan: 5
 status: executing
-stopped_at: Completed 19-04-PLAN.md
-last_updated: "2026-12-28T04:22:08.934Z"
+stopped_at: Completed 19-30-PLAN.md
+last_updated: "2026-12-28T04:26:20.990Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 19 execution started
-state_head: e9e81477a94c2a1622ab3a5569f6f53cee50b0ef
+state_head: 08cef7b4f6abc48e61705c9ec392352bca388b14
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 185
-  completed_plans: 153
+  completed_plans: 154
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 4
+Current Plan: 5
 Total Plans in Phase: 35
 Phase: 19 (Forecast and migrated-screen acceptance) — EXECUTING
-Plan: 4 of 35
+Plan: 5 of 35
 Status: Ready to execute
 Last activity: 2026-12-28 — Phase 19 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
@@ -206,6 +206,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 19 P01 | 15 min | 3 tasks | 14 files |
 | Phase 19 P02 | 55 min | 3 tasks | 14 files |
 | Phase 19 P04 | 25 min | 3 tasks | 13 files |
+| Phase 19 P30 | 12 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -455,6 +456,7 @@ Recent decisions affecting current work:
 - [Phase 19]: 19-02: AstrRowVisibility.tone, titleMaxLines and AstrGlassTile.decorative are option extensions defaulting to today's behaviour; the caller supplies the visibility tone from CatalogueVisibilityTag.tone
 - [Phase 19]: 19-04: event ownership is the half-open noon-to-noon ObservingNight.frame interval; secondary frame listing is opt-in (includeOverlap) and the evaluation drops frames with no opportunity
 - [Phase 19]: 19-04: a polar frame is an isNoNight flag on EventFrame, not a missing frame
+- [Phase 19]: 19-30: SolarSystemGeometry.ttDaysOf is public and shared; scan_refine brackets wrapped angles only when the wrapped difference moves under 180 degrees per step; defaults maxSteps 5000, maxIterations 100
 
 ### Pending Todos
 
@@ -519,8 +521,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-28T04:22:08.763Z
-Stopped at: Completed 19-04-PLAN.md
+Last session: 2026-12-28T04:26:20.816Z
+Stopped at: Completed 19-30-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
