@@ -20,6 +20,7 @@ there and the declared coverage grows with it.
 | `solstice` | June Solstice, December Solstice | `SeasonFinder` | informational |
 | `opposition` | Mars, Jupiter, Saturn, Uranus, Neptune and Pluto at opposition | `OppositionFinder` | instantWindow |
 | `greatestElongation` | Mercury and Venus at greatest eastern or western elongation | `GreatestElongationFinder` | instantWindow |
+| `conjunction` | The Moon with Mercury to Neptune, and each planet with each later planet | `ConjunctionFinder` | instantWindow |
 
 Moon phases are informational by owner decision OQ-4A (2026-12-28, in `19-OWNER-DECISIONS.md`): a phase is a moment,
 so an event of this type shows its time only, with no viewing window and no rating. Equinoxes and solstices are
@@ -32,8 +33,13 @@ looking at the planet (never the Sun), and is rateable. Its name is the planet's
 opposition`, `at greatest eastern elongation` or `at greatest western elongation`, and its id carries the planet and
 the instant (`opposition-mars-20270219T153851Z`).
 
-No other type is found yet: conjunctions, eclipses and meteor showers belong to later plans and are not in the
-declared coverage.
+A conjunction is an instant with a viewing window of its occurrence plus or minus 12 hours, looking at both bodies
+(the first named first, never the Sun), and is rateable. Its name is the two display names joined by `and`
+followed by `conjunction` (`Moon and Jupiter conjunction`, `Mars and Jupiter conjunction`), with the Moon first and
+the planets from Mercury outwards, and its id carries both bodies and the instant
+(`conjunction-moon-jupiter-20260103T225425Z`).
+
+No other type is found yet: eclipses and meteor showers belong to later plans and are not in the declared coverage.
 
 ### Coverage and the three non-answers
 
@@ -101,6 +107,25 @@ between them. A measured frame-budget gate for the whole app is Phase 20 work, n
   larger than both neighbours brackets a maximum, which `refineExtremum` takes to 0.5 seconds. A maximum is flat, so
   its time is as sharp as the quantity allows, not as the refinement; this is why its limit is wider than an
   opposition's.
+- **Conjunction.** Owner decision OQ-5 (2026-12-28, in `19-OWNER-DECISIONS.md`): the instant two bodies have the
+  same ecliptic longitude, geocentric, light-time corrected and read from `SolarSystemGeometry` without annual
+  aberration. A difference of two longitudes does not depend on the equinox, and the reference uses the same
+  convention. The owner chose equal ecliptic longitude from three offered conventions (equal right ascension and
+  minimum angular separation were the others) and wrote no limits or body list, so the labelled proposals stand as
+  the owner's accepted proposals: a conjunction is listed only when the angular separation at that instant is at
+  most **5 degrees** for the Moon with a planet and at most **3 degrees** for two planets, and the bodies are the
+  Moon and Mercury to Neptune (Pluto is not in the list; Mars to Neptune resolve to their system barycentres, NAIF 4
+  to 8). Two bodies can share a longitude and still be several degrees apart in latitude, which is what the limit
+  is for. A pair that includes the Moon is scanned every 3 hours (the Moon gains about 0.6 arcsec a second on a
+  planet) and a pair of planets every day (the fastest, Mercury against Venus, is below 4 degrees a day), on the
+  epoch-anchored grid, and each crossing is refined to 0.5 seconds. A longitude conjunction is not a minimum
+  separation: they differ by hours for the Moon.
+- **Geocentric, not topocentric.** The convention is the view from the Earth's centre, the only one that can be
+  computed once for every place. The Moon's parallax is up to about 1 degree, so what a site sees can differ from
+  the geocentric instant by hours, and the instant listed is not a promise that the pair looks closest at that
+  moment from where someone stands. The listed instant is the geocentric one; the viewing window is evaluated per
+  site (see "Visibility evaluation"), through the common-window rule below, so a pair is only rated on the part of the
+  night in which both bodies are above the horizon together.
 
 ### Reference and tolerance: Moon phases and seasons
 
@@ -225,8 +250,65 @@ dart run scripts/ephemeris/validate_events_geometry.dart assets/ephemeris/de442s
 flutter test --no-pub test/features/events/data
 ```
 
-Add `--no-spot-check` to generate offline. The CSPICE sections (`oppositions`, `elongations`) reproduce exactly; only
-`horizonsSpotCheck` varies with the retrieval time, so compare the two files with that key removed.
+Add `--no-spot-check` to generate offline. The CSPICE sections (`oppositions`, `elongations`, `conjunctions`)
+reproduce exactly; only `horizonsSpotCheck` varies with the retrieval time, so compare the two files with that key
+removed. The generator imports a sibling script, so run it by path without Python's `-I` flag.
+
+### Reference and tolerance: conjunctions
+
+The reference is the same CSPICE setup as for oppositions (`generate_event_geometry_reference.py`, section
+`conjunctions`): the unmodified DE442s, Earth-centred, light-time-only correction, ECLIPJ2000 longitudes. For each pair
+of the convention's bodies the wrapped longitude difference is sampled every 3 hours, each sign change is bisected to
+0.1 s, and the event is kept when the angular separation there (`vsep` of the J2000 directions, which does not depend
+on the frame) is within the qualifying limit. The fixture records the convention name, the decision (`OQ-5`), the
+two qualifying limits and the body list (`conjunctionConvention`), and 196 conjunctions from 2026-01-01 to
+2028-12-31: 153 Moon pairs and 43 planet pairs. The reference scans every pair at 3 hours, finer than the app's one
+day step for planet pairs, so two crossings inside a day would show up as a missing or extra event.
+
+The limits were declared in the generator and written into the fixture (`limits`) before any comparison:
+
+| Comparison | Limit | Why |
+| --- | --- | --- |
+| Moon pair, like for like | 60 s | the Moon's longitude gains about 0.6 arcsec a second on a planet, so an arcsecond of frame difference is under 2 s |
+| Planet pair, like for like | 600 s | a planet pair's relative motion is slow (Saturn against Neptune changes by 12 arcsec an hour, 0.003 arcsec a second), so one arcsecond of frame difference is about 300 s |
+| Published convention (Horizons) | 1800 s | a different aberration convention |
+
+**Result** (`dart run scripts/ephemeris/validate_events_geometry.dart assets/ephemeris/de442s.bsp
+docs/data/events-geometry-reference.json`): only references inside the source's coverage (to 2027-07-01) are
+compared; the rest are kept and counted. No event is missing or extra.
+
+| Pair class | Compared | Largest difference | Limit |
+| --- | --- | --- | --- |
+| Moon with a planet | 85 | 2.1 s (Moon and Neptune 2027-02-10) | 60 s |
+| Planet with a planet | 23 | 53.0 s (Saturn and Neptune 2026-02-20) | 600 s |
+
+The largest planet pair difference is 53 s, a tenth of the limit. Its cause was not separated by a recomputation here;
+the same ecliptic-of-date against ECLIPJ2000 frame effect described for oppositions acts on it, and slow relative
+motion makes any such effect large in time. The finder's separation at the event agrees with the reference's to
+0.005 degrees for every seventh Moon pair (the ones the test checks).
+
+**Horizons spot check** (JPL Horizons, geocentric apparent ecliptic longitude, quantity 31; two events, one of each
+class, the same quadratic-fit estimator applied to Horizons and CSPICE rows at the same instants):
+
+| Event | Reference time | Horizons minus CSPICE | Limit |
+| --- | --- | --- | --- |
+| Moon and Jupiter conjunction | 2026-01-03T22:54:25.233Z | -0.7 s | 1800 s |
+| Venus and Mars conjunction | 2026-01-08T02:43:16.687Z | +0.6 s | 1800 s |
+
+Both differences are under a second, as expected when annual aberration displaces two bodies at nearly the same
+longitude by nearly the same amount; this is the expectation, not something separately measured. The agreement is
+model comparison on one kernel and the same JPL ephemeris, not an observation of the sky, and not an accuracy claim.
+The spot check is two events, not a sweep, and is written as `not run` with the reason when Horizons cannot be
+reached.
+
+**The common window, proved from independent instants.** A conjunction looks at two bodies, so it is rated only on the
+part of the night in which both are usable: `conjunction_visibility_test.dart` reads the first Moon pair and the first
+planet pair from the reference, builds each event through `ConjunctionFinder.eventFor` (the finder's own factory), and
+scripts both targets' altitudes on a scripted night that starts six hours after the instant, so the event's 12 hour
+window covers only its first hours. Targets above the horizon together are rated on the overlap only; targets up at
+different times give Not visible; a target below the horizon throughout gives Not visible however high the other is;
+and with both up all night the rating ends where the allowed window ends. The altitudes and the sky are made up and
+only the instants are independent, so this proves the rule on real event instants, not what a person would see.
 
 ## Visibility evaluation
 

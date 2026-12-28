@@ -136,6 +136,55 @@ void main() {
     });
   });
 
+  group('ConjunctionFinder planet pairs against CSPICE', () {
+    test('every reference conjunction inside the coverage is found within the planet pair limit, in order', () async {
+      final Map<String, dynamic> limits = _fixture()['limits'] as Map<String, dynamic>;
+      final double limit = (limits['planetPairLikeForLikeSeconds'] as num).toDouble();
+      // A planet pair's relative motion is slow: an arcsecond of frame difference is minutes of time, so the
+      // limit was declared ten times the Moon pair limit, before any comparison.
+      expect(limit, 600);
+      expect(limit, greaterThan((limits['moonPairLikeForLikeSeconds'] as num).toDouble()));
+      final List<Map<String, dynamic>> expected = references('planet');
+      expect(expected.length, greaterThanOrEqualTo(15));
+
+      final List<CelestialEvent> actual = await found('planet');
+
+      expect(actual.length, expected.length);
+      for (int i = 0; i < expected.length; i++) {
+        final DateTime reference = DateTime.parse(expected[i]['utc'] as String);
+        expect(actual[i].name, '${expected[i]['first']} and ${expected[i]['second']} conjunction',
+            reason: 'position $i near $reference');
+        final double difference = actual[i].occurrenceUtc.difference(reference).inMicroseconds.abs() / 1e6;
+        expect(difference, lessThanOrEqualTo(limit), reason: '${actual[i].name} at $reference');
+        if (i > 0) expect(!actual[i].occurrenceUtc.isBefore(actual[i - 1].occurrenceUtc), isTrue);
+      }
+      expect(actual.map((CelestialEvent e) => e.id).toSet().length, actual.length, reason: 'ids are unique');
+    });
+
+    test('every planet conjunction has two planets as targets, the earlier planet first, within 3 degrees', () async {
+      final List<CelestialBody> order =
+          ConjunctionFinder.bodies.map(((CelestialBody, int) b) => b.$1).toList();
+      for (final CelestialEvent event in await found('planet')) {
+        final List<CelestialBody> bodies =
+            event.targets.cast<BodyEventTarget>().map((BodyEventTarget t) => t.body).toList();
+        expect(bodies, hasLength(2));
+        expect(bodies, isNot(contains(CelestialBody.moon)));
+        expect(bodies, isNot(contains(CelestialBody.sun)));
+        expect(order.indexOf(bodies.first), lessThan(order.indexOf(bodies.last)), reason: event.name);
+        expect(event.name, '${bodies.first.displayName} and ${bodies.last.displayName} conjunction');
+        expect(
+            ConjunctionFinder.separationDegrees(kernel, event.occurrenceUtc, _naif(bodies.first), _naif(bodies.last)),
+            lessThanOrEqualTo(ConjunctionFinder.planetSeparationLimitDegrees),
+            reason: event.name);
+        expect(
+            ConjunctionFinder.longitudeDifferenceDegrees(kernel, event.occurrenceUtc, _naif(bodies.first), _naif(bodies.last))
+                .abs(),
+            lessThan(1e-4),
+            reason: event.name);
+      }
+    });
+  });
+
   group('ConjunctionFinder events', () {
     test('a conjunction is an instant with a viewing window of 12 hours either side, looking at both bodies', () async {
       final List<CelestialEvent> events = await const ConjunctionFinder()
