@@ -48,7 +48,7 @@ No separate re-verification loop is required. Existing scientific accuracy, regr
 | 16 | Per-family observing support | CAT-07 | Complete    |
 | 17 | ISS tracking in Objects | ISS-01, ISS-02, ISS-03, ISS-04 | In Progress |
 | 18 | Extensive catalogue discovery and observing details | CAT-03, CAT-04, CAT-08 | Complete    |
-| 19 | Forecast and migrated-screen acceptance | UX-01, UX-02, UX-03 | Not started |
+| 19 | Forecast and migrated-screen acceptance | UX-01, UX-02, UX-03 | In Progress |
 | 20 | Physical-device release qualification | QUAL-01, QUAL-02, QUAL-03 | Not started |
 | 21 | Privacy, release packaging and store submission | SHIP-01, SHIP-02, SHIP-03, SHIP-04 | Not started |
 
@@ -608,11 +608,11 @@ Plans:
 **Existing-plan mapping:** B5 remaining legacy cleanup; C2/C3/C5–C7 acceptance
 **Depends on:** Phases 10–18 for final integrated acceptance
 **Requirements:** UX-01, UX-02, UX-03
-**Plans:** 0/35 plans complete in 12 waves. Owner gates (checkpoint decisions, the Python tool install and the meteor-source clearance) sit inside the plans they affect and are recorded in 19-OWNER-DECISIONS.md.
+**Plans:** 1/35 plans executed in 12 waves. Owner gates (checkpoint decisions, the Python tool install and the meteor-source clearance) sit inside the plans they affect and are recorded in 19-OWNER-DECISIONS.md.
 
 Plans:
 **Wave 1**
-- [ ] 19-01-PLAN.md — Shared night range, bounds and context clamp (wave 1)
+- [x] 19-01-PLAN.md — Shared night range, bounds and context clamp (wave 1)
 - [ ] 19-02-PLAN.md — Option extensions titleMaxLines, row tone and decorative tile, website first (wave 1)
 - [ ] 19-03-PLAN.md — Ephemeris extension spike, verified Python tools and mechanism decision (wave 1)
 - [ ] 19-04-PLAN.md — Event model, source interface, ownership and coverage (wave 1)
