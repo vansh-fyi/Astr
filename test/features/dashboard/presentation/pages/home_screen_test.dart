@@ -40,8 +40,8 @@ import 'package:astr/features/dashboard/presentation/providers/sky_verdict_provi
 import 'package:astr/features/dashboard/presentation/providers/visibility_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
 import 'package:astr/features/dashboard/presentation/widgets/conditions_card.dart';
-import 'package:astr/features/dashboard/presentation/widgets/highlights_feed.dart';
 import 'package:astr/features/dashboard/presentation/widgets/sky_state_background.dart';
+import 'package:astr/features/events/index.dart' show EventNight, EventsOfToday, eventsOfTodayStateProvider;
 import 'package:astr/features/splash/domain/entities/launch_result.dart';
 import 'package:astr/features/splash/presentation/providers/smart_launch_provider.dart';
 import 'package:flutter/material.dart';
@@ -55,6 +55,11 @@ import 'package:timezone/data/latest.dart' as tz_data;
 /// box; these tests are about other things, so it stays pending.
 final Override _pendingAirQuality =
     airQualityInputStateProvider.overrideWithValue(const CurrentInput<AirQualityReading>.pending(null));
+
+/// Events of today reads the keyed events provider, whose real source scans the bundled kernel; these tests
+/// are about other things, so it stays pending (events_of_today_test.dart covers the section).
+final Override _pendingEvents =
+    eventsOfTodayStateProvider.overrideWithValue(const CurrentInput<EventNight>.pending(null));
 
 /// Shared provider overrides for HomeScreen tests.
 ///
@@ -77,6 +82,7 @@ List<Override> _homeScreenOverrides(DateTime date,
       ),
       launchResultProvider.overrideWith((Ref ref) async => launch),
       _pendingAirQuality,
+      _pendingEvents,
     ];
 
 void main() {
@@ -287,6 +293,7 @@ void main() {
             location: GeoLocation(latitude: 0, longitude: 0, name: 'Test'), h3Index: 'test', zoneData: null)),
         astrContextProvider.overrideWith(() => context),
         _pendingAirQuality,
+        _pendingEvents,
         skyVerdictResultProvider.overrideWith((Ref ref) {
           final ObserverInputKey? key = ref.watch(skyVerdictInputKeyProvider);
           return key != null && key.latitude == 0
@@ -314,7 +321,7 @@ void main() {
   // at least the golden minor share of the scrolling viewport (layout.mdx,
   // the golden section; owner decision of 2026-11-22), then f8 to the first
   // card (spacing.mdx rule 6), f21 between cards and f34 before the
-  // highlights (spacing.mdx rules 2 and 3); and with the internet off the
+  // events of today (spacing.mdx rules 2 and 3); and with the internet off the
   // verdict area is visible with a wide Retry.
   group('Home arrangement and the offline verdict', () {
     final DateTime tNow = DateTime.utc(2026, 10, 11, 21);
@@ -365,6 +372,7 @@ void main() {
               (GeoLocation _) => (DateTime.utc(2026, 10, 9), DateTime.utc(2026, 10, 14))),
           observerClockProvider.overrideWithValue(() => tNow),
           _pendingAirQuality,
+          _pendingEvents,
           if (verdict != null)
             skyVerdictResultProvider.overrideWith((Ref ref) {
               final ObserverInputKey? key = ref.watch(skyVerdictInputKeyProvider);
@@ -410,14 +418,14 @@ void main() {
       await dispose(tester);
     });
 
-    testWidgets('the first card starts f8 under the region, cards are f21 apart and the highlights f34 after the pair',
+    testWidgets('the first card starts f8 under the region, cards are f21 apart and the events of today f34 after the pair',
         (WidgetTester tester) async {
       await pumpHome(tester, verdict: (ObserverInputKey key) => CurrentInput<SkyVerdict>.ready(key, tVerdict));
       final double regionBottom = tester.getBottomLeft(find.byType(AstrHeroRegion)).dy;
       expect(tester.getTopLeft(find.byType(ConditionsCard)).dy - regionBottom, AstrSpace.f8);
       expect(tester.getTopLeft(find.byType(AstrCardPair)).dy - tester.getBottomLeft(find.byType(ConditionsCard)).dy,
           AstrSpace.f21);
-      expect(tester.getTopLeft(find.byType(HighlightsFeed)).dy - tester.getBottomLeft(find.byType(AstrCardPair)).dy,
+      expect(tester.getTopLeft(find.byType(EventsOfToday)).dy - tester.getBottomLeft(find.byType(AstrCardPair)).dy,
           AstrSpace.f34);
       await dispose(tester);
     });

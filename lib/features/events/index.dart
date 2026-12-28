@@ -15,6 +15,9 @@
 /// `eventVisibilityStateFamily` (the settled, keyed rating of one event on one night) and the bounded
 /// `EventVisibilityGate`
 ///
+/// **Widgets:** `EventsOfToday` (Home's section) and `eventRowContent`, `eventGlyph`, `eventTimeLine` (one
+/// event as the content of `AstrEventRow`)
+///
 /// **Logic:** frame arithmetic (`EventFrame`, `upcomingFrameDates`),
 /// ownership (`eventsOwnedBy`, `eventFramesOf`) and visibility evaluation
 /// (`EventVisibility`, `evaluateEventVisibility`, `eventVisibilityRuleFor`,
@@ -55,3 +58,5 @@ export 'presentation/providers/events_provider.dart'
         retryEventsOfNight,
         retryEventsOfNightIn,
         upcomingEventsStateProvider;
+export 'presentation/widgets/event_row_model.dart' show EventRowContent, eventGlyph, eventRowContent, eventTimeLine;
+export 'presentation/widgets/events_of_today.dart' show EventsOfToday;
