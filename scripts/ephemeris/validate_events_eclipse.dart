@@ -1,5 +1,5 @@
-// Validate the lunar eclipse finder against the independent CSPICE reference and the NASA catalogue
-// cross-check in docs/data/events-eclipse-reference.json.
+// Validate the lunar and solar eclipse finders against the independent CSPICE reference and the NASA and
+// USNO cross-checks in docs/data/events-eclipse-reference.json.
 //
 // usage: dart run scripts/ephemeris/validate_events_eclipse.dart KERNEL FIXTURE
 //
@@ -10,6 +10,12 @@
 //      (greatest minus and plus half each phase duration, publishedContactSeconds), its magnitudes
 //      (publishedMagnitude) and its type, compared with the finder; recorded as not run when the
 //      fixture says the catalogue could not be read.
+// Then the same for solar eclipses (the `solarEclipses` section, plan 19-21): every reference eclipse against
+// the finder (type, signed gamma within solarGlobalGamma, greatest eclipse within solarGlobalGreatestSeconds,
+// first and last penumbral contact within solarGlobalContactSeconds), failing on a missing or extra eclipse,
+// then the NASA Five Millennium Catalog of Solar Eclipses (type, gamma within publishedGamma, greatest
+// eclipse within publishedGreatestSeconds) and the USNO list (date and type), each recorded as not run when
+// the fixture says it could not be read.
 // Prints the largest differences and exits non-zero on any difference above its declared limit.
 //
 // The span is the fixture's whole reference span. Eclipses after the source's declared coverage
@@ -23,6 +29,7 @@ import 'dart:typed_data';
 import 'package:astr/core/engine/ephemeris/leap_seconds.dart';
 import 'package:astr/core/engine/ephemeris/spk_type2.dart';
 import 'package:astr/features/events/data/finders/lunar_eclipse_finder.dart';
+import 'package:astr/features/events/data/finders/solar_eclipse_finder.dart';
 import 'package:crypto/crypto.dart';
 
 typedef Json = Map<String, dynamic>;
@@ -215,8 +222,180 @@ Future<void> main(List<String> args) async {
         'largest magnitude difference ${largestMagnitude.toStringAsFixed(4)} (limit $magnitudeLimit)');
   }
 
+  await _validateSolar(kernel, fixture, problems);
+
   for (final String problem in problems) {
     stderr.writeln('FAIL: $problem');
   }
   exit(problems.isEmpty ? 0 : 1);
+}
+
+SolarEclipseKind _solarKind(String name) => SolarEclipseKind.values.firstWhere((SolarEclipseKind k) => k.name == name);
+
+/// Solar eclipses: finder against the reference, the NASA catalogue and the USNO list.
+Future<void> _validateSolar(SpkType2 kernel, Json fixture, List<String> problems) async {
+  final Json? solar = fixture['solarEclipses'] as Json?;
+  if (solar == null) {
+    problems.add('the fixture has no solarEclipses section');
+    return;
+  }
+  final Json limits = fixture['limits'] as Json;
+  final double greatestLimit = (limits['solarGlobalGreatestSeconds'] as num).toDouble();
+  final double contactLimit = (limits['solarGlobalContactSeconds'] as num).toDouble();
+  final double gammaLimit = (limits['solarGlobalGamma'] as num).toDouble();
+  final Json convention = solar['convention'] as Json;
+  if ((convention['moonRadiusEarthRadii'] as num) != LunarEclipseFinder.moonRadiusEarthRadii ||
+      (convention['earthEquatorialRadiusKm'] as num) != LunarEclipseFinder.earthEquatorialRadiusKm ||
+      (convention['sunRadiusKm'] as num) != LunarEclipseFinder.sunRadiusKm) {
+    problems.add('the solar finder constants differ from the fixture convention');
+    return;
+  }
+  final Json span = solar['span'] as Json;
+  final List<SolarEclipse> found =
+      await const SolarEclipseFinder().findEclipses(kernel, _utc(span['startUtc'] as String), _utc(span['endUtc'] as String));
+  final List<Json> references = (solar['eclipses'] as List<dynamic>).cast<Json>();
+  final Set<int> used = <int>{};
+  double largestGreatest = 0;
+  double largestGamma = 0;
+  double largestContact = 0;
+  double widestHalf = 0;
+  final Map<SolarEclipseKind, int> kinds = <SolarEclipseKind, int>{};
+  for (final Json reference in references) {
+    final DateTime greatest = _utc(reference['greatestUtc'] as String);
+    int best = -1;
+    double bestDifference = double.infinity;
+    for (int i = 0; i < found.length; i++) {
+      final double difference = _seconds(found[i].greatestUtc, greatest).abs();
+      if (difference < bestDifference) {
+        bestDifference = difference;
+        best = i;
+      }
+    }
+    if (best < 0 || bestDifference > 86400) {
+      problems.add('no solar eclipse found for the reference at $greatest');
+      continue;
+    }
+    if (!used.add(best)) {
+      problems.add('solar eclipse ${found[best].greatestUtc} matched two references');
+      continue;
+    }
+    final SolarEclipse eclipse = found[best];
+    kinds[eclipse.kind] = (kinds[eclipse.kind] ?? 0) + 1;
+    if (eclipse.kind != _solarKind(reference['type'] as String)) {
+      problems.add('$greatest: solar type ${eclipse.kind.name}, reference ${reference['type']}');
+    }
+    if (bestDifference > largestGreatest) largestGreatest = bestDifference;
+    if (bestDifference > greatestLimit) {
+      problems.add('$greatest: solar greatest eclipse differs by $bestDifference s (limit $greatestLimit s)');
+    }
+    final double gammaDifference = (eclipse.gamma - (reference['gamma'] as num).toDouble()).abs();
+    if (gammaDifference > largestGamma) largestGamma = gammaDifference;
+    if (gammaDifference > gammaLimit) {
+      problems.add('$greatest: solar gamma differs by $gammaDifference (limit $gammaLimit)');
+    }
+    for (final (String, DateTime, String) contact in <(String, DateTime, String)>[
+      ('first penumbral contact', eclipse.firstPenumbralContactUtc, 'penumbralFirstContactUtc'),
+      ('last penumbral contact', eclipse.lastPenumbralContactUtc, 'penumbralLastContactUtc'),
+    ]) {
+      final double difference = _seconds(contact.$2, _utc(reference[contact.$3] as String)).abs();
+      if (difference > largestContact) largestContact = difference;
+      if (difference > contactLimit) {
+        problems.add('$greatest: ${contact.$1} differs by $difference s (limit $contactLimit s)');
+      }
+    }
+    final double half =
+        _seconds(eclipse.lastPenumbralContactUtc, eclipse.firstPenumbralContactUtc) / 2 / 3600;
+    if (half > widestHalf) widestHalf = half;
+  }
+  for (int i = 0; i < found.length; i++) {
+    if (!used.contains(i)) problems.add('extra solar eclipse at ${found[i].greatestUtc} with no reference');
+  }
+  if (widestHalf * 3600 >= const SolarEclipseFinder().windowMargin.inSeconds) {
+    problems.add('a penumbral half-span of $widestHalf h reaches the finder window margin');
+  }
+  stdout.writeln('Solar like for like: compared ${references.length} eclipses '
+      '(${kinds.entries.map((MapEntry<SolarEclipseKind, int> e) => '${e.value} ${e.key.name}').join(', ')}), '
+      'largest greatest-eclipse difference ${largestGreatest.toStringAsFixed(2)} s '
+      '(limit ${greatestLimit.toStringAsFixed(0)} s), largest gamma difference ${largestGamma.toStringAsFixed(5)} '
+      '(limit $gammaLimit), largest penumbral contact difference ${largestContact.toStringAsFixed(2)} s '
+      '(limit ${contactLimit.toStringAsFixed(0)} s), widest penumbral half-span ${widestHalf.toStringAsFixed(2)} h');
+
+  final Json published = solar['published'] as Json;
+  final Json publishedLimits = published['limits'] as Json;
+  final double publishedGreatest = (publishedLimits['publishedGreatestSeconds'] as num).toDouble();
+  final double publishedGamma = (publishedLimits['publishedGamma'] as num).toDouble();
+  SolarEclipse? nearest(DateTime instant) {
+    SolarEclipse? match;
+    for (final SolarEclipse candidate in found) {
+      if (_seconds(candidate.greatestUtc, instant).abs() < 86400) match = candidate;
+    }
+    return match;
+  }
+
+  final Json nasa = published['nasa'] as Json;
+  if (nasa['status'] != 'run') {
+    stdout.writeln('Solar NASA catalogue: not run (${nasa['reason']})');
+  } else {
+    double worstGreatest = 0;
+    double worstGamma = 0;
+    int compared = 0;
+    for (final Json entry in (nasa['eclipses'] as List<dynamic>).cast<Json>()) {
+      final DateTime at = _utc(entry['greatestUtcAtAppOffset'] as String);
+      final SolarEclipse? eclipse = nearest(at);
+      if (eclipse == null) {
+        problems.add('NASA solar row ${entry['catalogueNumber']} (${entry['date']}) has no eclipse in the finder');
+        continue;
+      }
+      compared++;
+      final double greatestDifference = _seconds(eclipse.greatestUtc, at).abs();
+      final double gammaDifference = (eclipse.gamma - (entry['gamma'] as num).toDouble()).abs();
+      if (greatestDifference > worstGreatest) worstGreatest = greatestDifference;
+      if (gammaDifference > worstGamma) worstGamma = gammaDifference;
+      if (eclipse.kind.name != entry['type']) {
+        problems.add('${entry['date']}: solar type ${eclipse.kind.name}, NASA ${entry['type']}');
+      }
+      if (greatestDifference > publishedGreatest) {
+        problems.add('${entry['date']}: solar greatest eclipse differs from NASA by $greatestDifference s '
+            '(limit $publishedGreatest s)');
+      }
+      if (gammaDifference > publishedGamma) {
+        problems.add('${entry['date']}: solar gamma differs from NASA by $gammaDifference (limit $publishedGamma)');
+      }
+    }
+    for (final Object? missing in nasa['referenceEclipsesWithoutRow'] as List<dynamic>) {
+      problems.add('reference solar eclipse $missing has no NASA row');
+    }
+    stdout.writeln('Solar NASA catalogue: ${nasa['source']}; credit: ${nasa['creditLine']}; compared $compared eclipses, '
+        'largest greatest-eclipse difference ${worstGreatest.toStringAsFixed(1)} s '
+        '(limit ${publishedGreatest.toStringAsFixed(0)} s), largest gamma difference ${worstGamma.toStringAsFixed(5)} '
+        '(limit $publishedGamma)');
+  }
+
+  final Json usno = published['usno'] as Json;
+  if (usno['status'] != 'run') {
+    stdout.writeln('Solar USNO list: not run (${usno['reason']})');
+  } else {
+    int compared = 0;
+    for (final Json entry in (usno['eclipses'] as List<dynamic>).cast<Json>()) {
+      final DateTime day = DateTime.utc(entry['year'] as int, entry['month'] as int, entry['day'] as int, 12);
+      final SolarEclipse? eclipse = nearest(day);
+      if (eclipse == null) {
+        problems.add('USNO lists ${entry['event']} and the finder has no eclipse that day');
+        continue;
+      }
+      compared++;
+      final String finderDay = eclipse.greatestUtc.toIso8601String().substring(0, 10);
+      final String listedDay = '${entry['year']}-${(entry['month'] as int).toString().padLeft(2, '0')}-'
+          '${(entry['day'] as int).toString().padLeft(2, '0')}';
+      if (finderDay != listedDay) problems.add('USNO ${entry['event']}: the finder has $finderDay');
+      if (eclipse.kind.name != entry['type']) {
+        problems.add('USNO ${entry['event']}: the finder has ${eclipse.kind.name}');
+      }
+    }
+    for (final Object? missing in usno['referenceEclipsesNotListed'] as List<dynamic>) {
+      problems.add('reference solar eclipse $missing is not in the USNO list');
+    }
+    stdout.writeln('Solar USNO list: ${usno['source']}; compared $compared eclipses by date and type '
+        '(${usno['note']})');
+  }
 }

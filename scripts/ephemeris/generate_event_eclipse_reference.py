@@ -34,6 +34,15 @@ When a page cannot be read or no longer matches its pinned digest the published 
 as not run and the generator still succeeds.
 
 No user or device coordinate exists here: every CSPICE call is geocentric.
+
+Solar eclipses (plan 19-21, global events only) are added under the key `solarEclipses`. The shadow
+axis is the line through the Moon's centre and the Sun's apparent centre (the same two places as above,
+the same owner constants of decision OQ-6). Gamma is the perpendicular distance of Earth's centre from
+that axis in Earth equatorial radii, signed positive when the axis crosses the fundamental plane north of
+Earth's centre; the penumbral and umbral radii at the fundamental plane (the plane through Earth's centre
+perpendicular to the axis) follow from the Sun's and Moon's radii and their distance; greatest eclipse is
+the minimum of gamma, the catalogue's definition. `--solar-only` rewrites only that section (and the
+limits block) of an existing fixture, so the lunar section and its pinned PDF check stay as they were.
 """
 
 import argparse
@@ -64,6 +73,13 @@ LIMITS = {
     'publishedContactSeconds': 180.0,
     'publishedGreatestSeconds': 120.0,
     'publishedMagnitude': 0.01,
+    # Solar eclipses (plan 19-21), declared before any solar comparison. The first and third are the
+    # plan's own; the contact and gamma limits are added here for the global penumbral contacts and
+    # gamma, which the plan names but gives no number for.
+    'solarGlobalGreatestSeconds': 30.0,
+    'solarGlobalContactSeconds': 30.0,
+    'solarGlobalGamma': 0.001,
+    'publishedGamma': 0.01,
     'referenceRefinementSeconds': 0.1,
     'declaredBeforeComparison': True,
 }
@@ -471,6 +487,367 @@ def published_section(references, enabled, pdf_path):
     }
 
 
+# ---------------------------------------------------------------------------------------------------
+# Solar eclipses (plan 19-21). Global events only: no site, no local contact.
+# ---------------------------------------------------------------------------------------------------
+
+# The plan names 2026 to 2028. The reference is computed over a wider span so a hybrid and several
+# partial eclipses are present (2026 to 2028 holds only annular and total ones), as a check of the
+# classification; `inPlanSpan` marks the plan's own years.
+SOLAR_SPAN = ('2023-01-01T00:00:00', '2031-12-31T23:59:59')
+SOLAR_PLAN_SPAN = SPAN
+SOLAR_PLAN_YEARS = (2026, 2027, 2028)
+
+SOLAR_PINNED_PAGES = {
+    'catalogue': {
+        'url': NASA + 'SEcat5/SE2001-2100.html', 'bytes': 127736,
+        'sha256': 'a9c08f5b4b51d5c85ccfa18d8bfccd98ec8a7d93f06e2d40691943b4105acf9e',
+        'needs': ['Catalog of Solar Eclipses'],
+    },
+    'key': {
+        'url': NASA + 'SEcat5/SEcatkey.html', 'bytes': 14821,
+        'sha256': '714d4d35e9eebf335a5c9c651fd994911a8d1d5f82ebb7a9e7c4e1c59a8b9113',
+        'needs': ["the instant when the axis of the Moon's shadow passes closest to Earth's center",
+                  'P = Partial Eclipse. A = Annular Eclipse. T = Total Eclipse. H = Hybrid'],
+    },
+}
+USNO_SOLAR = 'https://aa.usno.navy.mil/api/eclipses/solar/year?year='
+SOLAR_TYPE_LETTER = {'P': 'partial', 'A': 'annular', 'T': 'total', 'H': 'hybrid'}
+
+SOLAR_ROW = re.compile(
+    r'^\s*(\d{5})\s+(-?\d{4})\s+([A-Z][a-z]{2})\s+(\d{2})\s+(\d{2}):(\d{2}):(\d{2})\s+(-?\d+)\s+(-?\d+)\s+(\d+)\s+'
+    r'([PATH])([a-z+\-23]?)\s+(\S\S)\s+(-?[\d.]+)\s+([\d.]+)\s+(\d+[NS])\s+(\d+[EW])\s+(\d+)')
+
+# The Moon radius alternatives of the sensitivity run: the IAU 1976 mean radius (1738.0 km over Earth's
+# equatorial radius, 0.2725076) and the smaller value solar-eclipse work uses for the umbra (0.2722810).
+SOLAR_K_ALTERNATIVES = {'k0.2722810': 0.2722810, 'k0.2725076': 0.2725076}
+
+
+class SolarShadow:
+    """The shadow axis of the Moon through the Sun's centre, in the fundamental plane, at one instant."""
+
+    def __init__(self, rsun_km, earth_km, k, sun_correction='LT+S'):
+        self.rsun, self.re, self.k, self.sun_correction = rsun_km, earth_km, k, sun_correction
+
+    def at(self, et):
+        moon, _ = spice.spkezr(str(MOON), et, 'J2000', 'NONE', 'EARTH')
+        sun, _ = spice.spkezr(str(SUN), et, 'J2000', self.sun_correction, 'EARTH')
+        m, s = np.asarray(moon[:3]), np.asarray(sun[:3])
+        axis = s - m
+        distance = float(np.linalg.norm(axis))
+        z = axis / distance
+        # Height of the Moon above the fundamental plane (toward the Sun), and the axis's point in it.
+        zeta = float(np.dot(m, z))
+        point = m - zeta * z
+        rm = self.k * self.re
+        sin_f1, sin_f2 = (self.rsun + rm) / distance, (self.rsun - rm) / distance
+        tan_f1, tan_f2 = sin_f1 / math.sqrt(1 - sin_f1 ** 2), sin_f2 / math.sqrt(1 - sin_f2 ** 2)
+        l1 = (zeta * tan_f1 + rm / math.sqrt(1 - sin_f1 ** 2)) / self.re
+        l2 = (rm / math.sqrt(1 - sin_f2 ** 2) - zeta * tan_f2) / self.re
+        # North in the fundamental plane: the projection of Earth's pole (CSPICE IAU_EARTH, third axis).
+        pole = np.asarray(spice.pxform('J2000', 'IAU_EARTH', et))[2]
+        east = np.cross(pole, z)
+        east /= np.linalg.norm(east)
+        north = np.cross(z, east)
+        magnitude = float(np.linalg.norm(point)) / self.re
+        return {
+            'gammaAbs': magnitude, 'gamma': math.copysign(magnitude, float(np.dot(point, north))),
+            'penumbra': l1, 'umbra': l2, 'tanF2': tan_f2, 'zeta': zeta,
+        }
+
+    def contact_margin(self, et):
+        """Positive while the penumbra has not reached Earth (or has left it)."""
+        g = self.at(et)
+        return g['gammaAbs'] - (1.0 + g['penumbra'])
+
+
+def classify_solar(gamma_abs, l1, l2, tan_f2):
+    """none, partial, annular, total or hybrid at greatest eclipse (Earth taken as a sphere of one radius).
+
+    The umbra or antumbra reaches Earth when gamma is under one plus its radius, central or not. The
+    umbral radius at the surface rises by tan(f2) per radius of height above the fundamental plane, and
+    the highest point of the central line is sqrt(1 - gamma^2): a negative radius that turns positive
+    within that height is a hybrid. Earth's flattening (its polar radius is 0.3 percent smaller) is not
+    modelled, so an eclipse within about 0.003 of a limit could be classified differently by NASA.
+    """
+    if gamma_abs >= 1.0 + l1:
+        return 'none'
+    if gamma_abs >= 1.0 + abs(l2):
+        return 'partial'
+    if l2 >= 0:
+        return 'total'
+    height = math.sqrt(max(0.0, 1.0 - gamma_abs ** 2))
+    return 'hybrid' if l2 + height * tan_f2 > 0 else 'annular'
+
+
+def new_moons(start, end):
+    """Every instant the Moon minus Sun ecliptic longitude is 0 degrees (6 hour samples)."""
+    def residual(et):
+        return wrap180(longitude(MOON, et) - longitude(SUN, et))
+
+    found = []
+    step = 6 * 3600.0
+    previous_et, previous = start, residual(start)
+    for i in range(1, math.ceil((end - start) / step) + 1):
+        et = min(start + i * step, end)
+        value = residual(et)
+        if (previous < 0) != (value < 0) and abs(previous) < 90 and abs(value) < 90:
+            found.append(bisect(residual, previous_et, et))
+        previous_et, previous = et, value
+    return found
+
+
+def solar_greatest(shadow, centre):
+    """Minimum of gamma within 6 hours of the new moon: the sign change of the central difference."""
+    half = 30.0
+
+    def slope(et):
+        return shadow.at(et + half)['gammaAbs'] - shadow.at(et - half)['gammaAbs']
+
+    left, right = centre - 6 * 3600.0, centre + 6 * 3600.0
+    if not (slope(left) < 0 < slope(right)):
+        raise SystemExit(f'no single minimum of gamma near {utc(centre)}')
+    return bisect(slope, left, right)
+
+
+def solar_contact(shadow, greatest, direction):
+    """Walk outward in 5 minute steps to where the penumbra leaves Earth, then bisect."""
+    step = 300.0
+    inner = greatest
+    for _ in range(int(8 * 3600 / step)):
+        outer = inner + direction * step
+        if shadow.contact_margin(outer) > 0:
+            lo, hi = (outer, inner) if direction < 0 else (inner, outer)
+            return bisect(shadow.contact_margin, lo, hi)
+        inner = outer
+    raise SystemExit(f'no penumbral contact within 8 hours of {utc(greatest)}')
+
+
+def solar_eclipse_at(shadow, centre):
+    greatest = solar_greatest(shadow, centre)
+    g = shadow.at(greatest)
+    kind = classify_solar(g['gammaAbs'], g['penumbra'], g['umbra'], g['tanF2'])
+    if kind == 'none':
+        return None
+    return {
+        'type': kind, 'greatest': greatest, 'gamma': g['gamma'], 'penumbra': g['penumbra'], 'umbra': g['umbra'],
+        'p1': solar_contact(shadow, greatest, -1), 'p4': solar_contact(shadow, greatest, +1),
+    }
+
+
+def solar_eclipses(shadow, start, end):
+    found = []
+    for centre in new_moons(start - 3600.0, end + 3600.0):
+        eclipse = solar_eclipse_at(shadow, centre)
+        if eclipse is not None and start <= eclipse['greatest'] < end:
+            found.append(eclipse)
+    return found
+
+
+def serialise_solar(eclipse):
+    year = int(utc(eclipse['greatest'])[:4])
+    return {
+        'type': eclipse['type'],
+        'inPlanSpan': year in SOLAR_PLAN_YEARS,
+        'greatestUtc': utc(eclipse['greatest']),
+        'gamma': round(eclipse['gamma'], 5),
+        'penumbralRadiusEarthRadii': round(eclipse['penumbra'], 5),
+        'umbralRadiusEarthRadii': round(eclipse['umbra'], 5),
+        'penumbralFirstContactUtc': utc(eclipse['p1']),
+        'penumbralLastContactUtc': utc(eclipse['p4']),
+    }
+
+
+def solar_sensitivity(base, start, end, earth_km, sun_km, k):
+    """How far the global elements move under another Sun radius, Moon radius or no aberration.
+
+    Nothing here is a convention the owner chose; it records how much each choice the catalogue does
+    not publish (or that solar-eclipse work states differently) moves the answers this plan compares.
+    """
+    variants = {
+        'sunRadius696000': SolarShadow(696000.0, earth_km, k),
+        'sunWithoutAberration': SolarShadow(sun_km, earth_km, k, sun_correction='LT'),
+        **{label: SolarShadow(sun_km, earth_km, alternative) for label, alternative in SOLAR_K_ALTERNATIVES.items()},
+    }
+    out = {}
+    for label, shadow in variants.items():
+        other = {round(e['greatest'] / 86400.0): e for e in solar_eclipses(shadow, start, end)}
+        worst_greatest = worst_gamma = worst_contact = 0.0
+        changes = []
+        for eclipse in base:
+            twin = other.get(round(eclipse['greatest'] / 86400.0))
+            if twin is None:
+                changes.append({'greatestUtc': utc(eclipse['greatest']), 'change': 'no eclipse'})
+                continue
+            if twin['type'] != eclipse['type']:
+                changes.append({'greatestUtc': utc(eclipse['greatest']),
+                                'change': f"{eclipse['type']} becomes {twin['type']}"})
+            worst_greatest = max(worst_greatest, abs(twin['greatest'] - eclipse['greatest']))
+            worst_gamma = max(worst_gamma, abs(twin['gamma'] - eclipse['gamma']))
+            worst_contact = max(worst_contact, abs(twin['p1'] - eclipse['p1']), abs(twin['p4'] - eclipse['p4']))
+        out[label] = {
+            'largestGreatestShiftSeconds': round(worst_greatest, 1),
+            'largestGammaShift': round(worst_gamma, 5),
+            'largestPenumbralContactShiftSeconds': round(worst_contact, 1),
+            'classificationChanges': changes,
+            'eclipsesFound': len(other),
+        }
+    return out
+
+
+def parse_solar_catalogue(body, first_year, last_year):
+    rows = []
+    for line in html.unescape(re.sub(r'<[^>]+>', '', body.decode('latin-1'))).splitlines():
+        match = SOLAR_ROW.match(line)
+        if not match:
+            continue
+        number, year, month, day, hh, mm, ss, delta_t, luna, saros, kind, _sub, _qle, gamma, mag, _lat, _lng, alt = \
+            match.groups()
+        if not first_year <= int(year) <= last_year:
+            continue
+        rows.append({
+            'catalogueNumber': number, 'date': f'{year} {month} {day}', 'greatestTd': f'{hh}:{mm}:{ss}',
+            'deltaTSeconds': int(delta_t), 'type': SOLAR_TYPE_LETTER[kind], 'gamma': float(gamma),
+            'magnitude': float(mag),
+        })
+    return rows
+
+
+def solar_published(references, enabled):
+    """The USNO list and the NASA catalogue against the reference; never fails the generator."""
+    limits = {key: LIMITS[key] for key in ('publishedGreatestSeconds', 'publishedGamma')}
+    if not enabled:
+        return {'status': 'not run', 'reason': 'disabled with --no-published', 'limits': limits}
+    nasa = {'status': 'not run', 'reason': 'not attempted'}
+    usno = {'status': 'not run', 'reason': 'not attempted'}
+    try:
+        documents, bodies = {}, {}
+        for key, pin in SOLAR_PINNED_PAGES.items():
+            body, record = fetch(pin['url'])
+            text = page_text(body)
+            record['pinnedSha256'], record['pinnedBytes'] = pin['sha256'], pin['bytes']
+            record['pinMatches'] = record['sha256'] == pin['sha256'] and record['bytes'] == pin['bytes']
+            record['phrasesFound'] = all(phrase in text for phrase in pin['needs'])
+            documents[key], bodies[key] = record, body
+            if not record['pinMatches'] or not record['phrasesFound']:
+                raise ValueError(f"{pin['url']} no longer matches its pin or its stated convention")
+        copyright_body, copyright_record = fetch(COPYRIGHT_URL)
+        credit = re.search(r'Please credit with "([^"]+)"', page_text(copyright_body))
+        if credit is None:
+            raise ValueError('the copyright page states no credit line')
+        copyright_record['creditLine'] = credit.group(1)
+        rows = parse_solar_catalogue(bodies['catalogue'], 2023, 2031)
+        entries, used, unmatched = [], set(), []
+        for row in rows:
+            year, month, day = row['date'].split()
+            et = spice.str2et(f"{year} {month.upper()} {day} {row['greatestTd']} TDT")
+            match = min(range(len(references)), key=lambda i: abs(references[i]['greatest'] - et))
+            if abs(references[match]['greatest'] - et) > 86400.0:
+                unmatched.append({'row': row['catalogueNumber'], 'reason': 'no reference eclipse within a day'})
+                continue
+            used.add(match)
+            reference = references[match]
+            entries.append({
+                **row,
+                'greatestUtcAtAppOffset': utc(et),
+                'matchedReferenceGreatestUtc': utc(reference['greatest']),
+                'referenceMinusPublished': {
+                    'greatestSeconds': round(reference['greatest'] - et, 1),
+                    'gamma': round(reference['gamma'] - row['gamma'], 5),
+                    'typeAgrees': reference['type'] == row['type'],
+                },
+            })
+        nasa = {
+            'status': 'run',
+            'source': 'NASA GSFC Five Millennium Catalog of Solar Eclipses, 2001 to 2100 page',
+            'creditLine': credit.group(1),
+            'creditNote': 'Read from the live copyright page on the retrieval date. Values are stored as facts '
+                          'with the credit, not as a copy of a page.',
+            'timeScale': "The catalogue lists Terrestrial Dynamical Time of greatest eclipse, compared on that "
+                         "uniform scale (UTC plus TAI-UTC plus 32.184 s, the app's own offset), not on the "
+                         "catalogue's extrapolated delta T.",
+            'greatestEclipse': "the instant the axis of the Moon's shadow passes closest to Earth's center (key page)",
+            'gamma': "distance of the shadow axis from Earth's center in equatorial radii at that instant (key page)",
+            'documents': documents, 'copyrightPage': copyright_record,
+            'unmatchedRows': unmatched,
+            'referenceEclipsesWithoutRow': [utc(references[i]['greatest']) for i in range(len(references))
+                                            if i not in used],
+            'eclipses': entries,
+        }
+    except (urllib.error.URLError, OSError, ValueError) as error:
+        nasa = {'status': 'not run', 'reason': f'{type(error).__name__}: {error}'}
+    try:
+        years, listing = {}, []
+        for year in SOLAR_PLAN_YEARS:
+            body, record = fetch(f'{USNO_SOLAR}{year}')
+            decoded = json.loads(body)
+            record['year'] = year
+            years[str(year)] = record
+            for item in decoded['eclipses_in_year']:
+                words = item['event'].split()
+                listing.append({'year': item['year'], 'month': item['month'], 'day': item['day'],
+                                'event': item['event'], 'type': words[0].lower()})
+        compared, missing = [], []
+        for entry in listing:
+            et = spice.str2et(f"{entry['year']:04d}-{entry['month']:02d}-{entry['day']:02d}T12:00:00")
+            match = min(references, key=lambda e: abs(e['greatest'] - et))
+            if abs(match['greatest'] - et) > 86400.0:
+                missing.append(entry['event'])
+                continue
+            compared.append({
+                **entry, 'referenceGreatestUtc': utc(match['greatest']), 'referenceType': match['type'],
+                'dateAgrees': utc(match['greatest'])[:10] == f"{entry['year']:04d}-{entry['month']:02d}-{entry['day']:02d}",
+                'typeAgrees': match['type'] == entry['type'],
+            })
+        in_years = [e for e in references if int(utc(e['greatest'])[:4]) in SOLAR_PLAN_YEARS]
+        listed = {c['referenceGreatestUtc'] for c in compared}
+        usno = {
+            'status': 'run',
+            'source': 'USNO Astronomical Applications eclipses/solar/year',
+            'note': 'The response carries a date and a type name for each eclipse and no time.',
+            'responses': years, 'eclipses': compared, 'listedWithNoReferenceEclipse': missing,
+            'referenceEclipsesNotListed': [utc(e['greatest']) for e in in_years if utc(e['greatest']) not in listed],
+        }
+    except (urllib.error.URLError, OSError, ValueError, KeyError) as error:
+        usno = {'status': 'not run', 'reason': f'{type(error).__name__}: {error}'}
+    return {'limits': limits, 'nasa': nasa, 'usno': usno}
+
+
+def solar_section(earth_km, sun_km, k, published):
+    start, end = (spice.str2et(value + 'Z') for value in SOLAR_SPAN)
+    shadow = SolarShadow(sun_km, earth_km, k)
+    references = solar_eclipses(shadow, start, end)
+    return {
+        'convention': {
+            'decision': 'OQ-6 in 19-OWNER-DECISIONS.md, reused by plan 19-21',
+            'axis': "the line through the Moon's centre (geometric, CSPICE NONE) and the Sun's apparent centre "
+                    "(light time and annual aberration, CSPICE LT+S), the same two places as the lunar section",
+            'gamma': "distance of Earth's centre from the axis in Earth equatorial radii, positive when the axis "
+                     "crosses the fundamental plane north of Earth's centre (north is the CSPICE IAU_EARTH pole)",
+            'penumbralRadius': 'l1 = (zeta * tan f1 + Rm / cos f1) / Re, sin f1 = (Rs + Rm) / d',
+            'umbralRadius': 'l2 = (Rm / cos f2 - zeta * tan f2) / Re, sin f2 = (Rs - Rm) / d; negative is antumbral',
+            'greatestEclipse': "the minimum of gamma: the instant the axis passes closest to Earth's centre",
+            'penumbralContacts': 'first and last instant gamma = 1 + l1 (the penumbra touches a sphere of one '
+                                 'equatorial radius); the global span of the penumbra on Earth',
+            'classification': 'none when gamma >= 1 + l1; partial when gamma >= 1 + |l2|; otherwise total when '
+                              'l2 >= 0, hybrid when l2 < 0 and l2 + sqrt(1 - gamma^2) * tan f2 > 0, else annular',
+            'moonRadiusEarthRadii': k, 'earthEquatorialRadiusKm': earth_km, 'sunRadiusKm': sun_km,
+            'earthShape': 'a sphere of one equatorial radius (flattening not modelled)',
+            'limitsAreProposals': False,
+        },
+        'span': {'startUtc': SOLAR_SPAN[0] + 'Z', 'endUtc': SOLAR_SPAN[1] + 'Z',
+                 'planYears': list(SOLAR_PLAN_YEARS),
+                 'note': 'wider than the plan 2026 to 2028 so a hybrid and partial eclipses are present'},
+        'search': (f'new moons from 6 hour samples of the wrapped Moon minus Sun ECLIPJ2000 longitude; greatest '
+                   f'eclipse as the sign change of the central difference (30 s) of gamma within 6 hours of the '
+                   f'new moon; penumbral contacts by walking outward in 5 minute steps and bisecting to '
+                   f'{LIMITS["referenceRefinementSeconds"]} s'),
+        'eclipses': [serialise_solar(e) for e in references],
+        'sensitivity': solar_sensitivity(references, start, end, earth_km, sun_km, k),
+        'published': solar_published(references, published),
+    }
+
+
 def read_radii(earth_expected, sun_expected):
     """Earth's equatorial radius and the Sun's radius as the furnished PCK holds them."""
     earth = spice.bodvrd('EARTH', 'RADII', 3)[1][0]
@@ -486,6 +863,8 @@ def main():
         parser.add_argument(key, type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--no-published', action='store_true', help='skip the NASA catalogue (no network)')
+    parser.add_argument('--solar-only', action='store_true',
+                        help='keep every section of an existing output and rewrite only solarEclipses and the limits')
     parser.add_argument('--catalogue-pdf', type=Path,
                         help='the NASA/TP-2009-214173 PDF; verifies its pin and the k statement with pdftotext')
     args = parser.parse_args()
@@ -498,6 +877,14 @@ def main():
     earth_km, sun_km = read_radii(CONVENTION['earthEquatorialRadiusKm'], CONVENTION['sunRadiusKm'])
     k = CONVENTION['moonRadiusEarthRadii']
     start, end = (spice.str2et(value + 'Z') for value in SPAN)
+    if args.solar_only:
+        fixture = json.loads(args.output.read_text(encoding='utf-8'))
+        if fixture.get('schema') != 'astr-events-eclipse-reference-1':
+            raise SystemExit('--solar-only needs an existing fixture of schema astr-events-eclipse-reference-1')
+        fixture['limits'] = {**fixture['limits'], **LIMITS}
+        fixture['solarEclipses'] = solar_section(earth_km, sun_km, k, not args.no_published)
+        args.output.write_text(json.dumps(fixture, indent=2) + '\n', encoding='utf-8')
+        return
     shadow = Shadow(sun_km, earth_km, k, **DANJON)
     references = eclipses(shadow, start, end)
     fixture = {
@@ -525,6 +912,7 @@ def main():
         'lunarEclipses': [serialise(e) for e in references],
         'conventionSensitivity': sensitivity(references, start, end, earth_km, k),
         'published': published_section(references, not args.no_published, args.catalogue_pdf),
+        'solarEclipses': solar_section(earth_km, sun_km, k, not args.no_published),
     }
     args.output.write_text(json.dumps(fixture, indent=2) + '\n', encoding='utf-8')
 
