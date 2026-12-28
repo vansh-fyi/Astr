@@ -84,6 +84,8 @@ The tested position policy uses dates from 1 January 2000 through 26 February 20
 
 UTC–TAI data are verified from 1 January 1972 up to 1 July 2027 UTC, an independent limit from Earth rotation. Topocentric positions and daily events check both ranges, along with the Earth reception and earlier target emission segments. The limits exclude the end instant. [IERS Bulletin C 72](https://hpiers.obspm.fr/iers/bul/bulc/bulletinc.72)
 
+On 28 December 2026 the Earth-rotation end moved from 27 February 2027 to 20 May 2027 UTC, end excluded. This is a stated bound, not a new comparison against a kernel. Until continuous UTC takes effect on 20 May 2027, the UTC rule keeps the difference between UT1 and UTC below 0.9 seconds. That limits the hour-angle error to 13.54″, or 19.6″ with the height budget, inside the limits set for the comparison above before this work. No position or event time after 27 February 2027 is claimed to be measured against a kernel. The UTC–TAI end did not move, because no newer IERS Bulletin C than number 72 existed on that date. The bound cannot carry a later end, so the limit reopens on 20 May 2027. [BIPM CGPM 2026, Resolution 5](https://www.bipm.org/en/cgpm-2026/resolution-5)
+
 For an ordinary ground site with unknown ellipsoidal height, the tested fallback assumes 0 m on WGS84. An actual height up to 10 km away can change even the Moon's direction by about 6.1″, using a conservative 340,000 km distance and the angle $\arcsin(10 / 340{,}000)$. The direction limit for the combined fallback check was 25″. Weather-grid height is measured relative to mean sea level and needs a verified datum conversion to serve as an ellipsoidal height.
 
 ### Rise and set qualification
@@ -243,7 +245,7 @@ Each operation answers only inside its qualified domain. Outside it the result i
 <DocTable
   head={["Operation", "Dates (UTC)", "Height", "Largest difference against its limit"]}
   rows={[
-    ["Position (altitude and azimuth)", "1 January 2000 to 27 February 2027", "verified WGS84 from −600 m to 10,000 m, or the recorded 0 m assumption", "8.84″ of 20″ at a verified height; 9.99″ of 25″ at 0 m"],
+    ["Position (altitude and azimuth)", "1 January 2000 to 20 May 2027 (measured to 27 February 2027, bounded after)", "verified WGS84 from −600 m to 10,000 m, or the recorded 0 m assumption", "8.84″ of 20″ at a verified height; 9.99″ of 25″ at 0 m"],
     ["Rise, set and altitude peak", "the same, over the place's civil day", "the same", "0.52 s of 30 s under the app's time and height policy"],
     ["Night window and altitude curves", "the same, for the whole night or interval", "the same", "built on the two rows above"],
     ["Moon illuminated fraction (geocentric)", "1 January 1972 to 1 July 2027", "not used", "below $10^{-6}$"],
@@ -252,7 +254,7 @@ Each operation answers only inside its qualified domain. Outside it the result i
 
 Both references were regenerated on 4 December 2026 from the pinned inputs and matched the committed files byte for byte. The app's own typed calls pass the same comparisons in its test suite. Both sides of every comparison read the same DE442s file, so the agreement tests independently written geometry, Earth rotation and horizon search. It is a comparison of models, not an observation of the sky, and it does not measure the accuracy of DE442s itself.
 
-The Earth-rotation limit is close. From 27 February 2027 every position, rise and set, night and curve reads "Date not supported" until a newer Earth orientation qualification ships. The Moon's phase continues to 1 July 2027.
+The Earth-rotation limit is close. From 20 May 2027 every position, rise and set, night and curve reads "Date not supported" until a newer Earth orientation qualification ships. The Moon's phase continues to 1 July 2027.
 
 Startup and every screen reach the adapter through one typed interface and one provider: `observingEphemerisProvider`, which the screens also read under the name `qualifiedObservingEphemerisProvider`. Each operation takes the observer's site and returns a typed result, so an unsupported date, a height requirement and a failure can never come back as an empty curve or a missing rise. The app loads the ephemeris once and shares it between concurrent requests. If a load fails for a reason that may pass, such as a read error, only that attempt is forgotten, and the next request loads it again. A malformed file is not read again, and Retry is not offered. An unsupported date, invalid input or a required height is answered before any load, so retrying cannot change it.
 
@@ -326,7 +328,7 @@ Pick a case to see what is computed for it. A value the app cannot support reads
 <DocTable
   head={["Family", "What is computed", "From", "Limits", "In the app today"]}
   rows={[
-    ["Listed stars", "position, rise and set, altitude curve", "bundled Hipparcos records, epoch J1991.25 (Credit: ESA)", "1 January 2000 to 27 February 2027", "current screens"],
+    ["Listed stars", "position, rise and set, altitude curve", "bundled Hipparcos records, epoch J1991.25 (Credit: ESA)", "1 January 2000 to 20 May 2027", "current screens"],
     ["Listed deep-sky objects", "the same", "one J2000 catalogue centre from OpenNGC v20260501 (CC BY-SA 4.0), no motion", "the same", "current screens"],
     ["Listed constellations", "the same", "one stored J2000 direction, source not recorded", "the same", "current screens"],
     ["Sun, Moon, planets, Pluto", "the same, unchanged", "DE442s", "the same; Mars to Pluto are system barycentres", "current screens"],
@@ -395,7 +397,7 @@ A pass that is not likely visible says why:
 
 Both thresholds are inclusive: a highest point of exactly 10° counts, and so does a Sun exactly 6° below. When the window opens or closes during viewing, the unseen start or end reads `--:--`. A likely pass also shows how high the station gets while it can be viewed, which can be far below the pass maximum. Altitudes are shown rounded down, so a pass under 10° never reads 10.0°.
 
-Predictions reach to the earliest of three ends, and the result says which: ten days after the selected instant, the element-age limit (for the station, the provisional 1 day either side of the element epoch, so with a fresh set about the next 24 hours minus its age), or the end of the verified time data (Earth rotation ends on 27 February 2027). A window with no pass is an answer, not a failure. The web cards replay the classification only: the window ends, SGP4 and the planetary ephemeris are not ported.
+Predictions reach to the earliest of three ends, and the result says which: ten days after the selected instant, the element-age limit (for the station, the provisional 1 day either side of the element epoch, so with a fresh set about the next 24 hours minus its age), or the end of the verified time data (Earth rotation ends on 20 May 2027). A window with no pass is an answer, not a failure. The web cards replay the classification only: the window ends, SGP4 and the planetary ephemeris are not ported.
 
 The cards below use made-up inputs. They show the rules and are not predictions. The station's Objects route draws the same rules over the station's real element set inside a provisional limit, described next. These web cards do not: the web has no SGP4 port, so any observing example here still reads refused.
 
@@ -513,7 +515,7 @@ Swiss Ephemeris, which the app used until 2026-10-12, is licensed under the GNU 
 <DocSection id="target" title="What is still open">
 
 - **Release builds**: the release builds of 12 October 2026 contained no Swiss file, library or symbol, and a test rejects its return. The final store builds are checked again in release qualification.
-- **Earth rotation from 27 February 2027**: positions and events stop at the end of the qualified Earth-rotation range, as above. Extending it needs a newer Earth orientation comparison.
+- **Earth rotation from 20 May 2027**: positions and events stop at the end of the Earth-rotation range, as above. The end was 27 February 2027 until the bound above moved it, and the bound cannot carry a later end. Extending it again needs a measured comparison against a dated Earth orientation kernel, or a UT1 data source.
 - **Event callers**. Done in 11-07: one typed observing interface and one provider serve startup, Home, its sheets and the Objects screens, and the coordinate-only calls are gone. A test fails if one of them returns.
 - **Planet centres**: Mars to Pluto use their system barycentres, as above. Centres need supplementary satellite kernels.
 - **Observer height and UT1**. Qualified position, event, observing-night and curve paths use the ground-height and UTC-as-UT1 limits above. No source of verified ellipsoidal height serves these paths, so a qualified ground site uses the recorded 0 m assumption, and UT1 is still approximated by UTC.
