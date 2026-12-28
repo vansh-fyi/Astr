@@ -4,11 +4,10 @@ import 'package:fpdart/fpdart.dart';
 import 'package:lat_lng_to_timezone/lat_lng_to_timezone.dart' as tzmap;
 
 import '../../../core/engine/ephemeris/bundled_kernel.dart';
-import '../../../core/engine/ephemeris/earth_orientation.dart';
 import '../../../core/engine/ephemeris/ephemeris_time.dart';
 import '../../../core/engine/ephemeris/fixed_sky_astrometry.dart';
 import '../../../core/engine/ephemeris/leap_seconds.dart';
-import '../../../core/engine/ephemeris/light_time.dart';
+import '../../../core/engine/ephemeris/solar_system_geometry.dart';
 import '../../../core/engine/ephemeris/spk_type2.dart';
 import '../../../core/engine/ephemeris/topocentric.dart';
 import '../../../core/engine/ephemeris/visual_magnitude.dart';
@@ -80,7 +79,8 @@ class JplAstroEngine implements IAstroEngine, IQualifiedAstroEngine {
     final int id = JplObservingEphemeris.naifId(body);
     return _atQualifiedSite(time, site, id, (SpkType2 kernel, TopocentricFrame frame, AstronomyProvenance provenance) {
       final HorizontalPosition seen = frame.body(id);
-      final _Geometry g = _geometry(kernel, frame.tdb, id, _ttDays(time.toUtc()));
+      final SolarSystemGeometry g =
+          SolarSystemGeometry.at(kernel, frame.tdb, id, SolarSystemGeometry.ttDaysOf(time.toUtc()));
       return CelestialPosition(
         body: body,
         name: body.displayName,
@@ -221,9 +221,9 @@ class JplAstroEngine implements IAstroEngine, IQualifiedAstroEngine {
     if (kernelLimit != null) return Left<Failure, MoonPhaseInfo>(AstroDateUnsupportedFailure(kernelLimit));
     try {
       final double tdb = EphemerisTime.utcToTdbSeconds(utc, LeapSeconds.at(utc).offset);
-      final double ttDays = _ttDays(utc);
-      final _Geometry moon = _geometry(kernel, tdb, 301, ttDays);
-      final _Geometry sun = _geometry(kernel, tdb, 10, ttDays);
+      final double ttDays = SolarSystemGeometry.ttDaysOf(utc);
+      final SolarSystemGeometry moon = SolarSystemGeometry.at(kernel, tdb, 301, ttDays);
+      final SolarSystemGeometry sun = SolarSystemGeometry.at(kernel, tdb, 10, ttDays);
       double elongation = (moon.eclipticLongitude - sun.eclipticLongitude) % 360;
       if (elongation < 0) elongation += 360;
       return Right<Failure, MoonPhaseInfo>(MoonPhaseInfo(
@@ -258,69 +258,4 @@ class JplAstroEngine implements IAstroEngine, IQualifiedAstroEngine {
         recoverable: false,
         cause: error,
       );
-
-  static double _ttDays(DateTime utc) =>
-      (utc.difference(DateTime.utc(2000, 1, 1, 12)).inMicroseconds / 1e6 +
-          LeapSeconds.at(utc).offset.seconds +
-          32.184) /
-      86400;
-
-  /// Geocentric, light-time corrected geometry of [target] at reception [tdb].
-  static _Geometry _geometry(SpkType2 kernel, double tdb, int target, double ttDays) {
-    final ReceptionPosition geo =
-        lightTimeCorrectedPosition(kernel: kernel, target: target, observer: 399, receptionTdbSeconds: tdb);
-    final double emission = tdb - geo.lightTimeSeconds;
-    final List<double> body = kernel.state(target, 0, emission);
-    final List<double> sun = kernel.state(10, 0, emission);
-    final List<double> fromSun = <double>[body[0] - sun[0], body[1] - sun[1], body[2] - sun[2]];
-    final List<double> g = geo.j2000Km;
-    double norm(List<double> v) => math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-    final double geoKm = norm(g);
-    final double helioKm = norm(fromSun);
-    // Phase angle: between the Earth-to-body and Sun-to-body directions.
-    final double phase = target == 10
-        ? 0
-        : math.acos(
-                ((g[0] * fromSun[0] + g[1] * fromSun[1] + g[2] * fromSun[2]) / (geoKm * helioKm)).clamp(-1.0, 1.0)) *
-            180 /
-            math.pi;
-
-    // Ecliptic of date: true equator and equinox, rotated by the true obliquity.
-    final Matrix3 pn = precessionNutationMatrix(2451545, ttDays);
-    final List<double> t = <double>[
-      for (int i = 0; i < 3; i++) pn[i][0] * g[0] + pn[i][1] * g[1] + pn[i][2] * g[2],
-    ];
-    final (double _, double deps) = nutation2000B(2451545, ttDays);
-    final double eps = meanObliquity2006(2451545, ttDays) + deps;
-    final double y = math.cos(eps) * t[1] + math.sin(eps) * t[2];
-    final double z = -math.sin(eps) * t[1] + math.cos(eps) * t[2];
-    double lon = math.atan2(y, t[0]) * 180 / math.pi;
-    if (lon < 0) lon += 360;
-    return _Geometry(
-      geocentricAu: geoKm / kmPerAu,
-      heliocentricAu: helioKm / kmPerAu,
-      phaseDegrees: phase,
-      eclipticLongitude: lon,
-      eclipticLatitude: math.asin((z / geoKm).clamp(-1.0, 1.0)) * 180 / math.pi,
-      ttDays: ttDays,
-    );
-  }
-}
-
-class _Geometry {
-  const _Geometry({
-    required this.geocentricAu,
-    required this.heliocentricAu,
-    required this.phaseDegrees,
-    required this.eclipticLongitude,
-    required this.eclipticLatitude,
-    required this.ttDays,
-  });
-
-  final double geocentricAu;
-  final double heliocentricAu;
-  final double phaseDegrees;
-  final double eclipticLongitude;
-  final double eclipticLatitude;
-  final double ttDays;
 }
