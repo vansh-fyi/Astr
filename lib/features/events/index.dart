@@ -9,8 +9,11 @@
 ///
 /// **Service interface:** `ICelestialEventSource`
 ///
-/// **Providers:** `eventVisibilityStateFamily` (the settled, keyed rating of one event on one night) and
-/// the bounded `EventVisibilityGate`
+/// **Providers:** `celestialEventSourceProvider` (the one event source), `eventsOfNightStateFamily` (the
+/// settled, keyed events of one observing night), `eventsOfTodayStateProvider` and
+/// `upcomingEventsStateProvider` (Home's selected night and the seven after it),
+/// `eventVisibilityStateFamily` (the settled, keyed rating of one event on one night) and the bounded
+/// `EventVisibilityGate`
 ///
 /// **Logic:** frame arithmetic (`EventFrame`, `upcomingFrameDates`),
 /// ownership (`eventsOwnedBy`, `eventFramesOf`) and visibility evaluation
@@ -21,6 +24,7 @@ library;
 export 'domain/entities/celestial_event.dart';
 export 'domain/entities/event_coverage.dart';
 export 'domain/entities/event_kind.dart';
+export 'domain/entities/event_night.dart';
 export 'domain/entities/event_source_outcome.dart';
 export 'domain/entities/event_target.dart';
 export 'domain/entities/event_type.dart';
@@ -29,6 +33,7 @@ export 'domain/logic/event_frames.dart';
 export 'domain/logic/event_ownership.dart';
 export 'domain/logic/event_visibility_rules.dart';
 export 'domain/services/i_celestial_event_source.dart';
+export 'presentation/providers/event_source_provider.dart' show celestialEventSourceProvider;
 export 'presentation/providers/event_visibility_provider.dart'
     show
         EventVisibilityGate,
@@ -40,3 +45,13 @@ export 'presentation/providers/event_visibility_provider.dart'
         eventVisibilityInputKeyFamily,
         eventVisibilityModel,
         eventVisibilityStateFamily;
+export 'presentation/providers/events_provider.dart'
+    show
+        eventsOfNightFamily,
+        eventsOfNightInputKeyFamily,
+        eventsOfNightModel,
+        eventsOfNightStateFamily,
+        eventsOfTodayStateProvider,
+        retryEventsOfNight,
+        retryEventsOfNightIn,
+        upcomingEventsStateProvider;
