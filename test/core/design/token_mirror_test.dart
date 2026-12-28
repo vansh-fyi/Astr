@@ -19,6 +19,7 @@ void main() {
       'list',
       'search',
       'guidance',
+      'event',
       'feedback',
       'graph',
       'sky_map',
