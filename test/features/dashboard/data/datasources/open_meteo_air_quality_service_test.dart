@@ -52,14 +52,16 @@ void main() {
       expect(seen.uri.path, '/v1/air-quality');
       expect(seen.queryParameters['hourly'], 'us_aqi,aerosol_optical_depth');
       expect(seen.queryParameters['domains'], 'cams_global');
-      expect(seen.queryParameters['forecast_days'], 4);
-      expect(seen.queryParameters['past_days'], 3);
+      // 11 past plus 5 forecast days: the 21-night window's air quality. CAMS global itself only
+      // reaches about 4 days ahead, so the last hours come back null (see the shape and size group).
+      expect(seen.queryParameters['forecast_days'], 5);
+      expect(seen.queryParameters['past_days'], 11);
       expect(seen.queryParameters['timezone'], 'auto');
       expect(seen.queryParameters['timeformat'], 'unixtime');
     });
 
     test('names the caps as public constants', () {
-      expect(OpenMeteoAirQualityService.maxHours, 200);
+      expect(OpenMeteoAirQualityService.maxHours, 400);
       expect(OpenMeteoAirQualityService.aodMax, 5.0);
       expect(OpenMeteoAirQualityService.domain, 'cams_global');
     });
@@ -255,6 +257,42 @@ void main() {
       final Map<String, dynamic> ok = await parse(sized(OpenMeteoAirQualityService.maxHours));
       expect(ok['time'] as List<String>, hasLength(OpenMeteoAirQualityService.maxHours));
       await expectMalformed(sized(OpenMeteoAirQualityService.maxHours + 1));
+    });
+
+    test('a 16-day request of 384 hourly rows is accepted whole', () async {
+      final Map<String, dynamic> body = base();
+      hourly(body)['time'] = <int>[for (int i = 0; i < 384; i++) 1796688000 + i * 3600];
+      hourly(body)['us_aqi'] = List<int>.filled(384, 30);
+      hourly(body)['aerosol_optical_depth'] = List<double>.filled(384, 0.2);
+      final Map<String, dynamic> out = await parse(body);
+      expect(out['time'] as List<String>, hasLength(384));
+    });
+
+    test('401 hourly rows are rejected whole and nothing is returned', () async {
+      final Map<String, dynamic> body = base();
+      hourly(body)['time'] = <int>[for (int i = 0; i < 401; i++) 1796688000 + i * 3600];
+      hourly(body)['us_aqi'] = List<int>.filled(401, 30);
+      hourly(body)['aerosol_optical_depth'] = List<double>.filled(401, 0.2);
+      await expectLater(
+        parse(body),
+        throwsA(isA<FormatException>().having((FormatException e) => e.message, 'message', contains('too many hours'))),
+      );
+    });
+
+    test('data that stops at about plus 4 days stores no value for the hours after it', () async {
+      // 384 rows (11 past + 5 forecast days); the provider answers null from the 364th row on.
+      const int rows = 384;
+      const int lastData = 363;
+      final Map<String, dynamic> body = base();
+      hourly(body)['time'] = <int>[for (int i = 0; i < rows; i++) 1796688000 + i * 3600];
+      hourly(body)['us_aqi'] = <int?>[for (int i = 0; i < rows; i++) i <= lastData ? 30 : null];
+      hourly(body)['aerosol_optical_depth'] = <double?>[for (int i = 0; i < rows; i++) i <= lastData ? 0.2 : null];
+      final Map<String, dynamic> out = await parse(body);
+      final List<String> time = out['time'] as List<String>;
+      expect(time, hasLength(lastData + 1));
+      expect(time.last, DateTime.fromMillisecondsSinceEpoch((1796688000 + lastData * 3600) * 1000, isUtc: true).toIso8601String());
+      expect(out['aod550'] as List<double?>, everyElement(0.2));
+      expect(out['usAqi'] as List<int?>, everyElement(30));
     });
 
     test('arrays of differing length are rejected', () async {

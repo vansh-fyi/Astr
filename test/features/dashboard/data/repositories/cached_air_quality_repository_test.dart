@@ -98,7 +98,7 @@ void main() {
           await Future.wait(<Future<DataEnvelope<AirQualityForecast>>>[first, second]);
       verify(() => source.fetchForecast(a)).called(1);
       expect(results.first, results.last);
-      expect(results.first.payload!.hours, hasLength(120));
+      expect(results.first.payload!.hours, hasLength(504));
     });
 
     test('a reply after the place left the eligible set writes nothing and is expired', () async {
@@ -162,7 +162,7 @@ void main() {
       now = now.add(const Duration(hours: 2, minutes: 59, seconds: 59));
       final DataEnvelope<AirQualityForecast> inside = await repo.refreshLocation(a);
       verifyNever(() => source.fetchForecast(a));
-      expect(inside.payload!.hours, hasLength(120));
+      expect(inside.payload!.hours, hasLength(504));
       expect(inside.reason, isNull);
       now = now.add(const Duration(seconds: 1));
       await repo.refreshLocation(a);
@@ -278,7 +278,7 @@ void main() {
       failWith(FailureReason.offline);
       final DataEnvelope<AirQualityForecast> result = await repo.refreshForecast(a);
       expect(result.reason, FailureReason.offline);
-      expect(result.payload!.hours, hasLength(120));
+      expect(result.payload!.hours, hasLength(504));
       expect(result.payload!.hours.first.usAqi, 42);
     });
 
@@ -294,7 +294,7 @@ void main() {
     test('only the weather window is stored, however many hours the source returns', () async {
       final DataEnvelope<AirQualityForecast> result =
           await repo.refreshForecast(a);
-      expect(result.payload!.hours, hasLength(120));
+      expect(result.payload!.hours, hasLength(504));
       when(() => source.fetchForecast(a)).thenAnswer((_) async => ok(hoursFor(a, extra: 48)));
       now = now.add(const Duration(hours: 3));
       final DataEnvelope<AirQualityForecast> wide = await repo.refreshForecast(a);
@@ -305,6 +305,43 @@ void main() {
       expect(wide.payload!.hours.every((AirQualityHour h) => !h.time.isBefore(start) && h.time.isBefore(end)), isTrue);
     });
 
+    test('the cache window is the weather window of today plus or minus 10 days', () async {
+      final DataEnvelope<AirQualityForecast> result = await repo.refreshForecast(a);
+      final (DateTime start, DateTime end) = weatherWindow(a, now);
+      final List<AirQualityHour> hours = result.payload!.hours;
+      expect(hours.first.time.millisecondsSinceEpoch, start.millisecondsSinceEpoch);
+      expect(hours.last.time.millisecondsSinceEpoch, end.subtract(const Duration(hours: 1)).millisecondsSinceEpoch);
+      // 2026-10-11 in New York: local midnights of 2026-10-01 and 2026-10-22, 21 civil days.
+      expect(start.millisecondsSinceEpoch, DateTime.utc(2026, 10, 1, 4).millisecondsSinceEpoch);
+      expect(end.millisecondsSinceEpoch, DateTime.utc(2026, 10, 22, 4).millisecondsSinceEpoch);
+      expect(hours, hasLength(21 * 24));
+    });
+
+    test('hours beyond the data at about plus 4 days stay absent; the cache is available and no refresh loops', () async {
+      // CAMS global stops about 4 days ahead: the provider's last hours are null and so are dropped
+      // by the service, so the source returns nothing past the end of its data.
+      final (DateTime start, _) = weatherWindow(a, now);
+      final DateTime dataEnd = now.add(const Duration(days: 4));
+      final List<AirQualityHour> upToFour = <AirQualityHour>[
+        for (DateTime t = start; t.isBefore(dataEnd); t = t.add(const Duration(hours: 1))) hour(t),
+      ];
+      when(() => source.fetchForecast(a)).thenAnswer((_) async => ok(upToFour));
+      final DataEnvelope<AirQualityForecast> first = await repo.refreshForecast(a);
+      expect(first.availability, Availability.available);
+      expect(first.payload!.hours, hasLength(upToFour.length));
+      // An hour past the data is absent, never borrowed from its neighbour.
+      expect(CachedAirQualityRepository.hourAt(first.payload, dataEnd.add(const Duration(days: 3))), isNull);
+      expect(CachedAirQualityRepository.hourAt(first.payload, dataEnd.subtract(const Duration(minutes: 30)))?.time,
+          dataEnd.subtract(const Duration(hours: 1)));
+      // Reads inside the due interval never re-fire a refresh because the data ends early.
+      clearInteractions(source);
+      now = now.add(const Duration(minutes: 30));
+      final DataEnvelope<AirQualityForecast>? again = repo.cachedForecast(a);
+      expect(again!.availability, Availability.available);
+      await repo.refreshForecast(a);
+      verifyNever(() => source.fetchForecast(a));
+    });
+
     test('prune narrows retained hours to the window as the days pass', () async {
       await repo.refreshForecast(a);
       now = now.add(const Duration(days: 1));
@@ -313,7 +350,7 @@ void main() {
       final List<AirQualityHour> hours = repo.cachedForecast(a)!.payload!.hours;
       expect(hours.first.time.millisecondsSinceEpoch, start.millisecondsSinceEpoch);
       expect(hours.last.time.isBefore(end), isTrue);
-      expect(hours, hasLength(96));
+      expect(hours, hasLength(480));
     });
 
     test('the box holds only the eligible places', () async {
@@ -333,7 +370,7 @@ void main() {
       now = now.add(const Duration(hours: 3));
       when(() => source.fetchForecast(a)).thenAnswer((_) async => ok(<AirQualityHour>[hour(initial[1].time, aqi: 99)]));
       final DataEnvelope<AirQualityForecast> merged = await repo.refreshForecast(a);
-      expect(merged.payload!.hours, hasLength(120));
+      expect(merged.payload!.hours, hasLength(504));
       expect(merged.payload!.hours[1].usAqi, 99);
       expect(merged.payload!.hours[0].usAqi, 42);
       now = now.add(const Duration(hours: 3));
@@ -465,7 +502,7 @@ void main() {
       repo = CachedAirQualityRepository(inner: source, cacheBox: box, eligibleLocations: () => <GeoLocation>[], now: () => now);
       final DataEnvelope<AirQualityForecast> restored = await repo.getForecast(a);
       verifyNever(() => source.fetchForecast(a));
-      expect(restored.payload!.hours, hasLength(120));
+      expect(restored.payload!.hours, hasLength(504));
       expect(restored.payload!.grid, grid);
       expect(restored.provenance!.fetchedAt, fetched);
       expect(restored.provenance!.upstreamId, grid.id);
@@ -479,7 +516,7 @@ void main() {
       when(() => source.fetchForecast(a)).thenAnswer((_) async => failed(FailureReason.offline));
       repo = CachedAirQualityRepository(inner: source, cacheBox: box, eligibleLocations: () => <GeoLocation>[], now: () => now);
       final DataEnvelope<AirQualityForecast> restored = await repo.getForecast(a);
-      expect(restored.payload!.hours, hasLength(120));
+      expect(restored.payload!.hours, hasLength(504));
       await repo.refreshLocation(a);
     });
 
@@ -494,7 +531,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 5));
       }
       expect(box.containsKey(keyA), isFalse);
-      expect(repo.cachedForecast(b)!.payload!.hours, hasLength(120));
+      expect(repo.cachedForecast(b)!.payload!.hours, hasLength(504));
     });
 
     test('an entry with a grid outside the valid range is treated as corrupt', () async {
@@ -534,7 +571,7 @@ void main() {
     test('validated data that cannot be persisted is usable but flagged', () async {
       await box.close();
       final DataEnvelope<AirQualityForecast> result = await repo.refreshForecast(a);
-      expect(result.payload!.hours, hasLength(120));
+      expect(result.payload!.hours, hasLength(504));
       expect(result.reason, FailureReason.persistenceFailure);
       box = await Hive.openBox<WeatherCacheEntry>('airQualityCache');
     });

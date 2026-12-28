@@ -27,8 +27,8 @@ void main() {
       expect(o.queryParameters['domains'], OpenMeteoAirQualityService.domain);
       expect(o.queryParameters['timeformat'], 'unixtime');
       expect(o.queryParameters['timezone'], 'auto');
-      expect(o.queryParameters['past_days'], 3);
-      expect(o.queryParameters['forecast_days'], 4);
+      expect(o.queryParameters['past_days'], 11);
+      expect(o.queryParameters['forecast_days'], 5);
       h.resolve(Response<dynamic>(requestOptions: o, statusCode: 200, data: body));
     }));
     return OpenMeteoAirQualityService(dio).getHourlyForecast(london);

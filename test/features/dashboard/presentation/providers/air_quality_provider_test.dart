@@ -212,6 +212,15 @@ void main() {
       expect(AirQualityEligibility.aod550At(f, selected.add(const Duration(hours: 5))), isNull);
       expect(AirQualityEligibility.aod550At(null, selected), isNull);
     });
+    test('aod550At is null for an hour beyond the last stored hour, never a neighbour', () {
+      // The data ends about plus 4 days (D-19); the 7th day after it must read as absent, not as the last value.
+      final DateTime last = hourStart.add(const Duration(days: 4));
+      final AirQualityForecast f = AirQualityForecast(
+          hours: <AirQualityHour>[hour(hourStart, aod: 0.4), hour(last, aod: 0.9)], grid: grid);
+      expect(AirQualityEligibility.aod550At(f, last), 0.9);
+      expect(AirQualityEligibility.aod550At(f, last.add(const Duration(hours: 1))), isNull);
+      expect(AirQualityEligibility.aod550At(f, last.add(const Duration(days: 3, hours: 6))), isNull);
+    });
   });
 
   group('airQualityCanRetry', () {
@@ -252,7 +261,7 @@ void main() {
     });
 
     test('an hour outside the retained window is unsupported with no Retry', () async {
-      final AstrContext far = AstrContext(selectedDate: DateTime.utc(2026, 10, 20, 12), location: a);
+      final AstrContext far = AstrContext(selectedDate: DateTime.utc(2026, 10, 23, 12), location: a);
       final CurrentInput<AirQualityReading> input = await settled(containerFor(context: FixedContext(far)));
       expect(input.hasValue, isFalse);
       final AirQualityUnavailableFailure failure = input.error! as AirQualityUnavailableFailure;
