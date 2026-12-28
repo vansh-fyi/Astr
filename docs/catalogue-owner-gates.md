@@ -145,6 +145,27 @@ python3 scripts/catalogue_core_probe.py --check --inputs "${ASTR_D0_INPUTS:-/tmp
 
 Then tell Claude, so the changed record can be committed with `git add -f docs/data/catalogue-core-probe.json`.
 
+## D-03 meteor shower source (Phase 19, plan 19-22)
+
+Recorded 2026-12-28. Outcome: **not cleared**. No meteor shower table ships in the app.
+
+| Field | Record |
+| --- | --- |
+| Source named by the owner | Arlt and Rendtel, "A new Working List of meteor showers", WGN, Journal of the International Meteor Organization, vol. 34 no. 3 (2006), pp. 77-84 |
+| Publisher | International Meteor Organization (IMO) |
+| Terms or written permission | None supplied. The IMO Working List and calendar state no reuse licence (copyright International Meteor Organization, permission contact in the calendar) |
+| Attribution wording | None recorded, because no terms exist |
+| File supplied | None, so no SHA-256 exists and no value was read from the paper |
+| Equinox convention of the solar longitudes | Not recorded (no file was read) |
+| Retrieval date | None (nothing was retrieved) |
+| Decision date | 2026-12-28 |
+
+Sources examined and found uncleared: the IMO Working List and calendar (no reuse licence); the CAMS meteor shower look-up table (CC BY NC 3.0 with text and data mining reserved, and it lacks radiant, ZHR and a peak per shower); the NASA Meteor Streams page (no licence stated, only a peak date); the IAU Meteor Data Center (no terms stated). Silence about terms is not permission.
+
+What clearing needs: written permission from the publisher (for example the IMO) or a source whose licence allows redistribution in a non-commercial open-source app, together with the paper or table so its SHA-256 can be recorded, the attribution wording the terms require, and the equinox convention of its solar longitudes. Then reply "cleared" with those and plan 19-35 ships the asset. The engine is already built and tested on a synthetic table (never bundled), so clearing needs no engine work.
+
+Display and rating rules are owner decision OQ-4B in `.planning/phases/19-forecast-and-migrated-screen-acceptance/19-OWNER-DECISIONS.md`: peak night only, minimum radiant altitude 20 degrees, limiting magnitude 5.0, shares 75, 50, 25 and 10 percent.
+
 ## Recording results
 
 | Result | File |
