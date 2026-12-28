@@ -43,8 +43,8 @@ the planets from Mercury outwards, and its id carries both bodies and the instan
 
 A lunar or solar eclipse is a bounded event: its viewing window is its contact interval, not a margin around an
 instant (see "Lunar eclipses" and "Solar eclipses" below). A solar eclipse is registered only together with its local
-contacts and the rule that rates it, so none is listed unrated. No other type is found yet: meteor showers belong to a
-later plan and are not in the declared coverage.
+contacts and the rule that rates it, so none is listed unrated. Meteor showers are built but not offered: no cleared
+table ships, so the type is not in the declared coverage (see "Meteor showers" below).
 
 ### Coverage and the three non-answers
 
@@ -577,6 +577,72 @@ Regenerate the local block alone (no network; the two NAIF text kernels must mat
 
 and the whole solar section (global elements, the NASA and USNO cross-checks and the local block) with `--solar-only`.
 
+### Meteor showers
+
+**Status: built, not offered.** Meteor showers are not supported by the app. A shower cannot be derived from the
+ephemeris, so it needs a fixed table with recorded provenance and redistribution terms (D-03), and no source is cleared.
+The owner named the IMO Working List (Arlt and Rendtel, "A new Working List of meteor showers", WGN 34 no. 3, 2006, pp.
+77-84) and on 2026-12-28 recorded it **not cleared**: no terms, no written permission, no attribution wording and no
+file were supplied (`D-03-SOURCE` in `19-OWNER-DECISIONS.md`, and "D-03 meteor shower source" in
+`docs/catalogue-owner-gates.md`, which also lists the sources examined and what clearing needs). No shower value was
+typed from memory or taken from another app. `kMeteorShowersShipped` (`meteor_shower_finder.dart`) is therefore false:
+`defaultEventFinders()` leaves the finder out, the declared coverage does not list `meteorShower`, and no shower row
+reaches Home or Forecast. Plan 19-35 ships an asset only if a source is cleared, or records that none ships.
+
+**The engine is ready for the day a source is cleared.** It is tested only on a synthetic table
+(`test/fixtures/events/meteor_showers_test_table.json`: invented names, codes and numbers, marked synthetic, never
+bundled, and not listed in `pubspec.yaml`).
+
+**How the table is read and validated** (`meteor_shower_table.dart`). The file is JSON with no executable content, read
+once from `assets/events/meteor_showers.json` and shared (a failed load is not cached). `MeteorShowerTable.parse`
+validates the whole document and throws a `FormatException` on the first violation, so one bad value rejects the file
+and no shower is offered: the schema version, no unknown field, a provenance block with every field present and
+non-empty (source, URL, terms identifier, retrieval date as a real calendar date, the SHA-256 of the original as 64
+lower-case hex digits, the equinox convention), a size of at most 64 KiB (checked before decoding) and at most 200
+showers, unique codes, finite coordinates (solar longitude 0 to under 360, right ascension 0 to under 360, declination
+-90 to 90), a rate and a population index within bounds, and valid month-and-day activity dates whose end differs from the
+start (an end earlier in the calendar wraps the new year). A finder that cannot load the table offers no shower and does
+not fail the other events.
+
+**Year independence.** Each shower's peak is stored as the Sun's ecliptic longitude, not a date. The finder
+(`MeteorShowerFinder`) finds the instant the Sun's apparent longitude of the date reaches it in each year of the span,
+with the same root as `SeasonFinder` (a daily scan refined to 0.5 seconds). The table must state its equinox convention in
+its provenance. Only `apparent-of-date` (the true equinox of date, the convention of the seasons) is converted; a source
+whose longitudes are on another equinox (for example J2000.0, which differs by about 0.36 degrees, about 8.6 hours,
+at today's epoch) is **rejected on load** until a conversion is written and tested, rather than converted wrongly. The
+conversion is checked against the USNO equinox and solstice times for the longitudes 0, 90, 180 and 270 degrees, and
+every other longitude by reading the Sun's longitude back at the peak. Activity start and end are month and day windows
+and are kept in the table; they do not widen the window (below).
+
+**How a shower shows across nights (owner decision OQ-4B: peak night only).** A shower is one row under the night
+that holds its peak. Its viewing window is the peak instant plus or minus 12 hours (`windowMargin` 12 hours), like any
+instant event, and it is not listed on its other active nights. The event is `EventKind.multiNight`, looks at its radiant
+as a `FixedEventTarget`, and carries the zenithal hourly rate as `detail` when the table gives one. The id is
+`meteor-<code>-<instant>`.
+
+**How a shower is rated** (`MeteorShowerRule`, registered for `EventType.meteorShower`). A shower has no point-source
+magnitude, so the star scorer cannot rate it. The rule counts, inside the window and the night, the dark hours of the
+sky whose limiting magnitude reaches the minimum, with the radiant (the altitude from `fixedTrajectory`, straight lines
+between samples) at or above the minimum altitude, and divides that qualifying time by the dark time of the window. The
+share gives the tier; no word is typed in the rule, the result is the shared `CatalogueVisibility`. Usable forecast cloud
+over every qualifying hour is Too cloudy; cloud over some of them lowers the share; a missing forecast is the clear tier with
+the clouds not included, never a verdict of cloud. No qualifying hour is Not visible; a rating is of what is left from the
+reference instant and Ended once it has passed. A gap in the radiant's altitude is never bridged.
+
+**Proposals.** Every threshold is a labelled proposal the owner accepted (OQ-4B), a design choice and not a measurement:
+
+| Constant | Value |
+| --- | --- |
+| `kMeteorMinRadiantAltitudeDegrees` | 20 degrees |
+| `kMeteorMinLimitingMagnitude` | 5.0 |
+| Excellent, Good, Fair, Poor (share of the dark time) | 75, 50, 25, 10 percent; a share above zero but under 10 percent is Very poor |
+
+The hourly rate of a shower falls as its radiant sinks, but the size of that effect is an **unverified factor**: it is not
+applied, which is why the altitude is a threshold and not a weight.
+
+**Map control.** A meteor radiant is not an object the Sky Map can hold, so a shower has no map control (owner decision
+OPEN-4b, plan 19-18).
+
 ## Visibility evaluation
 
 An event is rated on its real opportunity, with the same ladder, words and tones as an Objects row. Nothing in
@@ -680,9 +746,9 @@ entry is not reached: Moon phases are informational, see "Supported types so far
 `EclipseVisibilityRule` (the bounded contact interval, see "Lunar eclipses") and a solar eclipse the same rule on the
 place's local contact window (see "Solar eclipses"; its provider path localizes the contacts inside the gate and needs
 neither a night nor a sky). A
-type with no registered rule (a meteor shower until its plan lands) is not scored
-(`UnmodelledEventRule`, cause: no model for the family) rather than rated with a star's rule. The meteor plan adds a rule
-on the radiant's altitude by adding an entry; the rules above are not edited. `EclipseVisibilityRule` builds its result through
+type with no registered rule would be not scored (`UnmodelledEventRule`, cause: no model for the family) rather than
+rated with a star's rule; every type now has its own rule. A meteor shower uses `MeteorShowerRule`, the radiant's altitude
+and the dark sky (see "Meteor showers"); the rules above were not edited. `EclipseVisibilityRule` builds its result through
 `CatalogueVisibilityClassification.projected`, an additive factory that lets a rule supply its own answer at a
 reference instant in the shared `CatalogueVisibility` words; the scorer's `classify` and thresholds are untouched.
 
