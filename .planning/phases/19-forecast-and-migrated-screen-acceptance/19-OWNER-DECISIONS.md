@@ -11,6 +11,8 @@ Ledger of owner answers. Every later gated task in this phase reads its row from
 | OPEN-8 | defaults: per-row note | 19-08 | 2026-12-28 | Owner selected option `defaults` in the 19-08 Task 1 decision dialog (orchestrator AskUserQuestion). A night without usable weather keeps its clear-sky tags with the note Clouds not included on each row (the Phase 18 precedent), not one section pill. |
 | OPEN-9 | defaults: captions approved as written | 19-08 | 2026-12-28 | Same answer. Home empty: No events tonight. Forecast empty: No events in these seven nights. Forecast no-night: The sky does not get dark enough. Home no-night keeps its existing words The sky does not get dark enough tonight. |
 | OPEN-10 | defaults: date column authored by the website page | 19-08 | 2026-12-28 | Same answer. The website page authors the date column's width, letter case and narrow form within tokens and states them as a proposal; the narrow acceptance width is 320 logical pixels. |
+| OQ-2 | same words as Home; Weather unavailable pill beyond coverage | 19-13 | 2026-12-28 | Owner answered the 19-13 Task 1 decision dialog (orchestrator AskUserQuestion): the astronomical-state words are the same as Home, and the existing Weather unavailable pill is used beyond coverage. The owner did not supply a one-sentence sky-states page model entry; the page carries a drafted entry marked as a proposal for owner review. |
+| OQ-3 | rate-all-covered | 19-13 | 2026-12-28 | Owner selected option `rate-all-covered` in the same dialog: every night that has usable weather is rated like Home, including nights plus 8 to plus 10; no separate rating-horizon cutoff. |
 
 ## Notes on EPH-MECHANISM
 
