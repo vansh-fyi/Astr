@@ -11,7 +11,7 @@ import { AppNightCalendarPreview } from "./app-night-calendar";
 import { AppStartup } from "./app-widgets";
 import { AppSkyCompassExample, AppSkyMapCanvas, AppSkyMapHeaderExample, AppSkyPathPanelExample } from "./app-sky-map";
 import { AppGuidanceCardExample, GUIDANCE_CASES } from "./guidance-example";
-import { AppEventRow } from "./app-event";
+import { AppEventList, AppEventRow, type EventGroup, type EventListState } from "./app-event";
 import { AppScopeLineExample, AppSearchGroupExample, SCOPE_NOTES, SCOPE_WORDS, SEARCH_CASES } from "./search-example";
 import { dartTone, TIME, TONE_LABEL, type PillTone, type Tone } from "./tokens";
 
@@ -438,20 +438,118 @@ function EventPreview({ values }: { values: Values }) {
     <AppEventRow name={c.name} glyph={c.glyph} {...(c.visibility ? { visibility: c.visibility } : { time: c.time })} hasMap={eventMap(values)} />
   </div>, values);
 }
-const eventReact = (v: Values) => {
-  const c = eventCase(v);
+/** The one row, as React and as Flutter, from the one table: the Event row page and the Event list page both read these. */
+const eventRowReact = (c: EventCase, map: boolean) => {
   const fields = c.visibility ? [`label: ${jsString(c.visibility.label)}`, c.visibility.window && `window: ${jsString(c.visibility.window)}`, c.visibility.note && `note: ${jsString(c.visibility.note)}`, c.visibility.quiet && "quiet: true", c.visibility.tone && `tone: ${jsString(c.visibility.tone)}`].filter(Boolean).join(", ") : "";
-  const lines = [`name=${jsString(c.name)}`, `glyph="${c.glyph}"`, c.visibility ? `visibility={{ ${fields} }}` : `time=${jsString(c.time ?? "")}`];
-  if (eventMap(v)) lines.push("hasMap", "onMap={showOnSkyMap}");
-  return `// Made-up values, not a prediction.\n${sizedReact(`<AppEventRow\n  ${lines.join("\n  ")}\n/>`, v)}`;
+  const lines = [`name=${jsString(c.name)}`, `glyph="${c.glyph}"`];
+  if (c.visibility) lines.push(`visibility={{ ${fields} }}`);
+  else if (c.time) lines.push(`time=${jsString(c.time)}`);
+  if (map) lines.push("hasMap", "onMap={showOnSkyMap}");
+  return `<AppEventRow\n  ${lines.join("\n  ")}\n/>`;
 };
-const eventFlutter = (v: Values) => {
-  const c = eventCase(v);
+const eventRowDart = (c: EventCase, map: boolean) => {
   const fields = c.visibility ? [dartString(c.visibility.label), c.visibility.window && `window: ${dartString(c.visibility.window)}`, c.visibility.note && `note: ${dartString(c.visibility.note)}`, c.visibility.quiet && "quiet: true", c.visibility.tone && `tone: AstrTone.${dartTone(c.visibility.tone)}`].filter(Boolean).join(", ") : "";
-  const lines = [`name: ${dartString(c.name)},`, `glyph: ${c.dartGlyph},`, c.visibility ? `visibility: const AstrRowVisibility(${fields}),` : `time: ${dartString(c.time ?? "")},`];
-  if (eventMap(v)) lines.push("onShowOnMap: showOnSkyMap,");
-  return `// Made-up values, not a prediction.\n${sizedDart(`AstrEventRow(\n  ${lines.join("\n  ")}\n)`, v)}`;
+  const lines = [`name: ${dartString(c.name)},`, `glyph: ${c.dartGlyph},`];
+  if (c.visibility) lines.push(`visibility: const AstrRowVisibility(${fields}),`);
+  else if (c.time) lines.push(`time: ${dartString(c.time)},`);
+  if (map) lines.push("onShowOnMap: showOnSkyMap,");
+  return `AstrEventRow(\n  ${lines.join("\n  ")}\n)`;
 };
+const eventReact = (v: Values) => `// Made-up values, not a prediction.\n${sizedReact(eventRowReact(eventCase(v), eventMap(v)), v)}`;
+const eventFlutter = (v: Values) => `// Made-up values, not a prediction.\n${sizedDart(eventRowDart(eventCase(v), eventMap(v)), v)}`;
+
+/**
+ * Made-up events and dates for the Event list page. Nothing observed is behind them: no ephemeris, place or forecast. The preview and
+ * both code tabs are built from this one table. Dates on is the Forecast's Upcoming events (a date column per group); dates off is
+ * Home's flat Events of today. Which words a state takes is on the page; the failure and unsupported words are the component's own.
+ */
+type ListEvent = EventCase & { map: boolean };
+type ListGroupCase = { label?: string; weekday?: string; day?: string; month?: string; events: ListEvent[]; note?: string; unsupported?: boolean };
+type ListCase = { state: EventListState; title: string; caption?: string; groups: ListGroupCase[] };
+const NO_NIGHT_HOME = "The sky does not get dark enough tonight";
+const NO_NIGHT_DATE = "The sky does not get dark enough";
+const listEvents = (noWeather: boolean) => {
+  const note = noWeather ? "Clouds not included" : undefined;
+  return {
+    conjunction: { ...EVENT_CASES.rateable, visibility: { label: "Good", window: "from 21:40", note, tone: "deep-space" as const }, map: true },
+    opposition: { name: "Mars opposition", glyph: "planet" as const, dartGlyph: "TablerIcons.planet", visibility: { label: "Good", window: "from 20:10", note, tone: "deep-space" as const }, map: true },
+    fullMoon: { name: "Full Moon", glyph: "moon" as const, dartGlyph: "TablerIcons.moon", time: "03:08", map: true },
+    lastQuarter: { name: "Last quarter Moon", glyph: "moon" as const, dartGlyph: "TablerIcons.moon", time: "09:05", map: true },
+  };
+};
+const withoutVerdict = (e: ListEvent): ListEvent => ({ name: e.name, glyph: e.glyph, dartGlyph: e.dartGlyph, time: e.time, map: e.map });
+const listCase = (v: Values): ListCase => {
+  const dates = v.dates !== false;
+  const e = listEvents(Boolean(v.noWeather));
+  const state = String(v.state);
+  const title = dates ? "Upcoming events" : "Events of today";
+  const empty = dates ? "No events in these seven nights" : "No events tonight";
+  const g1 = { label: "Thursday 14 January", weekday: "Thu", day: "14", month: "Jan" };
+  const g2 = { label: "Friday 15 January", weekday: "Fri", day: "15", month: "Jan" };
+  const g3 = { label: "Saturday 16 January", weekday: "Sat", day: "16", month: "Jan" };
+  if (state === "loading") return { state: "loading", title, groups: [] };
+  if (state === "empty") return { state: "empty", title, caption: empty, groups: [] };
+  if (state === "failure") return { state: "failure", title, groups: [] };
+  if (state === "unsupported" && !dates) return { state: "unsupported", title, groups: [] };
+  if (!dates) {
+    const flat = [e.fullMoon, e.conjunction, e.opposition];
+    return state === "no-night"
+      ? { state: "noNight", title, caption: NO_NIGHT_HOME, groups: [{ events: [e.fullMoon, withoutVerdict(e.conjunction)] }] }
+      : { state: "events", title, groups: [{ events: flat }] };
+  }
+  return {
+    state: "events", title,
+    groups: [
+      { ...g1, events: [e.conjunction, e.fullMoon] },
+      state === "unsupported" ? { ...g2, events: [], unsupported: true }
+        : state === "no-night" ? { ...g2, events: [withoutVerdict(e.opposition)], note: NO_NIGHT_DATE }
+        : { ...g2, events: [e.opposition] },
+      { ...g3, events: [e.lastQuarter] },
+    ],
+  };
+};
+const listGroups = (c: ListCase): EventGroup[] => c.groups.map((g) => ({
+  label: g.label, weekday: g.weekday, day: g.day, month: g.month, note: g.note, unsupported: g.unsupported,
+  rows: g.events.map((r, i) => <AppEventRow key={i} name={r.name} glyph={r.glyph} {...(r.visibility ? { visibility: r.visibility } : { time: r.time })} hasMap={r.map} />),
+}));
+const tail = (code: string, pad: string) => code.replace(/\n/g, `\n${pad}`);
+const listReact = (v: Values) => {
+  const c = listCase(v);
+  const lines = [`title=${jsString(c.title)}`, `state="${c.state}"`];
+  if (c.caption) lines.push(`caption=${jsString(c.caption)}`);
+  if (c.state === "failure" && v.retry !== false) lines.push("onRetry={reloadEvents}");
+  if (c.groups.length) {
+    const groups = c.groups.map((g) => {
+      const head = [g.label !== undefined && `label: ${jsString(g.label)}, weekday: ${jsString(g.weekday ?? "")}, day: ${jsString(g.day ?? "")}, month: ${jsString(g.month ?? "")},`, g.note !== undefined && `note: ${jsString(g.note)},`, g.unsupported && "unsupported: true,"].filter(Boolean);
+      const rows = g.events.length ? [`rows: [\n${g.events.map((r) => `    ${tail(eventRowReact(r, r.map), "    ")},`).join("\n")}\n  ],`] : [];
+      return `  {\n    ${[...head, ...rows].join("\n    ")}\n  },`;
+    }).join("\n");
+    lines.push(`groups={[\n${tail(groups, "  ")}\n]}`);
+  }
+  return `// Made-up values, not a prediction.\n${sizedReact(`<AppEventList\n  ${tail(lines.join("\n"), "  ")}\n/>`, v)}`;
+};
+const listFlutter = (v: Values) => {
+  const c = listCase(v);
+  const lines = [`title: ${dartString(c.title)},`, `state: AstrEventListState.${c.state},`];
+  if (c.caption) lines.push(`caption: ${dartString(c.caption)},`);
+  if (c.state === "failure" && v.retry !== false) lines.push("onRetry: reloadEvents,");
+  if (c.groups.length) {
+    const groups = c.groups.map((g) => {
+      const head = [g.label !== undefined && `label: ${dartString(g.label)}, weekday: ${dartString(g.weekday ?? "")}, day: ${dartString(g.day ?? "")}, month: ${dartString(g.month ?? "")},`, g.note !== undefined && `note: ${dartString(g.note)},`, g.unsupported && "unsupported: true,"].filter(Boolean);
+      const rows = g.events.length ? [`rows: <Widget>[\n${g.events.map((r) => `    ${tail(eventRowDart(r, r.map), "    ")},`).join("\n")}\n  ],`] : [];
+      return `  AstrEventGroup(\n    ${[...head, ...rows].join("\n    ")}\n  ),`;
+    }).join("\n");
+    lines.push(`groups: <AstrEventGroup>[\n${groups}\n],`);
+  }
+  return `// Made-up values, not a prediction.\n${sizedDart(`AstrEventList(\n  ${tail(lines.join("\n"), "  ")}\n)`, v)}`;
+};
+function EventListPreview({ values }: { values: Values }) {
+  const c = listCase(values);
+  return sized(<div className="app-ui app-disclosure">
+    <p className="app-label-sm">Made-up events, not a prediction</p>
+    <AppEventList title={c.title} state={c.state} caption={c.caption} groups={listGroups(c)} onRetry={c.state === "failure" && values.retry !== false ? () => undefined : undefined} />
+  </div>, values);
+}
 
 const legendItems: { label: string; kind: LegendKind }[] = [
   { label: "Cloud", kind: "cloud" }, { label: "Moon", kind: "moon" }, { label: "Prime view", kind: "prime" }, { label: "Now", kind: "now" }, { label: "Moon rise", kind: "rise" }, { label: "Object", kind: "object" },
@@ -549,6 +647,17 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
     preview: (v) => <EventPreview key={`${v.state}-${v.map}-${v.longName}-${v.large}-${v.narrow}`} values={v} />,
     react: eventReact,
     flutter: eventFlutter,
+  },
+  "event-list": {
+    controls: [
+      { kind: "segment", key: "state", label: "State", options: [{ value: "events", label: "Events" }, { value: "loading", label: "Loading" }, { value: "empty", label: "Empty" }, { value: "failure", label: "Failure" }, { value: "unsupported", label: "Unsupported" }, { value: "no-night", label: "No night" }] },
+      { kind: "toggle", key: "dates", label: "Date column (Upcoming events)" }, { kind: "toggle", key: "noWeather", label: "Clouds not included" }, { kind: "toggle", key: "retry", label: "Retry (failure)" },
+      { kind: "toggle", key: "large", label: "Large text" }, { kind: "toggle", key: "narrow", label: "Narrow column" },
+    ],
+    initial: { state: "events", dates: true, noWeather: false, retry: true, large: false, narrow: false }, column: true,
+    preview: (v) => <EventListPreview key={`${v.state}-${v.dates}-${v.noWeather}-${v.retry}-${v.large}-${v.narrow}`} values={v} />,
+    react: listReact,
+    flutter: listFlutter,
   },
   "guidance-card": {
     controls: [

@@ -15,8 +15,8 @@ const GLOBALS = join(ROOT, "src/app/globals.css");
 const SCALE = join(ROOT, "src/app/scale.css");
 const EXPECTED_SHA =
   "3e3d60003ee84a7bface6a8ff088f03c592c141c875c80eb0b8cd79e2231ae1c";
-const PAGES = ["/", "/colour-stops", "/opacity-ladder", "/gradients", "/spacing", "/typography", "/layout", "/time", "/components", "/components/icon-tile", "/components/button", "/components/toggle", "/components/text-field", "/components/nav-bar", "/components/night-calendar", "/components/cloud-bar", "/components/sky-hero", "/components/visibility-card", "/components/moon-card", "/components/conditions-card", "/components/highlights", "/components/sky-state", "/components/conditions-graph", "/components/cloud-cover-graph", "/components/object-graph", "/sky-science", "/zone-scale", "/light-pollution", "/sky-brightness", "/sky-states", "/weather-clouds", "/aurora-chance", "/planets-sky", "/graphs", "/offline", "/catalogue-paths", "/components/theme", "/components/pressable", "/components/focus-and-hit-targets", "/components/spinner", "/components/pill", "/components/rating-bars", "/components/screen", "/components/startup", "/components/list-row", "/components/choice-group", "/components/readout", "/components/status", "/components/toast", "/components/sheet", "/components/dialog", "/components/graph-primitives", "/components/graph-legend", "/components/graph-chrome", "/components/hourly-forecast", "/components/search-group", "/components/scope-line", "/components/guidance-card", "/components/event-row", "/components/sky-map", "/components/sky-map-header", "/components/sky-path-panel", "/components/sky-compass", "/privacy", "/terms", "/accreditation"];
-const LABELS = ["Introduction", "Colour stops", "Opacity ladder", "Gradients", "Spacing", "Typography", "Layout and size", "Time", "Overview", "Icon tile", "Button", "Toggle", "Text field", "Nav bar", "Night calendar", "Cloud bar", "Sky hero", "Visibility card", "Moon card", "Conditions card", "Highlights feed", "Sky state background", "Conditions graph", "Cloud cover graph", "Object visibility graph", "Overview", "Zone scale", "Light pollution data", "Moonlight and sky brightness", "Sky states", "Weather and clouds", "Aurora chance", "Planets and the sky", "Graphs", "Offline and sync", "Catalogue lookup", "Theme", "Pressable", "Focus and hit targets", "Spinner", "Pill", "Rating bars", "Screen", "Startup", "List row", "Choice group", "Readout", "Status", "Toast", "Sheet", "Dialog", "Graph primitives", "Graph legend", "Graph chrome", "Hourly forecast", "Search group", "Scope line", "Guidance card", "Event row", "Sky Map", "Sky Map header", "Sky path panel", "Sky compass", "Privacy Policy", "Terms of Service", "Accreditation"];
+const PAGES = ["/", "/colour-stops", "/opacity-ladder", "/gradients", "/spacing", "/typography", "/layout", "/time", "/components", "/components/icon-tile", "/components/button", "/components/toggle", "/components/text-field", "/components/nav-bar", "/components/night-calendar", "/components/cloud-bar", "/components/sky-hero", "/components/visibility-card", "/components/moon-card", "/components/conditions-card", "/components/highlights", "/components/sky-state", "/components/conditions-graph", "/components/cloud-cover-graph", "/components/object-graph", "/sky-science", "/zone-scale", "/light-pollution", "/sky-brightness", "/sky-states", "/weather-clouds", "/aurora-chance", "/planets-sky", "/graphs", "/offline", "/catalogue-paths", "/components/theme", "/components/pressable", "/components/focus-and-hit-targets", "/components/spinner", "/components/pill", "/components/rating-bars", "/components/screen", "/components/startup", "/components/list-row", "/components/choice-group", "/components/readout", "/components/status", "/components/toast", "/components/sheet", "/components/dialog", "/components/graph-primitives", "/components/graph-legend", "/components/graph-chrome", "/components/hourly-forecast", "/components/search-group", "/components/scope-line", "/components/guidance-card", "/components/event-row", "/components/event-list", "/components/sky-map", "/components/sky-map-header", "/components/sky-path-panel", "/components/sky-compass", "/privacy", "/terms", "/accreditation"];
+const LABELS = ["Introduction", "Colour stops", "Opacity ladder", "Gradients", "Spacing", "Typography", "Layout and size", "Time", "Overview", "Icon tile", "Button", "Toggle", "Text field", "Nav bar", "Night calendar", "Cloud bar", "Sky hero", "Visibility card", "Moon card", "Conditions card", "Highlights feed", "Sky state background", "Conditions graph", "Cloud cover graph", "Object visibility graph", "Overview", "Zone scale", "Light pollution data", "Moonlight and sky brightness", "Sky states", "Weather and clouds", "Aurora chance", "Planets and the sky", "Graphs", "Offline and sync", "Catalogue lookup", "Theme", "Pressable", "Focus and hit targets", "Spinner", "Pill", "Rating bars", "Screen", "Startup", "List row", "Choice group", "Readout", "Status", "Toast", "Sheet", "Dialog", "Graph primitives", "Graph legend", "Graph chrome", "Hourly forecast", "Search group", "Scope line", "Guidance card", "Event row", "Event list", "Sky Map", "Sky Map header", "Sky path panel", "Sky compass", "Privacy Policy", "Terms of Service", "Accreditation"];
 const PHI = (1 + Math.sqrt(5)) / 2;
 
 function fail(message) {
@@ -394,7 +394,9 @@ function eventRowComponentChecks() {
   assert(count(tsx, "<AppListRow") === 1 && count(dart, "AstrListRow(") === 1, "event row: exactly one list row in each implementation");
   assert(/titleMaxLines=\{null\}/.test(tsx) && /titleMaxLines: null/.test(dart), "event row: the name wraps in full (titleMaxLines null) in React and Flutter");
   assert(/decorative/.test(tsx) && /decorative: true/.test(dart) && /round: true/.test(dart), "event row: the leading mark is the decorative round tile in React and Flutter");
-  assert(!/onClick|onPressed/.test(tsx.replace(/onClick=\{onMap\}/, "")) && count(dart, "onPressed: onMap") === 2, "event row: the row itself is never a button; the map button is the one control");
+  // The file also holds the event list (plan 19-08), whose Retry is a control; the row's own text ends where the list's types begin.
+  const rowTsx = tsx.slice(0, tsx.indexOf("export type EventListState"));
+  assert(!/onClick|onPressed/.test(rowTsx.replace(/onClick=\{onMap\}/, "")) && count(dart, "onPressed: onMap") === 2, "event row: the row itself is never a button; the map button is the one control");
   assert(tsx.includes("Show on Sky Map") && dart.includes("Show on Sky Map"), "event row: the map button's words must be the same in app-event.tsx and astr_event.dart");
   assert(tsx.includes('glyph="map"') && /TablerIcons\.map\b/.test(dart), "event row: the map glyph must be in both implementations");
   assert(/hasMap \?/.test(tsx) && /onMap == null/.test(dart), "event row: no map button and no placeholder without an object");
@@ -407,6 +409,33 @@ function eventRowComponentChecks() {
 }
 
 // The ISS visibility port and its shared cases are held by their own script.
+function eventListComponentChecks() {
+  const tsx = readFileSync(join(ROOT, "src/components/app/app-event.tsx"), "utf8");
+  const dart = readFileSync(join(ROOT, "content/flutter/astr_event.dart"), "utf8");
+  const css = readFileSync(join(ROOT, "src/components/app/app-ui.css"), "utf8");
+  const mirror = join(ROOT, "..", "lib/core/design/astr_event.dart");
+  if (existsSync(mirror)) assert(Buffer.compare(readFileSync(mirror), readFileSync(join(ROOT, "content/flutter/astr_event.dart"))) === 0, "lib/core/design/astr_event.dart differs from content/flutter/astr_event.dart");
+  const states = ["loading", "events", "empty", "failure", "unsupported", "noNight"];
+  assert(states.every((s) => tsx.includes(`"${s}"`)), "event list: React must name all six states");
+  const dartEnum = dart.slice(dart.indexOf("enum AstrEventListState"), dart.indexOf("}", dart.indexOf("enum AstrEventListState")));
+  assert(states.every((s) => new RegExp(`\\b${s},`).test(dartEnum)), "event list: Flutter must name all six states");
+  assert(tsx.includes("Couldn\u2019t load this information. Try again.") && dart.includes("Couldn\u2019t load this information. Try again."), "event list: the failure words must be the same in React and Flutter");
+  assert(tsx.includes('"Date not supported"') && dart.includes("'Date not supported'"), "event list: the unsupported words must be the same in React and Flutter");
+  assert(/AppSectionHeader/.test(tsx) && /AppSpinner/.test(tsx) && /AstrSectionHeader\(/.test(dart) && /AstrSpinner\(/.test(dart), "event list: the section header with a spinner while loading in both");
+  assert(/onRetry &&/.test(tsx) && /onRetry != null/.test(dart) && /icon="replay"/.test(tsx) && /TablerIcons\.rotate/.test(dart), "event list: a Retry only when it can recover, the replay icon, in both");
+  assert(/drawsGroups/.test(tsx) && /only the events and noNight states draw rows/.test(dart), "event list: rows are drawn only in the events and noNight states");
+  assert(/aria-hidden="true"/.test(tsx) && /aria-label=\{group\.label\}/.test(tsx) && /ExcludeSemantics/.test(dart) && /label: group\.label/.test(dart), "event list: a dated group is a labelled region and the date column is hidden from assistive technology");
+  assert(/@container \(max-width: 300px\)/.test(css) && /_besideWidth = AstrSize\.mark \+ AstrSpace\.f13 \+ AstrLayout\.w233/.test(dart), "event list: the narrow form (date above the group) must match in CSS and Flutter");
+  const listTsx = tsx.slice(tsx.indexOf("export type EventListState"));
+  const listDart = dart.slice(dart.indexOf("enum AstrEventListState"));
+  assert(!/<AppEventRow|<AppListRow/.test(listTsx) && !/AstrEventRow\(|AstrListRow\(/.test(listDart.replace(/\/\/\/.*$/gm, "")), "event list: the list draws no row of its own; the screen passes the event rows in");
+  assert(!/Color\(0x|Colors\.|fontSize:|fontWeight:/.test(dart), "astr_event.dart: no colour, font size or weight literal");
+  const page = readFileSync(join(ROOT, "content/components/event-list.mdx"), "utf8");
+  for (const needle of ["never share words", "labelled region", "once", "Clouds not included", "No events tonight", "No events in these seven nights", "The sky does not get dark enough", "Date not supported", "Couldn\u2019t load this information. Try again.", "OPEN 8", "OPEN 9", "OPEN 10", "Proposal", "301", "320", "sentence case"])
+    assert(page.includes(needle), `event-list.mdx lacks "${needle}"`);
+  ok("event list: the same six states and words in React and Flutter, rows only where a state allows them, a labelled region per date, the narrow form matching, the mirror byte for byte, the page states the contract");
+}
+
 function issVisibilityChecks() {
   const run = spawnSync(process.execPath, [join(ROOT, "scripts/check-iss-visibility.mjs")], {
     encoding: "utf8",
@@ -869,6 +898,7 @@ function staticChecks() {
   searchComponentChecks();
   guidanceComponentChecks();
   eventRowComponentChecks();
+  eventListComponentChecks();
 
   for (const name of ["introduction", "colour-stops", "opacity-ladder", "gradients", "spacing", "typography", "layout", "components", "sky-science", "zone-scale", "light-pollution", "sky-brightness", "sky-states", "weather-clouds", "aurora-chance", "planets-sky", "graphs", "offline", "catalogue-paths"]) {
     const src = readFileSync(join(ROOT, `content/${name}.mdx`), "utf8");

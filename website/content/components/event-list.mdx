@@ -1,0 +1,85 @@
+export const meta = {
+  title: "Event list", group: "Components",
+  description: "The events section shared by Home's Events of today and Forecast's Upcoming events: the section header, the event rows under it, one date column per date group, and six states that never share words: loading, events, empty, failure, unsupported and no night.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="event-list" values={{ state: "events", dates: true }} /><ComponentPreview name="event-list" values={{ state: "events", dates: false }} /><ComponentPreview name="event-list" values={{ state: "events", dates: true, noWeather: true }} /><ComponentPreview name="event-list" values={{ state: "loading", dates: true }} /><ComponentPreview name="event-list" values={{ state: "empty", dates: true }} /><ComponentPreview name="event-list" values={{ state: "empty", dates: false }} /><ComponentPreview name="event-list" values={{ state: "failure", dates: true, retry: true }} /><ComponentPreview name="event-list" values={{ state: "failure", dates: true, retry: false }} /><ComponentPreview name="event-list" values={{ state: "unsupported", dates: true }} /><ComponentPreview name="event-list" values={{ state: "unsupported", dates: false }} /><ComponentPreview name="event-list" values={{ state: "no-night", dates: true }} /><ComponentPreview name="event-list" values={{ state: "no-night", dates: false }} /><ComponentPreview name="event-list" values={{ state: "events", dates: true, narrow: true }} /><ComponentPreview name="event-list" values={{ state: "events", dates: true, large: true }} /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="event-list" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_event.dart" symbols={["AstrEventListState", "AstrEventGroup", "AstrEventList"]} />}>
+<ReactExcerpt file="src/components/app/app-event.tsx" symbols={["AppEventList"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-event-list", ".app-event-groups", ".app-event-group", ".app-event-group.is-dated", ".app-event-rows", ".app-event-date", ".app-event-status", ".app-event-pill"]} />
+</CodeTabs>
+Every event, date, time and window in the previews is made up to show the layout. Nothing is observed: no ephemeris, forecast or place is behind a row and no event is being judged. The list draws what the screen gives it. The screen builds the rows (each an [Event row](/components/event-row)), words the dates and the captions, and decides which of the six states the section is in; the list never computes, compares, sorts or rounds anything, and it holds no event data of its own.
+
+The list is the [Section header](/components/screen) named by the screen, such as Events of today or Upcoming events, with the event rows under it, 8 apart. While it loads, the header's trailing slot holds the [Spinner](/components/spinner). There is no outer card, no count and no See all: the rows are the cards. Home shows one flat group, the selected night's events in time order, with no date column. Forecast shows the seven nights after the selected night as date groups in date order, 13 apart, each with its date column. Home and Forecast are the same component, so a state reads the same on both.
+
+The six states are separate, and each has its own words so that one is never mistaken for another. An outage is never worded as an empty period, and a night with no darkness is never worded as an unsupported date.
+
+| State | What shows | Words |
+| --- | --- | --- |
+| Loading | The header and its spinner; no rows | None |
+| Events | The date groups, or the one flat group | The rows' own |
+| Empty | The header and one muted caption line; no rows | Home: No events tonight. Forecast: No events in these seven nights |
+| Failure | The header and one quiet info pill; a small Retry beside it only when the failure can recover | Couldn’t load this information. Try again. |
+| Unsupported | The header and one quiet info pill, or that pill alone inside the date group that is not supported | Date not supported |
+| No night | The header, one quiet info pill under it, then the informational events as normal; rateable events show no verdict, only the name | Home: The sky does not get dark enough tonight. Forecast, per date: The sky does not get dark enough |
+
+The failure and unsupported words are the app's existing words (the Home hero's load failure and the Moon card's short pill) and are fixed in the component, so both screens and both implementations say the same. The empty and no-night captions are the screen's to word and are passed in; the owner signed these off as written (OPEN 9). Home's no-night words already exist on the highlights feed; the Forecast words for a date are new.
+
+Rows only appear in the events and no-night states, and a list given rows in any other state refuses them, so a new place or night that is still loading never shows the previous rows. A valid empty period is a caption and never a pill, and a failure is a pill and never a caption: that difference is what tells a quiet night from a broken source.
+
+A night with no usable weather keeps its clear-sky tags, and each row carries its own note, Clouds not included, exactly as the Objects rows do (the owner chose the per-row note, OPEN 8). The list adds no section pill for it and no word of its own, so a date with weather and a date without it sit in the same list and each row says what it knows. A rateable event that is blocked entirely by cloud still shows Too cloudy from its row, distinct from Not visible and from weather being missing.
+
+The date column belongs to the date group. It shows the weekday, the day number and the month once, at the first row of the group, and the group's other rows sit under an empty cell of the same width, so every row of a group keeps one left edge. One event or many reads the same. The weekday and month are the label step in the muted role and the day number is the title step. The caller words the date in the observer's local calendar and sets its case; the column draws it as given and never changes case. Proposal, for the owner's OPEN 10: the column is at least 55 wide (the mark's width), grows if the text needs more so a word is never wrapped or cut, and the words are in sentence case such as Thu 14 Jan, because the design system sets no label in capitals. The reference's capitals are not used.
+
+Each date group is one labelled region named by its full date, such as Thursday 14 January. A screen reader hears the date once, as the region's name, and not at every row: the column's own words are drawn and hidden from assistive technology. A flat group with no date has no region, since the section header already names it.
+
+The narrow form follows the arithmetic. The column (55) and its gap (13) leave very little for a name on a narrow phone, so the list only puts the date beside its rows while the rows keep at least 233, the narrow column the [Event row](/components/event-row) is documented at, which is under 301 wide for the whole group. Under that width the date moves above its group as one line, the weekday, the day number and the month side by side, and the rows take the full width. Proposal, for the owner's OPEN 10: acceptance is judged at 320 logical pixels, which is the stacked form, and at a wider phone for the side-by-side form. Large text grows the column and the rows and never scrolls sideways.
+
+The Retry in the failure state is the small replay icon of [Status](/components/status), named by the screen and given only when the failure can recover. Pressing it is the screen's cue to show the loading state, so it is gone and cannot be pressed twice. An unsupported date is never recoverable and never has one.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["title", "title", "The section title, such as Events of today or Upcoming events. Required."],
+  ["state", "state: AstrEventListState", "One of loading, events, empty, failure, unsupported and noNight. Required. Only events and noNight draw rows."],
+  ["groups: EventGroup[]", "groups: List<AstrEventGroup>", "The date groups, in date order, or one flat group. Refused in any other state."],
+  ["caption", "caption", "The caption line of the empty state, or the pill words of the no-night state. Required for those two states; the screen words it."],
+  ["onRetry", "onRetry", "Called by the Retry of the failure state. Omitted when the failure cannot recover, so no Retry is drawn."],
+  ["retryLabel = Retry", "retryLabel = 'Retry'", "The Retry's accessible name."],
+  ["group.label, weekday, day, month", "label, weekday, day, month", "The full date that names the region and the three words of the date column, given together or not at all. A group with none is the flat Home group."],
+  ["group.rows", "rows", "The event rows of the date, in time order (each an Event row). Empty for an unsupported date."],
+  ["group.note", "note", "One quiet info pill before the rows, such as the Forecast no-night words for that date."],
+  ["group.unsupported", "unsupported", "The date is not supported: the pill Date not supported replaces the rows."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Section header", ".app-section-header (type step -2, muted)", "AstrSectionHeader", "Not used by a screen yet; the highlights feed draws its own"],
+  ["Loading spinner", ".app-spinner in the header's trailing slot", "AstrSpinner", "Not used by a screen yet"],
+  ["Gap between header and content, and between rows", "--spacing-f8", "AstrSpace.f8", "Not used by a screen yet"],
+  ["Gap between date groups, and between the date column and its rows", "--spacing-f13", "AstrSpace.f13", "Not used by a screen yet"],
+  ["Date column width", ".app-event-date, at least --spacing-f55", "AstrSize.mark (55) as the least width", "Not used by a screen yet"],
+  ["Weekday and month", ".app-label-sm", "AstrText.labelSm", "Not used by a screen yet"],
+  ["Day number", ".app-title", "AstrText.title", "Not used by a screen yet"],
+  ["Narrow form: date above the group", "container width under 301, the column (55), its gap (13) and the narrow column (233)", "AstrSize.mark plus AstrSpace.f13 plus AstrLayout.w233", "Not used by a screen yet"],
+  ["Gap in the stacked date line", "--spacing-f5", "AstrSpace.f5", "Not used by a screen yet"],
+  ["Caption of an empty period", ".app-label-sm", "AstrText.labelSm", "Not used by a screen yet"],
+  ["Failure, unsupported and no-night pill", "the quiet info pill", "AstrPill(quiet: true, info: true)", "Not used by a screen yet"],
+  ["Retry", "the small replay tile in a 55 hit area", "AstrBusyAction with TablerIcons.rotate", "The Atmospherics graph and the moon card use the same Retry"],
+  ["The row", "the Event row", "AstrEventRow", "Not used by a screen yet; the highlights feed draws its own"],
+]} /></DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
+
+<DocTiming
+  note="The list adds no movement of its own. Its parts follow their own pages:"
+  rows={[
+    { moves: "The loading spinner turns", step: "f89", curve: "linear" },
+    { moves: "Hover lift and press squeeze of a row's map button, and their release", step: "f13", curve: "orbit-out" },
+    { moves: "Glow of a row's map button on hover and press", step: "f21", curve: "orbit-out" },
+  ]}
+  reduced="Reduced motion removes the map button's lift and squeeze and keeps its glow, and stills the spinner. The rows, the date column and the pills never move."
+/>
+
+A state replaces the one before it in place and never animates in, so nothing moves under a finger.
+
+</DocSection>

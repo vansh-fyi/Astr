@@ -656,6 +656,21 @@
 /* The event row (AstrEventRow): a static list row whose leading mark is a decorative icon tile made fully round, as the nav bar's centre action is. Everything else is the list row, the tag pill and the tile's own roles. */
 .app-event-row { width: 100%; min-width: 0; }
 .app-event-row .app-row-lead > .app-tile { border-radius: var(--radius-full); }
+/* The events section (AstrEventList): the section header, then one state, f8 apart. A date group is a labelled region of rows f8 apart; with a date it is the date column (weekday, day number and month, once per group, nowrap, at least the 55 mark wide) then the rows, f13 apart. Where the rows would be narrower than the narrow column (233) after the column and its gap (55 and 13, so under 301) the date moves above its group as one line. */
+.app-event-list { container-type: inline-size; display: grid; gap: var(--spacing-f8); width: 100%; min-width: 0; }
+.app-event-groups { display: grid; gap: var(--spacing-f13); min-width: 0; }
+.app-event-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacing-f8); min-width: 0; }
+.app-event-group.is-dated { grid-template-columns: auto minmax(0, 1fr); column-gap: var(--spacing-f13); }
+.app-event-rows { display: grid; gap: var(--spacing-f8); min-width: 0; }
+.app-event-date { display: grid; align-content: start; justify-items: start; min-width: var(--spacing-f55); white-space: nowrap; }
+.app-event-date > * { margin: 0; }
+.app-event-caption { margin: 0; }
+.app-event-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-f8) var(--spacing-f13); min-width: 0; }
+.app-event-pill { justify-self: start; min-width: 0; max-width: 100%; }
+@container (max-width: 300px) {
+  .app-event-group.is-dated { grid-template-columns: minmax(0, 1fr); }
+  .app-event-date { display: flex; align-items: baseline; gap: var(--spacing-f5); min-width: 0; }
+}
 .app-choice-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-f8); max-width: 100%; }
 .app-choice-group.is-scroll { flex-wrap: nowrap; overflow-x: auto; }
 .app-choice-group.is-scroll > * { flex: none; }
