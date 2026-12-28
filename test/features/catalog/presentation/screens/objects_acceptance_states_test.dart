@@ -1,0 +1,620 @@
+// Phase 19 acceptance (plan 19-25, D-09, UX-02) of Objects and object detail: the state cells that the audit in
+// .planning/ui-reviews/phase-19/astr-19-25-evidence.md found uncovered by the Phase 18 tests. Nothing here changes
+// a screen; the Phase 18 look is intended (18-POST-UAT-CHANGES.md) and these tests only pin what it already says.
+//
+//   1. Object detail, polar or no rise and set: both cells are `--:--` with exactly one short pill, never a time.
+//   2. An Objects row, the same polar day, in the row's own words.
+//   3. The Objects screen: loading, error, empty, and the search outcomes "No connection" and "Couldn't search
+//      right now", which no earlier test reached (CatalogueBodyKind had no test).
+//   4. The night-keyed visibility (D-11): a selected night at plus 10 is rated from the same sample set Home reads,
+//      and a change of night or place shows no earlier tag in the same frame.
+//
+// Every source is a fake: no network, disk, plugin or real timer is involved.
+import 'dart:async';
+
+import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/core/design/astr_feedback.dart';
+import 'package:astr/core/design/astr_list.dart';
+import 'package:astr/core/design/astr_widgets.dart';
+import 'package:astr/core/error/failure.dart';
+import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
+import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
+import 'package:astr/features/catalog/data/legacy/legacy_id_table.dart';
+import 'package:astr/features/catalog/data/repositories/catalogue_search_repository.dart';
+import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
+import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
+import 'package:astr/features/catalog/domain/entities/visibility_graph_data.dart';
+import 'package:astr/features/catalog/domain/identity/catalog_object.dart' show ObjectFamily;
+import 'package:astr/features/catalog/domain/identity/catalogue_search.dart';
+import 'package:astr/features/catalog/domain/identity/namespaced_alias.dart';
+import 'package:astr/features/catalog/domain/identity/object_id.dart';
+import 'package:astr/features/catalog/domain/repositories/i_catalog_repository.dart';
+import 'package:astr/features/catalog/presentation/providers/catalog_repository_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/catalogue_detail_sections_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/catalogue_recents_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/catalogue_search_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/catalogue_visibility_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/object_detail_notifier.dart';
+import 'package:astr/features/catalog/presentation/providers/rise_set_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/visibility_graph_notifier.dart';
+import 'package:astr/features/catalog/presentation/screens/catalog_screen.dart';
+import 'package:astr/features/catalog/presentation/screens/object_detail_screen.dart';
+import 'package:astr/features/catalog/presentation/widgets/object_list_item.dart';
+import 'package:astr/features/context/domain/entities/geo_location.dart';
+import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
+import 'package:astr/features/dashboard/domain/entities/hourly_forecast.dart';
+import 'package:astr/features/dashboard/domain/entities/weather_forecast.dart';
+import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart' show SkySampleSet;
+import 'package:astr/features/dashboard/presentation/providers/night_window_provider.dart' show selectedNightFrameProvider;
+import 'package:astr/features/dashboard/presentation/providers/sky_verdict_provider.dart' show skySamplesResultFamily, skySamplesResultProvider;
+import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart' show weatherSupportedWindowProvider;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fpdart/fpdart.dart' show Either, Left, Right;
+import 'package:timezone/data/latest.dart' as tz_data;
+
+import '../../../dashboard/presentation/widgets/conditions_card_test.dart' show FixedObserver;
+import '../providers/catalogue_visibility_provider_test.dart' show VisibilityRig, VisibilityTargets, VisibilityWeather;
+import '../providers/object_input_state_test.dart' show ObjectSky, computedDay;
+import 'object_detail_screen_test.dart' show FixedDetail, graphData, placedAt, tObject;
+
+/// Longyearbyen, 78.2 N: the Sun does not rise from late October to mid-February.
+const GeoLocation _longyearbyen = GeoLocation(latitude: 78.22, longitude: 15.65);
+
+/// The Sun's own day on 21 December 2026 at [_longyearbyen]: civil midday there is 11:00 UTC.
+final DateTime _polarDay = DateTime.utc(2026, 12, 21, 11);
+
+void main() {
+  setUpAll(tz_data.initializeTimeZones);
+
+  // ---- 1 and 2. Polar day or night for rise and set ------------------------------------------------------------
+
+  group('object detail: a polar day reads --:-- with one short pill', () {
+    /// The detail screen for [object] with every region but the events fixed, so the page asks for nothing else.
+    Future<void> pumpDetail(
+      WidgetTester tester, {
+      CelestialObject object = tObject,
+      GeoLocation place = _longyearbyen,
+      DateTime? selected,
+      DateTime? now,
+      FutureOr<CurrentInput<ObjectEvents>> Function(ObserverInputKey? key)? events,
+      IQualifiedObservingEphemeris? ephemeris,
+      Size size = const Size(390, 2400),
+      TextScaler scaler = TextScaler.noScaling,
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(
+        overrides: <Override>[
+          astrContextProvider.overrideWith(() => FixedObserver(place, date: selected ?? _polarDay, current: false)),
+          objectDetailNotifierProvider(object.id).overrideWith((Ref ref) => FixedDetail(ObjectDetailState(object: object))),
+          if (now != null) observerClockProvider.overrideWithValue(() => now),
+          catalogueVisibilityProvider.overrideWith((Ref ref, CatalogueVisibilityRequest request) => const CatalogueVisibilityRead.pending()),
+          if (ephemeris != null)
+            qualifiedObservingEphemerisProvider.overrideWithValue(ephemeris)
+          else
+            objectEventsResultProvider(ObjectEventsKey(object)).overrideWith((Ref ref) async =>
+                events!(ref.watch(objectEventsInputKeyProvider(ObjectEventsKey(object))))),
+          catalogueObjectPositionResultProvider(CatalogueObjectKey(object)).overrideWith((Ref ref) async =>
+              placedAt(ref.watch(catalogueObjectPositionInputKeyProvider(CatalogueObjectKey(object))))),
+          visibilityGraphResultProvider(object.id).overrideWith((Ref ref) async => CurrentInput<VisibilityGraphData>.ready(
+              ref.watch(visibilityGraphInputKeyProvider(object.id)), graphData(),
+              availability: Availability.available)),
+        ],
+        child: MaterialApp(
+          home: MediaQuery(
+              data: MediaQueryData(disableAnimations: true, textScaler: scaler),
+              child: ObjectDetailScreen(objectId: object.id)),
+        ),
+      ));
+      for (int i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    String cell(WidgetTester tester, String label) {
+      final AstrTimeCell c = tester.widget<AstrTimeCell>(find.ancestor(of: find.text(label), matching: find.byType(AstrTimeCell)));
+      return c.state == AstrDataState.loading ? 'Loading' : c.time ?? '--:--';
+    }
+
+    String? spoken(WidgetTester tester, String label) =>
+        tester.widget<AstrTimeCell>(find.ancestor(of: find.text(label), matching: find.byType(AstrTimeCell))).spoken;
+
+    /// The pills under the rise and set cells: the page's one explanation of them.
+    Finder pills() => find.descendant(
+        of: find.byType(AstrEventTimes), matching: find.byWidgetPredicate((Widget w) => w is AstrPill && w.info));
+
+    void noInventedTime(WidgetTester tester) {
+      for (final String label in <String>['RISES', 'SETS']) {
+        expect(cell(tester, label), '--:--', reason: label);
+      }
+      expect(find.descendant(of: find.byType(AstrEventTimes), matching: find.textContaining(RegExp(r'\d\d:\d\d'))), findsNothing,
+          reason: 'no time is drawn anywhere under the cells');
+      expect(find.byType(AstrStatus), findsNothing, reason: 'no status block in place of the cells');
+      expect(find.byWidgetPredicate((Widget w) => w is AstrBusyAction && w.label == 'Retry'), findsNothing,
+          reason: 'a confirmed answer is not retried');
+    }
+
+    testWidgets('a confirmed whole day below the horizon: --:-- in both cells and one pill that says so for today',
+        (WidgetTester tester) async {
+      await pumpDetail(tester,
+          now: _polarDay,
+          ephemeris: ObjectSky()..outcome = computedDay(_polarDay, whole: AstronomyHorizonState.alwaysBelow));
+      noInventedTime(tester);
+      expect(spoken(tester, 'RISES'), 'Stays below the horizon');
+      expect(spoken(tester, 'SETS'), 'Stays below the horizon');
+      expect(pills(), findsOneWidget, reason: 'exactly one short pill under the cells');
+      expect(tester.widget<AstrPill>(pills()).text, 'Mars stays below the horizon all day');
+      expect(find.text('Mars'), findsOneWidget, reason: 'the identity stays');
+    });
+
+    testWidgets('the same polar day on another date says so for the date, not for today', (WidgetTester tester) async {
+      await pumpDetail(tester,
+          now: _polarDay.add(const Duration(days: 30)),
+          ephemeris: ObjectSky()..outcome = computedDay(_polarDay, whole: AstronomyHorizonState.alwaysBelow));
+      noInventedTime(tester);
+      expect(pills(), findsOneWidget);
+      expect(tester.widget<AstrPill>(pills()).text, 'Mars stays below the horizon all day on this date');
+    });
+
+    testWidgets('neither a rise nor a set on a day that is not a whole-day state is two --:-- and one pill',
+        (WidgetTester tester) async {
+      await pumpDetail(tester,
+          now: _polarDay,
+          ephemeris: ObjectSky()..outcome = computedDay(_polarDay));
+      noInventedTime(tester);
+      expect(spoken(tester, 'RISES'), 'No rise today');
+      expect(spoken(tester, 'SETS'), 'No set today');
+      expect(pills(), findsOneWidget);
+      expect(tester.widget<AstrPill>(pills()).text, "Mars doesn't rise or set today");
+    });
+
+    testWidgets('at 320 wide and 200 percent text the polar day still reads whole, with the pill inside the column',
+        (WidgetTester tester) async {
+      await pumpDetail(tester,
+          now: _polarDay,
+          size: const Size(320, 2600),
+          scaler: const TextScaler.linear(2),
+          ephemeris: ObjectSky()..outcome = computedDay(_polarDay, whole: AstronomyHorizonState.alwaysBelow));
+      expect(tester.takeException(), isNull);
+      noInventedTime(tester);
+      expect(pills(), findsOneWidget);
+      final Rect pill = tester.getRect(pills());
+      expect(pill.left, greaterThanOrEqualTo(0));
+      expect(pill.right, lessThanOrEqualTo(320));
+    });
+  });
+
+  group("an Objects row: a polar day is the row's own words", () {
+    const CelestialObject star = CelestialObject(id: 'star', name: 'Star', type: CelestialType.star, iconPath: '', magnitude: 1.2);
+
+    Future<void> pumpRow(WidgetTester tester, AstronomyOutcome<DailyAstronomyEvents> outcome, {Size size = const Size(390, 600), double scale = 1}) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(
+        overrides: <Override>[
+          astrContextProvider.overrideWith(() => FixedObserver(_longyearbyen, date: _polarDay, current: false)),
+          objectEventsResultProvider(const ObjectEventsKey(star)).overrideWith((Ref ref) async => CurrentInput<ObjectEvents>.ready(
+              ref.watch(objectEventsInputKeyProvider(const ObjectEventsKey(star))), ObjectEvents(outcome),
+              availability: Availability.available)),
+        ],
+        child: MaterialApp(
+            home: MediaQuery(
+                data: MediaQueryData(disableAnimations: true, textScaler: TextScaler.linear(scale)),
+                child: Scaffold(body: ObjectListItem(object: star, onTap: () {})))),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    testWidgets('a whole day below the horizon reads Stays below the horizon, never a time', (WidgetTester tester) async {
+      await pumpRow(tester, computedDay(_polarDay, whole: AstronomyHorizonState.alwaysBelow));
+      expect(find.text('Stays below the horizon'), findsOneWidget);
+      expect(find.textContaining('--:--'), findsNothing);
+      expect(find.textContaining(RegExp(r'\d\d:\d\d')), findsNothing);
+    });
+
+    testWidgets('the polar line wraps at 320 wide and 200 percent text with no overflow', (WidgetTester tester) async {
+      await pumpRow(tester, computedDay(_polarDay, whole: AstronomyHorizonState.alwaysBelow), size: const Size(320, 800), scale: 2);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Stays below the horizon'), findsOneWidget);
+    });
+  });
+
+  // ---- 3. The Objects screen ---------------------------------------------------------------------------------
+
+  group('the Objects screen: loading, error, empty and the search outcomes', () {
+    const CelestialObject mars = CelestialObject(
+        id: 'mars', name: 'Mars', type: CelestialType.planet, iconPath: '', magnitude: 1, ephemerisId: 4);
+
+    Future<void> mount(
+      WidgetTester tester, {
+      required ICatalogRepository repository,
+      AsyncValue<List<CelestialObject>>? popular,
+      List<CatalogueRemoteSource> remotes = const <CatalogueRemoteSource>[],
+      _Clock? clock,
+      Size size = const Size(390, 844),
+      double scale = 1,
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final ProviderContainer container = ProviderContainer(overrides: <Override>[
+        catalogRepositoryProvider.overrideWithValue(repository),
+        astrContextProvider.overrideWith(() => FixedObserver(const GeoLocation(latitude: 28.6, longitude: 77.2))),
+        // The rows of this group are not the subject: the verdict and the rise and set have their own cases.
+        objectEventsStateProvider.overrideWith((Ref ref, ObjectEventsKey key) => const CurrentInput<ObjectEvents>.pending(null)),
+        catalogueRowTagProvider.overrideWith((Ref ref, CatalogueRowRef row) => null),
+        if (popular != null)
+          cataloguePopularProvider.overrideWith((Ref ref) => popular.when(
+                data: Future<List<CelestialObject>>.value,
+                loading: () => Completer<List<CelestialObject>>().future,
+                error: (Object e, StackTrace _) => Future<List<CelestialObject>>.error(e),
+              )),
+        if (clock != null) catalogueSearchClockProvider.overrideWithValue(clock),
+        catalogueOnlineAvailabilityProvider.overrideWithValue(const <ObjectFamily, bool>{
+          ObjectFamily.star: true,
+          ObjectFamily.smallBody: true,
+          ObjectFamily.artificialSatellite: true,
+        }),
+        catalogueSearchRepositoryProvider.overrideWith((Ref ref) => CatalogueSearchRepository(
+              locals: <CatalogueLocalSource>[PopularLocalSource(ref.watch(cataloguePopularIndexProvider))],
+              remotes: remotes,
+            )),
+      ]);
+      addTearDown(container.dispose);
+      await tester.pumpWidget(UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+              home: MediaQuery(
+                  data: MediaQueryData(disableAnimations: true, textScaler: TextScaler.linear(scale)), child: const CatalogScreen()))));
+      for (int i = 0; i < 6; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    testWidgets('loading: the category list is "Loading objects" while the repository has not answered',
+        (WidgetTester tester) async {
+      await mount(tester, repository: _Catalog.pending());
+      expect(find.text('Loading objects'), findsOneWidget);
+      expect(find.byType(AstrListRow), findsNothing);
+      expect(find.text('Celestial Objects'), findsOneWidget, reason: 'the header stays while the list loads');
+    });
+
+    testWidgets('loading: the Popular metadata not yet read is the same "Loading objects"', (WidgetTester tester) async {
+      await mount(tester,
+          repository: _Catalog(const <CelestialObject>[mars]), popular: const AsyncLoading<List<CelestialObject>>());
+      expect(find.text('Loading objects'), findsOneWidget);
+      expect(find.byType(AstrListRow), findsNothing);
+    });
+
+    testWidgets('error: a category list that cannot be read is "Objects unavailable" with the reason', (WidgetTester tester) async {
+      await mount(tester, repository: _Catalog.failing('Catalogue could not be read'));
+      expect(find.text('Objects unavailable'), findsOneWidget);
+      expect(find.text('Catalogue could not be read'), findsOneWidget);
+      expect(find.byType(AstrListRow), findsNothing, reason: 'a failure is never an empty list');
+      expect(find.text('No objects found'), findsNothing);
+    });
+
+    testWidgets('error: Popular metadata that cannot be read is "Objects unavailable", not an empty search', (WidgetTester tester) async {
+      await mount(tester,
+          repository: _Catalog(const <CelestialObject>[mars]),
+          popular: const AsyncError<List<CelestialObject>>('Popular objects could not be read', StackTrace.empty));
+      expect(find.text('Objects unavailable'), findsOneWidget);
+      expect(find.byType(AstrListRow), findsNothing);
+    });
+
+    testWidgets('empty: a category the catalogue lists nothing for is "No objects found", not a failure', (WidgetTester tester) async {
+      await mount(tester, repository: _Catalog(const <CelestialObject>[]));
+      expect(find.text('No objects found'), findsOneWidget);
+      expect(find.text('Objects unavailable'), findsNothing);
+    });
+
+    testWidgets('data: a category with objects lists them and no status', (WidgetTester tester) async {
+      await mount(tester, repository: _Catalog(const <CelestialObject>[mars]));
+      expect(find.widgetWithText(AstrListRow, 'Mars'), findsOneWidget);
+      expect(find.byType(AstrStatus), findsNothing);
+    });
+
+    /// Types [text] and lets the 600 ms pause pass, so every service is asked once.
+    Future<void> ask(WidgetTester tester, _Clock clock, String text) async {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pump();
+      for (int i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      clock.advance(const Duration(milliseconds: 600));
+      for (int i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+    }
+
+    List<_Remote> services(FailureReason reason, CatalogueSourceState state) => <_Remote>[
+          for (final String id in <String>['sesame', 'jpl_sbdb', 'celestrak_satcat'])
+            _Remote(id)..answer = (CatalogueSearchQuery q) => _failed(id, q, state, reason),
+        ];
+
+    testWidgets('offline: with every service offline and no local match the one status is "No connection"', (WidgetTester tester) async {
+      final _Clock clock = _Clock();
+      await mount(tester,
+          repository: _Catalog(const <CelestialObject>[mars]),
+          clock: clock,
+          remotes: services(FailureReason.offline, CatalogueSourceState.unavailable));
+      await ask(tester, clock, 'zzzzq');
+      expect(find.text('No connection'), findsOneWidget);
+      expect(find.text('No results found'), findsNothing, reason: 'an outage must never read as a miss');
+      expect(find.byType(AstrStatus), findsOneWidget);
+      expect(find.byType(AstrListRow), findsNothing);
+    });
+
+    testWidgets('unavailable: with every service failing and no local match the one status is "Couldn\'t search right now"',
+        (WidgetTester tester) async {
+      final _Clock clock = _Clock();
+      await mount(tester,
+          repository: _Catalog(const <CelestialObject>[mars]),
+          clock: clock,
+          remotes: services(FailureReason.providerUnavailable, CatalogueSourceState.unavailable));
+      await ask(tester, clock, 'zzzzq');
+      expect(find.text("Couldn't search right now"), findsOneWidget);
+      expect(find.text('No results found'), findsNothing, reason: 'an outage must never read as a miss');
+      expect(find.byType(AstrStatus), findsOneWidget);
+    });
+
+    testWidgets('both outcomes wrap inside 320 wide at 200 percent text', (WidgetTester tester) async {
+      final _Clock clock = _Clock();
+      await mount(tester,
+          repository: _Catalog(const <CelestialObject>[mars]),
+          clock: clock,
+          // As every other 200 percent test: tall enough that the free space under the field is not the subject (see
+          // the evidence file: at some heights between 568 and 844 the status has less room than its own height).
+          size: const Size(320, 2400),
+          scale: 2,
+          remotes: services(FailureReason.offline, CatalogueSourceState.unavailable));
+      await ask(tester, clock, 'zzzzq');
+      expect(find.text('No connection'), findsOneWidget);
+    });
+  });
+
+  // ---- 4. The night-keyed visibility (D-11) ------------------------------------------------------------------
+
+  group('the visibility of a selected night is the night-keyed sample set Home reads (D-11)', () {
+    final ObjectId siriusId = LegacyIdTable.genesis.canonicalFor(AliasNamespace.legacySeed, 'sirius')!;
+    const CelestialObject sirius = CelestialObject(
+        id: 'sirius', name: 'Sirius', type: CelestialType.star, iconPath: '', magnitude: -1.46, ra: 101.287, dec: -16.716);
+
+    /// 2026-10-21 is ten days after the rig's own today (2026-10-11), the last night the stepper allows.
+    final DateTime plus10 = DateTime.utc(2026, 10, 21, 20, 30);
+    final DateTime today = DateTime.utc(2026, 10, 11, 20, 30);
+
+    /// The scripted target is 50 degrees up for two hours from 22:00 UTC of [night]'s date, as on the rig's own night.
+    double Function(DateTime) upOn(DateTime night) {
+      final DateTime start = DateTime.utc(night.year, night.month, night.day, 22);
+      return (DateTime t) => !t.isBefore(start) && t.isBefore(start.add(const Duration(hours: 2))) ? 50 : -10;
+    }
+
+    final (DateTime, DateTime) coversPlus10 = (DateTime.utc(2026, 10, 9), DateTime.utc(2026, 10, 23));
+
+    CatalogueVisibilityRequest request(VisibilityRig rig) => rig.request(sirius, siriusId);
+
+    test('plus 10 with its own forecast is rated like any covered night, from the same samples as Home', () async {
+      final VisibilityRig rig = VisibilityRig(
+        clock: today,
+        selected: plus10,
+        isCurrentTime: false,
+        targets: VisibilityTargets()..altitude = upOn(plus10),
+        weather: _NightWeather(DateTime.utc(2026, 10, 21, 17)),
+        extra: <Override>[weatherSupportedWindowProvider.overrideWithValue((GeoLocation _) => coversPlus10)],
+      );
+      addTearDown(rig.dispose);
+      await rig.start();
+      rig.watch(request(rig));
+      await rig.settle();
+
+      final CatalogueVisibilityRead read = rig.read(request(rig));
+      expect(read.phase, CatalogueVisibilityPhase.settled);
+      expect(read.tag!.label, 'Excellent', reason: 'rated, not withheld because the night is far off');
+      expect(read.tag!.note, isNull, reason: 'its own cloud forecast covers the night, so nothing is excluded');
+
+      // The same night-keyed set Home reads: the member for the selected frame is the one the catalogue read.
+      final DateTime frame = rig.container.read(selectedNightFrameProvider)!;
+      expect(frame.day, 21, reason: 'the selected frame is the night of the 21st');
+      final CurrentInput<SkySampleSet> home = rig.container.read(skySamplesResultProvider).requireValue;
+      final CurrentInput<SkySampleSet> member = rig.container.read(skySamplesResultFamily(frame)).requireValue;
+      expect(home.value, member.value, reason: 'Home and the catalogue read one sample set');
+      expect(home.value!.nightStart.day, 21, reason: 'the samples are those of the plus 10 night, not of today');
+    });
+
+    test("plus 10 beyond the retained forecast keeps its clear-sky tag with Clouds not included, never today's clouds",
+        () async {
+      // Today's forecast is 95 percent cloud. If any of it leaked into the plus 10 night the tag would read Too cloudy.
+      final VisibilityRig rig = VisibilityRig(
+        clock: today,
+        selected: plus10,
+        isCurrentTime: false,
+        targets: VisibilityTargets()..altitude = upOn(plus10),
+        weather: VisibilityWeather()..cloud = 95,
+      );
+      addTearDown(rig.dispose);
+      await rig.start();
+      rig.watch(request(rig));
+      await rig.settle();
+
+      final CatalogueVisibilityRead read = rig.read(request(rig));
+      expect(read.tag!.label, isNot('Too cloudy'), reason: "today's cloud is never used for another night");
+      expect(read.tag!.label, 'Excellent');
+      expect(read.tag!.note, 'Clouds not included');
+    });
+
+    test('a change of night shows no earlier tag in the same frame, and the new night is its own answer', () async {
+      final VisibilityRig rig = VisibilityRig(
+        clock: today,
+        selected: today,
+        isCurrentTime: false,
+        targets: VisibilityTargets()..altitude = upOn(today),
+        weather: _NightWeather(DateTime.utc(2026, 10, 11, 17)),
+        extra: <Override>[weatherSupportedWindowProvider.overrideWithValue((GeoLocation _) => coversPlus10)],
+      );
+      addTearDown(rig.dispose);
+      await rig.start();
+      rig.watch(request(rig));
+      await rig.settle();
+      expect(rig.read(request(rig)).tag!.label, 'Excellent', reason: 'tonight is rated');
+
+      rig.move(plus10, isCurrentTime: false);
+      final CatalogueVisibilityRead first = rig.read(request(rig));
+      expect(first.tag, const CatalogueVisibilityTag('Checking visibility', quiet: true),
+          reason: "the first frame of the new night is pending, never tonight's Excellent");
+      await rig.settle();
+      // The target is up on the first night only, so the plus 10 night has no window.
+      expect(rig.read(request(rig)).tag!.label, 'Not visible', reason: 'the new night is its own calculation');
+    });
+
+    test('a change of place shows no earlier tag in the same frame', () async {
+      final VisibilityRig rig = VisibilityRig(
+        clock: today,
+        selected: today,
+        isCurrentTime: false,
+        targets: VisibilityTargets()..altitude = upOn(today),
+        weather: _NightWeather(DateTime.utc(2026, 10, 11, 17)),
+        extra: <Override>[weatherSupportedWindowProvider.overrideWithValue((GeoLocation _) => coversPlus10)],
+      );
+      addTearDown(rig.dispose);
+      await rig.start();
+      rig.watch(request(rig));
+      await rig.settle();
+      expect(rig.read(request(rig)).tag!.label, 'Excellent');
+
+      rig.move(today, isCurrentTime: false, place: const GeoLocation(latitude: 40, longitude: -3));
+      expect(rig.read(request(rig)).tag, const CatalogueVisibilityTag('Checking visibility', quiet: true),
+          reason: "the first frame of the new place is pending, never the old place's Excellent");
+      await rig.settle();
+    });
+  });
+}
+
+/// A forecast of 5 percent cloud for fourteen hours from [first], for the night that begins there.
+class _NightWeather extends VisibilityWeather {
+  _NightWeather(this.first);
+  final DateTime first;
+
+  @override
+  DataEnvelope<WeatherForecast> envelope() => DataEnvelope<WeatherForecast>(
+        availability: availability,
+        payload: WeatherForecast(
+          grid: const WeatherGrid(latitude: 51.5, longitude: 0, elevationM: 30),
+          hours: <HourlyForecast>[
+            for (int i = 0; i < hours; i++)
+              HourlyForecast(
+                time: first.add(Duration(hours: i)),
+                cloudCover: cloud,
+                temperatureC: 10,
+                humidity: 50,
+                windSpeedKph: 5,
+                seeingScore: 5,
+                seeingLabel: 'Good',
+              ),
+          ],
+        ),
+        provenance: const Provenance(provider: 'open-meteo', schemaVersion: 1),
+      );
+}
+
+/// The category list: [objects] for every category, or a read that waits or fails.
+class _Catalog implements ICatalogRepository {
+  _Catalog(this.objects)
+      : gate = null,
+        failure = null;
+  _Catalog.pending()
+      : objects = const <CelestialObject>[],
+        gate = Completer<void>(),
+        failure = null;
+  _Catalog.failing(String message)
+      : objects = const <CelestialObject>[],
+        gate = null,
+        failure = message;
+
+  final List<CelestialObject> objects;
+  final Completer<void>? gate;
+  final String? failure;
+
+  @override
+  Future<Either<Failure, List<CelestialObject>>> getObjectsByType(CelestialType type) async {
+    if (gate != null) await gate!.future;
+    final String? message = failure;
+    if (message != null) return Left<Failure, List<CelestialObject>>(CacheFailure(message));
+    return Right<Failure, List<CelestialObject>>(<CelestialObject>[
+      for (final CelestialObject o in objects)
+        if (o.type == type) o,
+    ]);
+  }
+
+  @override
+  Future<Either<Failure, List<CelestialObject>>> getAllObjects() async => Right<Failure, List<CelestialObject>>(objects);
+
+  @override
+  Future<Either<Failure, CelestialObject>> getObjectById(String id) async => const Left<Failure, CelestialObject>(CacheFailure('none'));
+
+  @override
+  Future<DataEnvelope<CelestialObject>> getObjectData(String id) => throw UnimplementedError();
+}
+
+/// A clock moved by hand: the 600 ms pause before the services are asked passes only when the test says so.
+final class _Clock implements CatalogueSearchClock {
+  DateTime time = DateTime.utc(2026, 12, 28, 20);
+  final List<({DateTime due, void Function() run, bool Function() live})> _timers =
+      <({DateTime due, void Function() run, bool Function() live})>[];
+
+  @override
+  DateTime now() => time;
+
+  @override
+  CatalogueSearchTimer schedule(Duration after, void Function() run) {
+    bool live = true;
+    _timers.add((due: time.add(after), run: run, live: () => live));
+    return CatalogueSearchTimer(() => live = false);
+  }
+
+  void advance(Duration by) {
+    time = time.add(by);
+    for (final ({DateTime due, void Function() run, bool Function() live}) t
+        in List<({DateTime due, void Function() run, bool Function() live})>.of(_timers)) {
+      if (t.live() && !t.due.isAfter(time)) {
+        _timers.remove(t);
+        t.run();
+      }
+    }
+  }
+}
+
+/// A service that answers every name the way [answer] says.
+final class _Remote implements CatalogueRemoteSource {
+  _Remote(this.id);
+
+  @override
+  final String id;
+  CatalogueSearchSourceResult Function(CatalogueSearchQuery query)? answer;
+
+  @override
+  bool handles(CatalogueSearchQuery query) => true;
+
+  @override
+  Future<CatalogueSearchSourceResult> search(CatalogueSearchQuery query,
+          {required CatalogueCancelToken cancel, String? cursorToken}) async =>
+      answer!(query);
+}
+
+CatalogueSearchSourceResult _failed(String id, CatalogueSearchQuery query, CatalogueSourceState state, FailureReason reason) =>
+    CatalogueSearchSourceResult(
+      sourceId: id,
+      state: state,
+      mode: query.mode,
+      queryKey: query.aliasKey,
+      namespace: query.namespace,
+      reason: reason,
+    );
