@@ -92,7 +92,7 @@ final FutureProvider<DataEnvelope<WeatherForecast>> weatherForecastProvider =
   );
 });
 
-/// The calendar window the weather cache retains for a place: today ±2 local
+/// The calendar window the weather cache retains for a place: today ±10 local
 /// days (docs/runtime-contracts.md, "Cache ownership"). A time outside it is
 /// unsupported coverage, not a transient outage, so Retry is not offered.
 final Provider<(DateTime, DateTime) Function(GeoLocation)> weatherSupportedWindowProvider =

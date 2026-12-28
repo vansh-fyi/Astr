@@ -30,7 +30,9 @@ class OpenMeteoWeatherService {
     throw Exception('Failed to fetch weather data');
   }
 
-  /// Request guard days for DST boundary offsets; the cache retains five local days.
+  /// Requests 11 past and 12 forecast days: one guard day each side of the
+  /// retained today plus or minus 10 local days (see `weatherWindow`), within the
+  /// provider's 16-day forecast maximum, so DST and zone offsets cannot leave a gap.
   Future<Map<String, dynamic>> getHourlyForecast(GeoLocation location) async {
     final Response<dynamic> response = await _dio.get<dynamic>(
       '${ApiConfig.weatherBaseUrl}/forecast',
@@ -39,8 +41,8 @@ class OpenMeteoWeatherService {
         'latitude': location.latitude,
         'longitude': location.longitude,
         'hourly': 'temperature_2m,relative_humidity_2m,cloud_cover,wind_speed_10m,weather_code',
-        'forecast_days': 4,
-        'past_days': 3,
+        'forecast_days': 12,
+        'past_days': 11,
         'timezone': 'auto',
         'timeformat': 'unixtime',
       },

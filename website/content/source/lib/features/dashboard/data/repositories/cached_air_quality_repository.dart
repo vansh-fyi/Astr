@@ -35,7 +35,7 @@ class _Stored {
 /// A sibling of [CachedWeatherRepository], deliberately not a refactor of it: the structure (one
 /// in-flight request per place, epoch-checked writes, backoff by failure class) is copied and its
 /// public backoff helpers are called directly. Retention is exactly the weather window (local
-/// midnight of today minus 2 days to local midnight of today plus 3 days), because air quality is
+/// midnight of today minus 10 days to local midnight of today plus 11 days), because air quality is
 /// only ever read for a day the weather also covers (D-08).
 ///
 /// Staleness is a label only (D-08a): a hour covered by the cache stays usable however old it is, and

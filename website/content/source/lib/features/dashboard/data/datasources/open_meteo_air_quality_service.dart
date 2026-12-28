@@ -20,9 +20,14 @@ class OpenMeteoAirQualityService {
   // ignore: prefer_int_literals
   static const double aodMax = 5.0;
 
-  /// Most hourly entries accepted in one response; a longer list is rejected, not truncated. The
-  /// request covers 7 days (168 hours), so 200 leaves headroom. A proposal, this one constant.
-  static const int maxHours = 200;
+  /// Most hourly entries accepted in one response; a longer list is rejected whole, never
+  /// truncated. The request covers 16 days (11 past plus 5 forecast, 384 hourly rows), so 400 leaves
+  /// headroom. A proposal, this one constant.
+  ///
+  /// CAMS global forecasts only about 4 days ahead, so hours beyond that arrive as nulls or are
+  /// absent. They are never extrapolated: the verdict computes them on the default optical depth and
+  /// the aerosol line shows `--:--` with one short pill (D-19, unchanged by the wider window).
+  static const int maxHours = 400;
 
   /// Fetches the hourly forecast for [location]. Returns the provider `grid`, UTC ISO `time` strings
   /// and the parallel nullable lists `usAqi` (`List<int?>`) and `aod550` (`List<double?>`).
@@ -37,8 +42,8 @@ class OpenMeteoAirQualityService {
         'longitude': location.longitude,
         'hourly': 'us_aqi,aerosol_optical_depth',
         'domains': domain,
-        'forecast_days': 4,
-        'past_days': 3,
+        'forecast_days': 5,
+        'past_days': 11,
         'timezone': 'auto',
         'timeformat': 'unixtime',
       },
