@@ -143,3 +143,31 @@ Directory for the downloaded wheels (new, empty before download, outside the rep
 | `pyerfa-2.0.1.5-cp39-abi3-macosx_11_0_arm64.whl` | 329,370 | `be1aeb70390dd03a34faf96749d5cabc58437410b4aab7213c512323932427df` | https://files.pythonhosted.org/packages/11/4a/31a363370478b63c6289a34743f2ba2d3ae1bd8223e004d18ab28fb92385/pyerfa-2.0.1.5-cp39-abi3-macosx_11_0_arm64.whl |
 
 Machine observation only, not an approval: each computed digest and byte count equals the `scripts/ephemeris/README.md` table (section Phase 11 position reference) and the digest and size in the PyPI JSON metadata. The comparison against the human-readable PyPI version pages is the Task 2 owner checkpoint and has not been done.
+
+## Tool install
+
+Owner approval (Task 2, 2026-12-28): all three digests match both the official PyPI version pages and the `scripts/ephemeris/README.md` table. Before installing, the on-disk SHA-256 of each wheel was recomputed and still equals the approved value.
+
+| Wheel | SHA-256 (approved, re-verified before install) |
+| --- | --- |
+| `spiceypy-8.2.0-cp314-cp314-macosx_11_0_arm64.whl` | `f356e910bc5a080a898e234c077cd7b500e29bd81215f8063d27698d48a6b55d` |
+| `numpy-2.5.4-cp314-cp314-macosx_14_0_arm64.whl` | `956555e0603a4d38019ae6925711cb9dc43195c076a928accf7ea5d50bddfe53` |
+| `pyerfa-2.0.1.5-cp39-abi3-macosx_11_0_arm64.whl` | `be1aeb70390dd03a34faf96749d5cabc58437410b4aab7213c512323932427df` |
+
+Interpreter: Python 3.14.6 (`/opt/homebrew/bin/python3.14`), virtual environment `/tmp/astr-spice-validation` (not committed).
+
+Install command, run from the wheel scratch directory, never from the network index:
+
+```
+/tmp/astr-spice-validation/bin/python -m pip install --no-index --no-deps wheels-scratch/*.whl
+```
+
+Result: `Successfully installed numpy-2.5.4 pyerfa-2.0.1.5 spiceypy-8.2.0`.
+
+Smoke test, `python -c "import spiceypy, numpy, erfa; print(spiceypy.__version__, numpy.__version__, erfa.__version__)"`:
+
+```
+8.2.0 2.5.4 2.0.1.5
+```
+
+Toolkit check: `(spiceypy.__version__, spiceypy.tkvrsn('TOOLKIT'))` is `('8.2.0', 'CSPICE_N0067')`, which equals `EXPECTED_TOOLKIT` in `scripts/ephemeris/generate_phase11_topocentric_reference.py`. No other package was installed and nothing was fetched from the network in this task.
