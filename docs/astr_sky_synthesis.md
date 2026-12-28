@@ -590,6 +590,13 @@ changes: the projection runs the model of §3 to §8 on the verdict's own inputs
   (`sky-verdict-6`); its provider key is the verdict's site night (the place, its time zone, the effective WGS84
   height and its source, and the observing frame) under the sample model. A set for another place, night, height
   or verdict model is never joined to a verdict.
+- **One night for every reader (Phase 19, plan 19-10).** The verdict and the samples are members of a family keyed
+  by place and frame date (`skyVerdictResultFamily`, `skySamplesResultFamily`); Home reads the member for the
+  selected frame and the Forecast reads the others, so every night's state and cause come from one code path. The
+  Moon's illuminated fraction is read at the observer's selected instant for the selected night and at the
+  night's 22:00 local evening (floored to the UTC hour for the key) for any other, so a night read as a row equals
+  the same night after it is selected. At most two nights gather their Moon and curves at once. See
+  `docs/runtime-contracts.md`, "The night is keyed by place and frame date".
 
 This is a projection of the existing model. It adds no physical claim, no limiting-magnitude threshold for any
 object and no state; scoring an object against these hours is a separate step with its own limits.
@@ -766,6 +773,10 @@ Seeing and transparency are separate (the weather spec). This layer uses only cl
 
 ## 15. Changelog
 
+- **1.3.2 (Phase 19, plan 19-10):** The verdict and the samples are available for any night (a place plus a frame
+  date); Home reads the selected night's member. The Moon is read at the selected instant for the selected night and
+  at the 22:00 local anchor for any other. No constant, formula, threshold or vector changed, and the model strings
+  stay `sky-verdict-6` and `sky-samples-1`.
 - **1.3.1 (Phase 18, plan 18-16):** Keyed hourly sky samples (§9). The verdict's hours are also exposed as a
   `SkySampleSet`: per hour, a forecast and a clear-sky baseline that share every input but the cloud, the real Sun
   and Moon altitude, the limiting magnitude and the cloud's saved time, with a labelled omission when the forecast
