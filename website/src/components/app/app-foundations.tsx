@@ -82,7 +82,7 @@ export function AppSectionHeader({ label, trailing }: { label: string; trailing?
 }
 
 /** The fields of the visibility slot of a list row (see RowVisibilityTag). */
-export type RowVisibility = { label: string; window?: string; note?: string; quiet?: boolean; spoken?: string };
+export type RowVisibility = { label: string; window?: string; note?: string; quiet?: boolean; spoken?: string; tone?: PillTone };
 
 /**
  * List row. A selected row is marked by the tone edge and wash and reported as selected (aria-pressed); `selectedLabel` is an optional pill, none by default.
@@ -122,11 +122,12 @@ export function AppListRow({ title, titleMaxLines = 1, subtitle, subtitleMaxLine
  * statement such as "Clouds not included". `quiet` is for a state with no verdict yet (Checking visibility, Brightness unknown): the
  * quiet statement pill, with the info mark, whose words wrap. `spoken` is heard in place of the whole slot; the default is the label,
  * the window and the note joined with commas, so a screen reader hears the state and the time once, inside the row's one name.
+ * `tone` is optional and tints the tag the way a toned pill is tinted (see AppPill); none by default, the untoned tag. A quiet slot ignores it. The caller supplies the tone from its one mapping, and the word stays the meaning.
  * The words drawn are hidden from assistive technology and one spoken reading replaces them, so the row has one name.
  */
-function RowVisibilityTag({ label, window, note, quiet = false, spoken, indented }: RowVisibility & { indented: boolean }) {
+function RowVisibilityTag({ label, window, note, quiet = false, spoken, tone, indented }: RowVisibility & { indented: boolean }) {
   const heard = spoken ?? [label, window, note].filter(Boolean).join(", ");
-  return <span className={`app-row-visibility${indented ? " is-indented" : ""}`}><span className="app-row-visibility-words" aria-hidden="true"><AppPill text={label} quiet={quiet} info={quiet} />{window && <span className="app-label-sm">{window}</span>}{note && <span className="app-label-sm">{note}</span>}</span><span className="app-sr-only">{heard}</span></span>;
+  return <span className={`app-row-visibility${indented ? " is-indented" : ""}`}><span className="app-row-visibility-words" aria-hidden="true"><AppPill text={label} quiet={quiet} info={quiet} tone={tone} />{window && <span className="app-label-sm">{window}</span>}{note && <span className="app-label-sm">{note}</span>}</span><span className="app-sr-only">{heard}</span></span>;
 }
 
 /**
