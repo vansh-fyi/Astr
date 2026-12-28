@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 19
 current_phase_name: Forecast and migrated-screen acceptance
-current_plan: 26
+current_plan: 27
 status: executing
-stopped_at: Completed 19-20-PLAN.md
-last_updated: "2026-12-28T12:22:52.505Z"
+stopped_at: Completed 19-24-PLAN.md
+last_updated: "2026-12-28T13:00:12.391Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 19 execution started
-state_head: 978e3e23fc2e4880e2ff1ce475a570b23a569bc9
+state_head: 4e7dfdbe4cd917bd70be016b9d3693af262ed8e0
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 185
-  completed_plans: 175
+  completed_plans: 176
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 26
+Current Plan: 27
 Total Plans in Phase: 35
 Phase: 19 (Forecast and migrated-screen acceptance) — EXECUTING
-Plan: 26 of 35
+Plan: 27 of 35
 Status: Ready to execute
 Last activity: 2026-12-28 — Phase 19 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
@@ -228,6 +228,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 19 P12 | 60min | 2 tasks | 13 files |
 | Phase 19 P18 | 1h30m | 3 tasks | 9 files |
 | Phase 19 P20 | 95min | 3 tasks | 16 files |
+| Phase 19 P24 | 2h30m | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -507,6 +508,7 @@ Recent decisions affecting current work:
 - [Phase 19]: OQ-6: lunar eclipses follow the NASA GSFC catalogue (Danjon enlargement 1.01, k 0.2724880); Moon at least 5 degrees up, shares 90/60/30/10 percent
 - [Phase 19]: OQ-4C: a lunar eclipse straddling two nights is listed under its greatest-eclipse night only
 - [Phase 19]: Plan 19-20: Sun and Earth radii for eclipses come from pinned NAIF pck00011.tpc because the NASA catalogue publishes none; effect at most 2.7 s on an ordinary eclipse
+- [Phase 19]: 19-24: the conditions graph's first and last time labels sit f8 inside the frame (fixed from the running app); the night of plus 10 is not fully inside the retained weather window (F1) and a Retry beyond the air-quality data (F2) are owner decisions
 
 ### Pending Todos
 
@@ -571,8 +573,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-28T12:22:52.072Z
-Stopped at: Completed 19-20-PLAN.md
+Last session: 2026-12-28T13:00:12.207Z
+Stopped at: Completed 19-24-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
