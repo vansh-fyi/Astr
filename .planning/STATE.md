@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 19
 current_phase_name: Forecast and migrated-screen acceptance
-current_plan: 10
+current_plan: 11
 status: executing
-stopped_at: Completed 19-03-PLAN.md
-last_updated: "2026-12-28T05:29:26.072Z"
+stopped_at: Completed 19-06-PLAN.md
+last_updated: "2026-12-28T05:51:35.245Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 19 execution started
-state_head: 10185220304403bffe745eeb2eda5cce2e759f67
+state_head: 81ab10ccfe4e441f8e769d7e24f6602cebb9e7ca
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 185
-  completed_plans: 159
+  completed_plans: 160
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 10
+Current Plan: 11
 Total Plans in Phase: 35
 Phase: 19 (Forecast and migrated-screen acceptance) — EXECUTING
-Plan: 10 of 35
+Plan: 11 of 35
 Status: Ready to execute
 Last activity: 2026-12-28 — Phase 19 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
@@ -212,6 +212,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 19 P10 | unmeasured | 3 tasks | 17 files |
 | Phase 19 P14 | 12min | 2 tasks | 9 files |
 | Phase 19 P03 | ~30m | 4 tasks | 2 files |
+| Phase 19 P06 | 95 min | 2 tasks | 15 files |
 
 ## Accumulated Context
 
@@ -470,6 +471,8 @@ Recent decisions affecting current work:
 - [Phase 19]: 19-14: an event is rated by clipping outside the Phase 18 scorer (intersected interval, exact geometry, overlapping sky hours); the settled evaluation is reference-free and re-projected at the reference instant
 - [Phase 19]: 19-14: eventVisibilityFamily is keyed by (frameDate, event) because no events provider exists to resolve an id; the key identity carries the event id
 - [Phase 19]: D-20 mechanism: owner chose B, bounded UTC-as-UT1 policy (rotationEndUtc 2027-05-20, verifiedUntil unchanged 2027-07-01)
+- [Phase 19]: 19-06: event row shows no occurrence time on a rateable row and uses 24-hour times (owner answered defaults for OPEN-3 and OPEN-5)
+- [Phase 19]: 19-06: AstrEventRow takes time or visibility, never both; the map button keeps its own semantics container so the row is never merged into a button
 
 ### Pending Todos
 
@@ -534,8 +537,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-28T05:29:25.905Z
-Stopped at: Completed 19-03-PLAN.md
+Last session: 2026-12-28T05:51:35.070Z
+Stopped at: Completed 19-06-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
