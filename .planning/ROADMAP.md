@@ -608,7 +608,7 @@ Plans:
 **Existing-plan mapping:** B5 remaining legacy cleanup; C2/C3/C5–C7 acceptance
 **Depends on:** Phases 10–18 for final integrated acceptance
 **Requirements:** UX-01, UX-02, UX-03
-**Plans:** 33/35 plans executed in 12 waves. Owner gates (checkpoint decisions, the Python tool install and the meteor-source clearance) sit inside the plans they affect and are recorded in 19-OWNER-DECISIONS.md.
+**Plans:** 34/35 plans executed in 12 waves. Owner gates (checkpoint decisions, the Python tool install and the meteor-source clearance) sit inside the plans they affect and are recorded in 19-OWNER-DECISIONS.md.
 
 Plans:
 **Wave 1**
@@ -665,7 +665,7 @@ Plans:
 - [x] 19-35-PLAN.md — Ship the cleared meteor table, or record that none ships (wave 10)
 
 **Wave 11** *(blocked on Wave 10 completion)*
-- [ ] 19-33-PLAN.md — Website component and science page reconciliation (wave 11)
+- [x] 19-33-PLAN.md — Website component and science page reconciliation (wave 11)
 
 **Wave 12** *(blocked on Wave 11 completion)*
 - [ ] 19-29-PLAN.md — Documentation reconciliation, full verification and the owner-gate ledger (wave 12)
