@@ -12,9 +12,11 @@ import 'dart:math' as math;
 
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
+import 'package:astr/core/engine/ephemeris/leap_seconds.dart';
 import 'package:astr/core/engine/ephemeris/small_body_propagation.dart';
 import 'package:astr/core/engine/ephemeris/spk_type2.dart';
 import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/data/jpl_operation_coverage.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
@@ -366,9 +368,17 @@ void main() {
         // Inside the window the answer depends on the sky, never on the age.
         for (final int sign in <int>[-1, 1]) {
           final DateTime inside = epoch.add(Duration(days: sign * days!));
-          if (inside.isBefore(DateTime.utc(2027, 2, 27))) {
+          // The earlier of the two coverage ends, read from the constants.
+          final DateTime coverageEnd = JplOperationCoverage.rotationEndUtc.isBefore(LeapSeconds.verifiedUntil)
+              ? JplOperationCoverage.rotationEndUtc
+              : LeapSeconds.verifiedUntil;
+          if (inside.isBefore(coverageEnd)) {
             expect(await sut.position(request(inside, orbit)), isA<CatalogueObservationComputed<CelestialPosition>>(),
                 reason: '$name $kind $inside');
+          } else {
+            // At or past the end the date itself is refused, never computed.
+            expect(await sut.position(request(inside, orbit)), isNot(isA<CatalogueObservationComputed<CelestialPosition>>()),
+                reason: '$name $kind $inside is not before $coverageEnd');
           }
           final DateTime outside = epoch.add(Duration(days: sign * days, seconds: sign * 60));
           expect(await sut.position(request(outside, orbit)), refused(CatalogueUnsupportedCause.orbitOutsideValidity),

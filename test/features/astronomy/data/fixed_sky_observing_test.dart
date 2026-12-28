@@ -11,11 +11,13 @@ import 'dart:typed_data';
 
 import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
 import 'package:astr/core/engine/ephemeris/fixed_sky_astrometry.dart';
+import 'package:astr/core/engine/ephemeris/leap_seconds.dart';
 import 'package:astr/core/engine/ephemeris/spk_type2.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/features/astronomy/data/jpl_astro_engine.dart';
 import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/data/jpl_operation_coverage.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
@@ -365,7 +367,11 @@ void main() {
   test('the Earth-rotation ceiling is exclusive on the record paths', () async {
     final AstronomyObserverSite site = _site('greenwich');
     final FixedSkyInput arcturus = _record('arcturus');
-    final DateTime ceiling = DateTime.utc(2027, 2, 27);
+    // The end of the Earth-rotation data, or of the verified UTC-TAI table when
+    // that comes first: read from the constants, never a literal date.
+    final DateTime ceiling = JplOperationCoverage.rotationEndUtc.isBefore(LeapSeconds.verifiedUntil)
+        ? JplOperationCoverage.rotationEndUtc
+        : LeapSeconds.verifiedUntil;
     final DateTime last = ceiling.subtract(const Duration(microseconds: 1));
     expect(await sut.fixedSkyPosition(input: arcturus, instant: last, site: site),
         isA<AstronomyComputed<AstronomySkyPosition>>());

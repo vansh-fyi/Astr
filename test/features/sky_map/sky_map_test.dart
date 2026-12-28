@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:astr/core/engine/ephemeris/leap_seconds.dart';
 import 'package:astr/features/astronomy/data/jpl_astro_engine.dart';
+import 'package:astr/features/astronomy/data/jpl_operation_coverage.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
@@ -123,7 +125,13 @@ void main() {
           lessThan(1e-8));
     }
     expect(SkyFrame.at(DateTime.utc(2026, 12, 8), 20, 75), isNotNull);
-    expect(SkyFrame.at(DateTime.utc(2027, 2, 27), 20, 75), isNull);
+    // At the end of the Earth-rotation data, or of the verified UTC-TAI table
+    // when that comes first, there is no frame; an instant before it still has one.
+    final DateTime end = JplOperationCoverage.rotationEndUtc.isBefore(LeapSeconds.verifiedUntil)
+        ? JplOperationCoverage.rotationEndUtc
+        : LeapSeconds.verifiedUntil;
+    expect(SkyFrame.at(end.subtract(const Duration(microseconds: 1)), 20, 75), isNotNull);
+    expect(SkyFrame.at(end, 20, 75), isNull);
     const SkyFrame frame =
         SkyFrame(SkyVector(1, 0, 0), SkyVector.north, SkyVector.up);
     expect(frame.horizontalDirection(0, 90).dot(frame.east), closeTo(1, 1e-12));

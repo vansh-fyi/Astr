@@ -11,11 +11,13 @@ import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_opacity.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
+import 'package:astr/core/engine/ephemeris/leap_seconds.dart';
 import 'package:astr/core/engine/ephemeris/spk_type2.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/features/astronomy/data/jpl_astro_engine.dart';
 import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/data/jpl_operation_coverage.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
@@ -304,12 +306,23 @@ void main() {
 
     testWidgets('past the Earth-rotation range the qualified phase stays while the Moon events are unsupported',
         (WidgetTester tester) async {
-      // 15 March 2027: UTC-TAI is verified (to 2027-07-01), Earth rotation is
-      // not (to 2027-02-27). The geocentric phase is supported; the
-      // topocentric Moon day is not.
+      // Midway between JplOperationCoverage.rotationEndUtc and
+      // LeapSeconds.verifiedUntil: UTC-TAI is verified, Earth rotation is not.
+      // The geocentric phase is supported; the topocentric Moon day is not.
+      final DateTime rotationEnd = JplOperationCoverage.rotationEndUtc;
+      final DateTime verifiedUntil = LeapSeconds.verifiedUntil;
+      if (!rotationEnd.isBefore(verifiedUntil)) {
+        // The two ends coincide (or rotation outlasts UTC-TAI): no date has
+        // UTC-TAI verified and Earth rotation not, and the next test, which
+        // reads LeapSeconds.verifiedUntil, covers the case.
+        markTestSkipped('no date lies between the Earth-rotation end and the UTC-TAI end');
+        return;
+      }
+      final DateTime between = rotationEnd.add(verifiedUntil.difference(rotationEnd) ~/ 2);
+      expect(between.isAfter(rotationEnd) && between.isBefore(verifiedUntil), isTrue);
       final ProviderContainer c = await pumpRoute(tester, JplAstroEngine(loadKernel: () async => kernel),
           events: JplObservingEphemeris(loadKernel: () async => kernel));
-      observer.select(date: DateTime.utc(2027, 3, 15, 20));
+      observer.select(date: between);
       for (int i = 0; i < 8; i++) {
         await tester.pump();
       }
@@ -323,7 +336,7 @@ void main() {
     testWidgets('a date past verified time data is not supported, with no Retry, on the production engine',
         (WidgetTester tester) async {
       final ProviderContainer c = await pumpRoute(tester, JplAstroEngine(loadKernel: () async => kernel));
-      observer.select(date: DateTime.utc(2027, 8, 1, 20));
+      observer.select(date: LeapSeconds.verifiedUntil.add(const Duration(days: 31, hours: 20)));
       for (int i = 0; i < 6; i++) {
         await tester.pump();
       }

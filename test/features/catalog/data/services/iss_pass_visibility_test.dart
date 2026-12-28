@@ -14,6 +14,7 @@ import 'dart:typed_data';
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
 import 'package:astr/core/engine/ephemeris/geodetic_site.dart';
+import 'package:astr/core/engine/ephemeris/leap_seconds.dart';
 import 'package:astr/core/engine/ephemeris/spk_type2.dart';
 import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
 import 'package:astr/features/astronomy/data/jpl_operation_coverage.dart';
@@ -455,15 +456,18 @@ void main() {
     });
 
     test('the last day of the verified coverage is still judged', () async {
+      // The end of the verified coverage is JplOperationCoverage.rotationEndUtc,
+      // or LeapSeconds.verifiedUntil when that comes first.
+      final DateTime end = JplOperationCoverage.rotationEndUtc.isBefore(LeapSeconds.verifiedUntil)
+          ? JplOperationCoverage.rotationEndUtc
+          : LeapSeconds.verifiedUntil;
+      final DateTime lastDay = end.subtract(const Duration(days: 1));
       final SatelliteOrbitInput late = _elements(<String, dynamic>{
         ...reference['elements'] as Map<String, dynamic>,
-        'epochUtc': '2027-02-26T00:00:00.000000Z',
+        'epochUtc': lastDay.toIso8601String(),
       });
-      final IssPredictions answer = (await sut().predictions(
-              ask(DateTime.utc(2027, 2, 26)), late, identity: _identity))
-          .computation!;
-      expect((answer.untilUtc, answer.horizon),
-          (DateTime.utc(2027, 2, 27).subtract(tick), SatelliteHorizon.timeCoverage));
+      final IssPredictions answer = (await sut().predictions(ask(lastDay), late, identity: _identity)).computation!;
+      expect((answer.untilUtc, answer.horizon), (end.subtract(tick), SatelliteHorizon.timeCoverage));
       expect(answer.passes, isNotEmpty);
       expect(answer.passes.where((IssPass p) => p.visibility is IssVisibilityUnknown), isEmpty);
     });

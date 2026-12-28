@@ -16,7 +16,9 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/core/engine/ephemeris/leap_seconds.dart';
 import 'package:astr/core/engine/ephemeris/sgp4_propagator.dart';
+import 'package:astr/features/astronomy/data/jpl_operation_coverage.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
@@ -550,8 +552,14 @@ void main() {
       final SatelliteObserving sut = SatelliteObserving.withElementAge(<SatelliteOrbitClass, Duration>{
         for (final SatelliteOrbitClass c in SatelliteOrbitClass.values) c: const Duration(days: 40000),
       });
+      // Straddles the end of the verified coverage, read from the constants:
+      // JplOperationCoverage.rotationEndUtc, or LeapSeconds.verifiedUntil when
+      // that comes first.
+      final DateTime coverageEnd = JplOperationCoverage.rotationEndUtc.isBefore(LeapSeconds.verifiedUntil)
+          ? JplOperationCoverage.rotationEndUtc
+          : LeapSeconds.verifiedUntil;
       final CatalogueObservation<List<GeometricPass>> late_ = await search(sut, orbit,
-          start: DateTime.utc(2027, 2, 26, 23), end: DateTime.utc(2027, 2, 27, 1));
+          start: coverageEnd.subtract(const Duration(hours: 1)), end: coverageEnd.add(const Duration(hours: 1)));
       expect((late_ as CatalogueObservationNotComputed<List<GeometricPass>>).outcome,
           isA<AstronomyDateUnsupported<List<GeometricPass>>>());
 
