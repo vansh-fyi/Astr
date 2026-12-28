@@ -25,6 +25,7 @@ import '../../domain/entities/weather.dart';
 import '../providers/air_quality_provider.dart';
 import '../providers/darkness_provider.dart';
 import '../providers/home_facts_provider.dart';
+import '../providers/night_window_provider.dart' show nightPlotResultFamily, selectedNightFrameProvider;
 import '../providers/prime_view_provider.dart';
 import '../providers/sky_verdict_provider.dart';
 import '../providers/space_weather_provider.dart'
@@ -521,7 +522,10 @@ class AtmosphericsSheet extends ConsumerWidget {
   /// Moon's curve and rises with it. A press while it reloads does nothing.
   static void retryNight(WidgetRef ref) {
     if (ref.read(nightPlotResultProvider).isLoading) return;
+    // The selected night is the family member Home's reader waits on (D-21): refresh both.
+    final DateTime? frame = ref.read(selectedNightFrameProvider);
     ref.invalidate(nightPlotResultProvider);
+    if (frame != null) ref.invalidate(nightPlotResultFamily(frame));
   }
 
   /// One local Retry for the Moon's curve alone, for a recoverable failure.
