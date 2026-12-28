@@ -587,7 +587,9 @@ file were supplied (`D-03-SOURCE` in `19-OWNER-DECISIONS.md`, and "D-03 meteor s
 `docs/catalogue-owner-gates.md`, which also lists the sources examined and what clearing needs). No shower value was
 typed from memory or taken from another app. `kMeteorShowersShipped` (`meteor_shower_finder.dart`) is therefore false:
 `defaultEventFinders()` leaves the finder out, the declared coverage does not list `meteorShower`, and no shower row
-reaches Home or Forecast. Plan 19-35 ships an asset only if a source is cleared, or records that none ships.
+reaches Home or Forecast. Plan 19-35 confirmed this outcome: no asset ships, `assets/events/meteor_showers.json` is
+absent, `NOTICE` carries no shower credit, and `test/features/events/data/meteor_shower_table_test.dart` ties the flag,
+the asset, `pubspec.yaml`, `NOTICE` and this section together so they cannot drift apart.
 
 **The engine is ready for the day a source is cleared.** It is tested only on a synthetic table
 (`test/fixtures/events/meteor_showers_test_table.json`: invented names, codes and numbers, marked synthetic, never
