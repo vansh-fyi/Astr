@@ -281,6 +281,8 @@ The generated React and Flutter snippets in the playgrounds were compared by han
 
 **Graphs page.** It was the stalest page. It listed the altitude graph and the cloud cover graph painter as "mock and unused" and described colours by the first-pass palette (faint white, indigo, blue, orange, light green, amber). Those widgets, the darkness card, the zone bar and the first-pass moon card were deleted in the migration. It now records them as removed, names every layer by design-system tone and stop (checked against `AstrGraphColors`), says the readout meters are drawn in the accent and do not change colour with the score, and describes rise and set, the hourly rows and the cloud bar as the observed place's and the selected hour's. The label sets describe the current visibility card and darkness readout. The prime-view, highlights and darkness constants were re-checked against `prime_view_calculator.dart`, `highlights_logic.dart` and `darkness_calculator.dart` and agree with the prose. **A live defect was fixed:** the page's second example used `tone="amber"`, which is not a tone, so the curve's colour resolved to `var(--color-undefined)`. It now uses `sodium-airglow`. The page's heights bullet (233, 178, 34) is the owner's edit and agrees with `AstrGraph`.
 
+*2026-12-28 (Phase 19 plan 19-16):* the Tonight's highlights stack named above (`highlights_logic.dart`, the provider, the entity and `HighlightsFeed`) was removed after Home moved to Events of today; this record is kept as written.
+
 ### Page-by-page disposition
 
 "Owner" means the page is an uncommitted owner edit or an untracked owner page. All dispositions are from reading the page against source and the audits above, not from a browser.

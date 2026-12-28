@@ -194,7 +194,7 @@ For every screen, in this order: confirm the components it needs exist, build th
 | Order | Screen | Components | Notes |
 | --- | --- | --- | --- |
 | C1 | Navigation shell | `AstrNavBar` bottom and top | Four working tabs and an active centre action that opens Sky Map above the shell and returns to the same tab. [Navigation component](../website/content/components/nav-bar.mdx) |
-| C2 | Home | Sky state background, hero label with zone, conditions card, visibility card, moon card, highlights feed, hourly list, weather summary | The hero shows the best window state, the chip shows now, the cause line is always present. |
+| C2 | Home | Sky state background, hero label with zone, conditions card, visibility card, moon card, Events of today (replaced the highlights feed in Phase 19 plan 16), hourly list, weather summary | The hero shows the best window state, the chip shows now, the cause line is always present. |
 | C3 | Atmospherics sheet | Conditions graph, cloud graph, tiles, hourly list | Prime view band near the top. Show the best window, not the old three-to-five-hour average. Twilight prediction is future scope. |
 | C4 | Objects (catalogue) and object detail sheet | Object list item, object visibility graph (both variants), time cells, stats | Depends on D1 contracts and D2–D5 capabilities. Include global search, aliases, partial/offline results, pack states and real observing windows; a hard-coded list is not acceptance. |
 | C5 | Forecast | Forecast day rows | Each day gets the night state and cause, not just cloud. |
@@ -208,7 +208,7 @@ For every screen, in this order: confirm the components it needs exist, build th
 ### Object visibility and the event calendar
 
 - **Phase 18, Objects.** Add a text visibility label to the object row using the same observer-specific guidance as object detail. Use the selected place and observing night. Show the next or current observing window in local time where supported. Account for the target's brightness and the observer's sky conditions so a planet above the horizon does not imply naked-eye visibility. Give missing photometry, unavailable positions and missing weather explicit states. Compute labels progressively for visible rows and reuse results for the same scientific inputs.
-- **Phase 19, Home.** Replace Tonight's highlights with **Events of today**. Use the selected observing night so an event after midnight can still belong to that night's list. Show the event name, local event time, and visibility or the best local viewing window when supported. Keep the event's occurrence time and its viewing window as separate facts. Use Astr's shared event rows and pills.
+- **Phase 19, Home (done in plan 19-16: Home shows Events of today and the highlights stack is deleted).** Replace Tonight's highlights with **Events of today**. Use the selected observing night so an event after midnight can still belong to that night's list. Show the event name, local event time, and visibility or the best local viewing window when supported. Keep the event's occurrence time and its viewing window as separate facts. Use Astr's shared event rows and pills.
 - **Phase 19, Forecast.** Add **Upcoming events** for the seven observing nights following Home's selected night. Group events by observing date and use the same rows, visibility guidance and state handling as Home. Use civil date arithmetic in the observer's zone. A valid empty period, a missing event catalogue and weather beyond forecast coverage each need their own state. When conditions cannot be forecast, show the astronomical window with weather marked unavailable.
 
 Home and Forecast need one event source with documented provenance, supported event types and date coverage. Use Astr's own qualified calculations or a source with redistribution terms. Evaluate overlapping visibility for events with multiple targets. Qualify the first event types against independent reference times, and test event ownership across midnight and DST, location and date changes, no-night cases and incomplete weather coverage. Asteria's public calendar and client code informed the feature structure. Astr uses its own observing model and component system.
@@ -344,7 +344,7 @@ Use this for the bridge in A4 and for reading old code. Do not add new code agai
 | `MoonPhaseCard`, `DataCard`, `TimeCard`, `SummaryText`, `SkyPortal`, `NebulaBackground`, `DashboardHeader`, `DashboardGrid` | check usage, then rebuild or delete | not documented yet |
 | `HeroConditionLabel` | hero label (page to write) | |
 | `HourlyForecastList`, `WeatherSummaryCard` | pages to write first | |
-| `HighlightsFeed` | migrated to `AstrHighlights` (website: Highlights feed); tonight's brightest objects | 2026-10-12 |
+| `HighlightsFeed` | migrated to `AstrHighlights` (website: Highlights feed); tonight's brightest objects. Removed in Phase 19 plan 16: Home shows Events of today, and `AstrHighlights` is retained, unused by a screen | 2026-10-12, removed 2026-12-28 |
 | `AtmosphericsSheet`, `CelestialDetailSheet` | sheet layouts (pages to write first) | |
 | `ObjectListItem` | page to write first | |
 | `LocationSheet`, locations and add-location screens, ToS and splash screens | rebuild from text field, button, toggle | |
