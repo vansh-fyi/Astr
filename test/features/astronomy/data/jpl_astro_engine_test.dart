@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
+import 'package:astr/core/engine/ephemeris/leap_seconds.dart';
 import 'package:astr/core/engine/ephemeris/spk_type2.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/providers/astronomy_observer_site_provider.dart';
@@ -181,8 +182,24 @@ void main() {
             .having((AstroCalculationFailure failure) => failure.kind, 'kind', AstronomyFailureKind.invalidInput));
   });
 
-  test('geocentric phase remains supported beyond the Earth-rotation limit', () async {
-    final DateTime cutoff = DateTime.utc(2027, 2, 27);
+  test('topocentric end is JplOperationCoverage.rotationEndUtc; the geocentric phase goes on to the leap-second limit',
+      () async {
+    final DateTime cutoff = JplOperationCoverage.rotationEndUtc;
+    const AstronomyObserverSite greenwich =
+        AstronomyObserverSite(latitudeDegrees: 51.48, longitudeDegrees: 0, timeZoneId: 'Europe/London');
+    final CelestialPosition lastSupported = _right(await sut.getPositionForSite(
+      body: CelestialBody.moon,
+      time: cutoff.subtract(const Duration(microseconds: 1)),
+      site: greenwich,
+    ));
+    expect(lastSupported.provenance?.earthRotation, isNotNull);
+    expect(
+        _left(await sut.getPositionForSite(body: CelestialBody.moon, time: cutoff, site: greenwich)),
+        isA<AstroDateUnsupportedFailure>().having(
+          (AstroDateUnsupportedFailure failure) => failure.limit,
+          'limit',
+          AstronomyCoverageLimit.earthRotation,
+        ));
     final Failure topocentric = _left(await sut.getPosition(
       body: CelestialBody.moon,
       time: cutoff,
@@ -202,7 +219,10 @@ void main() {
     expect(supported.provenance?.site, isNull);
     expect(supported.provenance?.height, isNull);
     expect(supported.provenance?.earthRotation, isNull);
-    for (final DateTime utc in <DateTime>[DateTime.utc(1971, 12, 31), DateTime.utc(2027, 7)]) {
+    final DateTime timeScaleEnd = LeapSeconds.verifiedUntil;
+    final DateTime lastGeocentric = timeScaleEnd.subtract(const Duration(microseconds: 1));
+    expect(_right(await sut.getMoonPhaseInfo(time: lastGeocentric)).illumination, inInclusiveRange(0, 1));
+    for (final DateTime utc in <DateTime>[DateTime.utc(1971, 12, 31), timeScaleEnd]) {
       expect(
           _left(await sut.getMoonPhaseInfo(time: utc)),
           isA<AstroDateUnsupportedFailure>().having(

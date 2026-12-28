@@ -23,7 +23,17 @@ class JplOperationCoverage {
 
   static final DateTime _utcTaiStart = DateTime.utc(1972);
   static final DateTime rotationStartUtc = DateTime.utc(2000);
-  static final DateTime rotationEndUtc = DateTime.utc(2027, 2, 27);
+
+  /// Exclusive end of the UTC-as-UT1 Earth-rotation range.
+  ///
+  /// Phase 11 measured the policy to 2027-02-27. Phase 19 plan 09 extends it to
+  /// the date continuous UTC takes effect (BIPM CGPM 28th meeting, Resolution 5,
+  /// 2026): until then |UT1 - UTC| stays below 0.9 s, which bounds the
+  /// hour-angle error of the policy at 13.54 arcsec. The extension is a stated
+  /// bound, not a measured comparison. The record is
+  /// docs/data/astronomy-phase-19-extension.json; a test asserts this value
+  /// equals it. A later extension cannot reuse this mechanism.
+  static final DateTime rotationEndUtc = DateTime.utc(2027, 5, 20);
   final DateTime? _rotationEndUtc;
 
   DateTime get _effectiveRotationEnd => _earlier(rotationEndUtc, _rotationEndUtc ?? rotationEndUtc);
