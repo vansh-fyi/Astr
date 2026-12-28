@@ -56,12 +56,56 @@ void main() {
   });
   tearDown(() async { repo.dispose(); await box.close(); await directory.delete(recursive: true); });
 
-  test('first fetch retains exactly today ±2 local days; derives current by timestamp', () async {
+  test('first fetch retains exactly today ±10 local days; derives current by timestamp', () async {
     final List<HourlyForecast> h = unwrap(await repo.getHourlyForecast(a));
-    expect(h.length, 120); expect(h.first.time, DateTime.utc(2026, 10, 9, 4));
+    expect(h.length, 504); expect(h.first.time, DateTime.utc(2026, 10, 1, 4));
     final weather = await repo.getWeather(a);
     expect(weather.isRight(), isTrue);
     verify(() => source.fetchForecast(a)).called(1);
+  });
+  test('a fetch covering the whole 21-night window reads available and never re-fires a refresh', () async {
+    final DataEnvelope<WeatherForecast> first = await repo.getForecast(a);
+    expect(first.availability, Availability.available);
+    expect(first.payload!.hours, hasLength(504));
+    // Inside the due interval a second read is served from the cache alone.
+    now = now.add(const Duration(minutes: 5));
+    final DataEnvelope<WeatherForecast> second = await repo.getForecast(a);
+    expect(second.availability, Availability.available);
+    await repo.getForecast(a);
+    verify(() => source.fetchForecast(a)).called(1);
+  });
+  test('an old narrow five-day entry reads partial, refills with one refresh and merges on the same grid', () async {
+    final (DateTime start, DateTime end) = weatherWindow(a, now);
+    final DateTime narrowStart = start.add(const Duration(days: 8));
+    final DateTime narrowEnd = start.add(const Duration(days: 13));
+    bool inNarrow(HourlyForecast h) => !h.time.isBefore(narrowStart) && h.time.isBefore(narrowEnd);
+    final List<HourlyForecast> narrow = allHours(a).where(inNarrow).toList();
+    expect(narrow, hasLength(120));
+    // The pre-widening cache: five local days only.
+    when(() => source.fetchForecast(a)).thenAnswer((_) async => ok(narrow));
+    await repo.getForecast(a);
+    final DateTime narrowFetched = now;
+    clearInteractions(source);
+    repo.dispose();
+    // A restart inside the due interval: the key carries no window, so the entry is found as it was.
+    now = now.add(const Duration(minutes: 5));
+    repo = CachedWeatherRepository(innerRepository: source, cacheBox: box, now: () => now);
+    expect(repo.cachedForecast(a)!.availability, Availability.partial);
+    expect(repo.cachedForecast(a)!.payload!.hours, hasLength(120));
+    // The provider now answers for the wider window, and the next read triggers one refresh.
+    when(() => source.fetchForecast(a)).thenAnswer((_) async => ok(allHours(a).where((HourlyForecast h) => !inNarrow(h)).toList()));
+    await repo.getForecast(a);
+    await repo.refreshForecast(a);
+    verify(() => source.fetchForecast(a)).called(1);
+    final DataEnvelope<WeatherForecast> refilled = repo.cachedForecast(a)!;
+    expect(refilled.availability, Availability.available);
+    expect(refilled.payload!.hours, hasLength(504));
+    expect(refilled.payload!.grid, grid);
+    // The old hours survived the merge with their own fetch time; the new ones carry the new one.
+    expect(refilled.payload!.hours.firstWhere(inNarrow).lastUpdated, narrowFetched);
+    expect(refilled.payload!.hours.first.lastUpdated, now);
+    await repo.getForecast(a);
+    verifyNever(() => source.fetchForecast(a));
   });
   test('concurrent callers share a request and cached rendering does not wait for refresh', () async {
     final Completer<DataEnvelope<WeatherForecast>> pending = Completer<DataEnvelope<WeatherForecast>>();
@@ -84,7 +128,7 @@ void main() {
     now = now.add(const Duration(minutes: 31));
     when(() => source.fetchForecast(a)).thenAnswer((_) async => ok(<HourlyForecast>[hour(initial[1].time, 80)]));
     final List<HourlyForecast> merged = unwrap(await repo.refreshLocation(a));
-    expect(merged.length, 120); expect(merged.first.lastUpdated, fetched);
+    expect(merged.length, 504); expect(merged.first.lastUpdated, fetched);
     expect(merged.first.isStale, isTrue); expect(merged[1].cloudCover, 80);
     expect(merged[1].lastUpdated, now);
   });
@@ -120,13 +164,13 @@ void main() {
     final dynamic key = box.keys.firstWhere((dynamic k) => k.toString().startsWith('weather_v3_hours_'));
     await box.put(key, WeatherCacheEntry(h3Index: '', date: now, jsonData: 'broken', fetchedAt: now, cacheKey: key as String));
     now = now.add(const Duration(minutes: 31));
-    expect(unwrap(await repo.getHourlyForecast(a)).length, 120);
+    expect(unwrap(await repo.getHourlyForecast(a)).length, 504);
   });
   test('calendar boundaries include DST and fractional timezones', () {
     final (DateTime start, DateTime end) = weatherWindow(a, DateTime.utc(2026, 11, 1, 12));
-    expect(end.difference(start).inHours, 121);
+    expect(end.difference(start).inHours, 505);
     final (DateTime indiaStart, DateTime indiaEnd) = weatherWindow(b, now);
-    expect(indiaStart.minute, 30); expect(indiaEnd.difference(indiaStart).inHours, 120);
+    expect(indiaStart.minute, 30); expect(indiaEnd.difference(indiaStart).inHours, 504);
   });
   test('a fetch time in the future is stale and triggers a refresh', () async {
     await repo.getHourlyForecast(a);
@@ -186,7 +230,7 @@ void main() {
       final DataEnvelope<WeatherForecast> result = await repo.refreshForecast(a);
       expect(result.availability, Availability.stale);
       expect(result.reason, FailureReason.offline);
-      expect(result.payload!.hours, hasLength(120));
+      expect(result.payload!.hours, hasLength(504));
     });
     test('without retained data a failure is unavailable with its reason', () async {
       when(() => source.fetchForecast(a)).thenAnswer((_) async => offline);
@@ -215,7 +259,7 @@ void main() {
     test('validated data that cannot be persisted is usable but flagged', () async {
       await box.close();
       final DataEnvelope<WeatherForecast> result = await repo.refreshForecast(a);
-      expect(result.payload!.hours, hasLength(120));
+      expect(result.payload!.hours, hasLength(504));
       expect(result.reason, FailureReason.persistenceFailure);
       box = await Hive.openBox<WeatherCacheEntry>('weather');
     });

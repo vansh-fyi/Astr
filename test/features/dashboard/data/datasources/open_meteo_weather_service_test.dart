@@ -21,6 +21,11 @@ void main() {
     dio.interceptors.add(InterceptorsWrapper(onRequest: (RequestOptions options, RequestInterceptorHandler handler) {
       expect(options.queryParameters['timeformat'], 'unixtime');
       expect(options.queryParameters['timezone'], 'auto');
+      // The 21-night window plus one guard day each side, within the 16-day forecast maximum.
+      expect(options.queryParameters['past_days'], 11);
+      expect(options.queryParameters['forecast_days'], 12);
+      expect(options.queryParameters['hourly'],
+          'temperature_2m,relative_humidity_2m,cloud_cover,wind_speed_10m,weather_code');
       handler.resolve(Response<dynamic>(requestOptions: options, statusCode: 200, data: data));
     }));
     return OpenMeteoWeatherService(dio);
