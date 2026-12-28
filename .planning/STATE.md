@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 19
 current_phase_name: Forecast and migrated-screen acceptance
-current_plan: 7
+current_plan: 8
 status: executing
-stopped_at: Completed 19-05-PLAN.md
-last_updated: "2026-12-28T04:47:17.257Z"
+stopped_at: Completed 19-10-PLAN.md
+last_updated: "2026-12-28T05:04:24.028Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 19 execution started
-state_head: 015e428e255976de84f496fadb9378310fa326da
+state_head: 8ba8864da005b82305b641fb16a98f422207a114
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 185
-  completed_plans: 156
+  completed_plans: 157
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 7
+Current Plan: 8
 Total Plans in Phase: 35
 Phase: 19 (Forecast and migrated-screen acceptance) — EXECUTING
-Plan: 7 of 35
+Plan: 8 of 35
 Status: Ready to execute
 Last activity: 2026-12-28 — Phase 19 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
@@ -209,6 +209,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 19 P30 | 12 min | 2 tasks | 5 files |
 | Phase 19 P31 | 10 min | 1 tasks | 6 files |
 | Phase 19 P05 | 22 min | 3 tasks | 22 files |
+| Phase 19 P10 | unmeasured | 3 tasks | 17 files |
 
 ## Accumulated Context
 
@@ -461,6 +462,9 @@ Recent decisions affecting current work:
 - [Phase 19]: 19-30: SolarSystemGeometry.ttDaysOf is public and shared; scan_refine brackets wrapped angles only when the wrapped difference moves under 180 degrees per step; defaults maxSteps 5000, maxIterations 100
 - [Phase 19]: 19-31: coverage-end boundary tests derive the end as the earlier of JplOperationCoverage.rotationEndUtc and LeapSeconds.verifiedUntil, never a literal date
 - [Phase 19]: 19-05: weatherWindow reads kObservingNightRangeDays for both edges (21 nights); weather request 11 past and 12 forecast days; air quality 11 and 5 with maxHours 400, oversized lists still rejected whole; no cache migration, old narrow entries read partial and refill
+- [Phase 19]: 19-10: the observing night (place plus frame date) is the primary identity; Home's night, verdict and samples providers are delegates of the family member for the selected frame, no Forecast-only path
+- [Phase 19]: 19-10: Moon instant rule: selected night at the selected instant, any other night at its 22:00 local anchor (engine call unfloored, key floored to the UTC hour)
+- [Phase 19]: 19-10: per-night Moon and curve work runs through a two-wide FIFO gate; Retry on the selected night also invalidates the family member
 
 ### Pending Todos
 
@@ -525,8 +529,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-28T04:47:17.088Z
-Stopped at: Completed 19-05-PLAN.md
+Last session: 2026-12-28T05:04:23.850Z
+Stopped at: Completed 19-10-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
