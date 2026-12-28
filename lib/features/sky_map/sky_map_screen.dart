@@ -1062,12 +1062,14 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
     final DateTime today = tz.TZDateTime.from(_now, zone);
     final DateTime selected =
         observingFrameOf(tz.TZDateTime.from(_previewUtc ?? _now, zone));
+    final ({DateTime first, DateTime last}) bounds =
+        observingNightBounds(today);
     final DateTime? picked = await showAstrSheet<DateTime>(
       context: context,
       builder: (BuildContext sheet) => NightPickerSheet(
         selected: selected,
-        first: DateTime(today.year, today.month, today.day - 10),
-        last: DateTime(today.year, today.month, today.day + 10),
+        first: bounds.first,
+        last: bounds.last,
         today: today,
         closeIcon: TablerIcons.x,
         onSelect: (DateTime day) => Navigator.pop(sheet, day),

@@ -27,9 +27,6 @@ class ScaffoldWithNavBar extends ConsumerWidget {
 
   final StatefulNavigationShell navigationShell;
 
-  /// The date selection range around the observing place's civil date.
-  static const Duration _dateRange = Duration(days: 10);
-
   static const List<AstrNavTab> _tabs = <AstrNavTab>[
     AstrNavTab(label: 'Home', icon: TablerIcons.home, activeIcon: TablerIcons.homeFilled),
     AstrNavTab(label: 'Objects', icon: TablerIcons.planet, activeIcon: TablerIcons.planet),
@@ -112,15 +109,14 @@ class ScaffoldWithNavBar extends ConsumerWidget {
 
     Future<void> pickDate() async {
       final DateTime now = currentLocalTime();
+      final ({DateTime first, DateTime last}) bounds = observingNightBounds(now);
       await showObserverPickerSheet<void>(
           context: context,
           ref: ref,
           builder: (BuildContext sheetContext) => NightPickerSheet(
                 selected: displayedNight,
-                first:
-                    DateTime(now.year, now.month, now.day - _dateRange.inDays),
-                last:
-                    DateTime(now.year, now.month, now.day + _dateRange.inDays),
+                first: bounds.first,
+                last: bounds.last,
                 today: now,
                 closeIcon: TablerIcons.x,
                 // The sheet emits the evening instant of the chosen night.

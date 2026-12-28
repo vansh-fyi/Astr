@@ -35,13 +35,15 @@ void main() {
   Widget host(ValueChanged<DateTime> select,
       {DateTime? selected, DateTime? reference}) {
     final DateTime current = reference ?? today;
+    final ({DateTime first, DateTime last}) bounds =
+        observingNightBounds(current);
     return MaterialApp(
       theme: AstrTheme.dark,
       home: Scaffold(
         body: NightPickerSheet(
           selected: selected ?? current,
-          first: DateTime(current.year, current.month, current.day - 10),
-          last: DateTime(current.year, current.month, current.day + 10),
+          first: bounds.first,
+          last: bounds.last,
           today: current,
           onSelect: select,
           closeIcon: Icons.close,
@@ -77,6 +79,33 @@ void main() {
         isNull);
     expect(tester.widget<AstrGlassTile>(monthArrow('Next month')).onPressed,
         isNull);
+  });
+
+  testWidgets(
+      'today plus 10 and minus 10 are selectable; plus 11 and minus 11 are disabled',
+      (WidgetTester tester) async {
+    final List<DateTime> selected = <DateTime>[];
+    // Oct 12 plus 10 is Oct 22 and minus 10 is Oct 2, all in one month grid.
+    await tester.pumpWidget(host(selected.add));
+    final NightPickerSheet sheet =
+        tester.widget<NightPickerSheet>(find.byType(NightPickerSheet));
+    expect(sheet.first, observingNightBounds(today).first);
+    expect(sheet.last, observingNightBounds(today).last);
+    expect(sheet.first, DateTime(2026, 10, 2));
+    expect(sheet.last, DateTime(2026, 10, 22));
+    await tester.ensureVisible(day('22'));
+    await tester.tap(day('22'));
+    expect(selected, <DateTime>[DateTime(2026, 10, 22, kObservingNightHour)]);
+    selected.clear();
+    await tester.ensureVisible(day('2'));
+    await tester.tap(day('2'));
+    expect(selected, <DateTime>[DateTime(2026, 10, 2, kObservingNightHour)]);
+    selected.clear();
+    expect(day('23'), findsNothing, reason: 'plus 11 has no enabled button');
+    expect(day('1'), findsNothing, reason: 'minus 11 has no enabled button');
+    await tester.tap(find.text('23'));
+    await tester.tap(find.text('1'));
+    expect(selected, isEmpty);
   });
 
   testWidgets(

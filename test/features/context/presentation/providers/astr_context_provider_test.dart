@@ -88,7 +88,8 @@ void main() {
       await container.read(astrContextProvider.future);
 
       // Act
-      final DateTime newDate = DateTime(2025, 12, 25);
+      final DateTime today = DateTime.now();
+      final DateTime newDate = DateTime(today.year, today.month, today.day + 3);
       container.read(astrContextProvider.notifier).updateDate(newDate);
 
       // Assert

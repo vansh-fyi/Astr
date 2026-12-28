@@ -139,12 +139,12 @@ void main() {
     final Future<void> old =
         notifier.updateLocation(const GeoLocation(latitude: 1, longitude: 2));
     await notifier.updateLocation(b);
-    notifier.updateDate(DateTime(2027, 3, 14, 22));
+    notifier.updateDate(DateTime(2026, 10, 14, 22));
     name.complete(const Right<Failure, String>('Old place'));
     await old;
     final AstrContext result = container.read(astrContextProvider).requireValue;
     expect(result.location, b);
-    expect(result.selectedDate.year, 2027);
+    expect(result.selectedDate.day, 14);
     expect(result.selectedDate.hour, 22);
   });
   test('a date change keeps a pending place name, which is then published and persisted (WR-01)',
@@ -158,13 +158,13 @@ void main() {
     final AstrContextNotifier notifier =
         container.read(astrContextProvider.notifier);
     final Future<void> pending = notifier.updateLocation(unnamed);
-    notifier.updateDate(DateTime(2027, 3, 14, 22));
+    notifier.updateDate(DateTime(2026, 10, 14, 22));
     name.complete(const Right<Failure, String>('Named place'));
     await pending;
     await Future<void>.delayed(Duration.zero);
     final AstrContext result = container.read(astrContextProvider).requireValue;
     expect(result.location.placeName, 'Named place');
-    expect(result.selectedDate.year, 2027, reason: 'The new date is kept');
+    expect(result.selectedDate.day, 14, reason: 'The new date is kept');
     expect(result.selectedDate.hour, 22);
     expect(store.value!.location.placeName, 'Named place');
     expect(store.value!.location.latitude, 1);
@@ -180,7 +180,7 @@ void main() {
     final AstrContextNotifier notifier =
         container.read(astrContextProvider.notifier);
     await notifier.updateLocation(c);
-    notifier.updateDate(DateTime(2027, 3, 14, 22));
+    notifier.updateDate(DateTime(2026, 10, 14, 22));
     expect(store.value, isNull, reason: 'The first write is still held');
     gate.complete();
     for (int i = 0; i < 4; i++) {
@@ -199,7 +199,7 @@ void main() {
         container.read(astrContextProvider.notifier);
     final Future<void> old =
         notifier.updateLocation(const GeoLocation(latitude: 1, longitude: 2));
-    notifier.updateDate(DateTime(2027, 3, 14, 22));
+    notifier.updateDate(DateTime(2026, 10, 14, 22));
     await notifier.updateLocation(b);
     name.complete(const Right<Failure, String>('Old place'));
     await old;
@@ -220,14 +220,14 @@ void main() {
     expect(
         container.read(astrContextProvider).requireValue.selectedDate.toUtc(),
         now);
-    notifier.updateDate(DateTime(2028));
+    notifier.updateDate(DateTime(2026, 10, 15));
     notifier.advanceClock();
-    expect(container.read(astrContextProvider).requireValue.selectedDate.year,
-        2028);
+    expect(container.read(astrContextProvider).requireValue.selectedDate.day,
+        15);
     await notifier.refreshLocation(
         origin: LocationAttemptOrigin.explicitCurrent);
-    expect(container.read(astrContextProvider).requireValue.selectedDate.year,
-        2028,
+    expect(container.read(astrContextProvider).requireValue.selectedDate.day,
+        15,
         reason:
             'Explicit location retry must preserve the selected manual date');
   });
@@ -250,7 +250,7 @@ void main() {
     await container.read(astrContextProvider.future);
     final AstrContextNotifier owner = container
         .read(astrContextProvider.notifier)
-      ..updateDate(DateTime(2028, 3, 14, 22));
+      ..updateDate(DateTime(2026, 10, 20, 22));
     final AstrContext previous =
         container.read(astrContextProvider).requireValue;
     final Completer<Either<Failure, GeoLocation>> fix =
@@ -304,13 +304,112 @@ void main() {
     expect(container.read(observerAcquisitionProvider).lastKnown, isNull);
   });
 
+  group('the shared selected night stays inside the observing-night bounds (D-13)', () {
+    // 2026-10-11 22:00 UTC is 2026-10-12 03:30 in Delhi, so the bounds are
+    // 2026-10-02 to 2026-10-22 in civil dates.
+    late DateTime savedNow;
+    setUp(() => savedNow = now);
+    tearDown(() => now = savedNow);
+
+    DateTime civilOf(AstrContext context) => DateTime(context.selectedDate.year,
+        context.selectedDate.month, context.selectedDate.day);
+
+    test('updateDate stores plus 10 for plus 11 and minus 10 for minus 11', () async {
+      await container.read(astrContextProvider.future);
+      final AstrContextNotifier owner =
+          container.read(astrContextProvider.notifier);
+      owner.updateDate(DateTime(2026, 10, 23, 22));
+      AstrContext result = container.read(astrContextProvider).requireValue;
+      expect(civilOf(result), DateTime(2026, 10, 22));
+      expect(result.selectedDate.hour, 22);
+      expect(result.isCurrentTime, isFalse);
+      owner.updateDate(DateTime(2026, 10, 1, 22));
+      result = container.read(astrContextProvider).requireValue;
+      expect(civilOf(result), DateTime(2026, 10, 2));
+      expect(result.selectedDate.hour, 22);
+      owner.updateDate(DateTime(2026, 10, 22, 22));
+      expect(civilOf(container.read(astrContextProvider).requireValue),
+          DateTime(2026, 10, 22),
+          reason: 'The last bound itself is allowed');
+    });
+
+    test('a selection on the first bound moves to the new first bound after local midnight', () async {
+      await container.read(astrContextProvider.future);
+      final AstrContextNotifier owner =
+          container.read(astrContextProvider.notifier);
+      owner.updateDate(DateTime(2026, 10, 2, 22));
+      expect(civilOf(container.read(astrContextProvider).requireValue),
+          DateTime(2026, 10, 2));
+      // 2026-10-12 18:30 UTC is 2026-10-13 00:00 in Delhi.
+      now = DateTime.utc(2026, 10, 12, 18, 30);
+      owner.advanceClock();
+      final AstrContext result = container.read(astrContextProvider).requireValue;
+      expect(civilOf(result), DateTime(2026, 10, 3));
+      expect(result.selectedDate.hour, 22);
+      expect(result.isCurrentTime, isFalse);
+    });
+
+    test('advanceClock with an in-range chosen night does not republish', () async {
+      await container.read(astrContextProvider.future);
+      final AstrContextNotifier owner =
+          container.read(astrContextProvider.notifier);
+      owner.updateDate(DateTime(2026, 10, 14, 22));
+      int publishes = 0;
+      container.listen<AsyncValue<AstrContext>>(
+          astrContextProvider, (AsyncValue<AstrContext>? _, AsyncValue<AstrContext> __) => publishes++);
+      now = now.add(const Duration(minutes: 1));
+      owner.advanceClock();
+      now = now.add(const Duration(minutes: 1));
+      owner.advanceClock();
+      expect(publishes, 0);
+      expect(civilOf(container.read(astrContextProvider).requireValue),
+          DateTime(2026, 10, 14));
+    });
+
+    test('a current-time selection is never clamped and keeps following the clock', () async {
+      await container.read(astrContextProvider.future);
+      final AstrContextNotifier owner =
+          container.read(astrContextProvider.notifier);
+      now = DateTime.utc(2026, 12, 25, 22);
+      owner.advanceClock();
+      final AstrContext result = container.read(astrContextProvider).requireValue;
+      expect(result.isCurrentTime, isTrue);
+      expect(result.selectedDate.toUtc(), now);
+    });
+
+    test('a place change re-checks the selection against the new place\'s today', () async {
+      const GeoLocation pagoPago =
+          GeoLocation(latitude: -14.28, longitude: -170.7, name: 'Pago Pago');
+      const GeoLocation kiritimati =
+          GeoLocation(latitude: 1.87, longitude: -157.4, name: 'Kiritimati');
+      // 10:30 UTC is 23:30 on Oct 10 in Pago Pago and 00:30 on Oct 12 in Kiritimati.
+      now = DateTime.utc(2026, 10, 11, 10, 30);
+      await container.read(astrContextProvider.future);
+      final AstrContextNotifier owner =
+          container.read(astrContextProvider.notifier);
+      await owner.updateLocation(pagoPago);
+      expect(container.read(astrContextProvider).requireValue.timezone,
+          'Pacific/Pago_Pago');
+      // Pago Pago's today is Oct 10, so its first bound is Sep 30.
+      owner.updateDate(DateTime(2026, 9, 30, 22));
+      expect(civilOf(container.read(astrContextProvider).requireValue),
+          DateTime(2026, 9, 30));
+      await owner.updateLocation(kiritimati);
+      final AstrContext result = container.read(astrContextProvider).requireValue;
+      expect(result.timezone, 'Pacific/Kiritimati');
+      expect(civilOf(result), DateTime(2026, 10, 2),
+          reason: 'Kiritimati is on Oct 12, so its first bound is Oct 2');
+      expect(result.isCurrentTime, isFalse);
+    });
+  });
+
   group('resetToCurrentSelection', () {
     test('resets a manual place and a manual date to current', () async {
       await container.read(astrContextProvider.future);
       final AstrContextNotifier owner =
           container.read(astrContextProvider.notifier);
       await owner.updateLocation(b);
-      owner.updateDate(DateTime(2028, 3, 14, 22));
+      owner.updateDate(DateTime(2026, 10, 14, 22));
       now = now.add(const Duration(minutes: 9));
       await owner.resetToCurrentSelection();
       final AstrContext result =

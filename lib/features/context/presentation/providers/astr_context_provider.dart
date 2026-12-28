@@ -12,6 +12,7 @@ import '../../data/last_location_store.dart';
 import '../../domain/entities/astr_context.dart';
 import '../../domain/entities/geo_location.dart';
 import '../../domain/entities/observer_timezone.dart';
+import '../../domain/entities/observing_night_date.dart';
 import '../../domain/repositories/i_geocoding_repository.dart';
 import 'geocoding_provider.dart';
 import 'gps_reminder_provider.dart';
@@ -134,6 +135,23 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
     state = AsyncValue<AstrContext>.data(value);
   }
 
+  /// D-13: moves an explicitly selected night that is outside the bounds of
+  /// [observingNightBounds] to the nearest bound, judged against the place's
+  /// own civil today. A current-time selection follows the clock and is never
+  /// clamped. Returns [context] itself when nothing moves, so a caller can
+  /// publish only on a real change.
+  AstrContext _clampSelection(AstrContext context) {
+    if (context.isCurrentTime) return context;
+    final tz.TZDateTime today = observerTime(
+        context.location, ref.read(observerClockProvider)());
+    final DateTime clamped = clampObservingNight(context.selectedDate, today);
+    if (identical(clamped, context.selectedDate)) return context;
+    return context.copyWith(
+        selectedDate: tz.TZDateTime(observerTimezone(context.location),
+            clamped.year, clamped.month, clamped.day, clamped.hour,
+            clamped.minute, clamped.second));
+  }
+
   Future<void> _acquire(
       {LocationAttemptOrigin origin = LocationAttemptOrigin.automatic,
       AstrContext? keepOnFailure}) async {
@@ -181,7 +199,7 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
         final bool currentTime =
             _resetToCurrentTime || (previous?.isCurrentTime ?? true);
         _resetToCurrentTime = false;
-        _publish(AstrContext(
+        _publish(_clampSelection(AstrContext(
             selectedDate: observerTime(
                 location,
                 currentTime
@@ -189,7 +207,7 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
                     : previous!.selectedDate),
             location: location,
             generation: generation,
-            isCurrentTime: currentTime));
+            isCurrentTime: currentTime)));
         _previousContext = null;
         _previousRecordedAt = null;
         _persist(location, placeGeneration,
@@ -252,7 +270,7 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
     _resetToCurrentTime = false;
     _previousContext = null;
     _previousRecordedAt = null;
-    _publish(selected.copyWith(
+    _publish(_clampSelection(selected.copyWith(
         selectedDate: tz.TZDateTime(
             observerTimezone(selected.location),
             date.year,
@@ -262,7 +280,7 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
             date.minute,
             date.second),
         isCurrentTime: false,
-        generation: ++_generation));
+        generation: ++_generation)));
   }
 
   /// [recordedAt] is when the coordinates were originally recorded; it defaults
@@ -284,14 +302,14 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
     _resetToCurrentTime = false;
     final AstrContext? previous =
         resetTime ? null : _selection ?? _previousContext;
-    _publish(AstrContext(
+    _publish(_clampSelection(AstrContext(
       location: location,
       selectedDate: observerTime(location,
           previous?.selectedDate ?? ref.read(observerClockProvider)()),
       origin: origin,
       isCurrentTime: previous?.isCurrentTime ?? true,
       generation: generation,
-    ));
+    )));
     _previousContext = null;
     _previousRecordedAt = null;
     _persist(
@@ -314,15 +332,17 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
 
   void advanceClock() {
     final AstrContext? selected = _selection;
-    if (!_disposed &&
-        _foreground &&
-        !_acquiring &&
-        selected != null &&
-        selected.isCurrentTime) {
+    if (_disposed || !_foreground || _acquiring || selected == null) return;
+    if (selected.isCurrentTime) {
       _publish(selected.copyWith(
           selectedDate: observerTime(
               selected.location, ref.read(observerClockProvider)())));
+      return;
     }
+    // D-13: a chosen night is re-checked as the day rolls over, and published
+    // only when it really moved so a minute tick never republishes.
+    final AstrContext clamped = _clampSelection(selected);
+    if (!identical(clamped, selected)) _publish(clamped);
   }
 
   Future<void> _resolveName(GeoLocation location, int placeGeneration) async {

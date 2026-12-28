@@ -13,6 +13,7 @@ import 'package:astr/core/services/location_service_provider.dart';
 import 'package:astr/features/context/data/last_location_store.dart';
 import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
+import 'package:astr/features/context/domain/entities/observing_night_date.dart';
 import 'package:astr/features/context/domain/repositories/i_geocoding_repository.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:astr/features/context/presentation/providers/geocoding_provider.dart';
@@ -125,7 +126,7 @@ void main() {
   Future<void> chooseManualSelection() async {
     await container.read(astrContextProvider.future);
     await owner().updateLocation(manual);
-    owner().updateDate(DateTime(2028, 3, 14, 22));
+    owner().updateDate(DateTime(2026, 10, 14, 22));
   }
 
   /// Leaves for [away] and returns; the result is the classification of the return.
@@ -146,7 +147,7 @@ void main() {
     expect(selected().location, manual);
     expect(selected().origin, SelectionOrigin.manual);
     expect(selected().isCurrentTime, isFalse);
-    expect(selected().selectedDate.year, 2028);
+    expect(selected().selectedDate.year, 2026);
     expect(selected().selectedDate.hour, 22);
   }
 
@@ -492,7 +493,7 @@ void main() {
       final AstrContextNotifier observer =
           app.read(astrContextProvider.notifier);
       await observer.updateLocation(manual);
-      observer.updateDate(DateTime(2028, 3, 14, 22));
+      observer.updateDate(DateTime(2026, 10, 14, 22));
       platform
         ..permission = LocationPermission.denied
         ..prompt = Completer<LocationPermission>();
@@ -517,7 +518,7 @@ void main() {
       final AstrContext result = app.read(astrContextProvider).requireValue;
       expect(result.isCurrentTime, isFalse,
           reason: 'The prompt return is not a genuine return');
-      expect(result.selectedDate.year, 2028);
+      expect(result.selectedDate.year, 2026);
       expect(platform.positions, 2,
           reason: 'Only the open fix and the explicit attempt read a position');
     });
@@ -573,13 +574,15 @@ void main() {
       // It is already Oct 12 in UTC, but still Oct 11 in New York.
       now = DateTime.utc(2026, 10, 12, 1);
       await pumpShell(tester);
-      await tester.tap(find.text('Mar 14'));
+      await tester.tap(find.text('Oct 14'));
       await tester.pumpAndSettle();
       final NightPickerSheet picker =
           tester.widget<NightPickerSheet>(find.byType(NightPickerSheet));
       expect(picker.today.day, 11);
       expect(picker.first, DateTime(2026, 10));
       expect(picker.last, DateTime(2026, 10, 21));
+      expect(picker.first, observingNightBounds(picker.today).first);
+      expect(picker.last, observingNightBounds(picker.today).last);
       await closeShell(tester);
     });
 
@@ -587,7 +590,7 @@ void main() {
         'the date picker held beyond five minutes keeps the manual selection',
         (WidgetTester tester) async {
       await pumpShell(tester);
-      await tester.tap(find.text('Mar 14'));
+      await tester.tap(find.text('Oct 14'));
       await tester.pumpAndSettle();
       expect(find.byType(NightPickerSheet), findsOneWidget);
       kLeave.forEach(lifecycle().didChangeAppLifecycleState);
