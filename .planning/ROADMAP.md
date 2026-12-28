@@ -608,7 +608,7 @@ Plans:
 **Existing-plan mapping:** B5 remaining legacy cleanup; C2/C3/C5–C7 acceptance
 **Depends on:** Phases 10–18 for final integrated acceptance
 **Requirements:** UX-01, UX-02, UX-03
-**Plans:** 11/35 plans executed in 12 waves. Owner gates (checkpoint decisions, the Python tool install and the meteor-source clearance) sit inside the plans they affect and are recorded in 19-OWNER-DECISIONS.md.
+**Plans:** 12/35 plans executed in 12 waves. Owner gates (checkpoint decisions, the Python tool install and the meteor-source clearance) sit inside the plans they affect and are recorded in 19-OWNER-DECISIONS.md.
 
 Plans:
 **Wave 1**
@@ -630,7 +630,7 @@ Plans:
 - [ ] 19-11-PLAN.md — Oppositions and greatest elongations with CSPICE fixtures (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 19-09-PLAN.md — JPL Earth-orientation and time-scale coverage extension (wave 4)
+- [x] 19-09-PLAN.md — JPL Earth-orientation and time-scale coverage extension (wave 4)
 - [ ] 19-12-PLAN.md — Forecast day row component, website first (wave 4)
 - [x] 19-14-PLAN.md — Event visibility evaluation on the Phase 18 scorer (wave 4)
 - [ ] 19-25-PLAN.md — Objects and object detail acceptance (wave 4)

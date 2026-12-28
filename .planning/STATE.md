@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 19
 current_phase_name: Forecast and migrated-screen acceptance
-current_plan: 12
+current_plan: 13
 status: executing
-stopped_at: Completed 19-07-PLAN.md
-last_updated: "2026-12-28T06:02:40.136Z"
+stopped_at: Completed 19-09-PLAN.md
+last_updated: "2026-12-28T06:14:10.203Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 19 execution started
-state_head: 1858fc90c5fe30e108f1793b6c325a304aa9e4af
+state_head: 2bcd5a7b78f0e04baa164fbeff3e74838fcf52bf
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 185
-  completed_plans: 161
+  completed_plans: 162
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 12
+Current Plan: 13
 Total Plans in Phase: 35
 Phase: 19 (Forecast and migrated-screen acceptance) — EXECUTING
-Plan: 12 of 35
+Plan: 13 of 35
 Status: Ready to execute
 Last activity: 2026-12-28 — Phase 19 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
@@ -214,6 +214,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 19 P03 | ~30m | 4 tasks | 2 files |
 | Phase 19 P06 | 95 min | 2 tasks | 15 files |
 | Phase 19 P07 | 1h | 3 tasks | 16 files |
+| Phase 19 P09 | 50 min | 2 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -476,6 +477,7 @@ Recent decisions affecting current work:
 - [Phase 19]: 19-06: AstrEventRow takes time or visibility, never both; the map button keeps its own semantics container so the row is never merged into a button
 - [Phase 19]: 19-07: Moon phase times use the apparent (aberrated) longitude; USNO showed the geometric elongation misses Full Moon by up to 130 s and the seasons by about 8 min. SolarSystemGeometry gains an optional aberrated flag, default off.
 - [Phase 19]: 19-07 OQ-4A: Moon phases are informational (time only), owner answer 2026-12-28.
+- [Phase 19]: 19-09: Earth-rotation end moved to 2027-05-20 by the owner's bounded UTC-as-UT1 policy (stated 13.54 arcsec bound, not a measurement); LeapSeconds.verifiedUntil unchanged 2027-07-01
 
 ### Pending Todos
 
@@ -540,8 +542,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-28T06:02:39.963Z
-Stopped at: Completed 19-07-PLAN.md
+Last session: 2026-12-28T06:14:10.022Z
+Stopped at: Completed 19-09-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
