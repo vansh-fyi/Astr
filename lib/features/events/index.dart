@@ -9,6 +9,9 @@
 ///
 /// **Service interface:** `ICelestialEventSource`
 ///
+/// **Providers:** `eventVisibilityStateFamily` (the settled, keyed rating of one event on one night) and
+/// the bounded `EventVisibilityGate`
+///
 /// **Logic:** frame arithmetic (`EventFrame`, `upcomingFrameDates`),
 /// ownership (`eventsOwnedBy`, `eventFramesOf`) and visibility evaluation
 /// (`EventVisibility`, `evaluateEventVisibility`, `eventVisibilityRuleFor`,
@@ -26,3 +29,14 @@ export 'domain/logic/event_frames.dart';
 export 'domain/logic/event_ownership.dart';
 export 'domain/logic/event_visibility_rules.dart';
 export 'domain/services/i_celestial_event_source.dart';
+export 'presentation/providers/event_visibility_provider.dart'
+    show
+        EventVisibilityGate,
+        EventVisibilityRequest,
+        eventCloudHoursFor,
+        eventReferenceFamily,
+        eventVisibilityFamily,
+        eventVisibilityGateProvider,
+        eventVisibilityInputKeyFamily,
+        eventVisibilityModel,
+        eventVisibilityStateFamily;

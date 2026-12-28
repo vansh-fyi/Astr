@@ -481,6 +481,21 @@ enum CatalogueGuidanceRetry {
   }
 }
 
+/// The scorer's hourly sky for [set], hour by hour as the keyed samples give it: the hour's darkness, Sun
+/// altitude, limiting magnitude and forecast cloud (null where the forecast does not cover the hour).
+/// An Objects row and an event read the same projection, so they cannot disagree about the sky.
+List<CatalogueSkyHour> catalogueSkyHoursOf(SkySampleSet set) =>
+    <CatalogueSkyHour>[
+      for (final SkySample s in set.samples)
+        CatalogueSkyHour(
+          start: s.time,
+          dark: s.dark,
+          sunAltitudeDegrees: s.sunAltitude,
+          limitingMagnitude: s.limitingMagnitude,
+          cloudFraction: s.cloud.fraction,
+        ),
+    ];
+
 /// Builds the scientific result of [subject] over the night [set] describes. A pure function of its
 /// inputs and of the typed trajectory service: it reads no clock and no provider.
 Future<CatalogueVisibilityScience> assembleCatalogueVisibility({
@@ -577,16 +592,7 @@ Future<CatalogueVisibilityScience> assembleCatalogueVisibility({
                 : CatalogueGuidanceRetry.none);
   }
 
-  final List<CatalogueSkyHour> hours = <CatalogueSkyHour>[
-    for (final SkySample s in set.samples)
-      CatalogueSkyHour(
-        start: s.time,
-        dark: s.dark,
-        sunAltitudeDegrees: s.sunAltitude,
-        limitingMagnitude: s.limitingMagnitude,
-        cloudFraction: s.cloud.fraction,
-      ),
-  ];
+  final List<CatalogueSkyHour> hours = catalogueSkyHoursOf(set);
   final CatalogueVisibilityClassification classification =
       CatalogueVisibilityClassification.classify(CatalogueVisibilityInput(
     nightStart: start,

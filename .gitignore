@@ -97,6 +97,7 @@ docs/*
 !docs/execution-readiness.md
 !docs/runtime-contracts.md
 !docs/astronomy-replacement.md
+!docs/celestial-events.md
 !docs/session-handoff.md
 !docs/catalogue-d0-report.md
 !docs/catalogue-source-questions.md
