@@ -113,12 +113,12 @@ The state is a function of the cloud fraction $c$, the artificial ratio and the 
     ["2", "effective zone 9 and the artificial zone is also 9", "Too much light"],
     ["3", "effective zone 8, or zone 9 caused only by the moon", "Few stars"],
     ["4", "effective zone 6 or 7", "Planets visible"],
-    ["5", "effective zone 4 or 5", "Starry sky"],
+    ["5", "effective zone 4 or 5", "Starry skies"],
     ["6", "effective zone 1, 2 or 3", "Milky Way visible"],
   ]}
 />
 
-**Cloud caps.** Milky Way needs $c \le 0.30$, otherwise it becomes Starry sky. Starry sky needs $c \le 0.50$, otherwise it becomes Planets visible. The cuts 0.30, 0.50 and 0.70 are the values the app already uses (proposals to tune).
+**Cloud caps.** Milky Way needs $c \le 0.30$, otherwise it becomes Starry skies. Starry skies needs $c \le 0.50$, otherwise it becomes Planets visible. The cuts 0.30, 0.50 and 0.70 are the values the app already uses (proposals to tune).
 
 <Gallery>
   <AppSkyState state="milkyWayVisible" />
@@ -129,11 +129,11 @@ The state is a function of the cloud fraction $c$, the artificial ratio and the 
   <AppSkyState state="tooMuchLight" />
 </Gallery>
 
-The six states with the app's own backgrounds.
+The six states with the app's own backgrounds. The model's state names are the app's words: Milky Way visible, Starry skies, Planets visible, Few stars, Cloudy and Too much light.
 
 **The moon cannot create "Too much light".** That state describes light pollution, so a moon-driven worst case is Few stars.
 
-**Why the bands are where they are.** On a moonless clear night, zones 1 to 3 have a limiting magnitude of 6.2 or better and the Milky Way is intact. Zones 4 and 5 are the Milky Way fading band and beyond (5.5 to 6.2). Zones 6 and 7 leave the brightest stars and planets (4.5 to 5.5), zone 8 leaves few stars (3.9 to 4.5), and zone 9 is the top class. The state boundaries are zone boundaries of the calibrated ratio, which is brighter than the stored zone's ratio by the factor $G$. The verdict can therefore sit one zone worse than the stored zone on a moonless clear night: a zone 3 place reads Starry sky and a zone 5 place reads Planets visible. The stored zone, the zone edges and the state thresholds do not change, and the reported limiting magnitudes sit about 0.4 magnitude below the figures above.
+**Why the bands are where they are.** On a moonless clear night, zones 1 to 3 have a limiting magnitude of 6.2 or better and the Milky Way is intact. Zones 4 and 5 are the Milky Way fading band and beyond (5.5 to 6.2). Zones 6 and 7 leave the brightest stars and planets (4.5 to 5.5), zone 8 leaves few stars (3.9 to 4.5), and zone 9 is the top class. The state boundaries are zone boundaries of the calibrated ratio, which is brighter than the stored zone's ratio by the factor $G$. The verdict can therefore sit one zone worse than the stored zone on a moonless clear night: a zone 3 place reads Starry skies and a zone 5 place reads Planets visible. The stored zone, the zone edges and the state thresholds do not change, and the reported limiting magnitudes sit about 0.4 magnitude below the figures above.
 
 </DocSection>
 
@@ -151,7 +151,7 @@ The SQM offset $o_{\text{sqm}} = 0.3104864043054718$ is a brightness factor $G \
 
 **Limits.** The test had partial prior exposure. Zone band 7 to 9 has an absolute mean of 0.301 mag, just above 0.30. Only North America (192 cells) and Europe (25 cells) are validated regions, so this is mostly a North American result. The 2025 error is larger than 2023 to 2024 (−0.564 against −0.491 mag), so a fixed constant may not follow it. The reports come from the same observer population and release as the frozen ones, so they are not an independent source. The chart value is an integer and the aerosol is an archive of forecasts. All of this is **unverified** beyond the reports used.
 
-**What changes.** On the 3,448 frozen report hours, **573 (16.6 percent, about 17 percent) change state**: 208 of 914 in zones 1 to 3, 132 of 1,360 in zones 4 to 6 and 233 of 1,174 in zones 7 to 9. The changes are Planets visible to Few stars (218), Milky Way visible to Starry sky (192), Starry sky to Planets visible (118) and Few stars to Too much light (45). At the representative zone ratios, clear sky and no moon, zone 3 changes from Milky Way visible to Starry sky and zone 5 from Starry sky to Planets visible; the other seven zones keep their state.
+**What changes.** On the 3,448 frozen report hours, **573 (16.6 percent, about 17 percent) change state**: 208 of 914 in zones 1 to 3, 132 of 1,360 in zones 4 to 6 and 233 of 1,174 in zones 7 to 9. The changes are Planets visible to Few stars (218), Milky Way visible to Starry skies (192), Starry skies to Planets visible (118) and Few stars to Too much light (45). At the representative zone ratios, clear sky and no moon, zone 3 changes from Milky Way visible to Starry skies and zone 5 from Starry skies to Planets visible; the other seven zones keep their state.
 
 **Nights.** The chart offset lowers the reported limiting magnitude the usable cutoff reads, so an hour can stop being usable, and the usable hours decide a night's best window and so its state. A night's window can move because of it; the hour states cannot. How often was measured, with the chart offset set to 0 against its real value, and published in the repository (`docs/calibration_before_after.md`). On constructed report nights (an estimate: 3,448 nights at the real places and dates of the frozen reports, built from the one archived hour of each report, not observed nights) the best window moves on 149 nights (4.3 percent), the usable-hour count changes on 157 (4.6 percent) and the night state changes on 2 (0.06 percent), both from Few stars to Planets visible. On a synthetic stress set built to sit near the usable cutoff (a probe, not a rate: 144 ten-hour nights) the best window moves on 30 (20.8 percent) and no night changes state. No hour's state moves, and that is asserted on every hour measured.
 
@@ -206,7 +206,8 @@ A night the forecast cannot supply, because it lies beyond the retained weather 
 - **When it is used.** A night whose every hour has usable weather is rated exactly as the Home verdict, with the same function. Any other night shows its astronomical state. A night with usable weather beyond the rating horizon would also show it, and that one is told apart from an uncovered night by its weather being usable.
 - **Words.** The state words are the same as Home's, by the owner's answer of 2026-12-28.
 - **Model entry (a proposal for owner review).** The owner gave no wording for this entry. The sentence is a proposal: *a night without usable weather shows its astronomical state, the sky model with cloud left out, which is not a clear sky and says nothing about weather.*
-- **Horizon (the owner's answer).** Every night with usable weather is rated like the nights before it, up to plus 10 nights, the whole selectable range. The nights plus 8 to plus 10 take their cloud from a coarser model interpolated to hourly, and the forecast provider publishes no cloud accuracy by lead time. Whether a rating at plus 10 deserves the confidence of one at plus 2 is **unverified**, so no skill is claimed. The horizon rule itself is a **proposal** to revisit when that skill is measured: it is one constant in the code and nothing else reads it.
+- **Horizon (the owner's answer).** Every night with usable weather is rated like the nights before it, up to plus 10 nights, the whole selectable range. The nights plus 8 to plus 9 take their cloud from a coarser model interpolated to hourly, and the forecast provider publishes no cloud accuracy by lead time. Whether a rating at plus 9 deserves the confidence of one at plus 2 is **unverified**, so no skill is claimed. The horizon rule itself is a **proposal** to revisit when that skill is measured: it is one constant in the code and nothing else reads it.
+- **The night of plus 10 (a stated gap, not a design).** The retained weather window ends at the local midnight that opens day plus 11, and the night of plus 10 runs past it, so its hours after that midnight are outside the window. That night therefore never has usable weather for every hour. The app shows its astronomical state, marked cloud-free, with the pill Weather unavailable, and the Forecast row for it is static with **--:--** for the cloud. The last night rated from its own weather is plus 9. The owner's answer (rate every covered night) does not reach plus 10 in practice. Ending the window one day later or rating the covered hours only are both contract changes that were not made, and the finding is open for the owner (it is recorded in the Phase 19 findings as F1).
 
 <SourceExcerpt file="lib/features/dashboard/domain/logic/sky_verdict.dart" symbols={["computeCloudFree"]} />
 
@@ -228,17 +229,17 @@ Moon time is two numbers over the dark hours: how many have the moon **up** and 
 
 <DocSection id="today" title="What this replaces">
 
-The first version of the home screen read a single **current-hour** cloud value for today, and a day average for other dates, then scored cloud (40%), darkness (35%) and moon illumination (25%) with Bortle-style cut-offs, and the Forecast list used the same kind of single-hour score as a one to five star rating. The sky model replaced it, and the old code was removed in Phase 19 plan 19-19: Home, the Forecast rows and the Events lists all read the night's state from the model.
+The first version of the home screen read a single **current-hour** cloud value for today, and a day average for other dates, then scored cloud (40%), darkness (35%) and moon illumination (25%) with Bortle-style cut-offs, and the Forecast list used the same kind of single-hour score as a one to five star rating. The sky model replaced it, and the score, the Forecast rating and the Bortle converter were removed in Phase 19 plan 19-19. Home, the Forecast rows and the event ratings all read the night's state from the model. Two older calculators are not replaced yet and are still in use, as the table says.
 
 <DocTable
   head={["Was", "Became"]}
   rows={[
     ["The 40/35/25 score with Bortle cut-offs, removed", "`skyState`"],
     ["The Forecast star rating (one hour at 22:00), removed", "the night's state and one cause line, as on Home"],
-    ["`DarknessCalculator.calculateDarkness` ($4\\,i\\sin a$ for a moon at altitude $a$)", "`sqmEffective` with `moonRatio`"],
-    ["`PrimeViewCalculator` (cloud 0.7, moon 0.3, lowest average)", "`bestWindow`"],
-    ["The Bortle-to-MPSAS converter", "removed"],
-    ["`QualityCalculator` and `StargazingLogic` (unused)", "removed"],
+    ["`DarknessCalculator.calculateDarkness` ($4\\,i\\sin a$ for a moon at altitude $a$)", "The verdict uses `sqmEffective` with `moonRatio`. `DarknessCalculator` is **still in the app** and draws the DARKNESS readout of the Atmospherics sheet"],
+    ["`PrimeViewCalculator` (cloud 0.7, moon 0.3, lowest average)", "The verdict uses `bestWindow`. `PrimeViewCalculator` is **still in the app** and draws the Prime View on the conditions graph"],
+    ["The Bortle-to-MPSAS converter", "removed in Phase 19"],
+    ["`QualityCalculator` and `StargazingLogic` (unused)", "**still in the repository**, called by nothing in the app (`StargazingLogic` only by its own test); not deleted"],
   ]}
 />
 
@@ -257,7 +258,7 @@ The first version of the home screen read a single **current-hour** cloud value 
 - The calibration is two constants fitted to observer reports, not a physical explanation. Its evidence is one held-out test with partial prior exposure, mostly North American, with a larger error in 2025; see [Calibration to observer reports](#calibration). About 17 percent of observer report hours change state.
 - The astronomical state of a night without weather uses no cloud and is not a clear sky. Its model entry and the rule that every covered night is rated up to plus 10 are proposals, and the cloud skill by lead time is **unverified**. See [A night without weather](#astronomical-state).
 - The natural term is the solar-cycle airglow only; its slope, its reference flux and the 0.13 magnitude resolution it is judged against are **unverified** proposals. The zodiacal light and the integrated starlight are not modelled. See [The natural sky](/sky-brightness#natural-sky).
-- The forecast rating and the DARKNESS readout of the atmospherics sheet use the older scoring and do not include the natural term until Phase 19. The verdict on Home and those two readings can therefore differ by a few tenths of a magnitude in the meantime.
+- The DARKNESS readout of the Atmospherics sheet still uses the older scoring (`DarknessCalculator`) and does not include the natural term; Phase 19 did not change it. The verdict on Home and that reading can therefore differ by a few tenths of a magnitude. The Forecast star rating that shared this limit was removed in plan 19-19.
 
 </DocSection>
 

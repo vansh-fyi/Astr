@@ -54,7 +54,7 @@ export const meta = {
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-tile", ".app-tile svg", ".app-tile:hover", ".app-tile[aria-pressed=\"true\"]", ".app-tile.is-sm", ".app-tile.is-lg", ".app-tile.is-decorative"]} />
 </CodeTabs>
 
-<DocNote>AstrGlassTile is used by navigation, screen headers and highlights. Its interaction states come from <a href="/components/pressable">AstrPressable</a>, including keyboard focus and reduced motion. Compact tiles need a <a href="/components/focus-and-hit-targets">55 hit target</a>.</DocNote>
+<DocNote>AstrGlassTile is used by the nav bar's centre action and the top bar's day stepper, the screen header's back and action tiles, sheet headers (Close and Refresh), the small Retry tile beside an info pill, the Sky Map's controls and search, the month arrows of the night calendar, the Locations screen, the trivia card and the Atmospherics sheet's refresh tile, and by the Event row for its round mark and its map button on Home and on Forecast. The Highlights feed also draws it, but no screen shows that component today. Its interaction states come from <a href="/components/pressable">AstrPressable</a>, including keyboard focus and reduced motion. Compact tiles need a <a href="/components/focus-and-hit-targets">55 hit target</a>.</DocNote>
 
 <DocNote>Glyphs are Tabler Icons (MIT): outline, with stroke 2 on a 24 grid and round caps and joins. A selected or pressed tile changes the colour and the glow, not the glyph. The one exception is the nav bar's tabs, which draw the filled Tabler variant of their glyph when selected (see the [Nav bar](/components/nav-bar) page). The web draws Tabler Icons 3.56.0 path data; Flutter uses TablerIcons from tabler_icons_plus 3.56.0. <a href="/licenses/tabler-icons.txt">MIT licence and provenance</a>. Owner decision, 8 December 2026.</DocNote>
 
@@ -156,7 +156,7 @@ export const meta = {
     "Sizes",
     "--spacing-f34, f55, f89",
     "AstrTileSize.sm, md, lg",
-    "AstrGlassTile: AstrTileSize.sm, md, lg"
+    "AstrGlassTile: sm (34) for the top bar steppers, the header, sheet and Sky Map tiles, Retry, the month arrows and the map button; md (55), the default, for the nav bar centre action and the Event row mark; no screen draws lg (89) today"
   ],
   [
     "Corner radius",
@@ -198,7 +198,7 @@ export const meta = {
     "Decorative",
     ".app-tile.is-decorative: pointer-events none, no hover, press or focus rule, opacity unchanged",
     "AstrGlassTile.decorative: no AstrPressable, ExcludeSemantics, full strength",
-    "Home, Events of today: the event rows take it for the round event-type mark"
+    "Home, Events of today, and Forecast, Upcoming events: the event rows take it for the round event-type mark"
   ],
   [
     "Disabled",

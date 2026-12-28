@@ -30,7 +30,7 @@ The sheet opens on the selected night. Move the month forward to see the disable
 
 <DocSection id="implementation" title="Implementation">
 
-Use the date at the observing place for today and for the inclusive bounds. The app passes first as today minus 10 and last as today plus 10 in the observing place's civil date, from one shared definition, and dates outside them are shown disabled. The Flutter calendar emits a civil date. The app's sheet converts it to the evening of that date using the same observing-night rule as the stepper and Forecast. The web example represents civil dates with UTC date fields.
+Use the date at the observing place for today and for the inclusive bounds. The app passes first as today minus 10 and last as today plus 10 in the observing place's civil date, from one shared definition, and dates outside them are shown disabled. Two places use it today, both through the same night picker sheet: the top bar's date button, which the screens inside the nav bar share (Home and Forecast among them), and the Sky Map's night control. The Flutter calendar emits a civil date. The app's sheet converts it to the evening of that date using the same observing-night rule as the stepper and Forecast. The web example represents civil dates with UTC date fields.
 
 <CodeTabs labels={["React", "Flutter"]} second={<>
   <DartExcerpt file="content/flutter/astr_calendar.dart" symbols={["AstrCalendar", "_AstrCalendarState"]} />
