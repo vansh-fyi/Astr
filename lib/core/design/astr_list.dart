@@ -123,8 +123,12 @@ class AstrHourlyList extends StatelessWidget {
 /// words and times all of it. [note] is a short statement beside the window,
 /// such as "Clouds not included" for a clear-sky estimate made without weather.
 /// [quiet] is for a state with no verdict yet ("Checking visibility",
-/// "Brightness unknown"): the quiet info pill, whose words wrap. The tag takes
-/// no tone, so no meaning rests on a hue.
+/// "Brightness unknown"): the quiet info pill, whose words wrap. The [tone] is
+/// optional and null by default, the untoned tag: a caller gives it the tone of
+/// its one word-to-tone mapping (the Objects verdict mapping), the slot adds none
+/// of its own, and [quiet] ignores it. The word is the meaning and the tone is
+/// supplementary, so no meaning rests on a hue and the tag reads the same under
+/// Red Mode.
 ///
 /// The drawn words are hidden from assistive technology and the row hears
 /// [spoken] once in their place; null hears the label, the window and the note
@@ -132,13 +136,17 @@ class AstrHourlyList extends StatelessWidget {
 @immutable
 class AstrRowVisibility {
   const AstrRowVisibility(this.label,
-      {this.window, this.note, this.quiet = false, this.spoken});
+      {this.window, this.note, this.quiet = false, this.spoken, this.tone});
 
   final String label;
   final String? window;
   final String? note;
   final bool quiet;
   final String? spoken;
+
+  /// The tint of the tag's [AstrPill] (see [AstrPill.tone]); null for the
+  /// untoned tag. Ignored when [quiet].
+  final AstrTone? tone;
 
   /// What a screen reader hears for the slot.
   String get heard =>
@@ -434,7 +442,8 @@ Widget _visibilitySlot(AstrRowVisibility slot, double indent) => Padding(
           spacing: AstrSpace.f8,
           runSpacing: AstrSpace.f3,
           children: <Widget>[
-            AstrPill(slot.label, quiet: slot.quiet, info: slot.quiet),
+            AstrPill(slot.label,
+                quiet: slot.quiet, info: slot.quiet, tone: slot.tone),
             if (slot.window != null) Text(slot.window!, style: AstrText.labelSm),
             if (slot.note != null) Text(slot.note!, style: AstrText.labelSm),
           ],

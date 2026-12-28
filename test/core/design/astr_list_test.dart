@@ -909,6 +909,72 @@ void main() {
     });
   });
 
+  // Phase 19 (D-14): the slot's pill takes an optional tone, supplied by the
+  // caller; the default stays the untoned tag.
+  group('AstrListRow visibility slot tone', () {
+    testWidgets('a toned slot draws a pill with that tone',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrListRow(
+          title: 'Perseids',
+          visibility: AstrRowVisibility('Good',
+              window: 'from 21:40', tone: AstrTone.auroraGreen))));
+      final AstrPill tag =
+          tester.widget<AstrPill>(find.widgetWithText(AstrPill, 'Good'));
+      expect(tag.tone, AstrTone.auroraGreen);
+      expect(tag.quiet, isFalse);
+      expect(find.text('from 21:40'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the default slot is untoned', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrListRow(
+          title: 'Perseids', visibility: AstrRowVisibility('Good'))));
+      expect(tester.widget<AstrPill>(find.widgetWithText(AstrPill, 'Good')).tone,
+          isNull);
+    });
+
+    testWidgets('a quiet slot ignores the tone', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrListRow(
+          title: 'Perseids',
+          visibility: AstrRowVisibility('Checking visibility',
+              quiet: true, tone: AstrTone.oxygenAirglow))));
+      final AstrPill tag = tester.widget<AstrPill>(
+          find.widgetWithText(AstrPill, 'Checking visibility'));
+      expect(tag.quiet, isTrue);
+      expect(tag.info, isTrue);
+      // The pill ignores a tone when quiet: it draws the plain quiet colours.
+      final Iterable<Container> toned = tester
+          .widgetList<Container>(_inside<Container>(
+              find.widgetWithText(AstrPill, 'Checking visibility')))
+          .where((Container c) =>
+              c.decoration is BoxDecoration &&
+              (c.decoration! as BoxDecoration).color ==
+                  AstrTone.oxygenAirglow.color.withValues(alpha: Mag.m4));
+      expect(toned, isEmpty);
+    });
+
+    testWidgets('the spoken reading is unchanged by the tone',
+        (WidgetTester tester) async {
+      const AstrRowVisibility plain =
+          AstrRowVisibility('Good', window: 'from 21:40');
+      const AstrRowVisibility toned = AstrRowVisibility('Good',
+          window: 'from 21:40', tone: AstrTone.sodiumAirglow);
+      expect(toned.heard, plain.heard);
+      expect(toned.heard, 'Good, from 21:40');
+
+      Future<void> pumpHeard(WidgetTester tester, AstrRowVisibility slot) =>
+          tester.pumpWidget(_host(AstrListRow(
+              title: 'Perseids', visibility: slot)));
+      final SemanticsHandle handle = tester.ensureSemantics();
+      await pumpHeard(tester, plain);
+      final String before = tester.getSemantics(_row).label;
+      await pumpHeard(tester, toned);
+      expect(tester.getSemantics(_row).label, before);
+      expect(before, contains('Good, from 21:40'));
+      handle.dispose();
+    });
+  });
+
   // Not a check. With ASTR_CAPTURE_DIR set, the row variants of the visibility
   // slot are drawn with the real fonts at 320 wide and at 390 wide, at 100 and
   // 200 percent text, and once under the Red Mode multiply, and written as PNG
