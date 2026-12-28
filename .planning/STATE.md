@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 19
 current_phase_name: Forecast and migrated-screen acceptance
-current_plan: 8
+current_plan: 9
 status: executing
-stopped_at: Completed 19-10-PLAN.md
-last_updated: "2026-12-28T05:04:24.028Z"
+stopped_at: Completed 19-14-PLAN.md
+last_updated: "2026-12-28T05:19:54.609Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 19 execution started
-state_head: 8ba8864da005b82305b641fb16a98f422207a114
+state_head: 34dfc11109dc7911f176841b6bd0c42d9c8018b8
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 185
-  completed_plans: 157
+  completed_plans: 158
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 8
+Current Plan: 9
 Total Plans in Phase: 35
 Phase: 19 (Forecast and migrated-screen acceptance) — EXECUTING
-Plan: 8 of 35
+Plan: 9 of 35
 Status: Ready to execute
 Last activity: 2026-12-28 — Phase 19 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
@@ -210,6 +210,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 19 P31 | 10 min | 1 tasks | 6 files |
 | Phase 19 P05 | 22 min | 3 tasks | 22 files |
 | Phase 19 P10 | unmeasured | 3 tasks | 17 files |
+| Phase 19 P14 | 12min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -465,6 +466,8 @@ Recent decisions affecting current work:
 - [Phase 19]: 19-10: the observing night (place plus frame date) is the primary identity; Home's night, verdict and samples providers are delegates of the family member for the selected frame, no Forecast-only path
 - [Phase 19]: 19-10: Moon instant rule: selected night at the selected instant, any other night at its 22:00 local anchor (engine call unfloored, key floored to the UTC hour)
 - [Phase 19]: 19-10: per-night Moon and curve work runs through a two-wide FIFO gate; Retry on the selected night also invalidates the family member
+- [Phase 19]: 19-14: an event is rated by clipping outside the Phase 18 scorer (intersected interval, exact geometry, overlapping sky hours); the settled evaluation is reference-free and re-projected at the reference instant
+- [Phase 19]: 19-14: eventVisibilityFamily is keyed by (frameDate, event) because no events provider exists to resolve an id; the key identity carries the event id
 
 ### Pending Todos
 
@@ -529,8 +532,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-28T05:04:23.850Z
-Stopped at: Completed 19-10-PLAN.md
+Last session: 2026-12-28T05:19:51.053Z
+Stopped at: Completed 19-14-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
