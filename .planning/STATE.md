@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 19
 current_phase_name: Forecast and migrated-screen acceptance
-current_plan: 18
+current_plan: 19
 status: executing
-stopped_at: Completed 19-13-PLAN.md
-last_updated: "2026-12-28T07:23:12.157Z"
+stopped_at: Completed 19-17-PLAN.md
+last_updated: "2026-12-28T07:34:59.358Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 19 execution started
-state_head: 2052f21c8a553aea0a55821b91c08a1779542f6f
+state_head: 8542a5d4af47744e6af2e1897083c0240f60ed7e
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 185
-  completed_plans: 167
+  completed_plans: 168
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 18
+Current Plan: 19
 Total Plans in Phase: 35
 Phase: 19 (Forecast and migrated-screen acceptance) — EXECUTING
-Plan: 18 of 35
+Plan: 19 of 35
 Status: Ready to execute
 Last activity: 2026-12-28 — Phase 19 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
@@ -220,6 +220,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 19 P32 | 30 min | 2 tasks | 9 files |
 | Phase 19 P08 | 150 min | 2 tasks | 11 files |
 | Phase 19 P13 | 40min | 3 tasks | 9 files |
+| Phase 19 P17 | 1h | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -490,6 +491,7 @@ Recent decisions affecting current work:
 - [Phase 19]: 19-08: OPEN 8 per-row note Clouds not included, OPEN 9 captions as written, OPEN 10 date column authored by the website page, 320 narrow width (owner defaults)
 - [Phase 19]: 19-08: AstrEventList puts the date above its group under 301 wide; list-wide no-night and unsupported are states, per-date ones are group fields
 - [Phase 19]: 19-13: every night with usable weather is rated (kRatedNightHorizon 10); a night without it shows the cloud-free astronomical state flagged cloudFree, never a clear sky (owner OQ-2, OQ-3)
+- [Phase 19]: 19-17: conjunctions are equal geocentric ecliptic longitude (owner OQ-5), 5 degrees Moon with planet and 3 degrees two planets, Moon and Mercury to Neptune; planet pair reference limit 600 s
 
 ### Pending Todos
 
@@ -554,8 +556,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-28T07:23:11.979Z
-Stopped at: Completed 19-13-PLAN.md
+Last session: 2026-12-28T07:34:59.182Z
+Stopped at: Completed 19-17-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.

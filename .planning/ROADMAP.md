@@ -608,7 +608,7 @@ Plans:
 **Existing-plan mapping:** B5 remaining legacy cleanup; C2/C3/C5–C7 acceptance
 **Depends on:** Phases 10–18 for final integrated acceptance
 **Requirements:** UX-01, UX-02, UX-03
-**Plans:** 17/35 plans executed in 12 waves. Owner gates (checkpoint decisions, the Python tool install and the meteor-source clearance) sit inside the plans they affect and are recorded in 19-OWNER-DECISIONS.md.
+**Plans:** 18/35 plans executed in 12 waves. Owner gates (checkpoint decisions, the Python tool install and the meteor-source clearance) sit inside the plans they affect and are recorded in 19-OWNER-DECISIONS.md.
 
 Plans:
 **Wave 1**
@@ -640,7 +640,7 @@ Plans:
 **Wave 5** *(blocked on Wave 4 completion)*
 - [x] 19-13-PLAN.md — Cloud-free astronomical state for nights without usable weather (wave 5)
 - [x] 19-15-PLAN.md — Events of today and Upcoming events providers (wave 5)
-- [ ] 19-17-PLAN.md — Moon and planet conjunctions with CSPICE fixtures (wave 5)
+- [x] 19-17-PLAN.md — Moon and planet conjunctions with CSPICE fixtures (wave 5)
 - [x] 19-32-PLAN.md — Coverage ends and plus or minus 10 range in the narrative documents and pages (wave 5)
 
 **Wave 6** *(blocked on Wave 5 completion)*
