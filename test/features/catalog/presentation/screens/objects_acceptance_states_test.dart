@@ -14,6 +14,7 @@ import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_feedback.dart';
+import 'package:astr/core/design/astr_guidance.dart';
 import 'package:astr/core/design/astr_list.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/error/failure.dart';
@@ -58,7 +59,7 @@ import 'package:timezone/data/latest.dart' as tz_data;
 
 import '../../../dashboard/presentation/widgets/conditions_card_test.dart' show FixedObserver;
 import '../providers/catalogue_visibility_provider_test.dart' show VisibilityRig, VisibilityTargets, VisibilityWeather;
-import '../providers/object_input_state_test.dart' show ObjectSky, computedDay;
+import '../providers/object_input_state_test.dart' show ObjectSky, computedDay, crossing;
 import 'object_detail_screen_test.dart' show FixedDetail, graphData, placedAt, tObject;
 
 /// Longyearbyen, 78.2 N: the Sun does not rise from late October to mid-February.
@@ -84,6 +85,7 @@ void main() {
       IQualifiedObservingEphemeris? ephemeris,
       Size size = const Size(390, 2400),
       TextScaler scaler = TextScaler.noScaling,
+      CatalogueVisibilityRead visibility = const CatalogueVisibilityRead.pending(),
     }) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1.0;
@@ -93,7 +95,7 @@ void main() {
           astrContextProvider.overrideWith(() => FixedObserver(place, date: selected ?? _polarDay, current: false)),
           objectDetailNotifierProvider(object.id).overrideWith((Ref ref) => FixedDetail(ObjectDetailState(object: object))),
           if (now != null) observerClockProvider.overrideWithValue(() => now),
-          catalogueVisibilityProvider.overrideWith((Ref ref, CatalogueVisibilityRequest request) => const CatalogueVisibilityRead.pending()),
+          catalogueVisibilityProvider.overrideWith((Ref ref, CatalogueVisibilityRequest request) => visibility),
           if (ephemeris != null)
             qualifiedObservingEphemerisProvider.overrideWithValue(ephemeris)
           else
@@ -189,6 +191,75 @@ void main() {
     });
   });
 
+  group('object detail: narrow width and 200 percent text (OPEN-10)', () {
+    const CelestialObject longName = CelestialObject(
+        id: 'ngc7000',
+        name: 'NGC 7000, the North America Nebula in Cygnus, an emission nebula that needs a long name to wrap',
+        type: CelestialType.nebula,
+        iconPath: '',
+        magnitude: 4);
+
+    /// A rated read whose reason and note are as long as the real ones, so the card has to wrap at 320.
+    const CatalogueVisibilityRead rated = CatalogueVisibilityRead.settled(
+      tag: CatalogueVisibilityTag('Excellent', window: 'from 22:55'),
+      guidance: CatalogueGuidanceWords(CatalogueGuidanceKind.rated,
+          verdict: 'Best at 22:55',
+          reason: "Magnitude 4.0 against tonight's limit of about 6.2 here. Peaks at 50°.",
+          note: 'Cloud forecast saved 3 h ago · Clouds may have changed',
+          mark: CatalogueGuidanceMark.clock),
+    );
+
+    testWidgets('the title, the guidance card and the rise and set cells wrap inside 320 wide at 200 percent text',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(320, 6000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(
+        overrides: <Override>[
+          astrContextProvider.overrideWith(() => FixedObserver(_longyearbyen, date: _polarDay, current: false)),
+          objectDetailNotifierProvider(longName.id).overrideWith((Ref ref) => FixedDetail(const ObjectDetailState(object: longName))),
+          catalogueVisibilityProvider.overrideWith((Ref ref, CatalogueVisibilityRequest request) => rated),
+          objectEventsResultProvider(const ObjectEventsKey(longName)).overrideWith((Ref ref) async => CurrentInput<ObjectEvents>.ready(
+              ref.watch(objectEventsInputKeyProvider(const ObjectEventsKey(longName))),
+              ObjectEvents(computedDay(_polarDay,
+                  rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(2026, 12, 21, 7, 30)),
+                  set: crossing(AstronomyCrossingKind.set, DateTime.utc(2026, 12, 21, 15)))),
+              availability: Availability.available)),
+          catalogueObjectPositionResultProvider(const CatalogueObjectKey(longName)).overrideWith((Ref ref) async =>
+              placedAt(ref.watch(catalogueObjectPositionInputKeyProvider(const CatalogueObjectKey(longName))))),
+          visibilityGraphResultProvider(longName.id).overrideWith((Ref ref) async => CurrentInput<VisibilityGraphData>.ready(
+              ref.watch(visibilityGraphInputKeyProvider(longName.id)), graphData(),
+              availability: Availability.available)),
+        ],
+        child: MaterialApp(
+          home: MediaQuery(
+              data: const MediaQueryData(disableAnimations: true, textScaler: TextScaler.linear(2)),
+              child: ObjectDetailScreen(objectId: longName.id)),
+        ),
+      ));
+      for (int i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(tester.takeException(), isNull, reason: 'no overflow anywhere on the page');
+      expect(find.textContaining('NGC 7000, the North America Nebula'), findsWidgets, reason: 'the whole title is drawn');
+      expect(find.text('Best at 22:55'), findsOneWidget);
+      final Rect card = tester.getRect(find.byType(AstrGuidanceCard));
+      expect(card.left, greaterThanOrEqualTo(0));
+      expect(card.right, lessThanOrEqualTo(320));
+      for (final Finder pill in <Finder>[find.text('Cloud forecast saved 3 h ago · Clouds may have changed')]) {
+        expect(tester.getRect(pill).right, lessThanOrEqualTo(320), reason: 'the note wraps inside the column');
+      }
+      for (final String label in <String>['RISES', 'SETS']) {
+        expect(tester.getRect(find.ancestor(of: find.text(label), matching: find.byType(AstrTimeCell))).right, lessThanOrEqualTo(320),
+            reason: label);
+      }
+      expect(find.byType(SingleChildScrollView).evaluate().where((Element e) {
+        final Widget w = e.widget;
+        return w is SingleChildScrollView && w.scrollDirection == Axis.horizontal;
+      }), isEmpty, reason: 'nothing scrolls sideways');
+    });
+  });
+
   group("an Objects row: a polar day is the row's own words", () {
     const CelestialObject star = CelestialObject(id: 'star', name: 'Star', type: CelestialType.star, iconPath: '', magnitude: 1.2);
 
@@ -217,6 +288,43 @@ void main() {
       expect(find.text('Stays below the horizon'), findsOneWidget);
       expect(find.textContaining('--:--'), findsNothing);
       expect(find.textContaining(RegExp(r'\d\d:\d\d')), findsNothing);
+    });
+
+    testWidgets('a long name and the verdict at the end wrap inside 320 wide at 200 percent text, every line drawn',
+        (WidgetTester tester) async {
+      const CelestialObject longName = CelestialObject(
+          id: 'ngc7000',
+          name: 'NGC 7000, the North America Nebula in Cygnus, an emission nebula that needs a long name to wrap',
+          type: CelestialType.nebula,
+          iconPath: '',
+          magnitude: 4);
+      tester.view.physicalSize = const Size(320, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(
+        overrides: <Override>[
+          astrContextProvider.overrideWith(() => FixedObserver(_longyearbyen, date: _polarDay, current: false)),
+          objectEventsResultProvider(const ObjectEventsKey(longName)).overrideWith((Ref ref) async => CurrentInput<ObjectEvents>.ready(
+              ref.watch(objectEventsInputKeyProvider(const ObjectEventsKey(longName))),
+              ObjectEvents(computedDay(_polarDay,
+                  rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(2026, 12, 21, 7, 30)),
+                  set: crossing(AstronomyCrossingKind.set, DateTime.utc(2026, 12, 21, 15)))),
+              availability: Availability.available)),
+          catalogueRowTagProvider.overrideWith((Ref ref, CatalogueRowRef row) => const CatalogueVisibilityTag('Too cloudy')),
+        ],
+        child: MaterialApp(
+            home: MediaQuery(
+                data: const MediaQueryData(disableAnimations: true, textScaler: TextScaler.linear(2)),
+                child: Scaffold(body: ObjectListItem(object: longName, onTap: () {})))),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+      expect(find.text(longName.name), findsOneWidget, reason: 'the whole name, not cut short');
+      expect(find.text('Too cloudy'), findsOneWidget, reason: 'the verdict at the end is drawn');
+      final Rect row = tester.getRect(find.byType(AstrListRow));
+      expect(row.right, lessThanOrEqualTo(320));
+      expect(tester.getRect(find.text('Too cloudy')).right, lessThanOrEqualTo(row.right));
     });
 
     testWidgets('the polar line wraps at 320 wide and 200 percent text with no overflow', (WidgetTester tester) async {
