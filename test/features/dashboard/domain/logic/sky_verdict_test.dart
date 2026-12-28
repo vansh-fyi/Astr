@@ -808,4 +808,80 @@ void main() {
       expect(set.zoneRatio, rDark);
     });
   });
+
+  group('computeCloudFree (D-04): the same model with cloud as zero', () {
+    (SkyVerdict?, SkyVerdictGap?) cloudFree(List<SkyHourInput> hours, {double radiance = 0, double illumination = 0}) =>
+        SkyVerdictCalculator.computeCloudFree(
+            hours: hours,
+            rArt: radiance.isFinite && radiance >= 0 ? AstrZoneScale.legacyRatioFromRadiance(radiance) : radiance,
+            moonIllumination: illumination,
+            elevationM: 30,
+            now: midnight);
+
+    void expectSame(SkyVerdict a, SkyVerdict b) {
+      expect(a.state, b.state);
+      expect(a.cause?.primary, b.cause?.primary);
+      expect(a.cause?.lightLoss, b.cause?.lightLoss);
+      expect(a.cause?.moonLoss, b.cause?.moonLoss);
+      expect(a.cause?.hazeLoss, b.cause?.hazeLoss);
+      expect(a.windowStart, b.windowStart);
+      expect(a.windowEnd, b.windowEnd);
+      expect(a.now, b.now);
+      expect(a.darkHours, b.darkHours);
+      expect(a.moonUpHours, b.moonUpHours);
+      expect(a.aerosolDefaultedHours, b.aerosolDefaultedHours);
+      expect(a.naturalMean, b.naturalMean);
+    }
+
+    test('equals compute on an all-zero-cloud night, field for field', () {
+      for (final double illumination in <double>[0, 0.6, 1]) {
+        for (final double radiance in <double>[0, 2, 40]) {
+          final SkyVerdict expected = run(night(cloud: 0, moonAltitude: 40), radiance: radiance, illumination: illumination).$1!;
+          final SkyVerdict actual = cloudFree(night(cloud: 0, moonAltitude: 40), radiance: radiance, illumination: illumination).$1!;
+          expectSame(actual, expected);
+        }
+      }
+    });
+
+    test('ignores whatever cloud the hours carry: a missing, a clear and a clouded-out hour give one answer', () {
+      final SkyVerdict zero = cloudFree(night(cloud: 0)).$1!;
+      expectSame(cloudFree(night(cloud: 95)).$1!, zero);
+      expectSame(cloudFree(night(missingAt: 4)).$1!, zero);
+      // Where compute withholds a night with an absent hour, computeCloudFree does not.
+      expect(run(night(missingAt: 4)).$2, SkyVerdictGap.weatherHours);
+      expect(cloudFree(night(missingAt: 4)).$2, isNull);
+    });
+
+    test('the cause is never cloud and the state is never cloudy, over every Moon and zone', () {
+      for (final double illumination in <double>[0, 0.3, 1]) {
+        for (final double radiance in <double>[0, 0.5, 5, 80, 500]) {
+          final SkyVerdict v = cloudFree(night(cloud: 100, moonAltitude: 60), radiance: radiance, illumination: illumination).$1!;
+          expect(v.cause!.primary, isNot('cloud'));
+          expect(v.state, isNot(SkyState.cloudy));
+        }
+      }
+      // The same hours with their cloud are cloudy: the flag, not the data, is what changed.
+      expect(run(night(cloud: 100)).$1!.state, SkyState.cloudy);
+      expect(cloudFree(night(cloud: 100)).$1!.state, isNot(SkyState.cloudy));
+    });
+
+    test('an aerosol gap is still counted on the default depth (D-19)', () {
+      final SkyVerdict v = cloudFree(night(aodAt: (int i) => i == 4 || i == 5 ? null : 0.1)).$1!;
+      expect(v.aerosolDefaultedHours, 2);
+      final SkyVerdict measured = cloudFree(night(aod: 0.1)).$1!;
+      expect(measured.aerosolDefaultedHours, 0);
+    });
+
+    test('a polar-day night has no verdict state and an invalid zone is still the zone gap', () {
+      final List<SkyHourInput> summer = <SkyHourInput>[
+        for (int i = 0; i < 6; i++)
+          SkyHourInput(time: t0.add(Duration(hours: i)), sunAltitude: -12, moonAltitude: -30, cloudPercent: null),
+      ];
+      final SkyVerdict v = cloudFree(summer).$1!;
+      expect(v.hasAstronomicalNight, isFalse);
+      expect(v.state, isNull);
+      expect(cloudFree(night(), radiance: double.nan).$2, SkyVerdictGap.zone);
+      expect(cloudFree(night(), radiance: -1).$1, isNull);
+    });
+  });
 }

@@ -403,6 +403,47 @@ abstract final class SkyVerdictCalculator {
     );
   }
 
+  /// The astronomical state of a night, which is the same sky model run with every hour's cloud as
+  /// zero cloud (D-04). It takes the same parameters as [compute] and runs the very same code, so the
+  /// model, the aerosol default, the natural term and the zone check are not a second implementation;
+  /// the only difference is that each hour's `cloudPercent` (present, absent or invalid) is replaced
+  /// by 0 before the model sees it. No cloud value is invented, extrapolated or read from the hours.
+  ///
+  /// The result is **not a clear sky and says nothing about weather**: it is the sky the zone, the
+  /// Moon, the aerosol depth and the natural term leave when cloud is left out. Its [SkyVerdict.cause]
+  /// can therefore never be cloud (with no cloud, `AstrSkyModel.why` cannot cap the state), and a
+  /// caller must carry the fact that weather was not included beside the verdict, which is what
+  /// `NightSkyState.cloudFree` is for. The only gap it can return is [SkyVerdictGap.zone].
+  static (SkyVerdict?, SkyVerdictGap?) computeCloudFree({
+    required List<SkyHourInput> hours,
+    required double rArt,
+    required double moonIllumination,
+    required double? elevationM,
+    required DateTime now,
+    double? latitude,
+    double? longitude,
+    SolarFluxInput? solarFlux,
+  }) =>
+      compute(
+        hours: <SkyHourInput>[
+          for (final SkyHourInput h in hours)
+            SkyHourInput(
+              time: h.time,
+              sunAltitude: h.sunAltitude,
+              moonAltitude: h.moonAltitude,
+              cloudPercent: 0,
+              aod550: h.aod550,
+            ),
+        ],
+        rArt: rArt,
+        moonIllumination: moonIllumination,
+        elevationM: elevationM,
+        now: now,
+        latitude: latitude,
+        longitude: longitude,
+        solarFlux: solarFlux,
+      );
+
   /// The keyed hourly samples of one night for the catalogue's visibility (D-15), built by the same
   /// sky model as [compute] from the same [SkyHourInput]s. Each hour is computed twice: with its forecast
   /// cloud, and as a clear-sky baseline that shares the zone radiance [rArt], the Moon, the aerosol depth,
