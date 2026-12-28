@@ -16,8 +16,9 @@ import 'event_finder.dart';
 import 'finders/moon_phase_finder.dart';
 import 'finders/season_finder.dart';
 
-/// The finders the app registers. A later event plan adds its finder here and
-/// the source's declared coverage grows with it: nothing else changes.
+/// The finders the app registers: Moon phases (`moonPhase`) and the seasons
+/// (`equinox`, `solstice`). A later event plan adds its finder here and the
+/// source's declared coverage grows with it: nothing else changes.
 List<EventFinder> defaultEventFinders() => const <EventFinder>[
       MoonPhaseFinder(),
       SeasonFinder(),
