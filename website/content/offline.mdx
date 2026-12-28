@@ -23,7 +23,7 @@ export const meta = {
   head={["Data", "Offline?", "How"]}
   rows={[
     ["Zone (light pollution) for places you have viewed or saved", "yes, possibly stale", "Hive cache, one entry per release and H3 cell; a failed lookup shows the last value with its own release"],
-    ["Weather for places you have viewed or saved", "yes, possibly stale", "Hive cache of hourly weather for today ±2 local days"],
+    ["Weather for places you have viewed or saved", "yes, possibly stale", "Hive cache of hourly weather for today ±10 local days (plus or minus 10: 21 nights; aerosol reaches only about today plus 4 days, the rest is defaulted and disclosed)"],
     ["Sun, Moon and planet positions, rise and set", "yes", "computed on the device"],
     ["Sky state and graphs", "yes, from cached inputs", "pure functions of the cached data"],
     ["Zone for a new place with no network", "no", "unavailable; no network never means zone 1"],
