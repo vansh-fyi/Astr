@@ -20,27 +20,31 @@ void main() {
       // 2026-03-28 (GMT) and ends at noon on 2026-03-29 (BST) is 23 hours.
       final EventFrame frame = eventFrameFor(
           tz.getLocation('Europe/London'), DateTime.utc(2026, 3, 28));
-      expect(frame.endUtc.difference(frame.startUtc), const Duration(hours: 23));
+      expect(
+          frame.endUtc.difference(frame.startUtc), const Duration(hours: 23));
     });
 
     test('the frame that starts on the change day is a plain 24 hours', () {
       final EventFrame frame = eventFrameFor(
           tz.getLocation('Europe/London'), DateTime.utc(2026, 3, 29));
-      expect(frame.endUtc.difference(frame.startUtc), const Duration(hours: 24));
+      expect(
+          frame.endUtc.difference(frame.startUtc), const Duration(hours: 24));
     });
 
     test('a frame that holds the autumn change is 25 hours (London)', () {
       // Clocks go back on 2026-10-25.
       final EventFrame frame = eventFrameFor(
           tz.getLocation('Europe/London'), DateTime.utc(2026, 10, 24));
-      expect(frame.endUtc.difference(frame.startUtc), const Duration(hours: 25));
+      expect(
+          frame.endUtc.difference(frame.startUtc), const Duration(hours: 25));
     });
 
     test('a frame across the October change in Sydney is 23 hours', () {
       // Clocks go forward on 2026-10-04.
       final EventFrame frame = eventFrameFor(
           tz.getLocation('Australia/Sydney'), DateTime.utc(2026, 10, 3));
-      expect(frame.endUtc.difference(frame.startUtc), const Duration(hours: 23));
+      expect(
+          frame.endUtc.difference(frame.startUtc), const Duration(hours: 23));
     });
 
     test('a frame is UTC and carries its civil date', () {
@@ -80,8 +84,8 @@ void main() {
     });
 
     test('a month boundary rolls over', () {
-      expect(upcomingFrameDates(DateTime.utc(2026, 2, 27), count: 3),
-          <DateTime>[
+      expect(
+          upcomingFrameDates(DateTime.utc(2026, 2, 27), count: 3), <DateTime>[
         DateTime.utc(2026, 2, 28),
         DateTime.utc(2026, 3),
         DateTime.utc(2026, 3, 2),
@@ -98,19 +102,21 @@ void main() {
     test('a no-night frame is a flagged frame and still owns a solstice', () {
       final tz.Location tromso = tz.getLocation('Europe/Oslo');
       final DateTime civil = DateTime.utc(2026, 6, 21);
-      final (DateTime start, DateTime end) = ObservingNight.frame(tromso, civil);
+      final (DateTime start, DateTime end) =
+          ObservingNight.frame(tromso, civil);
       final EventFrame frame = EventFrame.fromNight(
           NoNight(civilDate: civil, frameStart: start, frameEnd: end));
 
       expect(frame.isNoNight, isTrue);
       expect(frame.civilDate, civil);
-      expect(frame.startUtc, start.toUtc());
+      expect(frame.startUtc.isAtSameMomentAs(start), isTrue);
 
       final CelestialEvent solstice = CelestialEvent.informational(
         id: 'solstice-2026-06',
         type: EventType.solstice,
         name: 'June solstice',
-        occurrenceUtc: DateTime.utc(2026, 6, 21, 8, 24),
+        occurrenceUtc: DateTime.utc(
+            2026, 6, 21, 22), // 00:00 local on the 22nd, in this frame
       );
       expect(eventsOwnedBy(<CelestialEvent>[solstice], tromso, civil),
           <CelestialEvent>[solstice]);
@@ -120,7 +126,8 @@ void main() {
     test('a night frame is not flagged', () {
       final tz.Location london = tz.getLocation('Europe/London');
       final DateTime civil = DateTime.utc(2026, 1, 10);
-      final (DateTime start, DateTime end) = ObservingNight.frame(london, civil);
+      final (DateTime start, DateTime end) =
+          ObservingNight.frame(london, civil);
       final EventFrame frame = EventFrame.fromNight(NightInterval(
         civilDate: civil,
         frameStart: start,

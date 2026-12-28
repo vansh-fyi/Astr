@@ -4,6 +4,10 @@ import 'event_kind.dart';
 import 'event_target.dart';
 import 'event_type.dart';
 
+/// Half the viewing window of an instant event: the window is the occurrence
+/// plus or minus this long.
+const Duration kInstantWindowHalfWidth = Duration(hours: 12);
+
 /// One celestial event, defined entirely in UTC instants.
 ///
 /// An informational event has no viewing window ([allowedStartUtc] and
@@ -29,6 +33,106 @@ class CelestialEvent extends Equatable {
                   allowedStartUtc.isBefore(allowedEndUtc)),
           'A non-informational event needs an allowed window with start before end',
         );
+
+  /// An event that is an instant only: no viewing window and no rating.
+  factory CelestialEvent.informational({
+    required String id,
+    required EventType type,
+    required String name,
+    required DateTime occurrenceUtc,
+    Iterable<EventTarget> targets = const <EventTarget>[],
+    double? detail,
+  }) =>
+      CelestialEvent(
+        id: id,
+        type: type,
+        kind: EventKind.informational,
+        name: name,
+        occurrenceUtc: occurrenceUtc,
+        targets: targets,
+        detail: detail,
+      );
+
+  /// An instant with a viewing window of [occurrenceUtc] plus or minus
+  /// [kInstantWindowHalfWidth], narrowed by [notBeforeUtc] and [notAfterUtc]
+  /// when supplied. A bound looser than the 12 hours never widens the window.
+  factory CelestialEvent.instantWindow({
+    required String id,
+    required EventType type,
+    required String name,
+    required DateTime occurrenceUtc,
+    DateTime? notBeforeUtc,
+    DateTime? notAfterUtc,
+    Iterable<EventTarget> targets = const <EventTarget>[],
+    double? detail,
+  }) {
+    final DateTime widestStart =
+        occurrenceUtc.subtract(kInstantWindowHalfWidth);
+    final DateTime widestEnd = occurrenceUtc.add(kInstantWindowHalfWidth);
+    return CelestialEvent(
+      id: id,
+      type: type,
+      kind: EventKind.instantWindow,
+      name: name,
+      occurrenceUtc: occurrenceUtc,
+      allowedStartUtc: notBeforeUtc != null && notBeforeUtc.isAfter(widestStart)
+          ? notBeforeUtc
+          : widestStart,
+      allowedEndUtc: notAfterUtc != null && notAfterUtc.isBefore(widestEnd)
+          ? notAfterUtc
+          : widestEnd,
+      targets: targets,
+      detail: detail,
+    );
+  }
+
+  /// An event whose window is exactly its contact interval
+  /// `[startUtc, endUtc)`, for example an eclipse.
+  factory CelestialEvent.bounded({
+    required String id,
+    required EventType type,
+    required String name,
+    required DateTime occurrenceUtc,
+    required DateTime startUtc,
+    required DateTime endUtc,
+    Iterable<EventTarget> targets = const <EventTarget>[],
+    double? detail,
+  }) =>
+      CelestialEvent(
+        id: id,
+        type: type,
+        kind: EventKind.bounded,
+        name: name,
+        occurrenceUtc: occurrenceUtc,
+        allowedStartUtc: startUtc,
+        allowedEndUtc: endUtc,
+        targets: targets,
+        detail: detail,
+      );
+
+  /// An event whose window is its activity period `[startUtc, endUtc)`, for
+  /// example a meteor shower; [occurrenceUtc] is its peak.
+  factory CelestialEvent.multiNight({
+    required String id,
+    required EventType type,
+    required String name,
+    required DateTime occurrenceUtc,
+    required DateTime startUtc,
+    required DateTime endUtc,
+    Iterable<EventTarget> targets = const <EventTarget>[],
+    double? detail,
+  }) =>
+      CelestialEvent(
+        id: id,
+        type: type,
+        kind: EventKind.multiNight,
+        name: name,
+        occurrenceUtc: occurrenceUtc,
+        allowedStartUtc: startUtc,
+        allowedEndUtc: endUtc,
+        targets: targets,
+        detail: detail,
+      );
 
   /// Stable identity, the same for the same event across recomputation.
   final String id;
