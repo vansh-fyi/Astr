@@ -551,7 +551,7 @@ export function highlightsNote(state: AppHighlightsState): string {
   }
 }
 
-/** HighlightsFeed: tonight's brightest objects, at most three. Each row's tile opens the object. */
+/** The Highlights feed (retained; no screen uses it now): tonight's brightest objects, at most three. Each row's tile opens the object. */
 export function AppHighlights({
   state = "data",
   window,

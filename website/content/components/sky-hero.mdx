@@ -120,7 +120,7 @@ AstrHeroRegion(
     ["state", "state", "\"data\" | \"loading\" | \"unavailable\" | \"no-night\" / AstrHeroState", "data", "Loading shows the spinner. Unavailable says No verdict and the reasons. No night says so: there is no astronomical night and no verdict. There is no stale state: a routine refresh is quiet."],
     ["title", "title", "string / String?", "none", "The night state, such as Starry skies."],
     ["cause", "cause", "string / String?", "none", "What limits the sky, such as Limited by cloud."],
-    ["bestTime", "bestTime", "string / String?", "none", "The best window as one line, such as Best time: 21:00 - 02:00, in the observed place's local time, 24-hour, joined by a plain hyphen with a space on each side (the owner's decision of 2026-11-22; the Highlights feed keeps its en dash). Data state only. The screen leaves it out when there is no window or the whole-night fallback applies. The line is set one type step below the cause, step -1 against the cause's step 0, muted (typography)."],
+    ["bestTime", "bestTime", "string / String?", "none", "The best window as one line, such as Best time: 21:00 - 02:00, in the observed place's local time, 24-hour, joined by a plain hyphen with a space on each side (the owner's decision of 2026-11-22). Data state only. The screen leaves it out when there is no window or the whole-night fallback applies. The line is set one type step below the cause, step -1 against the cause's step 0, muted (typography)."],
     ["note", "note", "string / String?", "none, or Sky data is missing", "Data: a material context disclosure (such as retained previous-location content), never a routine age. Unavailable: one reason."],
     ["notes", "notes", "string[] / List<String>", "[]", "Unavailable: one line per limitation, each beside the verdict it withholds. Data: one plain line each after Best time and the note, such as Haze unavailable, assuming clear air or Haze unavailable for some hours, assuming clear air: centred, step -2 label, muted, with no icon, pill or Retry. The screen supplies the words; the hero never waits on air quality."],
     ["onRetry", "onRetry", "() => void / VoidCallback?", "none", "Unavailable: Retry, only for a recoverable limitation."],
@@ -146,7 +146,7 @@ AstrHeroRegion(
     ["Hero region content (layout.mdx, the golden section)", "flex centring in .app-hero-region", "Center in AstrHeroRegion", "HomeScreen"],
     ["Region to first card (spacing.mdx rule 6, the hero region's own gap; rule 3, skip a step)", "--spacing-f8", "AstrSpace.f8", "HomeScreen"],
     ["Between cards (spacing.mdx rule 2, gap between cards is 21 or 34)", "--spacing-f21", "AstrSpace.f21", "HomeScreen, conditions card to the card pair"],
-    ["Before the highlights (spacing.mdx rule 2, gap between cards is 21 or 34)", "--spacing-f34", "AstrSpace.f34", "HomeScreen, card pair to the highlights feed"],
+    ["Before the events of today (spacing.mdx rule 2, gap between cards is 21 or 34)", "--spacing-f34", "AstrSpace.f34", "HomeScreen, card pair to Events of today"],
   ]}
 />
 

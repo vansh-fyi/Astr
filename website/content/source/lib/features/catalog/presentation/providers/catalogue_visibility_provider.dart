@@ -959,6 +959,11 @@ final class CatalogueVisibilityTag extends Equatable {
   List<Object?> get props => <Object?>[label, window, note, quiet];
 }
 
+/// The tag of a night with no opportunity at all, for a consumer that has no science to project (an event
+/// whose allowed window never meets the night). The same words and tone the projection gives Not visible.
+const CatalogueVisibilityTag kCatalogueNotVisibleTag =
+    CatalogueVisibilityTag('Not visible');
+
 /// The guidance card's six states, by the same names the component uses.
 enum CatalogueGuidanceKind {
   loading,
@@ -1285,7 +1290,7 @@ CatalogueVisibilityRead projectCatalogueVisibility(
       }
       return CatalogueVisibilityRead._(CatalogueVisibilityPhase.settled,
           visibility: v,
-          tag: const CatalogueVisibilityTag('Not visible'),
+          tag: kCatalogueNotVisibleTag,
           guidance: CatalogueGuidanceWords(CatalogueGuidanceKind.noWindow,
               verdict: 'Not observable $nightName', reason: reason));
     case CatalogueVisibilityStatus.unavailable:

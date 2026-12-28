@@ -28,7 +28,7 @@ export const meta = {
     ["Visibility, darkness, humidity and temperature readouts", "atmospherics sheet", "this place's zone (visibility), this place's zone and the Moon (darkness), the selected hour's weather (humidity, temperature)", "real"],
     ["Hourly forecast list", "atmospherics sheet", "hourly forecast", "real"],
     ["Object visibility graph", "object detail screen", "the object's altitude, a moon value, hourly cloud cover", "real"],
-    ["Cloud bar, visibility and moon cards, highlights", "home screen", "forecast, zone, ephemeris", "real"],
+    ["Cloud bar, visibility and moon cards, events of today", "home screen", "forecast, zone, ephemeris, the event source", "real"],
     ["First-pass altitude graph, cloud cover graph painter, darkness card, zone bar and Bortle-style card", "deleted", "none; the app draws the shared graph helpers and readouts instead", "removed"],
   ]}
 />
@@ -184,7 +184,7 @@ The app uses the full visibility graph above. The single-curve altitude graph be
     ["Visibility card", "the zone as a pill (Zone 3, or No data), a sky type, the sky brightness in MPSAS and five bars", "zone to bars: 5 minus the floor of (zone minus 1) over 2, clamped 0 to 5, so zones 1 and 2 give 5 bars, 3 and 4 give 4, 5 and 6 give 3, 7 and 8 give 2, and 9 gives 1"],
     ["Darkness readout", "the sky brightness in mag/arcsec², a label and a meter", "this place's zone brightness minus the Moon penalty above; unavailable without the zone or the Moon's position (see the Atmospherics sheet above)"],
     ["Moon cards", "a moon picture, the phase name and the illuminated percentage", "the illuminated fraction times 100, and the phase angle in the bands below"],
-    ["Highlights", "up to three objects worth seeing tonight", "see below"],
+    ["Events of today", "the events of the selected night in time order", "see below"],
   ]}
 />
 
@@ -205,7 +205,7 @@ The app uses the full visibility graph above. The single-curve altitude graph be
 
 **Moon phase names** come from the phase angle in degrees: new moon at 355 or above and 5 or below, waxing crescent above 5 and below 85, first quarter from 85 to 95, waxing gibbous above 95 and below 175, full moon from 175 to 185, waning gibbous above 185 and below 265, last quarter from 265 to 275, waning crescent above 275 and below 355. Each band selects one of eight pictures.
 
-**Highlights** are about tonight, like the hero, not about this minute. The night's Sun, Moon and planet altitudes are sampled every 15 minutes from sunset to sunrise. The dark span is the samples with the Sun more than 6° below the horizon. Each body's highest sample in that span is kept if it reaches 10°. Its magnitude at that moment decides the order, brightest first, and anything fainter than magnitude 6 is dropped. At most three are shown, each with its time and height. The thresholds are a **proposal**. A failed position is shown as unavailable, never as an empty sky. Only the Moon and the planets are considered: stars and deep-sky objects are not yet. The component is the [Highlights feed](/components/highlights).
+**Events of today** are about the selected observing night, like the hero. An event belongs to the night whose noon-to-noon frame holds its occurrence, so one after midnight is listed under the night that began the evening before. An informational event, such as an equinox, is its name and its time in the observed place's zone. A rateable event is rated by the same visibility scorer as the Objects screens, so it carries the same tag, tone and window words. A night with nothing in it reads as its own caption, a source failure and an unsupported date each read as themselves, and a night with no darkness keeps the informational events under its one pill. A failure is never shown as an empty night. The section is the [Event list](/components/event-list) of [Event rows](/components/event-row).
 
 </DocSection>
 
@@ -264,7 +264,6 @@ Excerpts of the real files, cut out by name, copied into the site and checked ag
 <SourceExcerpt file="lib/features/catalog/presentation/widgets/visibility_graph_painter.dart" symbols={["_drawObjectCurve", "_drawMoonInterference", "_drawPeakIndicator"]} />
 <SourceExcerpt file="lib/features/catalog/presentation/widgets/visibility_graph_widget.dart" symbols={["_updateScrubber"]} />
 <SourceExcerpt file="lib/features/catalog/data/services/visibility_service_impl.dart" symbols={["calculateVisibility"]} />
-<SourceExcerpt file="lib/features/dashboard/domain/logic/highlights_logic.dart" symbols={["HighlightsLogic"]} />
 <DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrMoonCard"]} />
 
 </CodeTabs>

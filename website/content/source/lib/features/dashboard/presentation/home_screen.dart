@@ -9,12 +9,12 @@ import '../../../core/design/astr_widgets.dart';
 import '../../../core/engine/models/sky_state.dart';
 import '../../context/domain/entities/astr_context.dart';
 import '../../context/presentation/providers/astr_context_provider.dart';
+import '../../events/presentation/widgets/events_of_today.dart';
 import 'providers/home_facts_provider.dart';
 import 'providers/sky_verdict_provider.dart';
 import 'providers/visibility_provider.dart';
 import 'providers/weather_provider.dart';
 import 'widgets/conditions_card.dart';
-import 'widgets/highlights_feed.dart';
 import 'widgets/home_sky_hero.dart';
 import 'widgets/moon_mini_card.dart';
 import 'widgets/sky_state_background.dart';
@@ -85,8 +85,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             // At least the golden minor share, 38.2 percent (layout.mdx, the
             // golden section; sky-hero.mdx, Hero region), the hero centred
             // in it; then f8 (spacing.mdx rule 6, the owner's decision of
-            // 2026-11-22), the card gap f21 and f34 before the highlights
-            // (rules 2 and 3).
+            // 2026-11-22), the card gap f21 and f34 before the events of
+            // today (rules 2 and 3).
             AstrHeroRegion(
                 viewportHeight: viewport.maxHeight, child: const HomeSkyHero()),
             const SizedBox(height: AstrSpace.f8),
@@ -97,7 +97,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     state: visibilityState, place: observer?.location),
                 second: MoonMiniCard(moon: ref.watch(moonPhaseStateProvider))),
             const SizedBox(height: AstrSpace.f34),
-            const HighlightsFeed(),
+            const EventsOfToday(),
           ]),
         ),
       ),

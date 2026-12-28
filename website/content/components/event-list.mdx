@@ -26,7 +26,7 @@ The six states are separate, and each has its own words so that one is never mis
 | Unsupported | The header and one quiet info pill, or that pill alone inside the date group that is not supported | Date not supported |
 | No night | The header, one quiet info pill under it, then the informational events as normal; rateable events show no verdict, only the name | Home: The sky does not get dark enough tonight. Forecast, per date: The sky does not get dark enough |
 
-The failure and unsupported words are the app's existing words (the Home hero's load failure and the Moon card's short pill) and are fixed in the component, so both screens and both implementations say the same. The empty and no-night captions are the screen's to word and are passed in; the owner signed these off as written (OPEN 9). Home's no-night words already exist on the highlights feed; the Forecast words for a date are new.
+The failure and unsupported words are the app's existing words (the Home hero's load failure and the Moon card's short pill) and are fixed in the component, so both screens and both implementations say the same. The empty and no-night captions are the screen's to word and are passed in; the owner signed these off as written (OPEN 9). Home's no-night words already existed on the retired highlights feed and are kept; the Forecast words for a date are new.
 
 Rows only appear in the events and no-night states, and a list given rows in any other state refuses them, so a new place or night that is still loading never shows the previous rows. A valid empty period is a caption and never a pill, and a failure is a pill and never a caption: that difference is what tells a quiet night from a broken source.
 
@@ -53,19 +53,19 @@ The Retry in the failure state is the small replay icon of [Status](/components/
   ["group.unsupported", "unsupported", "The date is not supported: the pill Date not supported replaces the rows."],
 ]} /></DocSection>
 <DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
-  ["Section header", ".app-section-header (type step -2, muted)", "AstrSectionHeader", "Not used by a screen yet; the highlights feed draws its own"],
-  ["Loading spinner", ".app-spinner in the header's trailing slot", "AstrSpinner", "Not used by a screen yet"],
-  ["Gap between header and content, and between rows", "--spacing-f8", "AstrSpace.f8", "Not used by a screen yet"],
-  ["Gap between date groups, and between the date column and its rows", "--spacing-f13", "AstrSpace.f13", "Not used by a screen yet"],
-  ["Date column width", ".app-event-date, at least --spacing-f55", "AstrSize.mark (55) as the least width", "Not used by a screen yet"],
-  ["Weekday and month", ".app-label-sm", "AstrText.labelSm", "Not used by a screen yet"],
-  ["Day number", ".app-title", "AstrText.title", "Not used by a screen yet"],
-  ["Narrow form: date above the group", "container width under 301, the column (55), its gap (13) and the narrow column (233)", "AstrSize.mark plus AstrSpace.f13 plus AstrLayout.w233", "Not used by a screen yet"],
-  ["Gap in the stacked date line", "--spacing-f5", "AstrSpace.f5", "Not used by a screen yet"],
-  ["Caption of an empty period", ".app-label-sm", "AstrText.labelSm", "Not used by a screen yet"],
-  ["Failure, unsupported and no-night pill", "the quiet info pill", "AstrPill(quiet: true, info: true)", "Not used by a screen yet"],
+  ["Section header", ".app-section-header (type step -2, muted)", "AstrSectionHeader", "Home, Events of today"],
+  ["Loading spinner", ".app-spinner in the header's trailing slot", "AstrSpinner", "Home, Events of today"],
+  ["Gap between header and content, and between rows", "--spacing-f8", "AstrSpace.f8", "Home, Events of today"],
+  ["Gap between date groups, and between the date column and its rows", "--spacing-f13", "AstrSpace.f13", "Not used by a screen yet: Home draws one flat group with no date column"],
+  ["Date column width", ".app-event-date, at least --spacing-f55", "AstrSize.mark (55) as the least width", "Not used by a screen yet: Home draws one flat group with no date column"],
+  ["Weekday and month", ".app-label-sm", "AstrText.labelSm", "Not used by a screen yet: Home draws one flat group with no date column"],
+  ["Day number", ".app-title", "AstrText.title", "Not used by a screen yet: Home draws one flat group with no date column"],
+  ["Narrow form: date above the group", "container width under 301, the column (55), its gap (13) and the narrow column (233)", "AstrSize.mark plus AstrSpace.f13 plus AstrLayout.w233", "Not used by a screen yet: Home draws one flat group with no date column"],
+  ["Gap in the stacked date line", "--spacing-f5", "AstrSpace.f5", "Not used by a screen yet: Home draws one flat group with no date column"],
+  ["Caption of an empty period", ".app-label-sm", "AstrText.labelSm", "Home, Events of today"],
+  ["Failure, unsupported and no-night pill", "the quiet info pill", "AstrPill(quiet: true, info: true)", "Home, Events of today"],
   ["Retry", "the small replay tile in a 55 hit area", "AstrBusyAction with TablerIcons.rotate", "The Atmospherics graph and the moon card use the same Retry"],
-  ["The row", "the Event row", "AstrEventRow", "Not used by a screen yet; the highlights feed draws its own"],
+  ["The row", "the Event row", "AstrEventRow", "Home, Events of today"],
 ]} /></DocSection>
 
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">

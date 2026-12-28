@@ -34,14 +34,14 @@ The six states of the examples are separate: informational, rateable, pending, w
   ["mapLabel = Show on Sky Map", "mapLabel = 'Show on Sky Map'", "The words before the event name in the map button's accessible name."],
 ]} /></DocSection>
 <DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
-  ["Material and row states", ".app-list-row (static, no press): sheen, fill, --hair edge, --spacing-f13 radius, f13 by f8 padding", "AstrListRow without onPressed (astrGlassSurface, AstrRadius.f13, AstrSpace.f13, f8)", "Not used by a screen yet"],
-  ["Name", ".app-heading with the clamp lifted (.is-full)", "AstrText.heading, titleMaxLines null", "Not used by a screen yet"],
-  ["Event time", ".app-label-sm with the clamp lifted", "AstrText.labelSm, subtitleMaxLines null", "Not used by a screen yet"],
-  ["Visibility tag, window and note", ".app-row-visibility, indented by --spacing-f55 plus --spacing-f13; the pill and .app-label-sm", "AstrRowVisibility; AstrPill, AstrText.labelSm; indent AstrSize.mark plus AstrSpace.f13", "Not used by a screen yet; the Objects rows draw the same tag"],
-  ["Leading mark", ".app-row-lead (--spacing-f55 square) holding .app-tile.is-decorative, made round by .app-event-row (--radius-full)", "AstrGlassTile(round: true, decorative: true), AstrTileSize.md (55), in an AstrSize.mark square", "Not used by a screen yet"],
+  ["Material and row states", ".app-list-row (static, no press): sheen, fill, --hair edge, --spacing-f13 radius, f13 by f8 padding", "AstrListRow without onPressed (astrGlassSurface, AstrRadius.f13, AstrSpace.f13, f8)", "Home, Events of today"],
+  ["Name", ".app-heading with the clamp lifted (.is-full)", "AstrText.heading, titleMaxLines null", "Home, Events of today"],
+  ["Event time", ".app-label-sm with the clamp lifted", "AstrText.labelSm, subtitleMaxLines null", "Home, Events of today"],
+  ["Visibility tag, window and note", ".app-row-visibility, indented by --spacing-f55 plus --spacing-f13; the pill and .app-label-sm", "AstrRowVisibility; AstrPill, AstrText.labelSm; indent AstrSize.mark plus AstrSpace.f13", "Home, Events of today; the Objects rows draw the same tag"],
+  ["Leading mark", ".app-row-lead (--spacing-f55 square) holding .app-tile.is-decorative, made round by .app-event-row (--radius-full)", "AstrGlassTile(round: true, decorative: true), AstrTileSize.md (55), in an AstrSize.mark square", "Home, Events of today"],
   ["Map button", ".app-tile.is-sm (--spacing-f34) in .app-hit-target (--spacing-f55 minimum)", "AstrGlassTile(size: AstrTileSize.sm) in AstrHitTarget, AstrSize.touchTarget (55)", "The object detail's Show on Sky Map is a glass button; no tile yet"],
   ["Map glyph", "map (Tabler 3.56.0 outline)", "TablerIcons.map", "Show on Sky Map on the object detail"],
-  ["Gap between mark and copy", "--spacing-f13", "AstrSpace.f13", "Not used by a screen yet"],
+  ["Gap between mark and copy", "--spacing-f13", "AstrSpace.f13", "Home, Events of today"],
   ["Time and window format", "24-hour local time, such as 21:40", "the caller's strings", "Every other time in the app"],
 ]} /></DocSection>
 
