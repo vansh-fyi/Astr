@@ -57,4 +57,37 @@ void main() {
       expect(b.eclipticLongitude, a.eclipticLongitude);
     });
   });
+
+  group('SolarSystemGeometry aberrated', () {
+    test('leaves the default untouched and never changes a distance or the phase angle', () {
+      final SolarSystemGeometry plain = SolarSystemGeometry.atUtc(kernel, pinned, 301);
+      final SolarSystemGeometry apparent = SolarSystemGeometry.atUtc(kernel, pinned, 301, aberrated: true);
+      expect(plain.eclipticLongitude, closeTo(133.1690653240969, 1e-9));
+      expect(apparent.geocentricAu, plain.geocentricAu);
+      expect(apparent.heliocentricAu, plain.heliocentricAu);
+      expect(apparent.phaseDegrees, plain.phaseDegrees);
+    });
+
+    test('moves the Sun back by the annual aberration constant, 20.5 arcsec to within the orbit eccentricity', () {
+      final SolarSystemGeometry plain = SolarSystemGeometry.atUtc(kernel, pinned, 10);
+      final SolarSystemGeometry apparent = SolarSystemGeometry.atUtc(kernel, pinned, 10, aberrated: true);
+      final double shiftArcsec = (apparent.eclipticLongitude - plain.eclipticLongitude) * 3600;
+      // kappa = 20.49552 arcsec; the Earth's orbital eccentricity moves it by up to 0.34 arcsec.
+      expect(shiftArcsec, inInclusiveRange(-20.9, -20.1));
+      expect((apparent.eclipticLatitude - plain.eclipticLatitude).abs() * 3600, lessThan(0.05));
+    });
+
+    test('moves the Moon by the aberration of its own direction, opposite in sign to the Sun at Full Moon', () {
+      // 2026-07-29 full Moon: the Moon is opposite the Sun, so its aberration is of opposite sign.
+      final DateTime fullMoon = DateTime.utc(2026, 7, 29, 14, 36);
+      final double sun = (SolarSystemGeometry.atUtc(kernel, fullMoon, 10, aberrated: true).eclipticLongitude -
+              SolarSystemGeometry.atUtc(kernel, fullMoon, 10).eclipticLongitude) *
+          3600;
+      final double moon = (SolarSystemGeometry.atUtc(kernel, fullMoon, 301, aberrated: true).eclipticLongitude -
+              SolarSystemGeometry.atUtc(kernel, fullMoon, 301).eclipticLongitude) *
+          3600;
+      expect(sun, lessThan(-19));
+      expect(moon, greaterThan(19));
+    });
+  });
 }

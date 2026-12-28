@@ -5,6 +5,7 @@ import 'ephemeris_time.dart';
 import 'leap_seconds.dart';
 import 'light_time.dart';
 import 'spk_type2.dart';
+import 'stellar_aberration.dart';
 import 'visual_magnitude.dart';
 
 /// Geocentric, light-time corrected geometry of one body at one instant, on
@@ -14,6 +15,13 @@ import 'visual_magnitude.dart';
 /// Shared by `JplAstroEngine` (positions, magnitudes, the Moon's phase) and
 /// the event finders, which scan these quantities for phases, seasons,
 /// oppositions and elongations.
+///
+/// By default the longitude and latitude are the light-time corrected
+/// (astrometric) direction. With `aberrated` set they are the apparent
+/// direction: annual stellar aberration, from the Earth's velocity relative to
+/// the solar-system barycentre, is applied first (up to 20.5 arcsec, which the
+/// Sun's own motion turns into about 8 minutes of time). The distances and the
+/// phase angle are never aberrated.
 class SolarSystemGeometry {
   const SolarSystemGeometry({
     required this.geocentricAu,
@@ -27,7 +35,8 @@ class SolarSystemGeometry {
   /// Geometry of [naifTarget] for reception at [tdbSeconds] (TDB seconds past
   /// J2000). [ttDays] is the same instant in TT days past J2000, which the
   /// precession-nutation arithmetic needs; see [ttDaysOf].
-  factory SolarSystemGeometry.at(SpkType2 kernel, double tdbSeconds, int naifTarget, double ttDays) {
+  factory SolarSystemGeometry.at(SpkType2 kernel, double tdbSeconds, int naifTarget, double ttDays,
+      {bool aberrated = false}) {
     final ReceptionPosition geo = lightTimeCorrectedPosition(
         kernel: kernel, target: naifTarget, observer: 399, receptionTdbSeconds: tdbSeconds);
     final double emission = tdbSeconds - geo.lightTimeSeconds;
@@ -46,10 +55,18 @@ class SolarSystemGeometry {
             180 /
             math.pi;
 
+    // The direction the ecliptic angles are taken from: apparent when asked.
+    final List<double> seen = aberrated
+        ? stellarAberration(
+            positionKm: g,
+            observerBarycentricVelocityKmPerSecond: kernel.state(399, 0, tdbSeconds).sublist(3, 6),
+          )
+        : g;
+
     // Ecliptic of date: true equator and equinox, rotated by the true obliquity.
     final Matrix3 pn = precessionNutationMatrix(2451545, ttDays);
     final List<double> t = <double>[
-      for (int i = 0; i < 3; i++) pn[i][0] * g[0] + pn[i][1] * g[1] + pn[i][2] * g[2],
+      for (int i = 0; i < 3; i++) pn[i][0] * seen[0] + pn[i][1] * seen[1] + pn[i][2] * seen[2],
     ];
     final (double _, double deps) = nutation2000B(2451545, ttDays);
     final double eps = meanObliquity2006(2451545, ttDays) + deps;
@@ -69,10 +86,10 @@ class SolarSystemGeometry {
 
   /// Geometry of [naifTarget] at the UTC instant [utc]; derives TDB and TT
   /// through the leap-second table, so it is only valid inside its coverage.
-  factory SolarSystemGeometry.atUtc(SpkType2 kernel, DateTime utc, int naifTarget) {
+  factory SolarSystemGeometry.atUtc(SpkType2 kernel, DateTime utc, int naifTarget, {bool aberrated = false}) {
     final DateTime instant = utc.toUtc();
     final double tdb = EphemerisTime.utcToTdbSeconds(instant, LeapSeconds.at(instant).offset);
-    return SolarSystemGeometry.at(kernel, tdb, naifTarget, ttDaysOf(instant));
+    return SolarSystemGeometry.at(kernel, tdb, naifTarget, ttDaysOf(instant), aberrated: aberrated);
   }
 
   /// TT days past J2000 of the UTC instant [utc].
