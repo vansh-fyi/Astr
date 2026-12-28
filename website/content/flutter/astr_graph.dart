@@ -275,10 +275,12 @@ abstract final class AstrGraph {
         ..layout();
       final double x =
           labels.length == 1 ? 0 : plot.width * i / (labels.length - 1);
+      // The first and last labels sit f8 inside the plot: the frame's rounded corner would clip a label that
+      // starts or ends on its edge.
       final double left = i == 0
-          ? x
+          ? x + AstrSpace.f8
           : i == labels.length - 1
-              ? x - label.width
+              ? x - label.width - AstrSpace.f8
               : x - label.width / 2;
       label.paint(
           canvas, Offset(left, plot.height + AstrSpace.f21 - label.height / 2));

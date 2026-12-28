@@ -143,7 +143,7 @@ export function AppConditionsGraph({ layers = {}, moonRises = [MOON_RISE_MINUTES
           const m = NIGHT_START + (span * i) / 4;
           const midnight = Math.round(m) % 1440 === 0;
           return (
-            <text key={i} x={(w * i) / 4} y={h + F.f21} fontSize={T.s2n} fontWeight={midnight ? 700 : 500} fill={midnight ? stop(GRAPH.ink) : stop("space-grey-300")} textAnchor={i === 0 ? "start" : i === 4 ? "end" : "middle"}>
+            <text key={i} x={i === 0 ? F.f8 : i === 4 ? w - F.f8 : (w * i) / 4} y={h + F.f21} fontSize={T.s2n} fontWeight={midnight ? 700 : 500} fill={midnight ? stop(GRAPH.ink) : stop("space-grey-300")} textAnchor={i === 0 ? "start" : i === 4 ? "end" : "middle"}>
               {clock(m)}
             </text>
           );
@@ -168,7 +168,7 @@ export function AppGraphEmpty({ loading = false, height = 233 }: { loading?: boo
         {[1, 2, 3].map((i) => <line key={`h${i}`} x1={0} x2={w} y1={(h * i) / 4} y2={(h * i) / 4} stroke={stop(GRAPH.ink, 6)} />)}
         {[1, 2, 3, 4].map((i) => <line key={`v${i}`} y1={0} y2={h} x1={(w * i) / 4} x2={(w * i) / 4} stroke={stop(GRAPH.ink, 6)} />)}
         {[0, 1, 2, 3, 4].map((i) => (
-          <text key={i} x={(w * i) / 4} y={h + F.f21} fontSize={T.s2n} fontWeight={500} fill={stop("space-grey-300")} textAnchor={i === 0 ? "start" : i === 4 ? "end" : "middle"}>
+          <text key={i} x={i === 0 ? F.f8 : i === 4 ? w - F.f8 : (w * i) / 4} y={h + F.f21} fontSize={T.s2n} fontWeight={500} fill={stop("space-grey-300")} textAnchor={i === 0 ? "start" : i === 4 ? "end" : "middle"}>
             --:--
           </text>
         ))}

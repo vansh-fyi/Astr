@@ -20,7 +20,7 @@ The preview uses an example night. These helpers do not calculate weather, event
   ["GraphPill: x (left edge), y (centre), text, color, fill, stroke, weight, tracking, radius", "paintPill(canvas, leftCentre, text, textColor, fill, …); pillWidth(text)", "Caller-supplied words, colours and position. The pill is f21 tall and as wide as its text plus f8 each side."],
   ["NowMarker: x, top, bottom", "paintNowMarker(canvas, x, top, bottom, pulse)", "A vertical NOW line. Flutter takes the pulse scale from AstrGraphPulse."],
   ["graph groups", "paintMoonRise, paintPrimeView", "Named markers, not inferred event values."],
-  ["Grid and axis SVG", "paintGrid, paintTimeLabels", "Grid subdivisions and caller-formatted labels."],
+  ["Grid and axis SVG", "paintGrid, paintTimeLabels", "Grid subdivisions and caller-formatted labels. The first and last label sit f8 inside the plot, so the frame's rounded corners never clip them."],
   [".app-pulse", "AstrGraphPulse(builder)", "Repeats once per step f144 on both platforms (`AstrTime.f144`, eased on `AstrCurves.orbitInOut`; see Timing); no ticker under reduced motion."],
 ]} /></DocSection>
 <DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
