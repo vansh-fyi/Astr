@@ -593,7 +593,8 @@ changes: the projection runs the model of §3 to §8 on the verdict's own inputs
 - **One night for every reader (Phase 19, plan 19-10).** The verdict and the samples are members of a family keyed
   by place and frame date (`skyVerdictResultFamily`, `skySamplesResultFamily`); Home reads the member for the
   selected frame and the Forecast reads the others (plan 19-19, one row per night, the same state and cause words as
-  Home), so every night's state and cause come from one code path. The
+  Home; plan 19-23 adds Upcoming events, the events of the seven nights after the selected one from the same
+  night-keyed family, on the same screen), so every night's state and cause come from one code path. The
   Moon's illuminated fraction is read at the observer's selected instant for the selected night and at the
   night's 22:00 local evening (floored to the UTC hour for the key) for any other, so a night read as a row equals
   the same night after it is selected. At most two nights gather their Moon and curves at once. See
