@@ -575,6 +575,59 @@ void main() {
           reason: 'the unclamped subtitle needs more than two lines');
       expect(tester.takeException(), isNull);
     });
+
+    // Phase 19 (D-14): the title shows one line by default and every line when
+    // titleMaxLines is null, so an event name is never cut.
+    const String longTitle = 'Perseids meteor shower peak night';
+
+    testWidgets('the default title cuts at one line with an ellipsis',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+          _scaledHost(const AstrListRow(title: longTitle), 2));
+      final Text title = tester.widget<Text>(find.text(longTitle));
+      expect(title.maxLines, 1);
+      expect(title.overflow, TextOverflow.ellipsis);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('titleMaxLines null shows a four-line title in full at 200 percent text',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_scaledHost(
+          const AstrListRow(title: longTitle, titleMaxLines: null), 2));
+      final Text title = tester.widget<Text>(find.text(longTitle));
+      expect(title.maxLines, isNull);
+      expect(title.overflow, isNull);
+      final RenderParagraph paragraph =
+          tester.renderObject<RenderParagraph>(find.text(longTitle));
+      final int lines = paragraph
+          .getBoxesForSelection(const TextSelection(
+              baseOffset: 0, extentOffset: longTitle.length))
+          .map((TextBox box) => box.top.round())
+          .toSet()
+          .length;
+      expect(lines, greaterThanOrEqualTo(4),
+          reason: 'every line of the name is laid out, none dropped');
+
+      await tester.pumpWidget(
+          _scaledHost(const AstrListRow(title: longTitle), 2));
+      final double clamped = tester.getSize(_row).height;
+      await tester.pumpWidget(_scaledHost(
+          const AstrListRow(title: longTitle, titleMaxLines: null), 2));
+      final double full = tester.getSize(_row).height;
+      expect(full, greaterThan(clamped),
+          reason: 'the unclamped title needs more than one line');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('titleMaxLines 2 allows two lines',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_scaledHost(
+          const AstrListRow(title: longTitle, titleMaxLines: 2), 2));
+      final Text title = tester.widget<Text>(find.text(longTitle));
+      expect(title.maxLines, 2);
+      expect(title.overflow, TextOverflow.ellipsis);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('AstrListRow visibility slot', () {
