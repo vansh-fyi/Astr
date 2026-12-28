@@ -23,9 +23,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart' show Either;
 
 import '../../../../core/data/data_envelope.dart';
+import '../../../../core/engine/ephemeris/bundled_kernel.dart';
+import '../../../../core/engine/ephemeris/topocentric.dart' show ObservingSite;
 import '../../../../core/error/failure.dart';
 import '../../../../core/providers/astronomy_observer_site_provider.dart';
 import '../../../../core/providers/observer_input_provider.dart';
+import '../../../astronomy/data/jpl_operation_coverage.dart';
 import '../../../astronomy/domain/entities/astronomy_observer_site.dart';
 import '../../../astronomy/domain/entities/astronomy_outcome.dart';
 import '../../../astronomy/domain/entities/celestial_body.dart';
@@ -49,8 +52,10 @@ import '../../../dashboard/domain/logic/sky_verdict.dart';
 import '../../../dashboard/presentation/providers/night_window_provider.dart';
 import '../../../dashboard/presentation/providers/sky_verdict_provider.dart';
 import '../../../dashboard/presentation/providers/weather_provider.dart';
+import '../../data/solar_eclipse_local.dart';
 import '../../domain/entities/celestial_event.dart';
 import '../../domain/entities/event_target.dart';
+import '../../domain/entities/event_type.dart';
 import '../../domain/entities/event_visibility.dart';
 import '../../domain/logic/event_visibility_rules.dart';
 
@@ -206,6 +211,24 @@ final class _EvaluationKey extends Equatable {
   @override
   List<Object?> get props => <Object?>[key, event, sky, cloudHours];
 }
+
+// --- The local circumstances of a solar eclipse ----------------------------------------------------
+
+/// Finds a solar eclipse's contacts at one site (plan 19-34). A function so a test can script it; the
+/// app's reads the bundled kernel and runs [solarEclipseLocal] on the qualified Earth-rotation chain.
+typedef SolarEclipseLocalizer = Future<SolarEclipseLocalOutcome> Function(
+    CelestialEvent event, ObservingSite site);
+
+final Provider<SolarEclipseLocalizer> solarEclipseLocalizerProvider =
+    Provider<SolarEclipseLocalizer>((Ref ref) =>
+        (CelestialEvent event, ObservingSite site) async => solarEclipseLocal(
+              await BundledKernel.shared(),
+              event,
+              site,
+              // The Earth-rotation end and the verified time-scale limit are JplOperationCoverage's alone.
+              timeLimit: (DateTime from, DateTime to) =>
+                  const JplOperationCoverage().qualifiedTimeWindow(from, to).limit,
+            ));
 
 // --- Keys --------------------------------------------------------------------------------------
 
@@ -410,20 +433,28 @@ final FutureProviderFamily<CurrentInput<EventVisibility>, EventVisibilityRequest
               selectedInstant: selectedInstant(),
               nightStart: frameDate.toUtc()));
 
-  final NightInterval interval;
+  // A solar eclipse is a daytime event: the night is not part of its rating, but the frame's reference
+  // instant is the same one every other event of the frame reads, so the night is still read for it.
+  final bool solar = event.type == EventType.solarEclipse;
+  NightInterval? nightInterval;
+  DateTime? polarFrameStart;
   switch (outcome) {
     case AstronomyComputed<ObservingNight>(value: final NightInterval value):
-      interval = value;
+      nightInterval = value;
     case AstronomyComputed<ObservingNight>(value: final ObservingNight none):
-      // Polar day: a computed answer with no night, so a rateable event has no verdict.
-      return CurrentInput<EventVisibility>.ready(
-          key,
-          EventVisibility.noNight(
-              reference: eventReferenceFor(
-                  frameIsSelected: frameIsSelected,
-                  selectedInstant: selectedInstant(),
-                  nightStart: none.frameStart.toUtc())),
-          availability: Availability.available);
+      // Polar day: a computed answer with no night, so a rateable event of the night has no verdict. A solar
+      // eclipse needs none, so it is rated on its own window.
+      if (!solar) {
+        return CurrentInput<EventVisibility>.ready(
+            key,
+            EventVisibility.noNight(
+                reference: eventReferenceFor(
+                    frameIsSelected: frameIsSelected,
+                    selectedInstant: selectedInstant(),
+                    nightStart: none.frameStart.toUtc())),
+            availability: Availability.available);
+      }
+      polarFrameStart = none.frameStart.toUtc();
     case AstronomyDateUnsupported<ObservingNight>():
       return CurrentInput<EventVisibility>.ready(
           key,
@@ -447,7 +478,21 @@ final FutureProviderFamily<CurrentInput<EventVisibility>, EventVisibilityRequest
   final DateTime reference = eventReferenceFor(
       frameIsSelected: frameIsSelected,
       selectedInstant: selectedInstant(),
-      nightStart: interval.start.toUtc());
+      nightStart: nightInterval?.start.toUtc() ?? polarFrameStart!);
+
+  if (solar) {
+    return _solarEclipseVisibility(
+      ref,
+      key: key,
+      event: event,
+      site: site,
+      night: nightInterval,
+      reference: reference,
+      isSuperseded: () => superseded,
+      pending: pending,
+    );
+  }
+  final NightInterval interval = nightInterval!;
 
   // An event whose window never meets the night has no opportunity: no sky or trajectory is needed.
   final EventClip? clip = clipToAllowedWindow(event, interval);
@@ -589,6 +634,125 @@ final FutureProviderFamily<CurrentInput<EventVisibility>, EventVisibilityRequest
     reason: sky.reason,
   );
 });
+
+/// Rates a solar eclipse for this place (plan 19-34): its contacts at the site, then the observable share of
+/// the local window with the forecast cloud over it. No night and no sky hour is read, so a polar-day frame
+/// and a Zone or sky failure cannot hide a daytime event. The work (the contacts, the Sun's altitude and the
+/// rule) runs inside the shared gate, so it is bounded and a settled copy is kept.
+Future<CurrentInput<EventVisibility>> _solarEclipseVisibility(
+  Ref ref, {
+  required ObserverInputKey key,
+  required CelestialEvent event,
+  required AstronomyObserverSite site,
+  required NightInterval? night,
+  required DateTime reference,
+  required bool Function() isSuperseded,
+  required CurrentInput<EventVisibility> pending,
+}) async {
+  final DateTime globalStart = event.allowedStartUtc!.toUtc();
+  final DateTime globalEnd = event.allowedEndUtc!.toUtc();
+  final AstronomyHeight? height = const JplOperationCoverage().effectiveHeight(site);
+  if (height == null) {
+    return CurrentInput<EventVisibility>.ready(
+        key,
+        EventVisibility.projected(
+            CatalogueVisibilityScience.unavailable(CatalogueVisibilityCause.unsupportedPosition,
+                nightStart: globalStart,
+                nightEnd: globalEnd,
+                limit: CataloguePositionLimit.needsHeight),
+            reference),
+        availability: Availability.unavailable);
+  }
+
+  // The forecast over the whole global span, hour by hour: the local window is inside it, and a forecast
+  // that cannot be read leaves every hour uncovered (never read as cloud).
+  DataEnvelope<WeatherForecast>? weather;
+  try {
+    weather = await ref.watch(weatherForecastProvider.future);
+  } on Object {
+    weather = null;
+  }
+  if (isSuperseded()) return pending;
+  final List<EventCloudHour> cloudHours = eventCloudHoursFor(
+    weather: weather,
+    start: globalStart,
+    end: globalEnd,
+    now: ref.read(observerClockProvider)(),
+    supported: weather == null
+        ? null
+        : ref.read(weatherSupportedWindowProvider)(
+            GeoLocation(latitude: site.latitudeDegrees, longitude: site.longitudeDegrees)),
+  );
+  final bool anyCloud = cloudHours.any((EventCloudHour h) => h.cloudFraction != null);
+  final DateTime? cloudSavedAt = anyCloud ? weather?.provenance?.fetchedAt?.toUtc() : null;
+  final bool stale = weather?.availability == Availability.stale;
+
+  final SolarEclipseLocalizer localize = ref.watch(solarEclipseLocalizerProvider);
+  final IQualifiedObservingEphemeris ephemeris = ref.watch(qualifiedObservingEphemerisProvider);
+  final EventVisibilityGate gate = ref.watch(eventVisibilityGateProvider);
+
+  final EventVisibility? settled = await gate.run(
+    _EvaluationKey(key, event, 'solar-eclipse-local-1', cloudHours),
+    wanted: () => !isSuperseded(),
+    compute: () async {
+      EventLocalWindow? window;
+      CatalogueVisibilityCause? cause;
+      CataloguePositionLimit? limit;
+      try {
+        switch (await localize(event, observingSiteFor(site, height))) {
+          case SolarEclipseLocalFound(:final SolarEclipseLocal local):
+            window = EventLocalWindow(start: local.firstContactUtc, end: local.lastContactUtc);
+          case SolarEclipseLocalAbsent():
+            // The shadow never touches this place: complete evidence, Not visible.
+            break;
+          case SolarEclipseLocalUnsupported():
+            // Past the qualified Earth-rotation range: named, never guessed.
+            cause = CatalogueVisibilityCause.unsupportedPosition;
+            limit = CataloguePositionLimit.dateNotSupported;
+        }
+      } on Object {
+        cause = CatalogueVisibilityCause.calculationFailed;
+        limit = CataloguePositionLimit.unavailable;
+      }
+      final List<CatalogueVisibilityGeometry> geometries = <CatalogueVisibilityGeometry>[];
+      if (window != null) {
+        final _TargetGeometry g = await _geometryOf(const BodyEventTarget(CelestialBody.sun),
+            ephemeris: ephemeris, site: site, start: window.start, end: window.end);
+        if (g.geometry == null) {
+          cause = g.cause ?? CatalogueVisibilityCause.calculationFailed;
+          limit = g.limit;
+        } else {
+          geometries.add(g.geometry!);
+        }
+      }
+      return evaluateEventVisibility(EventVisibilityInput(
+        event: event,
+        night: night,
+        noNight: night == null,
+        geometries: geometries,
+        geometryCause: cause,
+        geometryLimit: limit,
+        cloudHours: cloudHours,
+        localWindow: window,
+        cloudSavedAt: cloudSavedAt,
+        reference: reference,
+      ));
+    },
+  );
+  if (isSuperseded() || settled == null) return pending;
+  final bool dateLimit = settled.science?.limit == CataloguePositionLimit.dateNotSupported;
+  return CurrentInput<EventVisibility>.ready(
+    key,
+    _projectedAt(settled, reference, stale: stale),
+    availability: dateLimit
+        ? Availability.missingCoverage
+        : settled.status == EventVisibilityStatus.unavailable
+            ? Availability.unavailable
+            : weather?.availability == Availability.stale
+                ? Availability.stale
+                : Availability.available,
+  );
+}
 
 EventVisibility _projectedAt(EventVisibility value, DateTime reference,
     {required bool stale}) {

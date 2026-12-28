@@ -8,11 +8,13 @@
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/core/engine/ephemeris/topocentric.dart' show ObservingSite;
 import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/core/utils/astr_zone_scale.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
+import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 import 'package:astr/features/catalog/domain/services/catalogue_visibility.dart';
 import 'package:astr/features/catalog/presentation/providers/catalogue_detail_sections_provider.dart'
     show CataloguePositionLimit;
@@ -23,7 +25,10 @@ import 'package:astr/features/dashboard/domain/entities/light_pollution.dart';
 import 'package:astr/features/dashboard/domain/entities/weather_forecast.dart';
 import 'package:astr/features/dashboard/presentation/providers/night_window_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/visibility_provider.dart';
+import 'package:astr/features/events/data/solar_eclipse_local.dart';
 import 'package:astr/features/events/index.dart';
+import 'package:astr/features/events/presentation/providers/event_visibility_provider.dart'
+    show solarEclipseLocalizerProvider;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
@@ -522,4 +527,216 @@ void main() {
       );
     });
   });
+
+  group('a solar eclipse is rated on the local window of the place (plan 19-34)', () {
+    // A daytime eclipse: its global span (12:00 to 16:00 UTC on 2026-10-11) never meets the scripted night
+    // (18:00 to 06:00), so any other event would have no opportunity. Everything here is scripted and made up.
+    CelestialEvent solar({String id = 'solar-eclipse-total-test', int fromHour = 12, int toHour = 16}) =>
+        CelestialEvent.bounded(
+          id: id,
+          type: EventType.solarEclipse,
+          name: 'Total Solar Eclipse',
+          occurrenceUtc: _utc(11, (fromHour + toHour) ~/ 2),
+          startUtc: _utc(11, fromHour),
+          endUtc: _utc(11, toHour),
+          targets: const <EventTarget>[BodyEventTarget(CelestialBody.sun)],
+        );
+
+    SolarEclipseLocalFound found(DateTime first, DateTime last) => SolarEclipseLocalFound(SolarEclipseLocal(
+          firstContactUtc: first,
+          maximumUtc: first.add(last.difference(first) ~/ 2),
+          lastContactUtc: last,
+          magnitude: 0.8,
+          obscuration: 0.7,
+          firstContactSunAltitudeDegrees: 30,
+          maximumSunAltitudeDegrees: 30,
+          lastContactSunAltitudeDegrees: 30,
+        ));
+
+    _SolarRig rigWith(
+      SolarEclipseLocalOutcome Function() outcome, {
+      VisibilityWeather? weather,
+      _SolarTargets? scripted,
+    }) {
+      final _SolarTargets targets = scripted ?? _SolarTargets();
+      final List<ObservingSite> asked = <ObservingSite>[];
+      // Rated from the selected instant 12:00 UTC, before every scripted window.
+      final VisibilityRig rig = VisibilityRig(
+          targets: targets, weather: weather, selected: _utc(11, 12), isCurrentTime: false, extra: <Override>[
+        solarEclipseLocalizerProvider.overrideWithValue((CelestialEvent event, ObservingSite site) async {
+          asked.add(site);
+          return outcome();
+        }),
+      ]);
+      return _SolarRig(rig, targets, asked);
+    }
+
+    Future<EventVisibility> rate(VisibilityRig rig, CelestialEvent event) async {
+      rig.container.read(eventVisibilityStateFamily(_ask(event)));
+      await rig.settle();
+      return value(rig, _ask(event));
+    }
+
+    test('the rule is given the local first to last contact, not the global span or the night', () async {
+      final CelestialEvent event = solar();
+      final _SolarRig r = rigWith(() => found(_utc(11, 13, 10), _utc(11, 14, 50)));
+
+      final EventVisibility result = await rate(r.rig, event);
+
+      expect(result.status, EventVisibilityStatus.rated);
+      expect(result.visibility!.tier, CatalogueVisibilityTier.excellent);
+      expect(result.visibility!.usableWindows.single.start, _utc(11, 13, 10));
+      expect(result.visibility!.usableWindows.single.end, _utc(11, 14, 50));
+      expect(result.science!.nightStart, _utc(11, 13, 10));
+      expect(result.science!.nightEnd, _utc(11, 14, 50));
+      // The Sun's altitude is asked over exactly the local window, once.
+      expect(r.targets.sunIntervals, <(DateTime, DateTime)>[(_utc(11, 13, 10), _utc(11, 14, 50))]);
+      // The place the localizer is asked about is the observer's own.
+      expect(r.asked, hasLength(1));
+      expect(r.asked.single.latitudeDegrees, _londonPlace.latitude);
+      expect(r.asked.single.longitudeDegrees, _londonPlace.longitude);
+    });
+
+    test('the same window is not recomputed for a second reader: one localization is shared', () async {
+      final CelestialEvent event = solar();
+      final _SolarRig r = rigWith(() => found(_utc(11, 13, 10), _utc(11, 14, 50)));
+      r.rig.container.read(eventVisibilityStateFamily(_ask(event)));
+      r.rig.container.read(eventVisibilityStateFamily(_ask(event)));
+      await r.rig.settle();
+      await rate(r.rig, event);
+      expect(r.asked, hasLength(1));
+    });
+
+    test('a place the shadow never reaches is Not visible and asks for no altitude', () async {
+      final _SolarRig r = rigWith(() => const SolarEclipseLocalAbsent());
+
+      final EventVisibility result = await rate(r.rig, solar());
+
+      expect(result.status, EventVisibilityStatus.notVisible);
+      expect(result.science, isNull);
+      expect(r.targets.sunIntervals, isEmpty);
+    });
+
+    test('a date past the qualified Earth-rotation range is unavailable with the Date not supported limit', () async {
+      final _SolarRig r = rigWith(() => const SolarEclipseLocalUnsupported(AstronomyCoverageLimit.earthRotation));
+      final CelestialEvent event = solar();
+      r.rig.container.read(eventVisibilityStateFamily(_ask(event)));
+      await r.rig.settle();
+
+      final CurrentInput<EventVisibility> read = r.rig.container.read(eventVisibilityStateFamily(_ask(event)));
+      final EventVisibility result = read.value!;
+
+      expect(result.status, EventVisibilityStatus.unavailable);
+      expect(result.cause, CatalogueVisibilityCause.unsupportedPosition);
+      expect(result.science!.limit, CataloguePositionLimit.dateNotSupported);
+      expect(read.availability, Availability.missingCoverage);
+      expect(r.targets.sunIntervals, isEmpty);
+    });
+
+    test('a localizer that fails is a failed calculation, asked again and never remembered', () async {
+      final _SolarRig r = rigWith(() => throw StateError('scripted failure'));
+
+      final EventVisibility result = await rate(r.rig, solar());
+
+      expect(result.status, EventVisibilityStatus.unavailable);
+      expect(result.cause, CatalogueVisibilityCause.calculationFailed);
+      expect(r.rig.container.read(eventVisibilityGateProvider).cached, 0);
+    });
+
+    test('the Sun below the minimum altitude for the whole local window is Not visible', () async {
+      final _SolarRig r = rigWith(() => found(_utc(11, 13, 10), _utc(11, 14, 50)), scripted: _SolarTargets()..sun = (DateTime _) => 3);
+
+      final EventVisibility result = await rate(r.rig, solar());
+
+      expect(result.status, EventVisibilityStatus.notVisible);
+    });
+
+    test('the Sun setting during the window is rated on the part before it, from the local window', () async {
+      final _SolarRig r = rigWith(() => found(_utc(11, 13, 10), _utc(11, 14, 50)),
+          // 5 degrees at 14:00, one degree a minute down: the first 50 of 100 minutes are observable.
+          scripted: _SolarTargets()
+            ..sun = (DateTime t) => 5 - t.difference(_utc(11, 14)).inMicroseconds / 6e7);
+
+      final EventVisibility result = await rate(r.rig, solar());
+
+      expect(result.status, EventVisibilityStatus.rated);
+      expect(result.visibility!.tier, CatalogueVisibilityTier.fair);
+      expect(result.visibility!.usableWindows.single.end, _utc(11, 14));
+    });
+
+    test('usable forecast cloud over the whole local window is Too cloudy; no forecast keeps the clear tier', () async {
+      // The scripted forecast holds the hours from 17:00 UTC, so an eclipse at 17:10 to 19:20 is covered.
+      final CelestialEvent evening = solar(id: 'solar-eclipse-evening', fromHour: 16, toHour: 21);
+      final _SolarRig r = rigWith(() => found(_utc(11, 17, 10), _utc(11, 19, 20)), weather: VisibilityWeather()..cloud = 100);
+      final EventVisibility cloudy = await rate(r.rig, evening);
+      expect(cloudy.status, EventVisibilityStatus.tooCloudy);
+      expect(cloudy.visibility!.cloudIncluded, isTrue);
+
+      final _SolarRig m = rigWith(() => found(_utc(11, 17, 10), _utc(11, 19, 20)), weather: VisibilityWeather()..hours = 0);
+      final EventVisibility missing = await rate(m.rig, evening);
+      expect(missing.status, EventVisibilityStatus.rated);
+      expect(missing.visibility!.cloudIncluded, isFalse);
+      expect(missing.visibility!.tier, CatalogueVisibilityTier.excellent);
+
+      final _SolarRig c = rigWith(() => found(_utc(11, 17, 10), _utc(11, 19, 20)), weather: VisibilityWeather()..cloud = 5);
+      final EventVisibility clear = await rate(c.rig, evening);
+      expect(clear.status, EventVisibilityStatus.rated);
+      expect(clear.visibility!.cloudIncluded, isTrue);
+    });
+
+    test('a frame with no night (polar day) still rates a solar eclipse, while a night event has no verdict', () async {
+      final _SolarTargets targets = _SolarTargets()
+        ..night = AstronomyComputed<ObservingNight>(
+            NoNight(civilDate: _frame11, frameStart: _utc(11, 11), frameEnd: _utc(12, 11)), tProvenance);
+      final _SolarRig r = rigWith(() => found(_utc(11, 13, 10), _utc(11, 14, 50)), scripted: targets);
+
+      final EventVisibility eclipse = await rate(r.rig, solar());
+      final EventVisibility conjunction = await rate(r.rig, _event());
+
+      expect(eclipse.status, EventVisibilityStatus.rated);
+      expect(conjunction.status, EventVisibilityStatus.noNight);
+    });
+  });
 }
+
+/// One scripted rig for a solar eclipse: the rig, the Sun's script and the places the localizer was asked about.
+class _SolarRig {
+  _SolarRig(this.rig, this.targets, this.asked);
+
+  final VisibilityRig rig;
+  final _SolarTargets targets;
+  final List<ObservingSite> asked;
+}
+
+/// The Sun's altitude is scripted here; the bodies keep their own profiles.
+class _SolarTargets extends EventTargets {
+  double Function(DateTime) sun = (DateTime _) => 40;
+  final List<(DateTime, DateTime)> sunIntervals = <(DateTime, DateTime)>[];
+
+  @override
+  Future<AstronomyOutcome<AstronomyTrajectory>> altitudeTrajectory({
+    required CelestialBody body,
+    required DateTime start,
+    required DateTime end,
+    required AstronomyObserverSite site,
+  }) async {
+    if (body != CelestialBody.sun) {
+      return super.altitudeTrajectory(body: body, start: start, end: end, site: site);
+    }
+    sunIntervals.add((start, end));
+    return AstronomyComputed<AstronomyTrajectory>(
+        AstronomyTrajectory(
+          startUtc: start,
+          endUtc: end,
+          step: const Duration(minutes: 5),
+          samples: <AstronomyAltitudeSample>[
+            for (DateTime t = start; !t.isAfter(end); t = t.add(const Duration(minutes: 5)))
+              (utc: t, altitudeDegrees: sun(t)),
+          ],
+        ),
+        tProvenance);
+  }
+}
+
+/// The scripted observer's place (London in the rig), for the assertion that the localizer reads it.
+const GeoLocation _londonPlace = GeoLocation(latitude: 51.5, longitude: 0);

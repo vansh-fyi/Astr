@@ -73,7 +73,9 @@ final class EventVisibilityInput {
   /// cloud. An hour the forecast does not cover has a null fraction.
   final List<EventCloudHour> cloudHours;
 
-  /// A site-specific viewing window a later plan's localizer supplies; null when the event has none.
+  /// A site-specific viewing window the localizer supplies for an event whose visibility depends on the place
+  /// (a solar eclipse's local first to last contact); null when the event has none, or when the place has no
+  /// local eclipse or the localizer could not say (then [geometryCause] and [geometryLimit] name why).
   final EventLocalWindow? localWindow;
 
   /// The oldest time a forecast hour used was saved, and whether the forecast is a saved copy.
@@ -331,6 +333,7 @@ const Map<EventType, EventVisibilityRule> kEventVisibilityRules =
   EventType.opposition: CompositeObjectEventRule(),
   EventType.greatestElongation: CompositeObjectEventRule(),
   EventType.lunarEclipse: EclipseVisibilityRule(),
+  EventType.solarEclipse: EclipseVisibilityRule(),
 };
 
 /// The rule that rates an event of [type]. A type with no registered rule is [UnmodelledEventRule].

@@ -16,6 +16,12 @@
 // then the NASA Five Millennium Catalog of Solar Eclipses (type, gamma within publishedGamma, greatest
 // eclipse within publishedGreatestSeconds) and the USNO list (date and type), each recorded as not run when
 // the fixture says it could not be read.
+// Then the local circumstances of the solar eclipses (`solarEclipses.localCircumstances`, plan 19-34): at each
+// of the fixture's three fixed public sites, every eclipse before the Earth-rotation end, the first, second,
+// third and last contact within localContactSeconds, the maximum within localMaximumSeconds, the magnitude
+// and the obscuration within localMagnitude and localObscuration; a site with no local eclipse must return no
+// eclipse. Published local circumstances for 2026 to 2028 are not available (the USNO API ends in 2024) and
+// are recorded as not run.
 // Prints the largest differences and exits non-zero on any difference above its declared limit.
 //
 // The span is the fixture's whole reference span. Eclipses after the source's declared coverage
@@ -28,8 +34,12 @@ import 'dart:typed_data';
 
 import 'package:astr/core/engine/ephemeris/leap_seconds.dart';
 import 'package:astr/core/engine/ephemeris/spk_type2.dart';
+import 'package:astr/core/engine/ephemeris/topocentric.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart' show AstronomyCoverageLimit;
 import 'package:astr/features/events/data/finders/lunar_eclipse_finder.dart';
 import 'package:astr/features/events/data/finders/solar_eclipse_finder.dart';
+import 'package:astr/features/events/data/solar_eclipse_local.dart';
+import 'package:astr/features/events/domain/entities/celestial_event.dart';
 import 'package:crypto/crypto.dart';
 
 typedef Json = Map<String, dynamic>;
@@ -223,6 +233,7 @@ Future<void> main(List<String> args) async {
   }
 
   await _validateSolar(kernel, fixture, problems);
+  await _validateLocal(kernel, fixture, problems);
 
   for (final String problem in problems) {
     stderr.writeln('FAIL: $problem');
@@ -398,4 +409,104 @@ Future<void> _validateSolar(SpkType2 kernel, Json fixture, List<String> problems
     stdout.writeln('Solar USNO list: ${usno['source']}; compared $compared eclipses by date and type '
         '(${usno['note']})');
   }
+}
+
+/// Local circumstances at the fixture's fixed public sites against the CSPICE and ERFA reference.
+Future<void> _validateLocal(SpkType2 kernel, Json fixture, List<String> problems) async {
+  final Json solar = fixture['solarEclipses'] as Json;
+  final Json? local = solar['localCircumstances'] as Json?;
+  if (local == null) {
+    problems.add('the fixture has no solarEclipses.localCircumstances section');
+    return;
+  }
+  final Json limits = fixture['limits'] as Json;
+  final double contactLimit = (limits['localContactSeconds'] as num).toDouble();
+  final double maximumLimit = (limits['localMaximumSeconds'] as num).toDouble();
+  final double magnitudeLimit = (limits['localMagnitude'] as num).toDouble();
+  final double obscurationLimit = (limits['localObscuration'] as num).toDouble();
+  // The fixture's declared Earth-rotation end (a test asserts it equals JplOperationCoverage.rotationEndUtc, which
+  // a plain `dart run` cannot import).
+  final DateTime rotationEnd = _utc(local['rotationEndUtc'] as String);
+  final Json span = solar['span'] as Json;
+  final List<CelestialEvent> events = await const SolarEclipseFinder()
+      .find(kernel, _utc(span['startUtc'] as String), _utc(span['endUtc'] as String));
+  final Map<String, ObservingSite> sites = <String, ObservingSite>{
+    for (final Json site in (local['sites'] as List<dynamic>).cast<Json>())
+      site['name'] as String: ObservingSite(
+        latitudeDegrees: (site['latitudeDegrees'] as num).toDouble(),
+        longitudeDegrees: (site['longitudeDegrees'] as num).toDouble(),
+        ellipsoidHeightMetres: (site['heightMetres'] as num).toDouble(),
+        equatorialRadiusKm: 6378.137,
+        flattening: 1 / 298.257223563,
+      ),
+  };
+  double worstContact = 0;
+  double worstMaximum = 0;
+  double worstMagnitude = 0;
+  double worstObscuration = 0;
+  int visible = 0;
+  int absent = 0;
+  for (final Json c in (local['cases'] as List<dynamic>).cast<Json>()) {
+    final String name = '${c['site']} ${c['greatestUtc']}';
+    final DateTime greatest = _utc(c['greatestUtc'] as String);
+    CelestialEvent? event;
+    for (final CelestialEvent e in events) {
+      if (_seconds(e.occurrenceUtc, greatest).abs() < 30) event = e;
+    }
+    if (event == null) {
+      problems.add('$name: the finder has no eclipse');
+      continue;
+    }
+    final SolarEclipseLocalOutcome outcome = solarEclipseLocal(kernel, event, sites[c['site'] as String]!,
+        timeLimit: (DateTime from, DateTime to) => to.isBefore(rotationEnd) ? null : AstronomyCoverageLimit.earthRotation);
+    if (c['visible'] == false) {
+      absent++;
+      if (outcome is! SolarEclipseLocalAbsent) problems.add('$name: reference has no local eclipse, the app has one');
+      continue;
+    }
+    if (outcome is! SolarEclipseLocalFound) {
+      problems.add('$name: reference has a local eclipse, the app says ${outcome.runtimeType}');
+      continue;
+    }
+    visible++;
+    final SolarEclipseLocal app = outcome.local;
+    void contact(String label, DateTime? actual, String? expected, double limit, {bool maximum = false}) {
+      if (expected == null) {
+        if (actual != null) problems.add('$name: $label exists in the app only');
+        return;
+      }
+      if (actual == null) {
+        problems.add('$name: $label is missing in the app');
+        return;
+      }
+      final double difference = _seconds(actual, _utc(expected)).abs();
+      if (maximum) {
+        if (difference > worstMaximum) worstMaximum = difference;
+      } else if (difference > worstContact) {
+        worstContact = difference;
+      }
+      if (difference > limit) problems.add('$name: $label differs by $difference s (limit $limit s)');
+    }
+
+    contact('C1', app.firstContactUtc, c['firstContactUtc'] as String?, contactLimit);
+    contact('C2', app.secondContactUtc, c['secondContactUtc'] as String?, contactLimit);
+    contact('maximum', app.maximumUtc, c['maximumUtc'] as String?, maximumLimit, maximum: true);
+    contact('C3', app.thirdContactUtc, c['thirdContactUtc'] as String?, contactLimit);
+    contact('C4', app.lastContactUtc, c['lastContactUtc'] as String?, contactLimit);
+    final double magnitude = (app.magnitude - (c['magnitude'] as num)).abs();
+    final double obscuration = (app.obscuration - (c['obscuration'] as num)).abs();
+    if (magnitude > worstMagnitude) worstMagnitude = magnitude;
+    if (obscuration > worstObscuration) worstObscuration = obscuration;
+    if (magnitude > magnitudeLimit) problems.add('$name: magnitude differs by $magnitude (limit $magnitudeLimit)');
+    if (obscuration > obscurationLimit) {
+      problems.add('$name: obscuration differs by $obscuration (limit $obscurationLimit)');
+    }
+  }
+  stdout
+    ..writeln('Solar local circumstances: compared $visible visible cases and $absent sites with no eclipse at '
+      '${sites.length} fixed public sites; largest contact difference ${worstContact.toStringAsFixed(3)} s '
+      '(limit ${contactLimit.toStringAsFixed(0)} s), maximum ${worstMaximum.toStringAsFixed(3)} s '
+      '(limit ${maximumLimit.toStringAsFixed(0)} s), magnitude ${worstMagnitude.toStringAsFixed(6)} '
+      '(limit $magnitudeLimit), obscuration ${worstObscuration.toStringAsFixed(6)} (limit $obscurationLimit)')
+    ..writeln('Solar local published circumstances: not run (${(local['published'] as Json)['reason']})');
 }

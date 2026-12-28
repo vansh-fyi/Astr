@@ -10,7 +10,11 @@
     "solarGlobalGreatestSeconds": 30.0,
     "solarGlobalContactSeconds": 30.0,
     "solarGlobalGamma": 0.001,
-    "publishedGamma": 0.01
+    "publishedGamma": 0.01,
+    "localContactSeconds": 10.0,
+    "localMaximumSeconds": 10.0,
+    "localMagnitude": 0.001,
+    "localObscuration": 0.001
   },
   "convention": {
     "decision": "OQ-6 in 19-OWNER-DECISIONS.md",
@@ -1296,6 +1300,341 @@
         "listedWithNoReferenceEclipse": [],
         "referenceEclipsesNotListed": []
       }
+    },
+    "localCircumstances": {
+      "convention": {
+        "decision": "OQ-6 in 19-OWNER-DECISIONS.md, reused by plan 19-34",
+        "bodies": "the Sun's and the Moon's apparent directions from the site: light time to the site and the aberration of the observer's velocity (Earth's plus the diurnal one), both for CSPICE spkezr, stelab and the iterated delay; geometric (no refraction)",
+        "separation": "angle between the two apparent directions (CSPICE vsep)",
+        "angularRadii": "asin(R / d) with the Sun radius and the Moon radius k * Earth equatorial radius of the global section, d the distance from the site",
+        "contacts": "C1 and C4: separation equals the sum of the angular radii; C2 and C3: separation equals their absolute difference (central sites only); maximum: the separation minimum",
+        "magnitude": "fraction of the Sun diameter covered at the maximum: (rs + rm - separation) / (2 rs)",
+        "obscuration": "fraction of the Sun's disc covered at the maximum (lens area)",
+        "earthOrientation": "erfa IAU 2006/2000B (pfw06, nut00b, fw2m, gst06) with UT1 = UTC and no polar motion, the policy of docs/astronomy-replacement.md",
+        "site": "WGS84 (erfa.gd2gc) at the declared model height",
+        "searchSpan": "the global penumbral span padded by 5 minutes; the minimum of the separation from a 120 s scan then the sign change of its 30 s central difference; contacts bisected to 0.1 s",
+        "limitsAreProposals": false
+      },
+      "rotationEndUtc": "2027-05-20T00:00:00Z",
+      "published": {
+        "status": "not available",
+        "reason": "published local circumstances for 2026 to 2028 are not available from the USNO API (its eclipse service ends in 2024) and none was used; the local contacts are compared with an independent implementation only"
+      },
+      "sites": [
+        {
+          "name": "Reykjavik",
+          "latitudeDegrees": 64.1466,
+          "longitudeDegrees": -21.9426,
+          "heightMetres": 20.0
+        },
+        {
+          "name": "Madrid",
+          "latitudeDegrees": 40.4168,
+          "longitudeDegrees": -3.7038,
+          "heightMetres": 650.0
+        },
+        {
+          "name": "Sydney",
+          "latitudeDegrees": -33.8688,
+          "longitudeDegrees": 151.2093,
+          "heightMetres": 25.0
+        }
+      ],
+      "beyondEarthRotationEnd": [
+        "2027-08-02T10:06:39.683Z",
+        "2028-01-26T15:07:48.127Z",
+        "2028-07-22T02:55:29.105Z",
+        "2029-01-14T17:12:36.903Z",
+        "2029-06-12T04:05:02.453Z",
+        "2029-07-11T15:36:08.317Z",
+        "2029-12-05T15:02:47.460Z",
+        "2030-06-01T06:28:02.171Z",
+        "2030-11-25T06:50:26.405Z",
+        "2031-05-21T07:14:53.654Z",
+        "2031-11-14T21:06:20.128Z"
+      ],
+      "cases": [
+        {
+          "greatestUtc": "2023-04-20T04:16:45.385Z",
+          "type": "hybrid",
+          "site": "Reykjavik",
+          "visible": false,
+          "minimumSeparationMinusSumArcsec": 2884.4
+        },
+        {
+          "greatestUtc": "2023-04-20T04:16:45.385Z",
+          "type": "hybrid",
+          "site": "Madrid",
+          "visible": false,
+          "minimumSeparationMinusSumArcsec": 2659.9
+        },
+        {
+          "greatestUtc": "2023-04-20T04:16:45.385Z",
+          "type": "hybrid",
+          "site": "Sydney",
+          "visible": true,
+          "firstContactUtc": "2023-04-20T03:36:44.505Z",
+          "maximumUtc": "2023-04-20T04:29:03.952Z",
+          "lastContactUtc": "2023-04-20T05:18:35.009Z",
+          "magnitude": 0.19103,
+          "obscuration": 0.0975,
+          "sunAltitudeAtMaximumDegrees": 31.645,
+          "secondContactUtc": null,
+          "thirdContactUtc": null
+        },
+        {
+          "greatestUtc": "2023-10-14T17:59:29.954Z",
+          "type": "annular",
+          "site": "Reykjavik",
+          "visible": false,
+          "minimumSeparationMinusSumArcsec": 184.3
+        },
+        {
+          "greatestUtc": "2023-10-14T17:59:29.954Z",
+          "type": "annular",
+          "site": "Madrid",
+          "visible": true,
+          "firstContactUtc": "2023-10-14T18:22:07.759Z",
+          "maximumUtc": "2023-10-14T18:47:48.433Z",
+          "lastContactUtc": "2023-10-14T19:12:23.492Z",
+          "magnitude": 0.07878,
+          "obscuration": 0.02578,
+          "sunAltitudeAtMaximumDegrees": -14.275,
+          "secondContactUtc": null,
+          "thirdContactUtc": null
+        },
+        {
+          "greatestUtc": "2023-10-14T17:59:29.954Z",
+          "type": "annular",
+          "site": "Sydney",
+          "visible": false,
+          "minimumSeparationMinusSumArcsec": 2202.1
+        },
+        {
+          "greatestUtc": "2024-04-08T18:17:18.975Z",
+          "type": "total",
+          "site": "Reykjavik",
+          "visible": true,
+          "firstContactUtc": "2024-04-08T18:49:24.831Z",
+          "maximumUtc": "2024-04-08T19:39:52.659Z",
+          "lastContactUtc": "2024-04-08T20:28:32.145Z",
+          "magnitude": 0.56279,
+          "obscuration": 0.46716,
+          "sunAltitudeAtMaximumDegrees": 5.705,
+          "secondContactUtc": null,
+          "thirdContactUtc": null
+        },
+        {
+          "greatestUtc": "2024-04-08T18:17:18.975Z",
+          "type": "total",
+          "site": "Madrid",
+          "visible": true,
+          "firstContactUtc": "2024-04-08T19:03:19.185Z",
+          "maximumUtc": "2024-04-08T19:54:32.503Z",
+          "lastContactUtc": "2024-04-08T20:42:59.523Z",
+          "magnitude": 0.89325,
+          "obscuration": 0.87363,
+          "sunAltitudeAtMaximumDegrees": -13.143,
+          "secondContactUtc": null,
+          "thirdContactUtc": null
+        },
+        {
+          "greatestUtc": "2024-04-08T18:17:18.975Z",
+          "type": "total",
+          "site": "Sydney",
+          "visible": true,
+          "firstContactUtc": "2024-04-08T16:42:56.065Z",
+          "maximumUtc": "2024-04-08T17:02:40.120Z",
+          "lastContactUtc": "2024-04-08T17:22:45.781Z",
+          "magnitude": 0.10839,
+          "obscuration": 0.04244,
+          "sunAltitudeAtMaximumDegrees": -39.821,
+          "secondContactUtc": null,
+          "thirdContactUtc": null
+        },
+        {
+          "greatestUtc": "2024-10-02T18:45:02.583Z",
+          "type": "annular",
+          "site": "Reykjavik",
+          "visible": false,
+          "minimumSeparationMinusSumArcsec": 2505.5
+        },
+        {
+          "greatestUtc": "2024-10-02T18:45:02.583Z",
+          "type": "annular",
+          "site": "Madrid",
+          "visible": false,
+          "minimumSeparationMinusSumArcsec": 2145.5
+        },
+        {
+          "greatestUtc": "2024-10-02T18:45:02.583Z",
+          "type": "annular",
+          "site": "Sydney",
+          "visible": true,
+          "firstContactUtc": "2024-10-02T17:32:21.400Z",
+          "maximumUtc": "2024-10-02T17:57:12.185Z",
+          "lastContactUtc": "2024-10-02T18:22:59.632Z",
+          "magnitude": 0.09452,
+          "obscuration": 0.03359,
+          "sunAltitudeAtMaximumDegrees": -19.538,
+          "secondContactUtc": null,
+          "thirdContactUtc": null
+        },
+        {
+          "greatestUtc": "2025-03-29T10:47:25.567Z",
+          "type": "partial",
+          "site": "Reykjavik",
+          "visible": true,
+          "firstContactUtc": "2025-03-29T10:05:49.160Z",
+          "maximumUtc": "2025-03-29T11:05:34.744Z",
+          "lastContactUtc": "2025-03-29T12:07:11.080Z",
+          "magnitude": 0.73604,
+          "obscuration": 0.67738,
+          "sunAltitudeAtMaximumDegrees": 23.884,
+          "secondContactUtc": null,
+          "thirdContactUtc": null
+        },
+        {
+          "greatestUtc": "2025-03-29T10:47:25.567Z",
+          "type": "partial",
+          "site": "Madrid",
+          "visible": true,
+          "firstContactUtc": "2025-03-29T09:48:46.114Z",
+          "maximumUtc": "2025-03-29T10:40:07.615Z",
+          "lastContactUtc": "2025-03-29T11:33:36.984Z",
+          "magnitude": 0.31661,
+          "obscuration": 0.2063,
+          "sunAltitudeAtMaximumDegrees": 46.873,
+          "secondContactUtc": null,
+          "thirdContactUtc": null
+        },
+        {
+          "greatestUtc": "2025-03-29T10:47:25.567Z",
+          "type": "partial",
+          "site": "Sydney",
+          "visible": false,
+          "minimumSeparationMinusSumArcsec": 4360.7
+        },
+        {
+          "greatestUtc": "2025-09-21T19:41:53.591Z",
+          "type": "partial",
+          "site": "Reykjavik",
+          "visible": false,
+          "minimumSeparationMinusSumArcsec": 4946.9
+        },
+        {
+          "greatestUtc": "2025-09-21T19:41:53.591Z",
+          "type": "partial",
+          "site": "Madrid",
+          "visible": false,
+          "minimumSeparationMinusSumArcsec": 4517.2
+        },
+        {
+          "greatestUtc": "2025-09-21T19:41:53.591Z",
+          "type": "partial",
+          "site": "Sydney",
+          "visible": true,
+          "firstContactUtc": "2025-09-21T17:58:28.587Z",
+          "maximumUtc": "2025-09-21T18:52:27.905Z",
+          "lastContactUtc": "2025-09-21T19:50:50.333Z",
+          "magnitude": 0.6437,
+          "obscuration": 0.54518,
+          "sunAltitudeAtMaximumDegrees": -11.721,
+          "secondContactUtc": null,
+          "thirdContactUtc": null
+        },
+        {
+          "greatestUtc": "2026-02-17T12:11:55.236Z",
+          "type": "annular",
+          "site": "Reykjavik",
+          "visible": false,
+          "minimumSeparationMinusSumArcsec": 4517.2
+        },
+        {
+          "greatestUtc": "2026-02-17T12:11:55.236Z",
+          "type": "annular",
+          "site": "Madrid",
+          "visible": false,
+          "minimumSeparationMinusSumArcsec": 3544.2
+        },
+        {
+          "greatestUtc": "2026-02-17T12:11:55.236Z",
+          "type": "annular",
+          "site": "Sydney",
+          "visible": true,
+          "firstContactUtc": "2026-02-17T11:31:15.228Z",
+          "maximumUtc": "2026-02-17T12:15:47.553Z",
+          "lastContactUtc": "2026-02-17T12:59:24.936Z",
+          "magnitude": 0.66337,
+          "obscuration": 0.57005,
+          "sunAltitudeAtMaximumDegrees": -36.909,
+          "secondContactUtc": null,
+          "thirdContactUtc": null
+        },
+        {
+          "greatestUtc": "2026-08-12T17:45:55.207Z",
+          "type": "total",
+          "site": "Reykjavik",
+          "visible": true,
+          "firstContactUtc": "2026-08-12T16:47:15.304Z",
+          "maximumUtc": "2026-08-12T17:48:48.388Z",
+          "lastContactUtc": "2026-08-12T18:47:39.101Z",
+          "magnitude": 1.00252,
+          "obscuration": 1.0,
+          "sunAltitudeAtMaximumDegrees": 24.497,
+          "secondContactUtc": "2026-08-12T17:48:14.166Z",
+          "thirdContactUtc": "2026-08-12T17:49:22.445Z"
+        },
+        {
+          "greatestUtc": "2026-08-12T17:45:55.207Z",
+          "type": "total",
+          "site": "Madrid",
+          "visible": true,
+          "firstContactUtc": "2026-08-12T17:36:47.525Z",
+          "maximumUtc": "2026-08-12T18:32:23.955Z",
+          "lastContactUtc": "2026-08-12T19:24:30.550Z",
+          "magnitude": 0.99953,
+          "obscuration": 0.99991,
+          "sunAltitudeAtMaximumDegrees": 7.188,
+          "secondContactUtc": null,
+          "thirdContactUtc": null
+        },
+        {
+          "greatestUtc": "2026-08-12T17:45:55.207Z",
+          "type": "total",
+          "site": "Sydney",
+          "visible": false,
+          "minimumSeparationMinusSumArcsec": 3318.2
+        },
+        {
+          "greatestUtc": "2027-02-06T15:59:37.065Z",
+          "type": "annular",
+          "site": "Reykjavik",
+          "visible": false,
+          "minimumSeparationMinusSumArcsec": 1392.9
+        },
+        {
+          "greatestUtc": "2027-02-06T15:59:37.065Z",
+          "type": "annular",
+          "site": "Madrid",
+          "visible": false,
+          "minimumSeparationMinusSumArcsec": 58.2
+        },
+        {
+          "greatestUtc": "2027-02-06T15:59:37.065Z",
+          "type": "annular",
+          "site": "Sydney",
+          "visible": true,
+          "firstContactUtc": "2027-02-06T14:25:58.583Z",
+          "maximumUtc": "2027-02-06T15:07:01.052Z",
+          "lastContactUtc": "2027-02-06T15:48:44.005Z",
+          "magnitude": 0.43501,
+          "obscuration": 0.3114,
+          "sunAltitudeAtMaximumDegrees": -38.689,
+          "secondContactUtc": null,
+          "thirdContactUtc": null
+        }
+      ]
     }
   }
 }

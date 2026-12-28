@@ -347,6 +347,11 @@ void main() {
             endUtc: local(2026, 3, 11, 14),
           );
       final CelestialEvent eclipse = bounded(EventType.lunarEclipse);
+      // A solar eclipse (plan 19-34) follows the same owner decision.
+      final CelestialEvent solar = bounded(EventType.solarEclipse);
+      expect(eventFramesOf(solar, zone), hasLength(1));
+      expect(eventsOwnedBy(<CelestialEvent>[solar], zone, DateTime.utc(2026, 3, 11), includeOverlap: true),
+          isEmpty);
       final List<EventFrameEntry> frames = eventFramesOf(eclipse, zone);
       expect(frames, hasLength(1));
       expect(frames.single.role, EventFrameRole.occurrence);
@@ -360,7 +365,7 @@ void main() {
       expect(eventFramesOf(other, zone), hasLength(2));
       expect(eventsOwnedBy(<CelestialEvent>[other], zone, DateTime.utc(2026, 3, 11), includeOverlap: true),
           <CelestialEvent>[other]);
-      expect(kOccurrenceNightOnlyTypes, <EventType>{EventType.lunarEclipse});
+      expect(kOccurrenceNightOnlyTypes, <EventType>{EventType.lunarEclipse, EventType.solarEclipse});
     });
 
     test('never lists an informational event outside its occurrence frame', () {

@@ -59,6 +59,7 @@ import subprocess
 import urllib.error
 import urllib.request
 
+import erfa
 import numpy as np
 import spiceypy as spice
 
@@ -80,6 +81,13 @@ LIMITS = {
     'solarGlobalContactSeconds': 30.0,
     'solarGlobalGamma': 0.001,
     'publishedGamma': 0.01,
+    # Local circumstances at a site (plan 19-34), declared before any local comparison. The contact limit
+    # is the plan's own; the maximum, magnitude and obscuration limits are added here for the quantities
+    # the plan names but gives no number for.
+    'localContactSeconds': 10.0,
+    'localMaximumSeconds': 10.0,
+    'localMagnitude': 0.001,
+    'localObscuration': 0.001,
     'referenceRefinementSeconds': 0.1,
     'declaredBeforeComparison': True,
 }
@@ -813,6 +821,202 @@ def solar_published(references, enabled):
     return {'limits': limits, 'nasa': nasa, 'usno': usno}
 
 
+# --- Local circumstances at a site (plan 19-34) --------------------------------------------------------
+#
+# Three fixed public places, never a user or device coordinate. The heights are declared model inputs
+# (rounded city elevations), not survey values: both implementations take the same number, so any value
+# is like-for-like. Published local circumstances for 2026 to 2028 are not available from the USNO API
+# (its eclipse service ends in 2024) and none was used.
+LOCAL_SITES = (
+    {'name': 'Reykjavik', 'latitudeDegrees': 64.1466, 'longitudeDegrees': -21.9426, 'heightMetres': 20.0},
+    {'name': 'Madrid', 'latitudeDegrees': 40.4168, 'longitudeDegrees': -3.7038, 'heightMetres': 650.0},
+    {'name': 'Sydney', 'latitudeDegrees': -33.8688, 'longitudeDegrees': 151.2093, 'heightMetres': 25.0},
+)
+# Exclusive end of the app's UTC-as-UT1 Earth-rotation range (JplOperationCoverage.rotationEndUtc).
+ROTATION_END_UTC = '2027-05-20T00:00:00'
+LIGHT_SPEED_KM_S = 299792.458
+# Earth rotation rate from the ERA rate, radians per UT1 second (the diurnal aberration velocity).
+EARTH_ROTATION_RATE = 2 * math.pi * 1.00273781191135448 / 86400.0
+J2000_JD = 2451545.0
+
+
+def utc_datetime(et):
+    """The UTC calendar instant of an ephemeris time, to the microsecond (CSPICE)."""
+    text = spice.et2utc(et, 'ISOC', 6)
+    return datetime.strptime(text, '%Y-%m-%dT%H:%M:%S.%f').replace(tzinfo=timezone.utc)
+
+
+class LocalSky:
+    """The Sun and the Moon as seen from one site on Earth, from CSPICE and ERFA.
+
+    Earth orientation is the IAU 2006/2000B chain of ERFA (pfw06 and nut00b into fw2m, ERA and the
+    equation of the origins through gst06) with UT1 taken as UTC, the policy the app states, and no polar
+    motion. The site is the WGS84 geocentre-to-site vector of erfa.gd2gc. Each body is taken from the
+    site's own position at reception time: the light-time delay is iterated on the barycentric states of
+    CSPICE spkezr, and CSPICE stelab applies the aberration of the observer's velocity (Earth's plus the
+    diurnal one). Nothing here calls the app's reader, its time-scale code or its aberration function.
+    """
+
+    def __init__(self, site, rsun_km, earth_km, k):
+        self.lat = math.radians(site['latitudeDegrees'])
+        self.lon = math.radians(site['longitudeDegrees'])
+        self.height = site['heightMetres']
+        self.rsun, self.rmoon = rsun_km, k * earth_km
+        self.up = np.array([math.cos(self.lat) * math.cos(self.lon), math.cos(self.lat) * math.sin(self.lon),
+                            math.sin(self.lat)])
+        self.itrs_km = np.asarray(erfa.gd2gc(1, self.lon, self.lat, self.height)) / 1000.0
+
+    def _orientation(self, et):
+        utc = utc_datetime(et)
+        utb = (utc.replace(tzinfo=None) - datetime(2000, 1, 1, 12)).total_seconds() / 86400.0
+        tt = (J2000_JD, spice.unitim(et, 'TDB', 'TT') / 86400.0)
+        dpsi, deps = erfa.nut00b(*tt)
+        gamb, phib, psib, epsa = erfa.pfw06(*tt)
+        rnpb = erfa.fw2m(gamb, phib, psib + dpsi, epsa + deps)
+        gast = erfa.gst06(J2000_JD, utb, tt[0], tt[1], rnpb)
+        return erfa.rz(gast, rnpb.copy())
+
+    def observe(self, et):
+        c2t = self._orientation(et)
+        site = c2t.T @ self.itrs_km
+        site_velocity = c2t.T @ np.array([-EARTH_ROTATION_RATE * self.itrs_km[1],
+                                          EARTH_ROTATION_RATE * self.itrs_km[0], 0.0])
+        earth, _ = spice.spkezr('EARTH', et, 'J2000', 'NONE', 'SSB')
+        observer = np.asarray(earth[:3]) + site
+        velocity = np.asarray(earth[3:6]) + site_velocity
+        out = {}
+        for name, target in (('sun', SUN), ('moon', MOON)):
+            delay = 0.0
+            for _ in range(10):
+                state, _ = spice.spkezr(str(target), et - delay, 'J2000', 'NONE', 'SSB')
+                relative = np.asarray(state[:3]) - observer
+                following = float(np.linalg.norm(relative)) / LIGHT_SPEED_KM_S
+                if abs(following - delay) <= 1e-9:
+                    delay = following
+                    break
+                delay = following
+            apparent = np.asarray(spice.stelab(relative, velocity))
+            out[name] = {'distance': float(np.linalg.norm(relative)), 'direction': apparent}
+        out['separation'] = spice.vsep(out['sun']['direction'], out['moon']['direction'])
+        out['sunRadius'] = math.asin(self.rsun / out['sun']['distance'])
+        out['moonRadius'] = math.asin(self.rmoon / out['moon']['distance'])
+        local = c2t @ out['sun']['direction']
+        out['sunAltitude'] = math.degrees(math.asin(float(np.dot(self.up, local) / np.linalg.norm(local))))
+        return out
+
+    def separation(self, et):
+        return self.observe(et)['separation']
+
+    def margin(self, et, kind):
+        """Separation minus the sum of the radii (outer contacts) or their absolute difference (inner)."""
+        o = self.observe(et)
+        if kind == 'outer':
+            return o['separation'] - (o['sunRadius'] + o['moonRadius'])
+        return o['separation'] - abs(o['sunRadius'] - o['moonRadius'])
+
+
+def lens_obscuration(separation, rsun, rmoon):
+    """The fraction of the Sun's disc covered by the Moon's disc (angles in radians)."""
+    if separation >= rsun + rmoon:
+        return 0.0
+    if separation <= abs(rsun - rmoon):
+        return 1.0 if rmoon >= rsun else (rmoon / rsun) ** 2
+    a = rsun ** 2 * math.acos((separation ** 2 + rsun ** 2 - rmoon ** 2) / (2 * separation * rsun))
+    b = rmoon ** 2 * math.acos((separation ** 2 + rmoon ** 2 - rsun ** 2) / (2 * separation * rmoon))
+    c = 0.5 * math.sqrt((-separation + rsun + rmoon) * (separation + rsun - rmoon)
+                        * (separation - rsun + rmoon) * (separation + rsun + rmoon))
+    return (a + b - c) / (math.pi * rsun ** 2)
+
+
+def local_eclipse(sky, p1, p4):
+    """Contacts, maximum and magnitude at one site inside the global penumbral span, or None."""
+    pad = 300.0
+    left, right = p1 - pad, p4 + pad
+    # Unimodal inside the span: the Moon's motion relative to the Sun (about 0.55 degrees an hour)
+    # always exceeds the parallax motion of the site (at most about 0.25 degrees an hour).
+    step = 120.0
+    count = math.ceil((right - left) / step)
+    times = [min(left + i * step, right) for i in range(count + 1)]
+    values = [sky.separation(t) for t in times]
+    index = min(range(len(times)), key=values.__getitem__)
+    lo, hi = times[max(index - 1, 0)], times[min(index + 1, len(times) - 1)]
+    half = 15.0
+
+    def slope(et):
+        return sky.separation(et + half) - sky.separation(et - half)
+
+    if slope(lo) < 0 < slope(hi):
+        maximum = bisect(slope, lo, hi)
+    else:
+        maximum = times[index]
+    at_max = sky.observe(maximum)
+    if sky.margin(maximum, 'outer') >= 0:
+        return {'visible': False,
+                'minimumSeparationMinusSumArcsec': round(math.degrees(sky.margin(maximum, 'outer')) * 3600, 1)}
+    if sky.margin(left, 'outer') <= 0 or sky.margin(right, 'outer') <= 0:
+        raise SystemExit(f'the local eclipse reaches the padded span edge near {utc(maximum)}')
+    out = {
+        'visible': True,
+        'firstContactUtc': utc(bisect(lambda et: sky.margin(et, 'outer'), left, maximum)),
+        'maximumUtc': utc(maximum),
+        'lastContactUtc': utc(bisect(lambda et: sky.margin(et, 'outer'), maximum, right)),
+        'magnitude': round((at_max['sunRadius'] + at_max['moonRadius'] - at_max['separation'])
+                           / (2 * at_max['sunRadius']), 5),
+        'obscuration': round(lens_obscuration(at_max['separation'], at_max['sunRadius'], at_max['moonRadius']), 5),
+        'sunAltitudeAtMaximumDegrees': round(at_max['sunAltitude'], 3),
+        'secondContactUtc': None, 'thirdContactUtc': None,
+    }
+    if sky.margin(maximum, 'inner') < 0:
+        out['secondContactUtc'] = utc(bisect(lambda et: sky.margin(et, 'inner'), left, maximum))
+        out['thirdContactUtc'] = utc(bisect(lambda et: sky.margin(et, 'inner'), maximum, right))
+    return out
+
+
+def local_section(references, earth_km, sun_km, k):
+    """Local circumstances at the fixed public sites for every eclipse before the Earth-rotation end."""
+    rotation_end = spice.str2et(ROTATION_END_UTC + 'Z')
+    inside = [e for e in references if e['p4'] < rotation_end]
+    after = [e for e in references if e['p4'] >= rotation_end]
+    skies = {site['name']: LocalSky(site, sun_km, earth_km, k) for site in LOCAL_SITES}
+    cases = []
+    for eclipse in inside:
+        for site in LOCAL_SITES:
+            cases.append({'greatestUtc': utc(eclipse['greatest']), 'type': eclipse['type'],
+                          'site': site['name'], **local_eclipse(skies[site['name']], eclipse['p1'], eclipse['p4'])})
+    return {
+        'convention': {
+            'decision': 'OQ-6 in 19-OWNER-DECISIONS.md, reused by plan 19-34',
+            'bodies': "the Sun's and the Moon's apparent directions from the site: light time to the site and "
+                      "the aberration of the observer's velocity (Earth's plus the diurnal one), both for "
+                      "CSPICE spkezr, stelab and the iterated delay; geometric (no refraction)",
+            'separation': "angle between the two apparent directions (CSPICE vsep)",
+            'angularRadii': 'asin(R / d) with the Sun radius and the Moon radius k * Earth equatorial radius '
+                            'of the global section, d the distance from the site',
+            'contacts': 'C1 and C4: separation equals the sum of the angular radii; C2 and C3: separation '
+                        'equals their absolute difference (central sites only); maximum: the separation minimum',
+            'magnitude': 'fraction of the Sun diameter covered at the maximum: (rs + rm - separation) / (2 rs)',
+            'obscuration': "fraction of the Sun's disc covered at the maximum (lens area)",
+            'earthOrientation': 'erfa IAU 2006/2000B (pfw06, nut00b, fw2m, gst06) with UT1 = UTC and no polar '
+                                'motion, the policy of docs/astronomy-replacement.md',
+            'site': 'WGS84 (erfa.gd2gc) at the declared model height',
+            'searchSpan': 'the global penumbral span padded by 5 minutes; the minimum of the separation from '
+                          'a 120 s scan then the sign change of its 30 s central difference; contacts bisected '
+                          f'to {LIMITS["referenceRefinementSeconds"]} s',
+            'limitsAreProposals': False,
+        },
+        'rotationEndUtc': ROTATION_END_UTC + 'Z',
+        'published': {
+            'status': 'not available',
+            'reason': 'published local circumstances for 2026 to 2028 are not available from the USNO API (its '
+                      'eclipse service ends in 2024) and none was used; the local contacts are compared with '
+                      'an independent implementation only',
+        },
+        'sites': list(LOCAL_SITES),
+        'beyondEarthRotationEnd': [utc(e['greatest']) for e in after],
+        'cases': cases,
+    }
+
+
 def solar_section(earth_km, sun_km, k, published):
     start, end = (spice.str2et(value + 'Z') for value in SOLAR_SPAN)
     shadow = SolarShadow(sun_km, earth_km, k)
@@ -845,6 +1049,7 @@ def solar_section(earth_km, sun_km, k, published):
         'eclipses': [serialise_solar(e) for e in references],
         'sensitivity': solar_sensitivity(references, start, end, earth_km, sun_km, k),
         'published': solar_published(references, published),
+        'localCircumstances': local_section(references, earth_km, sun_km, k),
     }
 
 
@@ -865,6 +1070,9 @@ def main():
     parser.add_argument('--no-published', action='store_true', help='skip the NASA catalogue (no network)')
     parser.add_argument('--solar-only', action='store_true',
                         help='keep every section of an existing output and rewrite only solarEclipses and the limits')
+    parser.add_argument('--local-only', action='store_true',
+                        help='keep every section of an existing output (no network) and rewrite only '
+                             'solarEclipses.localCircumstances and the limits')
     parser.add_argument('--catalogue-pdf', type=Path,
                         help='the NASA/TP-2009-214173 PDF; verifies its pin and the k statement with pdftotext')
     args = parser.parse_args()
@@ -877,6 +1085,16 @@ def main():
     earth_km, sun_km = read_radii(CONVENTION['earthEquatorialRadiusKm'], CONVENTION['sunRadiusKm'])
     k = CONVENTION['moonRadiusEarthRadii']
     start, end = (spice.str2et(value + 'Z') for value in SPAN)
+    if args.local_only:
+        fixture = json.loads(args.output.read_text(encoding='utf-8'))
+        if fixture.get('schema') != 'astr-events-eclipse-reference-1' or 'solarEclipses' not in fixture:
+            raise SystemExit('--local-only needs an existing fixture with a solarEclipses section')
+        solar_start, solar_end = (spice.str2et(value + 'Z') for value in SOLAR_SPAN)
+        references = solar_eclipses(SolarShadow(sun_km, earth_km, k), solar_start, solar_end)
+        fixture['limits'] = {**fixture['limits'], **LIMITS}
+        fixture['solarEclipses']['localCircumstances'] = local_section(references, earth_km, sun_km, k)
+        args.output.write_text(json.dumps(fixture, indent=2) + '\n', encoding='utf-8')
+        return
     if args.solar_only:
         fixture = json.loads(args.output.read_text(encoding='utf-8'))
         if fixture.get('schema') != 'astr-events-eclipse-reference-1':

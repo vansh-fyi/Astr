@@ -29,6 +29,16 @@
 // greatest eclipse only (`eventFramesOf`); this rule rates the part of the contact interval that falls in
 // the night it is asked about, against the whole interval, so an eclipse that straddles two nights is
 // never rated twice.
+//
+// A solar eclipse (Phase 19 plan 34) is rated the same way on the window of the SITE, not the global one:
+// its viewing window is the local first to last contact (`EventVisibilityInput.localWindow`, from
+// `solarEclipseLocal`), and the share is the part of that window with the Sun at or above
+// [kEclipseMinAltitudeDegrees], against the whole local window. It is a daytime event, so the night is
+// not part of it at all (no night interval is intersected, no dark-sky or sky hour is read), and the
+// forecast cloud over the local window decides Too cloudy exactly as for a lunar eclipse. A site the
+// Moon's shadow never reaches has no local window and is Not visible; a date past the qualified
+// Earth-rotation range arrives as a geometry cause with its limit and is unavailable. This rule states no
+// eye-safety advice and adds no word.
 import 'dart:math' as math;
 
 import '../../../astronomy/domain/entities/celestial_body.dart';
@@ -40,10 +50,13 @@ import '../../../catalog/presentation/providers/catalogue_visibility_provider.da
     show CatalogueVisibilityScience;
 import '../entities/celestial_event.dart';
 import '../entities/event_target.dart';
+import '../entities/event_type.dart';
 import '../entities/event_visibility.dart';
 import 'event_visibility_rules.dart';
 
-/// The lowest altitude, in degrees, at which the eclipsed Moon counts as observable. A proposal (OQ-6).
+/// The lowest altitude, in degrees, at which the eclipsed body counts as observable. A proposal (OQ-6),
+/// stated by the owner for the eclipsed Moon; plan 19-34 applies the same single limit to the Sun for a
+/// solar eclipse, since the owner recorded one minimum altitude and no other.
 const double kEclipseMinAltitudeDegrees = 5;
 
 /// The share of the contact interval that must be observable for each tier. Proposals (OQ-6). A share above
@@ -68,7 +81,8 @@ const int _hourMs = 3600000;
 /// One half-open observable span in epoch milliseconds.
 typedef _Span = (int, int);
 
-/// Rates a bounded lunar eclipse event.
+/// Rates a bounded eclipse event: a lunar eclipse on its fixed contact interval, a solar eclipse on the
+/// local window of the site.
 final class EclipseVisibilityRule implements EventVisibilityRule {
   const EclipseVisibilityRule();
 
@@ -79,6 +93,7 @@ final class EclipseVisibilityRule implements EventVisibilityRule {
     if (!event.isRateable) {
       return EventVisibility.informational(reference: reference);
     }
+    if (event.type == EventType.solarEclipse) return _evaluateSolar(input);
     final DateTime? allowedStart = event.allowedStartUtc?.toUtc();
     final DateTime? allowedEnd = event.allowedEndUtc?.toUtc();
     if (allowedStart == null || allowedEnd == null) {
@@ -121,15 +136,70 @@ final class EclipseVisibilityRule implements EventVisibilityRule {
     if (input.geometries.length != 1) {
       return unavailable(CatalogueVisibilityCause.calculationFailed);
     }
-    final CatalogueVisibilityGeometry geometry = input.geometries.single;
+    return _rate(input, reference, input.geometries.single, start, end, allowedEnd.difference(allowedStart));
+  }
+
+  /// A solar eclipse on the window of the site (plan 19-34): no night, the Sun's altitude, the local
+  /// first-to-last contact interval as the denominator.
+  EventVisibility _evaluateSolar(EventVisibilityInput input) {
+    final DateTime reference = input.reference.toUtc();
+    final CelestialEvent event = input.event;
+    final DateTime? globalStart = event.allowedStartUtc?.toUtc();
+    final DateTime? globalEnd = event.allowedEndUtc?.toUtc();
+    if (globalStart == null || globalEnd == null) {
+      return EventVisibility.informational(reference: reference);
+    }
+    final EventLocalWindow? local = input.localWindow;
+    if (local == null) {
+      // No local window: either the Moon's shadow never touches this place (complete evidence, Not visible)
+      // or the localizer could not say (a typed cause and its limit, never a guessed time).
+      final CatalogueVisibilityCause? cause = input.geometryCause;
+      if (cause == null) return EventVisibility.noOpportunity(reference: reference);
+      return EventVisibility.projected(
+          CatalogueVisibilityScience.unavailable(cause,
+              nightStart: globalStart, nightEnd: globalEnd, limit: input.geometryLimit),
+          reference);
+    }
+    final DateTime start = local.start.toUtc();
+    final DateTime end = local.end.toUtc();
+
+    EventVisibility unavailable(CatalogueVisibilityCause cause, {CataloguePositionLimit? limit}) =>
+        EventVisibility.projected(
+            CatalogueVisibilityScience.unavailable(cause, nightStart: start, nightEnd: end, limit: limit),
+            reference);
+
+    if (!end.isAfter(start)) return unavailable(CatalogueVisibilityCause.calculationFailed);
+    final List<EventTarget> targets = event.targets;
+    if (targets.length != 1 ||
+        targets.single is! BodyEventTarget ||
+        (targets.single as BodyEventTarget).body != CelestialBody.sun) {
+      return unavailable(CatalogueVisibilityCause.unsupportedPosition);
+    }
+    if (input.geometryCause != null) {
+      return unavailable(input.geometryCause!, limit: input.geometryLimit);
+    }
+    if (input.geometries.length != 1) {
+      return unavailable(CatalogueVisibilityCause.calculationFailed);
+    }
+    return _rate(input, reference, input.geometries.single, start, end, end.difference(start));
+  }
+
+  /// The rating of the observable part of `[start, end)` against [whole], the interval a share is of.
+  EventVisibility _rate(EventVisibilityInput input, DateTime reference, CatalogueVisibilityGeometry geometry,
+      DateTime start, DateTime end, Duration whole) {
+    EventVisibility unavailable(CatalogueVisibilityCause cause, {CataloguePositionLimit? limit}) =>
+        EventVisibility.projected(
+            CatalogueVisibilityScience.unavailable(cause, nightStart: start, nightEnd: end, limit: limit),
+            reference);
+
     final List<_Span>? observable = _observableSpans(geometry, start, end);
     if (observable == null) return unavailable(CatalogueVisibilityCause.calculationFailed);
-    // The Moon never reaches the minimum altitude while the eclipse is on: no opportunity at all.
+    // The body never reaches the minimum altitude while the eclipse is on: no opportunity at all.
     if (observable.isEmpty) return EventVisibility.noOpportunity(reference: reference);
 
     final _CloudSplit cloud = _splitByCloud(observable, input.cloudHours);
     final _Projection projection = _Projection(
-      contactMs: allowedEnd.difference(allowedStart).inMilliseconds,
+      contactMs: whole.inMilliseconds,
       startMs: start.millisecondsSinceEpoch,
       endMs: end.millisecondsSinceEpoch,
       clear: observable,
