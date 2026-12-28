@@ -93,9 +93,10 @@ void main() {
       );
 
   group('coverage', () {
-    test('declares the moon phase, equinox and solstice types and no other', () {
+    test('declares the moon phase, equinox, solstice and opposition types and no other', () {
       final EventCoverage coverage = source().coverage;
-      expect(coverage.types, <EventType>{EventType.moonPhase, EventType.equinox, EventType.solstice});
+      expect(coverage.types,
+          <EventType>{EventType.moonPhase, EventType.equinox, EventType.solstice, EventType.opposition});
       expect(coverage.startUtc, DateTime.utc(2000));
       expect(coverage.endUtc, LeapSeconds.verifiedUntil);
     });
@@ -236,12 +237,14 @@ void main() {
   });
 
   group('the registered finders on the bundled kernel', () {
-    test('a span crossing both finders returns both kinds, sorted', () async {
+    test('a span crossing the registered finders returns every kind, sorted', () async {
       final EventSourceOutcome outcome = await source()
           .eventsBetween(startUtc: DateTime.utc(2026, 9, 18), endUtc: DateTime.utc(2026, 9, 28));
       final List<CelestialEvent> events = (outcome as EventsComputed).events;
-      expect(events.map((CelestialEvent e) => e.name), <String>['First Quarter', 'September Equinox', 'Full Moon']);
-      expect(events.map((CelestialEvent e) => e.type), <EventType>[EventType.moonPhase, EventType.equinox, EventType.moonPhase]);
+      expect(events.map((CelestialEvent e) => e.name),
+          <String>['First Quarter', 'September Equinox', 'Neptune at opposition', 'Full Moon']);
+      expect(events.map((CelestialEvent e) => e.type),
+          <EventType>[EventType.moonPhase, EventType.equinox, EventType.opposition, EventType.moonPhase]);
       for (int i = 1; i < events.length; i++) {
         expect(events[i].occurrenceUtc.isAfter(events[i - 1].occurrenceUtc), isTrue);
       }
