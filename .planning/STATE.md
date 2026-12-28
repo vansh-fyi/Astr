@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 19
 current_phase_name: Forecast and migrated-screen acceptance
-current_plan: 21
+current_plan: 22
 status: executing
-stopped_at: Completed 19-25-PLAN.md
-last_updated: "2026-12-28T08:35:44.649Z"
+stopped_at: Completed 19-27-PLAN.md
+last_updated: "2026-12-28T09:00:12.160Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 19 execution started
-state_head: 93bf2475cc30caffe914f5f6d9c810d89486e955
+state_head: f2feaccc1173d8c6f6ddff4b75f4c776a0ea4275
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 185
-  completed_plans: 170
+  completed_plans: 171
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 21
+Current Plan: 22
 Total Plans in Phase: 35
 Phase: 19 (Forecast and migrated-screen acceptance) — EXECUTING
-Plan: 21 of 35
+Plan: 22 of 35
 Status: Ready to execute
 Last activity: 2026-12-28 — Phase 19 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
@@ -223,6 +223,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 19 P17 | 1h | 3 tasks | 10 files |
 | Phase 19 P16 | 150 min | 3 tasks | 30 files |
 | Phase 19 P25 | 2h | 3 tasks | 1 files |
+| Phase 19 P27 | 1.5h | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -495,6 +496,7 @@ Recent decisions affecting current work:
 - [Phase 19]: 19-13: every night with usable weather is rated (kRatedNightHorizon 10); a night without it shows the cloud-free astronomical state flagged cloudFree, never a clear sky (owner OQ-2, OQ-3)
 - [Phase 19]: 19-17: conjunctions are equal geocentric ecliptic longitude (owner OQ-5), 5 degrees Moon with planet and 3 degrees two planets, Moon and Mercury to Neptune; planet pair reference limit 600 s
 - [Phase 19]: 19-16: informational event time is the bare 24-hour time (no prefix word); rateable event with no verdict is its name alone; Not visible tag exported as kCatalogueNotVisibleTag
+- [Phase 19]: 19-27: Add location failed/empty search has no wording and a failed saved-places read shows the empty status; recorded as owner findings, no UI invented. Pinned Locations row trailing wraps at large text.
 
 ### Pending Todos
 
@@ -559,8 +561,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-28T08:35:44.467Z
-Stopped at: Completed 19-25-PLAN.md
+Last session: 2026-12-28T09:00:11.983Z
+Stopped at: Completed 19-27-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
