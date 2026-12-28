@@ -388,7 +388,7 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
       "version": "phase11-2026-12-04",
       "manifest": "docs/data/astronomy-phase-11-qualification.json",
       "provenance": {"path": "test/fixtures/ephemeris/phase11_topocentric_reference.json", "sha256": "ace473dc8e270759c9d5ca4146dbd3c195337c3cd34c211c68589497d648fca1"},
-      "relevance": {"frame": "Topocentric altitude and azimuth, geometric, CN+S, no refraction", "time": "UTC 2000-01-01 to 2027-02-27 exclusive", "site": "Nine WGS84 sites with stated heights"},
+      "relevance": {"frame": "Topocentric altitude and azimuth, geometric, CN+S, no refraction", "time": "UTC 2000-01-01 to 2027-02-27 exclusive (compared range; the runtime end is 2027-05-20 by the Phase 19 bound, docs/data/astronomy-phase-19-extension.json)", "site": "Nine WGS84 sites with stated heights"},
       "terms": "NAIF rules; the embedded IERS rows rest on the Phase 11 record only.",
       "operations": {
         "local_reference": {"disposition": "eligible", "evidence": ["naif-rules", "phase11-record"]},

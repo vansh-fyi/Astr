@@ -33,7 +33,7 @@ The evaluator also applies annual parallax and radial velocity when a record hol
 | --- | --- |
 | Site | WGS84 latitude and longitude; a verified ellipsoidal height, or the recorded 0 m ground-site assumption |
 | Operations | Position, civil-day rise and set with the day's altitude peak, 15-minute altitude curve |
-| UTC range | 2000-01-01 to 2027-02-27, end excluded, plus DE442s coverage of the Earth |
+| UTC range | 2000-01-01 to 2027-05-20, end excluded, plus DE442s coverage of the Earth. Phase 19 moved the end from 2027-02-27 to 2027-05-20 by a stated bound on UT1 − UTC, not by a new comparison, and the SOFA comparison below was not rerun for it ([extension ledger](data/astronomy-phase-19-extension.json)) |
 | Outside the range | Typed unsupported date. No position is shown |
 | Invalid record | Typed invalid input. No position is shown |
 | Unknown distance | Null, zero or negative parallax: no annual parallax, no radial velocity effect |

@@ -124,7 +124,7 @@ A position carries no magnitude (`NaN`); brightness is only ever returned as a l
 - Seven objects do not bound the whole population of small bodies.
 - The orbit's own uncertainty is not evaluated; the condition code and data arc stand in for it.
 - Position samples use one site per object. No phone, web build or release build was run.
-- From 2027-02-27 the site operations support no date until a newer Earth-orientation qualification ships.
+- The site operations support no date from 2027-05-20 until a newer Earth-orientation qualification ships. Phase 11 qualified the range to 2027-02-27; Phase 19 extended the end to 2027-05-20 by a stated bound, not a comparison ([extension ledger](data/astronomy-phase-19-extension.json)). This record's own position comparison was run before that and is unchanged.
 
 ## 8. Reproduction
 

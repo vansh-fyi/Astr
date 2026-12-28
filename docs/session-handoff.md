@@ -1,5 +1,11 @@
 # Session handoff — 2026-10-11
 
+## Phase 19 coverage ends and weather range — 2026-12-28 (plans 19-05, 19-09, 19-32)
+
+**Earth rotation and time scale.** The Earth-rotation end moved from 2027-02-27 to 2027-05-20 UTC (end excluded) by a stated bound, not by a new comparison against a kernel: until continuous UTC takes effect on that date, |UT1 − UTC| stays below 0.9 s, which limits the hour-angle error to 13.54″ (19.6″ with the height budget). The UTC–TAI end, 2027-07-01, did not move because no IERS Bulletin C newer than number 72 existed on 2026-12-28. The mechanism cannot carry a later end, so the limit reopens on 2027-05-20. Sources, hashes and limits are in [the extension ledger](data/astronomy-phase-19-extension.json). The dated Phase 11 and Phase 16 records below keep the 2027-02-27 end as measured history, including the `until_exclusive` domains in the observing acceptance claims, which describe what was compared on 2026-12-20.
+
+**Weather range.** Weather and aerosol are retained for today minus 10 to today plus 10 local days (21 nights, plus or minus 10). The weather request asks 11 past and 12 forecast days; the air-quality request asks 11 past and 5 forecast days, at most 400 hours. Aerosol data reaches only about today plus 4 days, so later hours take the default optical depth and the verdict says so. The normative statements are in [the runtime contract](runtime-contracts.md); the earlier plus or minus 2 retention below is history.
+
 ## Sky Map paths and observing nights — 2026-12-25
 
 The calendar beside Back opens a night at the selected site. Tap **Showing Future** or **Showing Past** to return to live time. The satellite tile beside constellation art loads the active group. Check a cold restart during the two-hour window. With a matching cached response the layer reopens immediately. Without one it shows the next update time and resumes while visible. Tap a diagonal mark (ISS, Tiangong or Hubble) or a small square (other satellites) to preview a short path directly. The owner approved a provisional ±1 day limit per orbit for map positions only. Check motion and responsiveness of a dense sky on real hardware. Pass lists remain ISS-only.
@@ -373,7 +379,7 @@ Plan 11-13 checked the active app wiring, the published science and the runtime 
 | Source sync and `--check` | **94 copies match**; the 17 Flutter token mirrors are byte-identical |
 | Website: `tsc`, lint, webpack build, Turbopack build, `check`, `check -- --http prod` | **All passed**, run in a scratch copy because the owner's dev server was using `website/.next` |
 
-**Found.** NAIF withdrew the pinned Earth-orientation kernel `earth_000101_270227_261201.bpc` on 2026-12-03, and the Internet Archive has no copy. Reproduction used a locally preserved copy that matches the pinned hash. Support for Earth rotation ends on 27 February 2027, 85 days from now. After that date every topocentric position, event, night and curve reads Date not supported until a newer qualification ships. NOTICE now records Swiss Ephemeris as removed. The ERFA and Astronomy Engine notices ship in app binaries, but the app's licence screen (`lib/main.dart`) registers only Inter. This must be fixed before a store build.
+**Found.** NAIF withdrew the pinned Earth-orientation kernel `earth_000101_270227_261201.bpc` on 2026-12-03, and the Internet Archive has no copy. Reproduction used a locally preserved copy that matches the pinned hash. Support for Earth rotation ended on 27 February 2027, 85 days from then; Phase 19 moved the end to 20 May 2027 by a stated bound (see the Phase 19 section at the top), and after that date every topocentric position, event, night and curve reads Date not supported until a newer qualification ships. NOTICE now records Swiss Ephemeris as removed. The ERFA and Astronomy Engine notices ship in app binaries, but the app's licence screen (`lib/main.dart`) registers only Inter. This must be fixed before a store build.
 
 **Visual evidence.** The new section of Planets and the sky was reviewed at 1440 and 500 px wide, and at 500 px with 200% root text. The section and its table render in both widths. At 200% text, the existing docs header buttons cover the wordmark, which is pre-existing chrome and was not changed. The captures are temporary scratch files and are not durable evidence.
 
@@ -426,7 +432,7 @@ Wrapped up as a verified checkpoint at the owner's request. Resume implementatio
 - Follow the design system in `website/` strictly, including proportions, scale, materials and interactions. Website component documentation precedes component migration. Satoshi headings/component labels, Inter body text, mini cards 144 × 165. Existing application code is not an alternative authority.
 - Rebuild and validate the zone database before launch. Missing coverage must never imply pristine sky (superseded 2026-11-07 for the zone table: an absent cell is implicit Zone 1; a failed or unreadable lookup still never implies pristine sky). Legacy rollback does not waive launch validation.
 - Shared location/time defaults to fresh current context on genuine open/resume; fallback to a stored location requires explicit selection. Manual selection wins over late asynchronous results.
-- Weather retains today ±2 local days for the selected location and two recent other locations; extras expire after six days without a visit. Foreground refresh is every 30 minutes.
+- Weather retains today ±10 local days (plus or minus 10, 21 nights; was ±2 until Phase 19) for the selected location and two recent other locations; extras expire after six days without a visit. Foreground refresh is every 30 minutes.
 - Catalogue scope, 40-object Recents, source-rights and zero-operating-cost gates remain as documented. Do not reopen settled product decisions. No GSD workflow was requested.
 
 ## Initial checkpoint history (superseded by later implementation below)
