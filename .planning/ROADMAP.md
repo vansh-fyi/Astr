@@ -608,7 +608,7 @@ Plans:
 **Existing-plan mapping:** B5 remaining legacy cleanup; C2/C3/C5–C7 acceptance
 **Depends on:** Phases 10–18 for final integrated acceptance
 **Requirements:** UX-01, UX-02, UX-03
-**Plans:** 15/35 plans executed in 12 waves. Owner gates (checkpoint decisions, the Python tool install and the meteor-source clearance) sit inside the plans they affect and are recorded in 19-OWNER-DECISIONS.md.
+**Plans:** 16/35 plans executed in 12 waves. Owner gates (checkpoint decisions, the Python tool install and the meteor-source clearance) sit inside the plans they affect and are recorded in 19-OWNER-DECISIONS.md.
 
 Plans:
 **Wave 1**
@@ -625,7 +625,7 @@ Plans:
 - [x] 19-07-PLAN.md — Moon phases and seasons on the shared geometry with USNO fixtures (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 19-08-PLAN.md — Event list and date column component, website first (wave 3)
+- [x] 19-08-PLAN.md — Event list and date column component, website first (wave 3)
 - [x] 19-10-PLAN.md — Night-keyed sky-state family with Home as its selected member (wave 3)
 - [x] 19-11-PLAN.md — Oppositions and greatest elongations with CSPICE fixtures (wave 3)
 
