@@ -249,6 +249,84 @@ void main() {
     });
   });
 
+  // Phase 19 (D-14): a decorative tile is a mark, not a control.
+  group('decorative tile', () {
+    Future<void> hover(WidgetTester tester, Finder control) async {
+      final TestGesture mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await tester.pump();
+      await mouse.moveTo(tester.getCenter(control));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is not a button, draws no pressable and is excluded from semantics', (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_host(const AstrGlassTile(icon: Icons.star, label: 'Meteor shower', decorative: true)));
+      expect(tester.takeException(), isNull);
+      expect(_inside<AstrPressable>(tile), findsNothing);
+      expect(find.bySemanticsLabel('Meteor shower'), findsNothing);
+      expect(find.descendant(of: tile, matching: find.byType(ExcludeSemantics)), findsWidgets);
+      expect(find.byWidgetPredicate((Widget w) => w is Semantics && (w.properties.button ?? false)), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('draws at full strength, not at the disabled opacity', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrGlassTile(icon: Icons.star, label: 'Star', decorative: true)));
+      expect(_inside<Opacity>(tile), findsNothing);
+      expect(find.ancestor(of: tile, matching: find.byType(Opacity)), findsNothing);
+      expect(tester.getSize(tile), const Size.square(AstrSize.touchTarget));
+    });
+
+    testWidgets('has no hover or press state', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrGlassTile(icon: Icons.star, label: 'Star', decorative: true)));
+      final Rect rest = _box(tester, tile);
+      await hover(tester, tile);
+      expect(_box(tester, tile), rest);
+      expect(_decoration(tester, tile).boxShadow!.single.spreadRadius, -AstrSpace.f13);
+      final TestGesture press = await tester.startGesture(tester.getCenter(tile));
+      await tester.pump();
+      expect(_box(tester, tile), rest);
+      expect(_inside<AnimatedScale>(tile), findsNothing);
+      await press.up();
+    });
+
+    testWidgets('takes round and size md, and keeps its tone', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrGlassTile(
+          icon: Icons.star,
+          label: 'Star',
+          decorative: true,
+          round: true,
+          tone: AstrTone.auroraGreen)));
+      expect(tester.getSize(tile), Size.square(AstrTileSize.md.edge));
+      final BoxDecoration decoration = _decoration(tester, tile);
+      expect(decoration.borderRadius, BorderRadius.circular(AstrTileSize.md.edge / 2));
+      expect((decoration.border! as Border).top.color, AstrTone.auroraGreen.color.withValues(alpha: Mag.m3));
+    });
+
+    testWidgets('is the same tile as the enabled one, apart from interactivity', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(AstrGlassTile(icon: Icons.star, label: 'Star', onPressed: () {})));
+      final BoxDecoration enabled = _decoration(tester, tile);
+      await tester.pumpWidget(_host(const AstrGlassTile(icon: Icons.star, label: 'Star', decorative: true)));
+      expect(_decoration(tester, tile), enabled);
+    });
+
+    test('a decorative tile with a press callback is refused', () {
+      expect(() => AstrGlassTile(icon: Icons.star, label: 'Star', decorative: true, onPressed: () {}), throwsAssertionError);
+    });
+
+    testWidgets('an enabled tile is unchanged: a button, pressable, full strength', (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_host(AstrGlassTile(icon: Icons.star, label: 'Star', onPressed: () {})));
+      expect(_inside<AstrPressable>(tile), findsOneWidget);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Star')),
+        containsSemantics(label: 'Star', isButton: true, hasEnabledState: true, isEnabled: true),
+      );
+      semantics.dispose();
+    });
+  });
+
   group('AstrHitTarget', () {
     testWidgets('a compact tile answers a tap anywhere in 55 by 55, once', (WidgetTester tester) async {
       int presses = 0;

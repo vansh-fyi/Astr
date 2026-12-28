@@ -338,6 +338,12 @@ List<BoxShadow> _glow(Color color, {required double y, required double blur, req
 /// bottom edge. When [selected] the tile fills with the tone. Hovered, it
 /// lifts and its glow grows; pressed, it squeezes slightly and glows; focused
 /// from the keyboard, it shows a ring in its tone. Disabled is [Mag.m2].
+///
+/// A [decorative] tile is a mark, not a control: a glyph that labels a row, such
+/// as the round event-type mark. It draws the same material and tone at rest and
+/// at full strength (never the disabled [Mag.m2]), has no press, hover or focus
+/// state and is excluded from semantics, so it is not a button and its [label]
+/// is never spoken. It honours [round], [size], [tone] and [iconSize].
 class AstrGlassTile extends StatelessWidget {
   const AstrGlassTile({
     super.key,
@@ -348,12 +354,14 @@ class AstrGlassTile extends StatelessWidget {
     this.selected = false,
     this.round = false,
     this.iconSize,
+    this.decorative = false,
     this.onPressed,
-  });
+  }) : assert(!decorative || onPressed == null,
+            'a decorative tile is a mark, not a control: give no onPressed, and its label is not spoken');
 
   final IconData icon;
 
-  /// Accessible name, read by screen readers.
+  /// Accessible name, read by screen readers. Not spoken when [decorative].
   final String label;
   final AstrTone tone;
   final AstrTileSize size;
@@ -364,19 +372,69 @@ class AstrGlassTile extends StatelessWidget {
 
   /// The glyph's size; null is the tile edge times the golden minor.
   final double? iconSize;
+
+  /// A mark, not a control (`.app-tile.is-decorative`): no press behaviour, full
+  /// strength, excluded from semantics. False (the default) is the pressable tile.
+  final bool decorative;
   final VoidCallback? onPressed;
+
+  Widget _body(BorderRadius radius, {required bool lit, required Duration duration}) {
+    final Color c = tone.color;
+    return Material(
+      type: MaterialType.transparency,
+      child: AnimatedContainer(
+        duration: duration,
+        curve: AstrCurves.orbitOut,
+        width: size.edge,
+        height: size.edge,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          border: Border.all(color: c.withValues(alpha: Mag.m3)),
+          color: selected ? c : null,
+          gradient: selected
+              ? null
+              : LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: <Color>[
+                    Color.alphaBlend(c.withValues(alpha: Mag.m4), _ink),
+                    Color.alphaBlend(c.withValues(alpha: Mag.m6), _ink),
+                  ],
+                ),
+          boxShadow: _glow(
+            c.withValues(alpha: selected || lit ? Mag.m0 : Mag.m1),
+            y: AstrSpace.f13,
+            blur: AstrSpace.f34,
+            spread: lit ? AstrSpace.f8 : AstrSpace.f13,
+          ),
+        ),
+        child: Icon(
+          icon,
+          size: iconSize ?? size.edge * AstrLayout.minor,
+          color: selected ? _ink : c,
+          shadows: selected
+              ? null
+              : <Shadow>[Shadow(color: c.withValues(alpha: Mag.m1), blurRadius: AstrSpace.f8)],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final Color c = tone.color;
     final BorderRadius radius = BorderRadius.circular(round ? size.edge / 2 : size.edge * AstrLayout.minor);
 
+    if (decorative) {
+      return ExcludeSemantics(child: _body(radius, lit: false, duration: Duration.zero));
+    }
+
     return AstrPressable(
       onPressed: onPressed,
       selected: selected,
       semanticLabel: label,
       builder: (BuildContext context, AstrPressState state) {
-        final bool lit = state.active;
         return _AstrMotion(
           state: state,
           lift: AstrSpace.f3,
@@ -384,45 +442,7 @@ class AstrGlassTile extends StatelessWidget {
             visible: state.focused,
             color: c,
             radius: radius,
-            child: Material(
-              type: MaterialType.transparency,
-              child: AnimatedContainer(
-                duration: state.glowDuration,
-                curve: AstrCurves.orbitOut,
-                width: size.edge,
-                height: size.edge,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  borderRadius: radius,
-                  border: Border.all(color: c.withValues(alpha: Mag.m3)),
-                  color: selected ? c : null,
-                  gradient: selected
-                      ? null
-                      : LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: <Color>[
-                            Color.alphaBlend(c.withValues(alpha: Mag.m4), _ink),
-                            Color.alphaBlend(c.withValues(alpha: Mag.m6), _ink),
-                          ],
-                        ),
-                  boxShadow: _glow(
-                    c.withValues(alpha: selected || lit ? Mag.m0 : Mag.m1),
-                    y: AstrSpace.f13,
-                    blur: AstrSpace.f34,
-                    spread: lit ? AstrSpace.f8 : AstrSpace.f13,
-                  ),
-                ),
-                child: Icon(
-                  icon,
-                  size: iconSize ?? size.edge * AstrLayout.minor,
-                  color: selected ? _ink : c,
-                  shadows: selected
-                      ? null
-                      : <Shadow>[Shadow(color: c.withValues(alpha: Mag.m1), blurRadius: AstrSpace.f8)],
-                ),
-              ),
-            ),
+            child: _body(radius, lit: state.active, duration: state.glowDuration),
           ),
         );
       },
