@@ -11,14 +11,18 @@
 //
 // Every source is a fake: no network, disk, plugin or real timer is involved.
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_guidance.dart';
 import 'package:astr/core/design/astr_list.dart';
+import 'package:astr/core/design/astr_theme.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/core/widgets/red_mode_overlay.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
 import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
@@ -52,6 +56,8 @@ import 'package:astr/features/dashboard/presentation/providers/night_window_prov
 import 'package:astr/features/dashboard/presentation/providers/sky_verdict_provider.dart' show skySamplesResultFamily, skySamplesResultProvider;
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart' show weatherSupportedWindowProvider;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart' show Either, Left, Right;
@@ -603,6 +609,296 @@ void main() {
           reason: "the first frame of the new place is pending, never the old place's Excellent");
       await rig.settle();
     });
+  });
+
+  // ---- Evidence captures (opt-in) ------------------------------------------------------------------------------
+  //
+  // Not a check. With ASTR_CAPTURE_DIR set, the real Objects screen and the real object-detail page are drawn in the
+  // states that cannot be reached live (error, offline, no results, polar day, saved forecast, a failed rise and set)
+  // at the phone width and at the 320 narrow width, once under the Red Mode overlay, and written as PNG files with
+  // the real fonts so they can be looked at. They are widget-rendered fixtures, not a device and not the running app.
+  final String? captureDir = Platform.environment['ASTR_CAPTURE_DIR'];
+  group('evidence captures (plan 19-25)', skip: captureDir == null ? 'set ASTR_CAPTURE_DIR to write the screenshots' : false, () {
+    final GlobalKey frame = GlobalKey();
+
+    Future<void> fonts(WidgetTester tester) async {
+      Future<void> load(String family, List<String> assets) async {
+        final FontLoader loader = FontLoader(family);
+        for (final String a in assets) {
+          loader.addFont(rootBundle.load(a));
+        }
+        await loader.load();
+      }
+
+      await tester.runAsync(() async {
+        await load('Inter', <String>['assets/fonts/Inter-Regular.ttf', 'assets/fonts/Inter-SemiBold.ttf']);
+        await load('Satoshi', <String>[
+          'assets/fonts/Satoshi-Bold.ttf',
+          'assets/fonts/Satoshi-Medium.ttf',
+          'assets/fonts/Satoshi-Regular.ttf',
+          'assets/fonts/Satoshi-Light.ttf',
+        ]);
+        await load('packages/tabler_icons_plus/tabler-icons', <String>['packages/tabler_icons_plus/lib/fonts/tabler-icons.ttf']);
+        await load('packages/tabler_icons_plus/tabler-icons-filled', <String>['packages/tabler_icons_plus/lib/fonts/tabler-icons-filled.ttf']);
+      });
+    }
+
+    Future<void> shot(WidgetTester tester, String name) async {
+      await tester.pump(const Duration(milliseconds: 600));
+      tester.takeException();
+      final RenderRepaintBoundary boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(frame));
+      await tester.runAsync(() async {
+        final ui.Image image = await boundary.toImage(pixelRatio: 2);
+        final ByteData? bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        Directory(captureDir!).createSync(recursive: true);
+        File('$captureDir/astr-19-25-$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+      });
+    }
+
+    Future<void> show(WidgetTester tester, Widget home, List<Override> overrides, {required Size size, required bool red}) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      await tester.pumpWidget(ProviderScope(
+        overrides: overrides,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: AstrTheme.dark,
+          home: RepaintBoundary(key: frame, child: RedModeOverlay(enabled: red, child: home)),
+        ),
+      ));
+      for (int i = 0; i < 6; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    const List<CelestialObject> planets = <CelestialObject>[
+      CelestialObject(id: 'mars', name: 'Mars', type: CelestialType.planet, iconPath: 'assets/icons/planets/mars.webp', magnitude: -0.5, ephemerisId: 4),
+      CelestialObject(id: 'jupiter', name: 'Jupiter', type: CelestialType.planet, iconPath: 'assets/icons/planets/jupiter.webp', magnitude: -2.1, ephemerisId: 5),
+      CelestialObject(id: 'saturn', name: 'Saturn', type: CelestialType.planet, iconPath: 'assets/icons/planets/saturn.webp', magnitude: 0.8, ephemerisId: 6),
+      CelestialObject(id: 'venus', name: 'Venus', type: CelestialType.planet, iconPath: 'assets/icons/planets/venus.webp', magnitude: -4.1, ephemerisId: 2),
+      CelestialObject(id: 'mercury', name: 'Mercury', type: CelestialType.planet, iconPath: 'assets/icons/planets/mercury.webp', magnitude: 0.3, ephemerisId: 1),
+      CelestialObject(id: 'neptune', name: 'Neptune', type: CelestialType.planet, iconPath: 'assets/icons/planets/neptune.webp', magnitude: 7.8, ephemerisId: 8),
+    ];
+    const Map<String, String> tags = <String, String>{
+      'mars': 'Excellent',
+      'jupiter': 'Good',
+      'saturn': 'Fair',
+      'venus': 'Poor',
+      'mercury': 'Too cloudy',
+      'neptune': 'Not visible',
+    };
+    const CelestialObject mars = CelestialObject(
+        id: 'mars', name: 'Mars', type: CelestialType.planet, iconPath: 'assets/icons/planets/mars.webp', magnitude: -0.5, ephemerisId: 4);
+
+    for (final ({String name, Size objects, Size detail, bool red}) v in <({String name, Size objects, Size detail, bool red})>[
+      (name: 'phone', objects: const Size(390, 844), detail: const Size(390, 1500), red: false),
+      (name: 'phone-red', objects: const Size(390, 844), detail: const Size(390, 1500), red: true),
+      (name: 'narrow', objects: const Size(320, 700), detail: const Size(320, 1700), red: false),
+      (name: 'narrow-red', objects: const Size(320, 700), detail: const Size(320, 1700), red: true),
+    ]) {
+      testWidgets('the Objects states at ${v.name}', (WidgetTester tester) async {
+        addTearDown(tester.view.reset);
+        await fonts(tester);
+        List<Override> objectsOverrides(ICatalogRepository repo,
+                {List<CatalogueRemoteSource> remotes = const <CatalogueRemoteSource>[], _Clock? clock, bool rows = false}) =>
+            <Override>[
+              catalogRepositoryProvider.overrideWithValue(repo),
+              astrContextProvider.overrideWith(() => FixedObserver(const GeoLocation(latitude: 28.6, longitude: 77.2))),
+              objectEventsStateProvider.overrideWith((Ref ref, ObjectEventsKey key) => rows
+                  ? CurrentInput<ObjectEvents>.ready(
+                      ref.watch(objectEventsInputKeyProvider(key)),
+                      ObjectEvents(computedDay(DateTime.now().toUtc(),
+                          rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(2026, 12, 28, 5, 10 + key.object.name.length)),
+                          set: crossing(AstronomyCrossingKind.set, DateTime.utc(2026, 12, 28, 16, 40 + key.object.name.length)))),
+                      availability: Availability.available)
+                  : const CurrentInput<ObjectEvents>.pending(null)),
+              catalogueRowTagProvider.overrideWith((Ref ref, CatalogueRowRef row) =>
+                  rows && tags[row.routeKey] != null ? CatalogueVisibilityTag(tags[row.routeKey]!) : null),
+              if (clock != null) catalogueSearchClockProvider.overrideWithValue(clock),
+              catalogueOnlineAvailabilityProvider.overrideWithValue(const <ObjectFamily, bool>{
+                ObjectFamily.star: true,
+                ObjectFamily.smallBody: true,
+                ObjectFamily.artificialSatellite: true,
+              }),
+              catalogueSearchRepositoryProvider.overrideWith((Ref ref) => CatalogueSearchRepository(
+                    locals: <CatalogueLocalSource>[PopularLocalSource(ref.watch(cataloguePopularIndexProvider))],
+                    remotes: remotes,
+                  )),
+            ];
+
+        Future<void> typeAndAsk(_Clock clock, String text) async {
+          await tester.enterText(find.byType(TextField), text);
+          await tester.pump();
+          for (int i = 0; i < 8; i++) {
+            await tester.pump(const Duration(milliseconds: 10));
+          }
+          clock.advance(const Duration(milliseconds: 600));
+          for (int i = 0; i < 8; i++) {
+            await tester.pump(const Duration(milliseconds: 10));
+          }
+        }
+
+        // The category list with a verdict at the end of every row (data).
+        await show(tester, const CatalogScreen(), objectsOverrides(_Catalog(planets), rows: true), size: v.objects, red: v.red);
+        await shot(tester, 'objects-data-${v.name}');
+        await tester.pumpWidget(const SizedBox());
+
+        // Loading.
+        await show(tester, const CatalogScreen(), objectsOverrides(_Catalog.pending()), size: v.objects, red: v.red);
+        await shot(tester, 'objects-loading-${v.name}');
+        await tester.pumpWidget(const SizedBox());
+
+        // Error.
+        await show(tester, const CatalogScreen(), objectsOverrides(_Catalog.failing('Catalogue could not be read')), size: v.objects, red: v.red);
+        await shot(tester, 'objects-error-${v.name}');
+        await tester.pumpWidget(const SizedBox());
+
+        // Empty category.
+        await show(tester, const CatalogScreen(), objectsOverrides(_Catalog(const <CelestialObject>[])), size: v.objects, red: v.red);
+        await shot(tester, 'objects-empty-${v.name}');
+        await tester.pumpWidget(const SizedBox());
+
+        // No results.
+        _Clock clock = _Clock();
+        await show(tester, const CatalogScreen(), objectsOverrides(_Catalog(planets), clock: clock), size: v.objects, red: v.red);
+        await typeAndAsk(clock, 'zzzzq');
+        await shot(tester, 'objects-no-results-${v.name}');
+        await tester.pumpWidget(const SizedBox());
+
+        // Offline.
+        clock = _Clock();
+        await show(tester, const CatalogScreen(),
+            objectsOverrides(_Catalog(planets),
+                clock: clock,
+                remotes: <CatalogueRemoteSource>[
+                  for (final String id in <String>['sesame', 'jpl_sbdb', 'celestrak_satcat'])
+                    _Remote(id)..answer = (CatalogueSearchQuery q) => _failed(id, q, CatalogueSourceState.unavailable, FailureReason.offline),
+                ]),
+            size: v.objects,
+            red: v.red);
+        await typeAndAsk(clock, 'zzzzq');
+        await shot(tester, 'objects-offline-${v.name}');
+        await tester.pumpWidget(const SizedBox());
+
+        // Services failing.
+        clock = _Clock();
+        await show(tester, const CatalogScreen(),
+            objectsOverrides(_Catalog(planets),
+                clock: clock,
+                remotes: <CatalogueRemoteSource>[
+                  for (final String id in <String>['sesame', 'jpl_sbdb', 'celestrak_satcat'])
+                    _Remote(id)..answer = (CatalogueSearchQuery q) => _failed(id, q, CatalogueSourceState.unavailable, FailureReason.providerUnavailable),
+                ]),
+            size: v.objects,
+            red: v.red);
+        await typeAndAsk(clock, 'zzzzq');
+        await shot(tester, 'objects-unavailable-${v.name}');
+        await tester.pumpWidget(const SizedBox());
+      });
+
+      testWidgets('the detail states at ${v.name}', (WidgetTester tester) async {
+        addTearDown(tester.view.reset);
+        await fonts(tester);
+        const CatalogueVisibilityRead rated = CatalogueVisibilityRead.settled(
+          tag: CatalogueVisibilityTag('Excellent', window: 'from 22:55'),
+          guidance: CatalogueGuidanceWords(CatalogueGuidanceKind.rated,
+              verdict: 'Best at 22:55',
+              reason: "Magnitude -0.5 against tonight's limit of about 6.2 here. Peaks at 50°.",
+              mark: CatalogueGuidanceMark.clock),
+        );
+        const CatalogueVisibilityRead saved = CatalogueVisibilityRead.settled(
+          tag: CatalogueVisibilityTag('Excellent', window: 'from 22:55'),
+          guidance: CatalogueGuidanceWords(CatalogueGuidanceKind.rated,
+              verdict: 'Best at 22:55',
+              reason: "Magnitude -0.5 against tonight's limit of about 6.2 here. Peaks at 50°.",
+              note: 'Cloud forecast saved 3 h ago · Clouds may have changed',
+              mark: CatalogueGuidanceMark.clock),
+        );
+        List<Override> detailOverrides({
+          required CatalogueVisibilityRead visibility,
+          required GeoLocation place,
+          required DateTime date,
+          IQualifiedObservingEphemeris? ephemeris,
+          FutureOr<CurrentInput<ObjectEvents>> Function(ObserverInputKey? key)? events,
+        }) =>
+            <Override>[
+              astrContextProvider.overrideWith(() => FixedObserver(place, date: date, current: false)),
+              objectDetailNotifierProvider(mars.id).overrideWith((Ref ref) => FixedDetail(const ObjectDetailState(object: mars))),
+              observerClockProvider.overrideWithValue(() => date),
+              catalogueVisibilityProvider.overrideWith((Ref ref, CatalogueVisibilityRequest request) => visibility),
+              if (ephemeris != null)
+                qualifiedObservingEphemerisProvider.overrideWithValue(ephemeris)
+              else
+                objectEventsResultProvider(const ObjectEventsKey(mars)).overrideWith((Ref ref) async =>
+                    events!(ref.watch(objectEventsInputKeyProvider(const ObjectEventsKey(mars))))),
+              catalogueObjectPositionResultProvider(const CatalogueObjectKey(mars)).overrideWith((Ref ref) async =>
+                  placedAt(ref.watch(catalogueObjectPositionInputKeyProvider(const CatalogueObjectKey(mars))))),
+              visibilityGraphResultProvider(mars.id).overrideWith((Ref ref) async => CurrentInput<VisibilityGraphData>.ready(
+                  ref.watch(visibilityGraphInputKeyProvider(mars.id)), graphData(),
+                  availability: Availability.available)),
+            ];
+        final DateTime day = DateTime.utc(2026, 12, 21, 11);
+        CurrentInput<ObjectEvents> times(ObserverInputKey? key) => CurrentInput<ObjectEvents>.ready(
+            key,
+            ObjectEvents(computedDay(day,
+                rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(2026, 12, 21, 7, 30)),
+                set: crossing(AstronomyCrossingKind.set, DateTime.utc(2026, 12, 21, 15)))),
+            availability: Availability.available);
+        const GeoLocation delhiHere = GeoLocation(latitude: 28.6, longitude: 77.2);
+
+        // Data.
+        await show(tester, const ObjectDetailScreen(objectId: 'mars'),
+            detailOverrides(visibility: rated, place: delhiHere, date: day, events: times), size: v.detail, red: v.red);
+        await shot(tester, 'detail-data-${v.name}');
+        await tester.pumpWidget(const SizedBox());
+
+        // Loading: the identity is there, every other region is loading.
+        await show(tester, const ObjectDetailScreen(objectId: 'mars'),
+            detailOverrides(
+                visibility: const CatalogueVisibilityRead.pending(),
+                place: delhiHere,
+                date: day,
+                events: (ObserverInputKey? key) => Completer<CurrentInput<ObjectEvents>>().future),
+            size: v.detail,
+            red: v.red);
+        await shot(tester, 'detail-loading-${v.name}');
+        await tester.pumpWidget(const SizedBox());
+
+        // Stale: a saved cloud forecast, in the one pill of the card.
+        await show(tester, const ObjectDetailScreen(objectId: 'mars'),
+            detailOverrides(visibility: saved, place: delhiHere, date: day, events: times), size: v.detail, red: v.red);
+        await shot(tester, 'detail-stale-${v.name}');
+        await tester.pumpWidget(const SizedBox());
+
+        // Error: the rise and set could not be calculated, one pill and one Retry.
+        await show(tester, const ObjectDetailScreen(objectId: 'mars'),
+            detailOverrides(
+                visibility: rated,
+                place: delhiHere,
+                date: day,
+                events: (ObserverInputKey? key) => CurrentInput<ObjectEvents>.ready(
+                    key,
+                    const ObjectEvents(AstronomyFailure<DailyAstronomyEvents>(AstronomyFailureKind.kernelLoad, recoverable: true)),
+                    availability: Availability.unavailable)),
+            size: v.detail,
+            red: v.red);
+        await shot(tester, 'detail-error-${v.name}');
+        await tester.pumpWidget(const SizedBox());
+
+        // Polar day: both cells are --:-- and one short pill says so.
+        await show(tester, const ObjectDetailScreen(objectId: 'mars'),
+            detailOverrides(
+                visibility: rated,
+                place: _longyearbyen,
+                date: day,
+                ephemeris: ObjectSky()..outcome = computedDay(day, whole: AstronomyHorizonState.alwaysBelow)),
+            size: v.detail,
+            red: v.red);
+        await shot(tester, 'detail-polar-${v.name}');
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
   });
 }
 
