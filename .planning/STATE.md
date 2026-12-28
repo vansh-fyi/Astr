@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 19
 current_phase_name: Forecast and migrated-screen acceptance
-current_plan: 29
+current_plan: 30
 status: executing
-stopped_at: Completed 19-34-PLAN.md
-last_updated: "2026-12-28T13:31:34.572Z"
+stopped_at: Completed 19-19-PLAN.md
+last_updated: "2026-12-28T15:43:39.159Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 19 execution started
-state_head: 81cd3cddf23c8ff52a186f1d31a61bbe5df898af
+state_head: a11df2c0404fe0e4281f8dae98254850debcd077
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 185
-  completed_plans: 178
+  completed_plans: 179
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 29
+Current Plan: 30
 Total Plans in Phase: 35
 Phase: 19 (Forecast and migrated-screen acceptance) — EXECUTING
-Plan: 29 of 35
+Plan: 30 of 35
 Status: Ready to execute
 Last activity: 2026-12-28 — Phase 19 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
@@ -231,6 +231,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 19 P24 | 2h30m | 3 tasks | 8 files |
 | Phase 19 P21 | 50min | 1 tasks | 5 files |
 | Phase 19 P34 | 25m | 2 tasks | 15 files |
+| Phase 19 P19-19 | 130min | 4 tasks | 40 files |
 
 ## Accumulated Context
 
@@ -513,6 +514,7 @@ Recent decisions affecting current work:
 - [Phase 19]: 19-24: the conditions graph's first and last time labels sit f8 inside the frame (fixed from the running app); the night of plus 10 is not fully inside the retained weather window (F1) and a Retry beyond the air-quality data (F2) are owner decisions
 - [Phase 19]: 19-21: SolarEclipseFinder reuses the OQ-6 constants; shadow axis through the Moon (geometric) and the Sun (apparent); Earth a sphere of one equatorial radius; finder left unregistered until 19-34
 - [Phase 19]: 19-34: solar eclipse rated on the site's local window; the owner's single 5 degree minimum altitude is applied to the Sun (to confirm); OQ-4C applied to solar eclipses
+- [Phase 19]: 19-19: owner took UI-SPEC defaults for Forecast (no subtitle, 7 rows, tap goes to Home with no mark, no aerosol note, no named staleness bugs); the plus 10 night is cloud-free with the Weather unavailable pill and is static (F1)
 
 ### Pending Todos
 
@@ -577,8 +579,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-28T13:31:34.386Z
-Stopped at: Completed 19-34-PLAN.md
+Last session: 2026-12-28T15:43:38.982Z
+Stopped at: Completed 19-19-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
