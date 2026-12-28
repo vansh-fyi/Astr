@@ -541,6 +541,32 @@ Saved locations and saved references are metadata, not implicit permission to pi
 
 Evidence: `test/features/catalog/presentation/providers/iss_tracking_provider_test.dart` (the real provider graph over real Hive boxes, a fake transport and clocks; the passes and viewing intervals are compared with the independent control of `test/fixtures/ephemeris/iss_visibility.json`, `synthetic-greenwich`).
 
+## Events (Phase 19, plan 15)
+
+Home's Events of today and Forecast's Upcoming events read one family. Neither calculates, hides a failure or invents an empty list. How an event is found and rated is in [celestial events](celestial-events.md); this section is what the screens may rely on.
+
+- **One source.** `celestialEventSourceProvider` (`lib/features/events/presentation/providers/event_source_provider.dart`) builds the one `JplEventSource` over the bundled DE442s kernel and the finders registered in `defaultEventFinders()`. It is the only construction of a source in `lib`. Its declared coverage is the union of the registered finders' types over 2000-01-01 UTC to `LeapSeconds.verifiedUntil`; a type or span outside it is never an empty list.
+- **The identity is an observing night.** An observing night is a place plus a frame date (the UTC midnight of the civil date the night begins on, the local noon-to-noon frame). `eventsOfNightFamily(frameDate)` is keyed by `nightKeyFor` under the model `events-night-1`: place, zone, effective height and its source, and the frame. A minute tick is not a new key. `eventSourceOutcomeFamily(frameDate)` asks the source once per place and date, so the ratings settling or a forecast refresh never scan for events again.
+- **Four distinct states.** `EventNight.state` and `EventNight.noNight` keep these apart, in the provider and in the tests:
+
+  | Situation | Where it comes from | Result |
+  | --- | --- | --- |
+  | A valid empty period | the source computed the frame and found nothing | `computed`, no rows, `isEmptyPeriod` |
+  | A date outside coverage | the source's `EventsDateUnsupported` | `dateUnsupported` with its `AstronomyCoverageLimit`; availability `missingCoverage`; no Retry |
+  | A source failure | `EventsFailure`, or a source or zone that throws | `sourceFailure` with its `Failure` and `recoverable`; availability `unavailable` |
+  | A frame with no night | the night is a `NoNight` (the Sun stays up) | `computed` with `noNight`; informational rows kept, rateable rows carry `EventVisibilityStatus.noNight` and no verdict |
+
+  An outage is never an empty period and an unsupported date is never a Retry. A night that could not be calculated (unsupported or failed) does not fail the list: each rateable row carries the typed limit its own evaluation reports.
+- **Ownership.** An event is listed under the frame that contains its occurrence, so one at 01:30 after midnight belongs to the night that began the evening before. A rateable event whose allowed window only overlaps the frame is listed there too (`EventFrameRole.overlap`) when its clipped opportunity there is rated or Too cloudy; a Not visible secondary, a frame with no night, an ended or unscored opportunity and an unreadable rating are dropped. Rows are in time order, then by event id.
+- **Ratings.** Every candidate is rated through `eventVisibilityFamily` (plan 19-14), which shares one gate: at most four evaluations at once. The night evaluates its candidates through that gate and awaits them one by one; there is no unbounded fan-out. `eventsOfNightStateFamily` re-reads each row through `eventVisibilityStateFamily`, so a clock tick moves the words and asks for nothing.
+- **Staleness.** Every member is read through `settledForKey`: a same-key reload (a tick, Retry, the sky settling) keeps the rows quietly; a new place, height or date is pending in the same frame under the new key, so another selection's rows never show under it. A reply that finishes after its place or date was replaced is dropped and never published.
+- **Home reads the selected member.** `eventsOfTodayStateProvider` is `eventsOfNightStateFamily(selectedNightFrameProvider)`. It is not a second path: Home and Forecast read the same family.
+- **Seven upcoming dates.** `upcomingEventsStateProvider` reads `eventsOfNightStateFamily` for each of `upcomingFrameDates(selectedFrame)`: civil-date offsets plus 1 to plus 7 in the observer's zone, built from calendar fields so a daylight-saving change, a month boundary and the year end cannot move them. `UpcomingEvents` keeps them in date order, each with its own `CurrentInput<EventNight>`. `isEmptyPeriod` is true only when every date is computed and empty; a pending, failed or unsupported date makes it false, and `hasFailure`, `hasUnsupported`, `hasPending` and `allPending` say which. Members are keyed by place and date, so selecting the next night reuses the six dates already settled and asks the source for the one new date; a distant night or another place is pending in the same frame.
+- **Retry.** `retryEventsOfNight` (and `retryEventsOfNightIn`) asks the source again for one date, only after a recoverable source failure. An unsupported date, a computed night, a non-recoverable failure and a night still pending are left alone, and the other dates are not touched.
+- **Not decided here.** The wording of the rows, the loading and failure presentation on Home and Forecast, and the finders for conjunctions, eclipses and meteor showers belong to later plans; `UnmodelledEventRule` still answers unavailable for an eclipse or a meteor shower.
+
+Evidence: `test/features/events/presentation/events_provider_test.dart` and `upcoming_events_test.dart` (the real providers, the real shared sky and scorer, a scripted source, ephemeris, weather and clock).
+
 ## Sky Map runtime
 
 **Implemented 2026-12-08.** The map uses the shared `AstronomyObserverSite` and current UTC for its live sky frame. Supported solar-system positions come from the qualified astronomy engine. A site change or loss clears the body layer, and requests from a previous site generation cannot repopulate it. Android and iOS provide north-referenced attitude through `astr/sky_orientation` when supported. `SkyMotion` predicts between attitude updates from gyroscope samples and gradually corrects drift. Manual pan and zoom remain available if phone pointing is unavailable. See [the screen](../lib/features/sky_map/sky_map_screen.dart) and [motion estimator](../lib/features/sky_map/sky_motion.dart).
