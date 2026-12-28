@@ -1,0 +1,898 @@
+{
+  "schema": "astr-events-usno-moon-seasons-1",
+  "source": {
+    "name": "U.S. Naval Observatory, Astronomical Applications Department",
+    "apiDocumentation": "https://aa.usno.navy.mil/data/api",
+    "timeScale": "UT1, minute resolution, as published; compared as UTC (|UT1 - UTC| < 0.9 s, inside the tolerance)",
+    "independence": "An independent computation of the same quantity (not an observation).",
+    "rights": "Published by an official U.S. Navy website. The API documentation page states no licence or attribution text on the fetch date. Works of the U.S. Government are not subject to copyright (17 U.S.C. 105); recorded as U.S. Government data, attributed to the Astronomical Applications Department, U.S. Naval Observatory. This is a reading of the page on the fetch date, not legal advice."
+  },
+  "tolerances": {
+    "moonPhaseSeconds": 90,
+    "seasonSeconds": 90,
+    "declaredBeforeComparison": true
+  },
+  "responses": [
+    {
+      "kind": "moonPhases",
+      "year": 2026,
+      "url": "https://aa.usno.navy.mil/api/moon/phases/year?year=2026",
+      "retrievedAtUtc": "2026-12-28T05:54:43Z",
+      "retrievalDate": "2026-12-28",
+      "bytes": 6308,
+      "sha256": "8e063694ffbf6cb49a650875f4bf1df6c361f955c63886c9fccfbe8aec084fa8",
+      "body": "{\n  \"apiversion\": \"4.0.1\", \n  \"numphases\": 50, \n  \"phasedata\": [\n    {\n      \"day\": 3, \n      \"month\": 1, \n      \"phase\": \"Full Moon\", \n      \"time\": \"10:03\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 10, \n      \"month\": 1, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"15:48\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 18, \n      \"month\": 1, \n      \"phase\": \"New Moon\", \n      \"time\": \"19:52\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 26, \n      \"month\": 1, \n      \"phase\": \"First Quarter\", \n      \"time\": \"04:47\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 1, \n      \"month\": 2, \n      \"phase\": \"Full Moon\", \n      \"time\": \"22:09\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 9, \n      \"month\": 2, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"12:43\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 17, \n      \"month\": 2, \n      \"phase\": \"New Moon\", \n      \"time\": \"12:01\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 24, \n      \"month\": 2, \n      \"phase\": \"First Quarter\", \n      \"time\": \"12:27\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 3, \n      \"month\": 3, \n      \"phase\": \"Full Moon\", \n      \"time\": \"11:38\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 11, \n      \"month\": 3, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"09:38\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 19, \n      \"month\": 3, \n      \"phase\": \"New Moon\", \n      \"time\": \"01:23\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 25, \n      \"month\": 3, \n      \"phase\": \"First Quarter\", \n      \"time\": \"19:18\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 2, \n      \"month\": 4, \n      \"phase\": \"Full Moon\", \n      \"time\": \"02:12\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 10, \n      \"month\": 4, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"04:51\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 17, \n      \"month\": 4, \n      \"phase\": \"New Moon\", \n      \"time\": \"11:52\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 24, \n      \"month\": 4, \n      \"phase\": \"First Quarter\", \n      \"time\": \"02:32\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 1, \n      \"month\": 5, \n      \"phase\": \"Full Moon\", \n      \"time\": \"17:23\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 9, \n      \"month\": 5, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"21:10\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 16, \n      \"month\": 5, \n      \"phase\": \"New Moon\", \n      \"time\": \"20:01\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 23, \n      \"month\": 5, \n      \"phase\": \"First Quarter\", \n      \"time\": \"11:11\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 31, \n      \"month\": 5, \n      \"phase\": \"Full Moon\", \n      \"time\": \"08:45\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 8, \n      \"month\": 6, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"10:00\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 15, \n      \"month\": 6, \n      \"phase\": \"New Moon\", \n      \"time\": \"02:54\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 21, \n      \"month\": 6, \n      \"phase\": \"First Quarter\", \n      \"time\": \"21:55\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 29, \n      \"month\": 6, \n      \"phase\": \"Full Moon\", \n      \"time\": \"23:56\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 7, \n      \"month\": 7, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"19:29\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 14, \n      \"month\": 7, \n      \"phase\": \"New Moon\", \n      \"time\": \"09:43\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 21, \n      \"month\": 7, \n      \"phase\": \"First Quarter\", \n      \"time\": \"11:05\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 29, \n      \"month\": 7, \n      \"phase\": \"Full Moon\", \n      \"time\": \"14:36\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 6, \n      \"month\": 8, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"02:21\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 12, \n      \"month\": 8, \n      \"phase\": \"New Moon\", \n      \"time\": \"17:37\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 20, \n      \"month\": 8, \n      \"phase\": \"First Quarter\", \n      \"time\": \"02:46\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 28, \n      \"month\": 8, \n      \"phase\": \"Full Moon\", \n      \"time\": \"04:18\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 4, \n      \"month\": 9, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"07:51\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 11, \n      \"month\": 9, \n      \"phase\": \"New Moon\", \n      \"time\": \"03:27\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 18, \n      \"month\": 9, \n      \"phase\": \"First Quarter\", \n      \"time\": \"20:44\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 26, \n      \"month\": 9, \n      \"phase\": \"Full Moon\", \n      \"time\": \"16:49\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 3, \n      \"month\": 10, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"13:25\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 10, \n      \"month\": 10, \n      \"phase\": \"New Moon\", \n      \"time\": \"15:50\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 18, \n      \"month\": 10, \n      \"phase\": \"First Quarter\", \n      \"time\": \"16:12\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 26, \n      \"month\": 10, \n      \"phase\": \"Full Moon\", \n      \"time\": \"04:12\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 1, \n      \"month\": 11, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"20:28\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 9, \n      \"month\": 11, \n      \"phase\": \"New Moon\", \n      \"time\": \"07:02\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 17, \n      \"month\": 11, \n      \"phase\": \"First Quarter\", \n      \"time\": \"11:48\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 24, \n      \"month\": 11, \n      \"phase\": \"Full Moon\", \n      \"time\": \"14:53\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 1, \n      \"month\": 12, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"06:08\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 9, \n      \"month\": 12, \n      \"phase\": \"New Moon\", \n      \"time\": \"00:52\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 17, \n      \"month\": 12, \n      \"phase\": \"First Quarter\", \n      \"time\": \"05:42\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 24, \n      \"month\": 12, \n      \"phase\": \"Full Moon\", \n      \"time\": \"01:28\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 30, \n      \"month\": 12, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"18:59\", \n      \"year\": 2026\n    }\n  ], \n  \"year\": 2026\n}\n"
+    },
+    {
+      "kind": "moonPhases",
+      "year": 2027,
+      "url": "https://aa.usno.navy.mil/api/moon/phases/year?year=2027",
+      "retrievedAtUtc": "2026-12-28T05:54:43Z",
+      "retrievalDate": "2026-12-28",
+      "bytes": 6183,
+      "sha256": "cd7746fc328f88e6279d0869dfb8b16d50bf87a7cd457ac67b0732f50007c560",
+      "body": "{\n  \"apiversion\": \"4.0.1\", \n  \"numphases\": 49, \n  \"phasedata\": [\n    {\n      \"day\": 7, \n      \"month\": 1, \n      \"phase\": \"New Moon\", \n      \"time\": \"20:24\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 15, \n      \"month\": 1, \n      \"phase\": \"First Quarter\", \n      \"time\": \"20:34\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 22, \n      \"month\": 1, \n      \"phase\": \"Full Moon\", \n      \"time\": \"12:17\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 29, \n      \"month\": 1, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"10:55\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 6, \n      \"month\": 2, \n      \"phase\": \"New Moon\", \n      \"time\": \"15:56\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 14, \n      \"month\": 2, \n      \"phase\": \"First Quarter\", \n      \"time\": \"07:58\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 20, \n      \"month\": 2, \n      \"phase\": \"Full Moon\", \n      \"time\": \"23:23\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 28, \n      \"month\": 2, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"05:16\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 8, \n      \"month\": 3, \n      \"phase\": \"New Moon\", \n      \"time\": \"09:29\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 15, \n      \"month\": 3, \n      \"phase\": \"First Quarter\", \n      \"time\": \"16:25\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 22, \n      \"month\": 3, \n      \"phase\": \"Full Moon\", \n      \"time\": \"10:44\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 30, \n      \"month\": 3, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"00:54\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 6, \n      \"month\": 4, \n      \"phase\": \"New Moon\", \n      \"time\": \"23:51\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 13, \n      \"month\": 4, \n      \"phase\": \"First Quarter\", \n      \"time\": \"22:56\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 20, \n      \"month\": 4, \n      \"phase\": \"Full Moon\", \n      \"time\": \"22:27\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 28, \n      \"month\": 4, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"20:18\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 6, \n      \"month\": 5, \n      \"phase\": \"New Moon\", \n      \"time\": \"10:58\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 13, \n      \"month\": 5, \n      \"phase\": \"First Quarter\", \n      \"time\": \"04:44\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 20, \n      \"month\": 5, \n      \"phase\": \"Full Moon\", \n      \"time\": \"10:59\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 28, \n      \"month\": 5, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"13:58\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 4, \n      \"month\": 6, \n      \"phase\": \"New Moon\", \n      \"time\": \"19:40\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 11, \n      \"month\": 6, \n      \"phase\": \"First Quarter\", \n      \"time\": \"10:56\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 19, \n      \"month\": 6, \n      \"phase\": \"Full Moon\", \n      \"time\": \"00:44\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 27, \n      \"month\": 6, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"04:54\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 4, \n      \"month\": 7, \n      \"phase\": \"New Moon\", \n      \"time\": \"03:02\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 10, \n      \"month\": 7, \n      \"phase\": \"First Quarter\", \n      \"time\": \"18:39\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 18, \n      \"month\": 7, \n      \"phase\": \"Full Moon\", \n      \"time\": \"15:45\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 26, \n      \"month\": 7, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"16:55\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 2, \n      \"month\": 8, \n      \"phase\": \"New Moon\", \n      \"time\": \"10:05\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 9, \n      \"month\": 8, \n      \"phase\": \"First Quarter\", \n      \"time\": \"04:54\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 17, \n      \"month\": 8, \n      \"phase\": \"Full Moon\", \n      \"time\": \"07:29\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 25, \n      \"month\": 8, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"02:27\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 31, \n      \"month\": 8, \n      \"phase\": \"New Moon\", \n      \"time\": \"17:41\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 7, \n      \"month\": 9, \n      \"phase\": \"First Quarter\", \n      \"time\": \"18:31\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 15, \n      \"month\": 9, \n      \"phase\": \"Full Moon\", \n      \"time\": \"23:03\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 23, \n      \"month\": 9, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"10:20\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 30, \n      \"month\": 9, \n      \"phase\": \"New Moon\", \n      \"time\": \"02:36\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 7, \n      \"month\": 10, \n      \"phase\": \"First Quarter\", \n      \"time\": \"11:47\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 15, \n      \"month\": 10, \n      \"phase\": \"Full Moon\", \n      \"time\": \"13:47\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 22, \n      \"month\": 10, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"17:29\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 29, \n      \"month\": 10, \n      \"phase\": \"New Moon\", \n      \"time\": \"13:36\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 6, \n      \"month\": 11, \n      \"phase\": \"First Quarter\", \n      \"time\": \"08:00\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 14, \n      \"month\": 11, \n      \"phase\": \"Full Moon\", \n      \"time\": \"03:26\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 21, \n      \"month\": 11, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"00:48\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 28, \n      \"month\": 11, \n      \"phase\": \"New Moon\", \n      \"time\": \"03:24\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 6, \n      \"month\": 12, \n      \"phase\": \"First Quarter\", \n      \"time\": \"05:22\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 13, \n      \"month\": 12, \n      \"phase\": \"Full Moon\", \n      \"time\": \"16:09\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 20, \n      \"month\": 12, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"09:11\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 27, \n      \"month\": 12, \n      \"phase\": \"New Moon\", \n      \"time\": \"20:12\", \n      \"year\": 2027\n    }\n  ], \n  \"year\": 2027\n}\n"
+    },
+    {
+      "kind": "moonPhases",
+      "year": 2028,
+      "url": "https://aa.usno.navy.mil/api/moon/phases/year?year=2028",
+      "retrievedAtUtc": "2026-12-28T05:54:43Z",
+      "retrievalDate": "2026-12-28",
+      "bytes": 6309,
+      "sha256": "24fd09c1a74a7c0df1557d43fc02c87a1c18ad581c8e4450d3f6cdffd48fa3cb",
+      "body": "{\n  \"apiversion\": \"4.0.1\", \n  \"numphases\": 50, \n  \"phasedata\": [\n    {\n      \"day\": 5, \n      \"month\": 1, \n      \"phase\": \"First Quarter\", \n      \"time\": \"01:40\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 12, \n      \"month\": 1, \n      \"phase\": \"Full Moon\", \n      \"time\": \"04:03\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 18, \n      \"month\": 1, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"19:26\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 26, \n      \"month\": 1, \n      \"phase\": \"New Moon\", \n      \"time\": \"15:12\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 3, \n      \"month\": 2, \n      \"phase\": \"First Quarter\", \n      \"time\": \"19:10\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 10, \n      \"month\": 2, \n      \"phase\": \"Full Moon\", \n      \"time\": \"15:04\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 17, \n      \"month\": 2, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"08:08\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 25, \n      \"month\": 2, \n      \"phase\": \"New Moon\", \n      \"time\": \"10:37\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 4, \n      \"month\": 3, \n      \"phase\": \"First Quarter\", \n      \"time\": \"09:02\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 11, \n      \"month\": 3, \n      \"phase\": \"Full Moon\", \n      \"time\": \"01:06\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 17, \n      \"month\": 3, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"23:23\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 26, \n      \"month\": 3, \n      \"phase\": \"New Moon\", \n      \"time\": \"04:31\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 2, \n      \"month\": 4, \n      \"phase\": \"First Quarter\", \n      \"time\": \"19:15\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 9, \n      \"month\": 4, \n      \"phase\": \"Full Moon\", \n      \"time\": \"10:26\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 16, \n      \"month\": 4, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"16:37\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 24, \n      \"month\": 4, \n      \"phase\": \"New Moon\", \n      \"time\": \"19:47\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 2, \n      \"month\": 5, \n      \"phase\": \"First Quarter\", \n      \"time\": \"02:26\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 8, \n      \"month\": 5, \n      \"phase\": \"Full Moon\", \n      \"time\": \"19:49\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 16, \n      \"month\": 5, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"10:43\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 24, \n      \"month\": 5, \n      \"phase\": \"New Moon\", \n      \"time\": \"08:16\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 31, \n      \"month\": 5, \n      \"phase\": \"First Quarter\", \n      \"time\": \"07:36\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 7, \n      \"month\": 6, \n      \"phase\": \"Full Moon\", \n      \"time\": \"06:09\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 15, \n      \"month\": 6, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"04:27\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 22, \n      \"month\": 6, \n      \"phase\": \"New Moon\", \n      \"time\": \"18:27\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 29, \n      \"month\": 6, \n      \"phase\": \"First Quarter\", \n      \"time\": \"12:10\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 6, \n      \"month\": 7, \n      \"phase\": \"Full Moon\", \n      \"time\": \"18:11\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 14, \n      \"month\": 7, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"20:56\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 22, \n      \"month\": 7, \n      \"phase\": \"New Moon\", \n      \"time\": \"03:02\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 28, \n      \"month\": 7, \n      \"phase\": \"First Quarter\", \n      \"time\": \"17:40\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 5, \n      \"month\": 8, \n      \"phase\": \"Full Moon\", \n      \"time\": \"08:10\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 13, \n      \"month\": 8, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"11:45\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 20, \n      \"month\": 8, \n      \"phase\": \"New Moon\", \n      \"time\": \"10:44\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 27, \n      \"month\": 8, \n      \"phase\": \"First Quarter\", \n      \"time\": \"01:36\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 3, \n      \"month\": 9, \n      \"phase\": \"Full Moon\", \n      \"time\": \"23:47\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 12, \n      \"month\": 9, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"00:46\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 18, \n      \"month\": 9, \n      \"phase\": \"New Moon\", \n      \"time\": \"18:24\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 25, \n      \"month\": 9, \n      \"phase\": \"First Quarter\", \n      \"time\": \"13:10\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 3, \n      \"month\": 10, \n      \"phase\": \"Full Moon\", \n      \"time\": \"16:25\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 11, \n      \"month\": 10, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"11:57\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 18, \n      \"month\": 10, \n      \"phase\": \"New Moon\", \n      \"time\": \"02:57\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 25, \n      \"month\": 10, \n      \"phase\": \"First Quarter\", \n      \"time\": \"04:53\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 2, \n      \"month\": 11, \n      \"phase\": \"Full Moon\", \n      \"time\": \"09:17\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 9, \n      \"month\": 11, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"21:26\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 16, \n      \"month\": 11, \n      \"phase\": \"New Moon\", \n      \"time\": \"13:18\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 24, \n      \"month\": 11, \n      \"phase\": \"First Quarter\", \n      \"time\": \"00:14\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 2, \n      \"month\": 12, \n      \"phase\": \"Full Moon\", \n      \"time\": \"01:40\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 9, \n      \"month\": 12, \n      \"phase\": \"Last Quarter\", \n      \"time\": \"05:39\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 16, \n      \"month\": 12, \n      \"phase\": \"New Moon\", \n      \"time\": \"02:06\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 23, \n      \"month\": 12, \n      \"phase\": \"First Quarter\", \n      \"time\": \"21:45\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 31, \n      \"month\": 12, \n      \"phase\": \"Full Moon\", \n      \"time\": \"16:48\", \n      \"year\": 2028\n    }\n  ], \n  \"year\": 2028\n}\n"
+    },
+    {
+      "kind": "seasons",
+      "year": 2026,
+      "url": "https://aa.usno.navy.mil/api/seasons?year=2026",
+      "retrievedAtUtc": "2026-12-28T05:54:43Z",
+      "retrievalDate": "2026-12-28",
+      "bytes": 827,
+      "sha256": "6d62dcd6de55cc5b9cf94df813844bda6750a2438098256e6826e56bcf5c22c4",
+      "body": "{\n  \"apiversion\": \"4.0.1\", \n  \"data\": [\n    {\n      \"day\": 3, \n      \"month\": 1, \n      \"phenom\": \"Perihelion\", \n      \"time\": \"17:15\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 20, \n      \"month\": 3, \n      \"phenom\": \"Equinox\", \n      \"time\": \"14:46\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 21, \n      \"month\": 6, \n      \"phenom\": \"Solstice\", \n      \"time\": \"08:24\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 6, \n      \"month\": 7, \n      \"phenom\": \"Aphelion\", \n      \"time\": \"17:30\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 23, \n      \"month\": 9, \n      \"phenom\": \"Equinox\", \n      \"time\": \"00:05\", \n      \"year\": 2026\n    }, \n    {\n      \"day\": 21, \n      \"month\": 12, \n      \"phenom\": \"Solstice\", \n      \"time\": \"20:50\", \n      \"year\": 2026\n    }\n  ], \n  \"dst\": false, \n  \"tz\": 0, \n  \"year\": 2026\n}\n"
+    },
+    {
+      "kind": "seasons",
+      "year": 2027,
+      "url": "https://aa.usno.navy.mil/api/seasons?year=2027",
+      "retrievedAtUtc": "2026-12-28T05:54:43Z",
+      "retrievalDate": "2026-12-28",
+      "bytes": 827,
+      "sha256": "1a0c001621026c30979abb78c5036f43b9234b1000640db588a12cffbc0f6310",
+      "body": "{\n  \"apiversion\": \"4.0.1\", \n  \"data\": [\n    {\n      \"day\": 3, \n      \"month\": 1, \n      \"phenom\": \"Perihelion\", \n      \"time\": \"02:33\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 20, \n      \"month\": 3, \n      \"phenom\": \"Equinox\", \n      \"time\": \"20:25\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 21, \n      \"month\": 6, \n      \"phenom\": \"Solstice\", \n      \"time\": \"14:11\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 5, \n      \"month\": 7, \n      \"phenom\": \"Aphelion\", \n      \"time\": \"05:06\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 23, \n      \"month\": 9, \n      \"phenom\": \"Equinox\", \n      \"time\": \"06:02\", \n      \"year\": 2027\n    }, \n    {\n      \"day\": 22, \n      \"month\": 12, \n      \"phenom\": \"Solstice\", \n      \"time\": \"02:42\", \n      \"year\": 2027\n    }\n  ], \n  \"dst\": false, \n  \"tz\": 0, \n  \"year\": 2027\n}\n"
+    },
+    {
+      "kind": "seasons",
+      "year": 2028,
+      "url": "https://aa.usno.navy.mil/api/seasons?year=2028",
+      "retrievedAtUtc": "2026-12-28T05:54:43Z",
+      "retrievalDate": "2026-12-28",
+      "bytes": 827,
+      "sha256": "5b021f3139ac79fca8e26e571faee646d6597bfa6093d188ebc580326a20d68f",
+      "body": "{\n  \"apiversion\": \"4.0.1\", \n  \"data\": [\n    {\n      \"day\": 5, \n      \"month\": 1, \n      \"phenom\": \"Perihelion\", \n      \"time\": \"12:28\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 20, \n      \"month\": 3, \n      \"phenom\": \"Equinox\", \n      \"time\": \"02:17\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 20, \n      \"month\": 6, \n      \"phenom\": \"Solstice\", \n      \"time\": \"20:02\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 3, \n      \"month\": 7, \n      \"phenom\": \"Aphelion\", \n      \"time\": \"22:18\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 22, \n      \"month\": 9, \n      \"phenom\": \"Equinox\", \n      \"time\": \"11:45\", \n      \"year\": 2028\n    }, \n    {\n      \"day\": 21, \n      \"month\": 12, \n      \"phenom\": \"Solstice\", \n      \"time\": \"08:19\", \n      \"year\": 2028\n    }\n  ], \n  \"dst\": false, \n  \"tz\": 0, \n  \"year\": 2028\n}\n"
+    }
+  ],
+  "moonPhases": [
+    {
+      "phase": "Full Moon",
+      "utc": "2026-01-03T10:03:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2026-01-10T15:48:00Z",
+      "response": 0
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2026-01-18T19:52:00Z",
+      "response": 0
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2026-01-26T04:47:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2026-02-01T22:09:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2026-02-09T12:43:00Z",
+      "response": 0
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2026-02-17T12:01:00Z",
+      "response": 0
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2026-02-24T12:27:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2026-03-03T11:38:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2026-03-11T09:38:00Z",
+      "response": 0
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2026-03-19T01:23:00Z",
+      "response": 0
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2026-03-25T19:18:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2026-04-02T02:12:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2026-04-10T04:51:00Z",
+      "response": 0
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2026-04-17T11:52:00Z",
+      "response": 0
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2026-04-24T02:32:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2026-05-01T17:23:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2026-05-09T21:10:00Z",
+      "response": 0
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2026-05-16T20:01:00Z",
+      "response": 0
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2026-05-23T11:11:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2026-05-31T08:45:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2026-06-08T10:00:00Z",
+      "response": 0
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2026-06-15T02:54:00Z",
+      "response": 0
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2026-06-21T21:55:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2026-06-29T23:56:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2026-07-07T19:29:00Z",
+      "response": 0
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2026-07-14T09:43:00Z",
+      "response": 0
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2026-07-21T11:05:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2026-07-29T14:36:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2026-08-06T02:21:00Z",
+      "response": 0
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2026-08-12T17:37:00Z",
+      "response": 0
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2026-08-20T02:46:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2026-08-28T04:18:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2026-09-04T07:51:00Z",
+      "response": 0
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2026-09-11T03:27:00Z",
+      "response": 0
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2026-09-18T20:44:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2026-09-26T16:49:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2026-10-03T13:25:00Z",
+      "response": 0
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2026-10-10T15:50:00Z",
+      "response": 0
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2026-10-18T16:12:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2026-10-26T04:12:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2026-11-01T20:28:00Z",
+      "response": 0
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2026-11-09T07:02:00Z",
+      "response": 0
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2026-11-17T11:48:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2026-11-24T14:53:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2026-12-01T06:08:00Z",
+      "response": 0
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2026-12-09T00:52:00Z",
+      "response": 0
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2026-12-17T05:42:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2026-12-24T01:28:00Z",
+      "response": 0
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2026-12-30T18:59:00Z",
+      "response": 0
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2027-01-07T20:24:00Z",
+      "response": 1
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2027-01-15T20:34:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2027-01-22T12:17:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2027-01-29T10:55:00Z",
+      "response": 1
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2027-02-06T15:56:00Z",
+      "response": 1
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2027-02-14T07:58:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2027-02-20T23:23:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2027-02-28T05:16:00Z",
+      "response": 1
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2027-03-08T09:29:00Z",
+      "response": 1
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2027-03-15T16:25:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2027-03-22T10:44:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2027-03-30T00:54:00Z",
+      "response": 1
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2027-04-06T23:51:00Z",
+      "response": 1
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2027-04-13T22:56:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2027-04-20T22:27:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2027-04-28T20:18:00Z",
+      "response": 1
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2027-05-06T10:58:00Z",
+      "response": 1
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2027-05-13T04:44:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2027-05-20T10:59:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2027-05-28T13:58:00Z",
+      "response": 1
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2027-06-04T19:40:00Z",
+      "response": 1
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2027-06-11T10:56:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2027-06-19T00:44:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2027-06-27T04:54:00Z",
+      "response": 1
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2027-07-04T03:02:00Z",
+      "response": 1
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2027-07-10T18:39:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2027-07-18T15:45:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2027-07-26T16:55:00Z",
+      "response": 1
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2027-08-02T10:05:00Z",
+      "response": 1
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2027-08-09T04:54:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2027-08-17T07:29:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2027-08-25T02:27:00Z",
+      "response": 1
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2027-08-31T17:41:00Z",
+      "response": 1
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2027-09-07T18:31:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2027-09-15T23:03:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2027-09-23T10:20:00Z",
+      "response": 1
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2027-09-30T02:36:00Z",
+      "response": 1
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2027-10-07T11:47:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2027-10-15T13:47:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2027-10-22T17:29:00Z",
+      "response": 1
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2027-10-29T13:36:00Z",
+      "response": 1
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2027-11-06T08:00:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2027-11-14T03:26:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2027-11-21T00:48:00Z",
+      "response": 1
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2027-11-28T03:24:00Z",
+      "response": 1
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2027-12-06T05:22:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2027-12-13T16:09:00Z",
+      "response": 1
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2027-12-20T09:11:00Z",
+      "response": 1
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2027-12-27T20:12:00Z",
+      "response": 1
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2028-01-05T01:40:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2028-01-12T04:03:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2028-01-18T19:26:00Z",
+      "response": 2
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2028-01-26T15:12:00Z",
+      "response": 2
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2028-02-03T19:10:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2028-02-10T15:04:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2028-02-17T08:08:00Z",
+      "response": 2
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2028-02-25T10:37:00Z",
+      "response": 2
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2028-03-04T09:02:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2028-03-11T01:06:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2028-03-17T23:23:00Z",
+      "response": 2
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2028-03-26T04:31:00Z",
+      "response": 2
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2028-04-02T19:15:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2028-04-09T10:26:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2028-04-16T16:37:00Z",
+      "response": 2
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2028-04-24T19:47:00Z",
+      "response": 2
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2028-05-02T02:26:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2028-05-08T19:49:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2028-05-16T10:43:00Z",
+      "response": 2
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2028-05-24T08:16:00Z",
+      "response": 2
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2028-05-31T07:36:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2028-06-07T06:09:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2028-06-15T04:27:00Z",
+      "response": 2
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2028-06-22T18:27:00Z",
+      "response": 2
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2028-06-29T12:10:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2028-07-06T18:11:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2028-07-14T20:56:00Z",
+      "response": 2
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2028-07-22T03:02:00Z",
+      "response": 2
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2028-07-28T17:40:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2028-08-05T08:10:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2028-08-13T11:45:00Z",
+      "response": 2
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2028-08-20T10:44:00Z",
+      "response": 2
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2028-08-27T01:36:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2028-09-03T23:47:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2028-09-12T00:46:00Z",
+      "response": 2
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2028-09-18T18:24:00Z",
+      "response": 2
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2028-09-25T13:10:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2028-10-03T16:25:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2028-10-11T11:57:00Z",
+      "response": 2
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2028-10-18T02:57:00Z",
+      "response": 2
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2028-10-25T04:53:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2028-11-02T09:17:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2028-11-09T21:26:00Z",
+      "response": 2
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2028-11-16T13:18:00Z",
+      "response": 2
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2028-11-24T00:14:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2028-12-02T01:40:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Last Quarter",
+      "utc": "2028-12-09T05:39:00Z",
+      "response": 2
+    },
+    {
+      "phase": "New Moon",
+      "utc": "2028-12-16T02:06:00Z",
+      "response": 2
+    },
+    {
+      "phase": "First Quarter",
+      "utc": "2028-12-23T21:45:00Z",
+      "response": 2
+    },
+    {
+      "phase": "Full Moon",
+      "utc": "2028-12-31T16:48:00Z",
+      "response": 2
+    }
+  ],
+  "seasons": [
+    {
+      "name": "March Equinox",
+      "type": "equinox",
+      "utc": "2026-03-20T14:46:00Z",
+      "response": 3
+    },
+    {
+      "name": "June Solstice",
+      "type": "solstice",
+      "utc": "2026-06-21T08:24:00Z",
+      "response": 3
+    },
+    {
+      "name": "September Equinox",
+      "type": "equinox",
+      "utc": "2026-09-23T00:05:00Z",
+      "response": 3
+    },
+    {
+      "name": "December Solstice",
+      "type": "solstice",
+      "utc": "2026-12-21T20:50:00Z",
+      "response": 3
+    },
+    {
+      "name": "March Equinox",
+      "type": "equinox",
+      "utc": "2027-03-20T20:25:00Z",
+      "response": 4
+    },
+    {
+      "name": "June Solstice",
+      "type": "solstice",
+      "utc": "2027-06-21T14:11:00Z",
+      "response": 4
+    },
+    {
+      "name": "September Equinox",
+      "type": "equinox",
+      "utc": "2027-09-23T06:02:00Z",
+      "response": 4
+    },
+    {
+      "name": "December Solstice",
+      "type": "solstice",
+      "utc": "2027-12-22T02:42:00Z",
+      "response": 4
+    },
+    {
+      "name": "March Equinox",
+      "type": "equinox",
+      "utc": "2028-03-20T02:17:00Z",
+      "response": 5
+    },
+    {
+      "name": "June Solstice",
+      "type": "solstice",
+      "utc": "2028-06-20T20:02:00Z",
+      "response": 5
+    },
+    {
+      "name": "September Equinox",
+      "type": "equinox",
+      "utc": "2028-09-22T11:45:00Z",
+      "response": 5
+    },
+    {
+      "name": "December Solstice",
+      "type": "solstice",
+      "utc": "2028-12-21T08:19:00Z",
+      "response": 5
+    }
+  ]
+}
