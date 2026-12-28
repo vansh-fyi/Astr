@@ -163,6 +163,10 @@ class AstrRowVisibility {
 /// tone; disabled is [Mag.m2]. It never glows at rest. Without callbacks it is
 /// a static row: not a button, full strength unless [enabled] is false.
 ///
+/// The [title] shows up to [titleMaxLines] lines (one by default, with an
+/// ellipsis); null shows every line, for a name that must never be cut, such as
+/// an event name, so at large text the row grows and nothing clips.
+///
 /// The [subtitle] shows up to [subtitleMaxLines] lines (two by default, with an
 /// ellipsis); null shows every line, for a sentence that must never be cut at
 /// large text.
@@ -188,6 +192,7 @@ class AstrListRow extends StatelessWidget {
   const AstrListRow({
     super.key,
     required this.title,
+    this.titleMaxLines = 1,
     this.subtitle,
     this.subtitleMaxLines = 2,
     this.icon,
@@ -210,6 +215,11 @@ class AstrListRow extends StatelessWidget {
             'a disclosure row draws its own chevron');
 
   final String title;
+
+  /// How many lines the [title] may take: one by default, with an ellipsis.
+  /// Null means no limit, so every line shows. A disclosure row always shows
+  /// the whole title.
+  final int? titleMaxLines;
 
   /// A second line, up to [subtitleMaxLines] lines, at the small label step.
   final String? subtitle;
@@ -320,8 +330,10 @@ class AstrListRow extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       Text(title,
-                          maxLines: disclosure ? null : 1,
-                          overflow: disclosure ? null : TextOverflow.ellipsis,
+                          maxLines: disclosure ? null : titleMaxLines,
+                          overflow: disclosure || titleMaxLines == null
+                              ? null
+                              : TextOverflow.ellipsis,
                           style: AstrText.heading),
                       if (subtitle != null)
                         Text(subtitle!,
