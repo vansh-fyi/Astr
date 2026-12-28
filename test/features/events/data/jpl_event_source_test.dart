@@ -93,7 +93,7 @@ void main() {
       );
 
   group('coverage', () {
-    test('declares the moon phase, equinox, solstice, opposition and greatest elongation types and no other', () {
+    test('declares the moon phase, equinox, solstice, opposition, greatest elongation and conjunction types and no other', () {
       final EventCoverage coverage = source().coverage;
       expect(coverage.types, <EventType>{
         EventType.moonPhase,
@@ -101,6 +101,7 @@ void main() {
         EventType.solstice,
         EventType.opposition,
         EventType.greatestElongation,
+        EventType.conjunction,
       });
       expect(coverage.startUtc, DateTime.utc(2000));
       expect(coverage.endUtc, LeapSeconds.verifiedUntil);
@@ -143,7 +144,7 @@ void main() {
 
     test('a quiet period inside the coverage is computed with no events', () async {
       final EventSourceOutcome outcome = await source()
-          .eventsBetween(startUtc: DateTime.utc(2026, 9, 12), endUtc: DateTime.utc(2026, 9, 13));
+          .eventsBetween(startUtc: DateTime.utc(2026, 9, 16), endUtc: DateTime.utc(2026, 9, 17));
       expect(outcome, isA<EventsComputed>());
       expect((outcome as EventsComputed).events, isEmpty);
     });
@@ -247,9 +248,20 @@ void main() {
           .eventsBetween(startUtc: DateTime.utc(2026, 9, 18), endUtc: DateTime.utc(2026, 9, 28));
       final List<CelestialEvent> events = (outcome as EventsComputed).events;
       expect(events.map((CelestialEvent e) => e.name),
-          <String>['First Quarter', 'September Equinox', 'Neptune at opposition', 'Full Moon']);
-      expect(events.map((CelestialEvent e) => e.type),
-          <EventType>[EventType.moonPhase, EventType.equinox, EventType.opposition, EventType.moonPhase]);
+          <String>[
+            'First Quarter',
+            'September Equinox',
+            'Neptune at opposition',
+            'Moon and Neptune conjunction',
+            'Full Moon',
+          ]);
+      expect(events.map((CelestialEvent e) => e.type), <EventType>[
+        EventType.moonPhase,
+        EventType.equinox,
+        EventType.opposition,
+        EventType.conjunction,
+        EventType.moonPhase,
+      ]);
       for (int i = 1; i < events.length; i++) {
         expect(events[i].occurrenceUtc.isAfter(events[i - 1].occurrenceUtc), isTrue);
       }

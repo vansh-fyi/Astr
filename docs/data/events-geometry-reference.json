@@ -3,6 +3,8 @@
   "limits": {
     "oppositionLikeForLikeSeconds": 60.0,
     "elongationLikeForLikeSeconds": 120.0,
+    "moonPairLikeForLikeSeconds": 60.0,
+    "planetPairLikeForLikeSeconds": 600.0,
     "publishedConventionSeconds": 1800.0,
     "referenceRefinementSeconds": 0.1,
     "declaredBeforeComparison": true
@@ -18,7 +20,28 @@
       "endUtc": "2028-12-31T23:59:59Z"
     },
     "elongationSearch": "CSPICE gfsep, Sun and planet as POINT targets, observer EARTH, LT, relation LOCMAX, one-day step; each maximum checked against the separation an hour either side; eastern when planet minus Sun ECLIPJ2000 longitude is positive",
+    "conjunctionSearch": "3 hour samples of the wrapped longitude difference of every Moon-planet and planet-planet pair, sign changes bisected to 0.1 s; kept when the angular separation (CSPICE vsep, J2000) at the event is within the qualifying limit",
     "oppositionSearch": "hourly samples of the wrapped planet-minus-Sun longitude minus 180 degrees, sign changes bisected to 0.1 s"
+  },
+  "conjunctionConvention": {
+    "decision": "OQ-5 in 19-OWNER-DECISIONS.md",
+    "name": "equal ecliptic longitude, geocentric",
+    "qualifyingSeparationDegrees": {
+      "moonWithPlanet": 5.0,
+      "twoPlanets": 3.0
+    },
+    "bodies": [
+      "Moon",
+      "Mercury",
+      "Venus",
+      "Mars",
+      "Jupiter",
+      "Saturn",
+      "Uranus",
+      "Neptune"
+    ],
+    "pairOrder": "the Moon first, then the planets from Mercury outwards; the first body of the pair is named first",
+    "limitsAreProposals": true
   },
   "kernels": {
     "kernel": {
@@ -48,7 +71,8 @@
     "Neptune": 8,
     "Pluto": 9,
     "Mercury": 199,
-    "Venus": 299
+    "Venus": 299,
+    "Moon": 301
   },
   "oppositions": [
     {
@@ -256,11 +280,1441 @@
       "separationDegrees": 19.582774
     }
   ],
+  "conjunctions": [
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2026-01-03T22:54:25.233Z",
+      "separationDegrees": 3.620354
+    },
+    {
+      "first": "Venus",
+      "second": "Mars",
+      "class": "planet",
+      "utc": "2026-01-08T02:43:16.687Z",
+      "separationDegrees": 0.174037
+    },
+    {
+      "first": "Mercury",
+      "second": "Mars",
+      "class": "planet",
+      "utc": "2026-01-18T07:40:35.572Z",
+      "separationDegrees": 0.962082
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2026-01-18T15:11:26.412Z",
+      "separationDegrees": 2.541089
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2026-01-18T15:47:51.015Z",
+      "separationDegrees": 1.546266
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2026-01-19T02:02:35.662Z",
+      "separationDegrees": 2.049611
+    },
+    {
+      "first": "Moon",
+      "second": "Saturn",
+      "class": "moon",
+      "utc": "2026-01-23T09:32:53.213Z",
+      "separationDegrees": 3.843096
+    },
+    {
+      "first": "Moon",
+      "second": "Neptune",
+      "class": "moon",
+      "utc": "2026-01-23T13:17:14.898Z",
+      "separationDegrees": 3.148036
+    },
+    {
+      "first": "Mercury",
+      "second": "Venus",
+      "class": "planet",
+      "utc": "2026-01-29T10:17:09.130Z",
+      "separationDegrees": 0.685896
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2026-01-31T03:18:13.455Z",
+      "separationDegrees": 3.789879
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2026-02-16T18:09:19.272Z",
+      "separationDegrees": 0.710783
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2026-02-18T08:01:41.197Z",
+      "separationDegrees": 1.547933
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2026-02-18T23:08:39.693Z",
+      "separationDegrees": 0.119778
+    },
+    {
+      "first": "Moon",
+      "second": "Saturn",
+      "class": "moon",
+      "utc": "2026-02-19T20:48:04.500Z",
+      "separationDegrees": 4.097392
+    },
+    {
+      "first": "Moon",
+      "second": "Neptune",
+      "class": "moon",
+      "utc": "2026-02-19T20:55:10.166Z",
+      "separationDegrees": 3.271335
+    },
+    {
+      "first": "Saturn",
+      "second": "Neptune",
+      "class": "planet",
+      "utc": "2026-02-20T16:54:46.902Z",
+      "separationDegrees": 0.83099
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2026-02-27T07:10:32.385Z",
+      "separationDegrees": 3.915996
+    },
+    {
+      "first": "Venus",
+      "second": "Neptune",
+      "class": "planet",
+      "utc": "2026-03-07T11:27:24.501Z",
+      "separationDegrees": 0.067442
+    },
+    {
+      "first": "Venus",
+      "second": "Saturn",
+      "class": "planet",
+      "utc": "2026-03-08T13:39:34.432Z",
+      "separationDegrees": 0.911612
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2026-03-17T15:25:01.651Z",
+      "separationDegrees": 1.770922
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2026-03-17T20:46:34.440Z",
+      "separationDegrees": 1.361405
+    },
+    {
+      "first": "Moon",
+      "second": "Neptune",
+      "class": "moon",
+      "utc": "2026-03-19T07:00:00.644Z",
+      "separationDegrees": 3.340273
+    },
+    {
+      "first": "Moon",
+      "second": "Saturn",
+      "class": "moon",
+      "utc": "2026-03-19T10:51:27.417Z",
+      "separationDegrees": 4.3472
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2026-03-20T09:23:18.901Z",
+      "separationDegrees": 4.13735
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2026-03-26T12:57:35.295Z",
+      "separationDegrees": 3.827428
+    },
+    {
+      "first": "Mars",
+      "second": "Neptune",
+      "class": "planet",
+      "utc": "2026-04-13T05:30:14.239Z",
+      "separationDegrees": 0.319204
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2026-04-15T15:15:48.105Z",
+      "separationDegrees": 4.582437
+    },
+    {
+      "first": "Moon",
+      "second": "Neptune",
+      "class": "moon",
+      "utc": "2026-04-15T18:44:48.998Z",
+      "separationDegrees": 3.45758
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2026-04-15T22:08:23.763Z",
+      "separationDegrees": 3.285144
+    },
+    {
+      "first": "Moon",
+      "second": "Saturn",
+      "class": "moon",
+      "utc": "2026-04-16T02:37:39.927Z",
+      "separationDegrees": 4.66169
+    },
+    {
+      "first": "Mercury",
+      "second": "Neptune",
+      "class": "planet",
+      "utc": "2026-04-17T02:01:32.215Z",
+      "separationDegrees": 1.315939
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2026-04-19T06:43:50.826Z",
+      "separationDegrees": 4.589248
+    },
+    {
+      "first": "Mars",
+      "second": "Saturn",
+      "class": "planet",
+      "utc": "2026-04-19T22:43:49.288Z",
+      "separationDegrees": 1.194475
+    },
+    {
+      "first": "Mercury",
+      "second": "Saturn",
+      "class": "planet",
+      "utc": "2026-04-20T11:22:11.390Z",
+      "separationDegrees": 0.460177
+    },
+    {
+      "first": "Mercury",
+      "second": "Mars",
+      "class": "planet",
+      "utc": "2026-04-20T21:44:55.343Z",
+      "separationDegrees": 1.651615
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2026-04-22T22:52:01.365Z",
+      "separationDegrees": 3.500783
+    },
+    {
+      "first": "Venus",
+      "second": "Uranus",
+      "class": "planet",
+      "utc": "2026-04-24T01:58:14.379Z",
+      "separationDegrees": 0.75378
+    },
+    {
+      "first": "Moon",
+      "second": "Neptune",
+      "class": "moon",
+      "utc": "2026-05-13T06:20:47.537Z",
+      "separationDegrees": 3.682242
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2026-05-14T21:32:42.088Z",
+      "separationDegrees": 4.702896
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2026-05-17T01:02:04.652Z",
+      "separationDegrees": 4.404703
+    },
+    {
+      "first": "Mercury",
+      "second": "Uranus",
+      "class": "planet",
+      "utc": "2026-05-18T00:10:08.133Z",
+      "separationDegrees": 0.897268
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2026-05-19T01:49:35.852Z",
+      "separationDegrees": 2.941244
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2026-05-20T13:26:44.264Z",
+      "separationDegrees": 3.012615
+    },
+    {
+      "first": "Moon",
+      "second": "Neptune",
+      "class": "moon",
+      "utc": "2026-06-09T16:04:36.676Z",
+      "separationDegrees": 3.976966
+    },
+    {
+      "first": "Venus",
+      "second": "Jupiter",
+      "class": "planet",
+      "utc": "2026-06-09T19:59:16.425Z",
+      "separationDegrees": 1.608037
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2026-06-16T20:11:37.672Z",
+      "separationDegrees": 2.542858
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2026-06-17T07:40:35.984Z",
+      "separationDegrees": 2.458737
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2026-06-17T20:28:06.360Z",
+      "separationDegrees": 0.270596
+    },
+    {
+      "first": "Mars",
+      "second": "Uranus",
+      "class": "planet",
+      "utc": "2026-07-04T06:07:55.557Z",
+      "separationDegrees": 0.105076
+    },
+    {
+      "first": "Moon",
+      "second": "Neptune",
+      "class": "moon",
+      "utc": "2026-07-06T23:11:43.606Z",
+      "separationDegrees": 4.237538
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2026-07-15T03:49:06.327Z",
+      "separationDegrees": 1.900655
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2026-07-17T15:05:35.976Z",
+      "separationDegrees": 1.802463
+    },
+    {
+      "first": "Moon",
+      "second": "Neptune",
+      "class": "moon",
+      "utc": "2026-08-03T04:22:30.069Z",
+      "separationDegrees": 4.369697
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2026-08-09T05:27:03.986Z",
+      "separationDegrees": 4.414188
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2026-08-11T13:41:06.473Z",
+      "separationDegrees": 1.989532
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2026-08-12T00:01:08.267Z",
+      "separationDegrees": 1.348834
+    },
+    {
+      "first": "Mercury",
+      "second": "Jupiter",
+      "class": "planet",
+      "utc": "2026-08-15T11:22:57.288Z",
+      "separationDegrees": 0.553632
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2026-08-16T07:10:34.860Z",
+      "separationDegrees": 1.848558
+    },
+    {
+      "first": "Moon",
+      "second": "Neptune",
+      "class": "moon",
+      "utc": "2026-08-30T09:19:49.779Z",
+      "separationDegrees": 4.357754
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2026-09-06T19:05:50.754Z",
+      "separationDegrees": 2.958991
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2026-09-08T18:36:45.163Z",
+      "separationDegrees": 0.777089
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2026-09-12T04:21:07.178Z",
+      "separationDegrees": 3.411485
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2026-09-14T11:32:40.745Z",
+      "separationDegrees": 0.480548
+    },
+    {
+      "first": "Moon",
+      "second": "Neptune",
+      "class": "moon",
+      "utc": "2026-09-26T15:41:14.027Z",
+      "separationDegrees": 4.284003
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2026-10-05T06:01:27.631Z",
+      "separationDegrees": 1.094047
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2026-10-06T10:22:08.812Z",
+      "separationDegrees": 0.158772
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2026-10-12T04:26:56.708Z",
+      "separationDegrees": 2.834105
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2026-10-12T18:48:26.284Z",
+      "separationDegrees": 2.01878
+    },
+    {
+      "first": "Moon",
+      "second": "Neptune",
+      "class": "moon",
+      "utc": "2026-10-23T23:54:17.681Z",
+      "separationDegrees": 4.278052
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2026-11-02T13:48:50.453Z",
+      "separationDegrees": 0.970205
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2026-11-02T22:50:33.203Z",
+      "separationDegrees": 0.486488
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2026-11-07T10:49:47.225Z",
+      "separationDegrees": 0.953283
+    },
+    {
+      "first": "Mars",
+      "second": "Jupiter",
+      "class": "planet",
+      "utc": "2026-11-16T06:23:54.005Z",
+      "separationDegrees": 1.195257
+    },
+    {
+      "first": "Moon",
+      "second": "Neptune",
+      "class": "moon",
+      "utc": "2026-11-20T09:02:48.875Z",
+      "separationDegrees": 4.413746
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2026-11-30T08:34:50.109Z",
+      "separationDegrees": 1.057015
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2026-11-30T17:24:45.394Z",
+      "separationDegrees": 3.008275
+    },
+    {
+      "first": "Moon",
+      "second": "Neptune",
+      "class": "moon",
+      "utc": "2026-12-17T17:35:37.816Z",
+      "separationDegrees": 4.639146
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2026-12-27T16:38:31.153Z",
+      "separationDegrees": 1.386228
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2026-12-28T14:13:20.423Z",
+      "separationDegrees": 4.755369
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2027-01-08T05:11:07.927Z",
+      "separationDegrees": 0.477554
+    },
+    {
+      "first": "Moon",
+      "second": "Neptune",
+      "class": "moon",
+      "utc": "2027-01-14T00:51:42.223Z",
+      "separationDegrees": 4.827508
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2027-01-23T23:33:20.871Z",
+      "separationDegrees": 1.361668
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2027-02-08T03:52:35.204Z",
+      "separationDegrees": 0.319777
+    },
+    {
+      "first": "Moon",
+      "second": "Neptune",
+      "class": "moon",
+      "utc": "2027-02-10T07:42:55.565Z",
+      "separationDegrees": 4.905834
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2027-02-20T05:07:14.000Z",
+      "separationDegrees": 1.091377
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2027-03-04T20:05:35.864Z",
+      "separationDegrees": 2.000903
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2027-03-06T06:16:54.847Z",
+      "separationDegrees": 1.114859
+    },
+    {
+      "first": "Moon",
+      "second": "Neptune",
+      "class": "moon",
+      "utc": "2027-03-09T15:37:09.468Z",
+      "separationDegrees": 4.920014
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2027-03-19T09:33:43.144Z",
+      "separationDegrees": 0.872004
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2027-03-19T16:16:23.645Z",
+      "separationDegrees": 3.905565
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2027-04-04T04:09:05.291Z",
+      "separationDegrees": 2.933543
+    },
+    {
+      "first": "Moon",
+      "second": "Neptune",
+      "class": "moon",
+      "utc": "2027-04-06T01:12:49.494Z",
+      "separationDegrees": 4.979584
+    },
+    {
+      "first": "Mercury",
+      "second": "Neptune",
+      "class": "planet",
+      "utc": "2027-04-11T17:54:18.090Z",
+      "separationDegrees": 0.954151
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2027-04-15T14:27:20.875Z",
+      "separationDegrees": 0.919976
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2027-04-15T23:10:53.918Z",
+      "separationDegrees": 2.990602
+    },
+    {
+      "first": "Mercury",
+      "second": "Saturn",
+      "class": "planet",
+      "utc": "2027-04-19T13:03:09.664Z",
+      "separationDegrees": 0.564816
+    },
+    {
+      "first": "Venus",
+      "second": "Neptune",
+      "class": "planet",
+      "utc": "2027-04-24T10:56:01.883Z",
+      "separationDegrees": 0.235249
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2027-05-07T04:35:18.835Z",
+      "separationDegrees": 3.79204
+    },
+    {
+      "first": "Venus",
+      "second": "Saturn",
+      "class": "planet",
+      "utc": "2027-05-07T18:48:01.644Z",
+      "separationDegrees": 0.605056
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2027-05-07T18:51:35.630Z",
+      "separationDegrees": 4.851908
+    },
+    {
+      "first": "Mercury",
+      "second": "Uranus",
+      "class": "planet",
+      "utc": "2027-05-11T12:49:14.071Z",
+      "separationDegrees": 1.86497
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2027-05-12T22:03:41.469Z",
+      "separationDegrees": 1.238627
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2027-05-13T17:31:47.678Z",
+      "separationDegrees": 2.986562
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2027-06-04T07:00:22.068Z",
+      "separationDegrees": 4.781708
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2027-06-06T06:40:45.927Z",
+      "separationDegrees": 2.710444
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2027-06-09T09:50:46.439Z",
+      "separationDegrees": 1.714777
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2027-06-10T20:04:07.782Z",
+      "separationDegrees": 3.528956
+    },
+    {
+      "first": "Venus",
+      "second": "Uranus",
+      "class": "planet",
+      "utc": "2027-06-14T02:18:40.454Z",
+      "separationDegrees": 0.70998
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2027-07-01T19:51:35.494Z",
+      "separationDegrees": 4.790061
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2027-07-03T08:30:09.791Z",
+      "separationDegrees": 3.50713
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2027-07-07T01:48:43.531Z",
+      "separationDegrees": 2.237093
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2027-07-09T04:30:14.296Z",
+      "separationDegrees": 4.219442
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2027-07-29T07:34:47.609Z",
+      "separationDegrees": 4.798135
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2027-08-01T15:54:02.300Z",
+      "separationDegrees": 0.28886
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2027-08-02T05:32:01.358Z",
+      "separationDegrees": 0.606923
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2027-08-03T20:49:34.398Z",
+      "separationDegrees": 2.749508
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2027-08-06T17:32:24.265Z",
+      "separationDegrees": 4.738327
+    },
+    {
+      "first": "Mercury",
+      "second": "Venus",
+      "class": "planet",
+      "utc": "2027-08-11T06:29:45.677Z",
+      "separationDegrees": 0.509969
+    },
+    {
+      "first": "Mercury",
+      "second": "Jupiter",
+      "class": "planet",
+      "utc": "2027-08-19T22:46:35.733Z",
+      "separationDegrees": 0.62342
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2027-08-25T16:40:28.570Z",
+      "separationDegrees": 4.727417
+    },
+    {
+      "first": "Venus",
+      "second": "Jupiter",
+      "class": "planet",
+      "utc": "2027-08-26T02:59:41.997Z",
+      "separationDegrees": 0.494877
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2027-08-31T17:10:05.801Z",
+      "separationDegrees": 3.254203
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2027-09-01T03:10:08.713Z",
+      "separationDegrees": 4.246202
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2027-09-02T01:28:46.050Z",
+      "separationDegrees": 4.02507
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2027-09-04T10:25:46.176Z",
+      "separationDegrees": 4.841406
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2027-09-21T22:51:35.413Z",
+      "separationDegrees": 4.564065
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2027-09-28T12:54:43.994Z",
+      "separationDegrees": 3.783716
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2027-10-01T23:22:02.742Z",
+      "separationDegrees": 1.645553
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2027-10-03T06:42:22.581Z",
+      "separationDegrees": 4.364959
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2027-10-19T03:33:06.398Z",
+      "separationDegrees": 4.381252
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2027-10-26T06:16:07.142Z",
+      "separationDegrees": 4.356195
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2027-10-31T06:00:13.473Z",
+      "separationDegrees": 4.338772
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2027-11-01T06:01:12.800Z",
+      "separationDegrees": 3.245501
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2027-11-15T09:01:49.961Z",
+      "separationDegrees": 4.29161
+    },
+    {
+      "first": "Moon",
+      "second": "Jupiter",
+      "class": "moon",
+      "utc": "2027-11-22T20:06:02.728Z",
+      "separationDegrees": 4.934439
+    },
+    {
+      "first": "Venus",
+      "second": "Mars",
+      "class": "planet",
+      "utc": "2027-11-25T01:35:31.445Z",
+      "separationDegrees": 0.310307
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2027-11-30T07:58:37.535Z",
+      "separationDegrees": 1.547448
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2027-11-30T13:26:05.374Z",
+      "separationDegrees": 0.867265
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2027-12-12T16:35:58.636Z",
+      "separationDegrees": 4.345084
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2027-12-28T16:45:09.627Z",
+      "separationDegrees": 0.699596
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2027-12-29T11:58:03.119Z",
+      "separationDegrees": 0.516162
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2027-12-30T23:52:12.765Z",
+      "separationDegrees": 2.894164
+    },
+    {
+      "first": "Mercury",
+      "second": "Mars",
+      "class": "planet",
+      "utc": "2028-01-08T20:55:28.129Z",
+      "separationDegrees": 0.683645
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2028-01-09T01:38:08.576Z",
+      "separationDegrees": 4.458076
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2028-01-27T16:35:07.383Z",
+      "separationDegrees": 0.845921
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2028-01-27T17:04:13.632Z",
+      "separationDegrees": 2.600731
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2028-01-30T09:14:17.221Z",
+      "separationDegrees": 4.867953
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2028-02-05T10:27:31.642Z",
+      "separationDegrees": 4.476618
+    },
+    {
+      "first": "Venus",
+      "second": "Neptune",
+      "class": "planet",
+      "utc": "2028-02-11T12:15:30.472Z",
+      "separationDegrees": 1.202707
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2028-02-23T00:02:06.602Z",
+      "separationDegrees": 0.203516
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2028-02-25T22:09:40.310Z",
+      "separationDegrees": 4.312762
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2028-02-29T12:26:19.352Z",
+      "separationDegrees": 3.974781
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2028-03-03T18:05:14.386Z",
+      "separationDegrees": 4.324518
+    },
+    {
+      "first": "Mars",
+      "second": "Neptune",
+      "class": "planet",
+      "utc": "2028-03-28T00:40:34.637Z",
+      "separationDegrees": 0.63263
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2028-03-30T04:31:27.793Z",
+      "separationDegrees": 0.925125
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2028-03-31T01:09:31.493Z",
+      "separationDegrees": 4.061797
+    },
+    {
+      "first": "Mercury",
+      "second": "Neptune",
+      "class": "planet",
+      "utc": "2028-04-04T00:59:05.190Z",
+      "separationDegrees": 0.384317
+    },
+    {
+      "first": "Mercury",
+      "second": "Mars",
+      "class": "planet",
+      "utc": "2028-04-08T07:30:03.253Z",
+      "separationDegrees": 0.635613
+    },
+    {
+      "first": "Mercury",
+      "second": "Saturn",
+      "class": "planet",
+      "utc": "2028-04-15T15:23:46.834Z",
+      "separationDegrees": 2.075184
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2028-04-26T02:33:43.035Z",
+      "separationDegrees": 2.875248
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2028-04-27T09:09:09.383Z",
+      "separationDegrees": 3.809014
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2028-04-28T00:40:38.510Z",
+      "separationDegrees": 1.710545
+    },
+    {
+      "first": "Mars",
+      "second": "Saturn",
+      "class": "planet",
+      "utc": "2028-04-30T22:40:35.901Z",
+      "separationDegrees": 1.786749
+    },
+    {
+      "first": "Mercury",
+      "second": "Uranus",
+      "class": "planet",
+      "utc": "2028-05-07T14:25:19.669Z",
+      "separationDegrees": 2.622306
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2028-05-23T04:59:01.428Z",
+      "separationDegrees": 4.855398
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2028-05-24T19:01:25.514Z",
+      "separationDegrees": 3.644931
+    },
+    {
+      "first": "Mercury",
+      "second": "Venus",
+      "class": "planet",
+      "utc": "2028-05-25T00:54:27.347Z",
+      "separationDegrees": 2.531646
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2028-05-25T05:47:10.118Z",
+      "separationDegrees": 0.769749
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2028-05-25T05:52:31.056Z",
+      "separationDegrees": 3.314242
+    },
+    {
+      "first": "Venus",
+      "second": "Uranus",
+      "class": "planet",
+      "utc": "2028-06-03T08:13:48.602Z",
+      "separationDegrees": 0.414234
+    },
+    {
+      "first": "Venus",
+      "second": "Mars",
+      "class": "planet",
+      "utc": "2028-06-14T06:58:16.247Z",
+      "separationDegrees": 2.067007
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2028-06-21T03:27:51.061Z",
+      "separationDegrees": 3.517176
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2028-06-21T06:36:02.974Z",
+      "separationDegrees": 3.561874
+    },
+    {
+      "first": "Mars",
+      "second": "Uranus",
+      "class": "planet",
+      "utc": "2028-06-23T20:44:36.942Z",
+      "separationDegrees": 0.192696
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2028-07-18T18:44:48.259Z",
+      "separationDegrees": 3.487496
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2028-07-20T00:04:08.635Z",
+      "separationDegrees": 1.703823
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2028-07-21T19:20:07.027Z",
+      "separationDegrees": 1.48857
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2028-08-15T05:49:25.005Z",
+      "separationDegrees": 3.345853
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2028-08-17T02:48:45.289Z",
+      "separationDegrees": 4.163273
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2028-08-17T18:44:33.428Z",
+      "separationDegrees": 0.352643
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2028-08-22T01:28:08.229Z",
+      "separationDegrees": 4.290246
+    },
+    {
+      "first": "Mercury",
+      "second": "Jupiter",
+      "class": "planet",
+      "utc": "2028-08-28T04:01:52.707Z",
+      "separationDegrees": 2.195306
+    },
+    {
+      "first": "Venus",
+      "second": "Mars",
+      "class": "planet",
+      "utc": "2028-09-07T19:50:36.087Z",
+      "separationDegrees": 2.281216
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2028-09-11T14:23:08.742Z",
+      "separationDegrees": 3.121592
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2028-09-15T11:13:12.432Z",
+      "separationDegrees": 2.427981
+    },
+    {
+      "first": "Moon",
+      "second": "Venus",
+      "class": "moon",
+      "utc": "2028-09-15T17:52:19.523Z",
+      "separationDegrees": 0.991092
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2028-09-20T05:21:54.172Z",
+      "separationDegrees": 1.12989
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2028-10-08T20:06:37.418Z",
+      "separationDegrees": 2.886124
+    },
+    {
+      "first": "Moon",
+      "second": "Mars",
+      "class": "moon",
+      "utc": "2028-10-14T01:00:10.617Z",
+      "separationDegrees": 4.325505
+    },
+    {
+      "first": "Mercury",
+      "second": "Jupiter",
+      "class": "planet",
+      "utc": "2028-10-22T13:36:54.832Z",
+      "separationDegrees": 0.953197
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2028-11-05T00:19:31.652Z",
+      "separationDegrees": 2.753593
+    },
+    {
+      "first": "Venus",
+      "second": "Jupiter",
+      "class": "planet",
+      "utc": "2028-11-10T00:59:22.991Z",
+      "separationDegrees": 0.612053
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2028-11-16T09:29:30.352Z",
+      "separationDegrees": 4.10115
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2028-12-02T05:09:43.883Z",
+      "separationDegrees": 2.78047
+    },
+    {
+      "first": "Moon",
+      "second": "Mercury",
+      "class": "moon",
+      "utc": "2028-12-17T06:36:27.035Z",
+      "separationDegrees": 1.951826
+    },
+    {
+      "first": "Moon",
+      "second": "Uranus",
+      "class": "moon",
+      "utc": "2028-12-29T11:52:16.061Z",
+      "separationDegrees": 2.88991
+    }
+  ],
   "horizonsSpotCheck": {
     "source": "https://ssd.jpl.nasa.gov/api/horizons.api",
     "convention": "apparent geocentric ecliptic longitude and latitude (Horizons quantity 31), which includes annual aberration; the reference is light-time only",
     "limitSeconds": 1800.0,
     "events": [
+      {
+        "status": "run",
+        "type": "conjunction",
+        "planet": "Moon and Jupiter",
+        "referenceUtc": "2026-01-03T22:54:25.233Z",
+        "windowHours": 6,
+        "stepMinutes": 10,
+        "rows": 73,
+        "horizonsEstimateOffsetSeconds": -0.7,
+        "cspiceEstimatorOffsetSeconds": 0.0,
+        "horizonsMinusCspiceSeconds": -0.7,
+        "requests": [
+          {
+            "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%27301%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272026-01-03+16%3A54%27&STOP_TIME=%272026-01-04+04%3A54%27&STEP_SIZE=%2710+m%27&QUANTITIES=%2731%27&ANG_FORMAT=%27DEG%27&CSV_FORMAT=%27YES%27&TIME_DIGITS=%27MINUTES%27",
+            "retrievedUtc": "2026-12-28T07:28:07Z",
+            "bytes": 8884,
+            "responseSha256": "2129a0f4e6f654ffb5f9e55dc1808064f6f990080aff54690de979b0ff1af71d",
+            "dataBlockSha256": "8ca2bee4e545ca690b6bf486c1ca097676ed15b8214dc17a24a6b066c721c434"
+          },
+          {
+            "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%27599%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272026-01-03+16%3A54%27&STOP_TIME=%272026-01-04+04%3A54%27&STEP_SIZE=%2710+m%27&QUANTITIES=%2731%27&ANG_FORMAT=%27DEG%27&CSV_FORMAT=%27YES%27&TIME_DIGITS=%27MINUTES%27",
+            "retrievedUtc": "2026-12-28T07:28:09Z",
+            "bytes": 8906,
+            "responseSha256": "040b37bba830f5c244babec73c97b49afaa727206110ecc0a5014e9fd0a506a4",
+            "dataBlockSha256": "2514971e2534758d0350353d066e0da6924389d9de8f9a5c1e6af69a63d1d0d7"
+          }
+        ]
+      },
+      {
+        "status": "run",
+        "type": "conjunction",
+        "planet": "Venus and Mars",
+        "referenceUtc": "2026-01-08T02:43:16.687Z",
+        "windowHours": 48,
+        "stepMinutes": 60,
+        "rows": 97,
+        "horizonsEstimateOffsetSeconds": 0.6,
+        "cspiceEstimatorOffsetSeconds": 0.0,
+        "horizonsMinusCspiceSeconds": 0.6,
+        "requests": [
+          {
+            "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%27299%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272026-01-06+02%3A43%27&STOP_TIME=%272026-01-10+02%3A43%27&STEP_SIZE=%2760+m%27&QUANTITIES=%2731%27&ANG_FORMAT=%27DEG%27&CSV_FORMAT=%27YES%27&TIME_DIGITS=%27MINUTES%27",
+            "retrievedUtc": "2026-12-28T07:28:11Z",
+            "bytes": 10082,
+            "responseSha256": "8e0cd49d1419e3b6ba4609a937e2f2a89d291b2d5f45573df35ebb872bdc3c49",
+            "dataBlockSha256": "317c3c6d95e3addf351ee48cfbcb0b413614d3e19adc52969b07b0f75a088227"
+          },
+          {
+            "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%27499%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272026-01-06+02%3A43%27&STOP_TIME=%272026-01-10+02%3A43%27&STEP_SIZE=%2760+m%27&QUANTITIES=%2731%27&ANG_FORMAT=%27DEG%27&CSV_FORMAT=%27YES%27&TIME_DIGITS=%27MINUTES%27",
+            "retrievedUtc": "2026-12-28T07:28:12Z",
+            "bytes": 10083,
+            "responseSha256": "5d9b3678018e69b2f8209302567b96f9deab912180d9a3cd12e059b95caac0fa",
+            "dataBlockSha256": "96e2d29d2a1ef111663a1fba21157033fcb874fb3b64123f26b7e5a1e6348e18"
+          }
+        ]
+      },
       {
         "status": "run",
         "type": "opposition",
@@ -275,16 +1729,16 @@
         "requests": [
           {
             "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%27499%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272027-02-19+12%3A38%27&STOP_TIME=%272027-02-19+18%3A38%27&STEP_SIZE=%2710+m%27&QUANTITIES=%2731%27&ANG_FORMAT=%27DEG%27&CSV_FORMAT=%27YES%27&TIME_DIGITS=%27MINUTES%27",
-            "retrievedUtc": "2026-12-28T06:24:38Z",
+            "retrievedUtc": "2026-12-28T07:28:14Z",
             "bytes": 7083,
-            "responseSha256": "8dcbc84c86726609ec3ed7d6f528db366e564dcb89f46acc5113997fad68e839",
+            "responseSha256": "656235646d9ad0d18c2106c09b8f08479c7b351401a1d9abe8d35dd83b182a19",
             "dataBlockSha256": "4bd19e3c0f7e8d62e81a64f873ac164501e8cc162af3bc2c108d88411d6d661e"
           },
           {
             "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%2710%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272027-02-19+12%3A38%27&STOP_TIME=%272027-02-19+18%3A38%27&STEP_SIZE=%2710+m%27&QUANTITIES=%2731%27&ANG_FORMAT=%27DEG%27&CSV_FORMAT=%27YES%27&TIME_DIGITS=%27MINUTES%27",
-            "retrievedUtc": "2026-12-28T06:24:39Z",
+            "retrievedUtc": "2026-12-28T07:28:15Z",
             "bytes": 7082,
-            "responseSha256": "778314edb147fd3d9375463f6361b1606b97012a55905c30ee9b2bdd575915b5",
+            "responseSha256": "2ba32ffe7426f14666a09a1a1ddf642d19eb4ef94a9fee38ce5b40cf33975799",
             "dataBlockSha256": "1cae6d0cbabedfbfe06fe6990f372cae1df243b7afb2a9948966691de8b4eb39"
           }
         ]
@@ -303,16 +1757,16 @@
         "requests": [
           {
             "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%27599%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272026-01-10+05%3A27%27&STOP_TIME=%272026-01-10+11%3A27%27&STEP_SIZE=%2710+m%27&QUANTITIES=%2731%27&ANG_FORMAT=%27DEG%27&CSV_FORMAT=%27YES%27&TIME_DIGITS=%27MINUTES%27",
-            "retrievedUtc": "2026-12-28T06:24:40Z",
+            "retrievedUtc": "2026-12-28T07:28:16Z",
             "bytes": 7106,
-            "responseSha256": "03431224de73efffcb52fde73648dc73bcf6eccae256b1c2af7fc51e0ac1cfcc",
+            "responseSha256": "98e32ab54c97c4b9505a9d8b267b8b9c5bd69e77a2c5d5c198f1c5f869ca1090",
             "dataBlockSha256": "5455a395367ea310afdf169a57234191a72cf27282342ac941b5eeea84eb1068"
           },
           {
             "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%2710%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272026-01-10+05%3A27%27&STOP_TIME=%272026-01-10+11%3A27%27&STEP_SIZE=%2710+m%27&QUANTITIES=%2731%27&ANG_FORMAT=%27DEG%27&CSV_FORMAT=%27YES%27&TIME_DIGITS=%27MINUTES%27",
-            "retrievedUtc": "2026-12-28T06:24:41Z",
+            "retrievedUtc": "2026-12-28T07:28:17Z",
             "bytes": 7082,
-            "responseSha256": "e1342c587656ad748310400fd523a6a3088a527c065c843f077714121b43292e",
+            "responseSha256": "1b8a7c7f99b921859f9aafc00addf0b37e9b58a4c1bbb7f993b7690d4240025c",
             "dataBlockSha256": "034c04c2def12bf724a9ae6f33ada3bd051bde8f3f0609c146bf59185aa8a00f"
           }
         ]
@@ -331,16 +1785,16 @@
         "requests": [
           {
             "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%27199%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272026-02-19+05%3A41%27&STOP_TIME=%272026-02-20+05%3A41%27&STEP_SIZE=%2710+m%27&QUANTITIES=%2731%27&ANG_FORMAT=%27DEG%27&CSV_FORMAT=%27YES%27&TIME_DIGITS=%27MINUTES%27",
-            "retrievedUtc": "2026-12-28T06:24:42Z",
+            "retrievedUtc": "2026-12-28T07:28:18Z",
             "bytes": 12482,
-            "responseSha256": "98bd4d89ce3cae658a5a8002ea7b8bb220d78635806ade193d292f42bdc7a0a3",
+            "responseSha256": "96c65a6867e5c4bfbe12ae7479e964cb0ba82f9d2e97a0aef22169510afffe8a",
             "dataBlockSha256": "c60f6aae4f64bdd7094d1bad574cf4ad70ffa7e5bfa1756c6a3eb5e87c7f7769"
           },
           {
             "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%2710%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272026-02-19+05%3A41%27&STOP_TIME=%272026-02-20+05%3A41%27&STEP_SIZE=%2710+m%27&QUANTITIES=%2731%27&ANG_FORMAT=%27DEG%27&CSV_FORMAT=%27YES%27&TIME_DIGITS=%27MINUTES%27",
-            "retrievedUtc": "2026-12-28T06:24:43Z",
+            "retrievedUtc": "2026-12-28T07:28:19Z",
             "bytes": 12482,
-            "responseSha256": "8c4bbffd097095e39baae11684838a00af33aa952a19d1bae94bd9fc4bca9884",
+            "responseSha256": "f1f7b53d6ea87bdda0977533dfccba611832c3e490301a06c0e12987b1c33753",
             "dataBlockSha256": "ff868813505c7755b8fa95406f90513ca5adce412e34896e9e0df29db9474eaf"
           }
         ]
@@ -359,16 +1813,16 @@
         "requests": [
           {
             "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%27299%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272026-08-14+18%3A31%27&STOP_TIME=%272026-08-15+18%3A31%27&STEP_SIZE=%2710+m%27&QUANTITIES=%2731%27&ANG_FORMAT=%27DEG%27&CSV_FORMAT=%27YES%27&TIME_DIGITS=%27MINUTES%27",
-            "retrievedUtc": "2026-12-28T06:24:44Z",
+            "retrievedUtc": "2026-12-28T07:28:20Z",
             "bytes": 12482,
-            "responseSha256": "ec3f7e75a373f6303044bd0a27f9664537c867cd70b8ebc1dff4306a8301b33c",
+            "responseSha256": "a115b7c4bd001193284ef26e2d32a0c2ca516547353b00a31449affce687aa04",
             "dataBlockSha256": "556b7a243c2d5a4001099100515a4d94516403dd64767722a36f311470b21e9d"
           },
           {
             "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%2710%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272026-08-14+18%3A31%27&STOP_TIME=%272026-08-15+18%3A31%27&STEP_SIZE=%2710+m%27&QUANTITIES=%2731%27&ANG_FORMAT=%27DEG%27&CSV_FORMAT=%27YES%27&TIME_DIGITS=%27MINUTES%27",
-            "retrievedUtc": "2026-12-28T06:24:45Z",
+            "retrievedUtc": "2026-12-28T07:28:21Z",
             "bytes": 12482,
-            "responseSha256": "043d34cea72a5b788cfb4022f3823b01ae929734fdf5954eabddf7dab5c7e4f1",
+            "responseSha256": "8273851643ec028b62b6d2a3e8cd742ad57199645e1bc515ed1fc2dec0cd731b",
             "dataBlockSha256": "d7c96301f4a906ef9cf9d48038eb1f2e1e30b1fd20313e8526d0c91ad89ea3bc"
           }
         ]

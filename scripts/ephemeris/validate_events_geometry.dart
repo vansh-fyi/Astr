@@ -1,5 +1,5 @@
 // Validate the planet-geometry event finders (oppositions, greatest
-// elongations) against the
+// elongations, conjunctions) against the
 // independent CSPICE reference in docs/data/events-geometry-reference.json.
 //
 // usage: dart run scripts/ephemeris/validate_events_geometry.dart KERNEL FIXTURE
@@ -18,6 +18,7 @@ import 'dart:typed_data';
 
 import 'package:astr/core/engine/ephemeris/leap_seconds.dart';
 import 'package:astr/core/engine/ephemeris/spk_type2.dart';
+import 'package:astr/features/events/data/finders/conjunction_finder.dart';
 import 'package:astr/features/events/data/finders/elongation_finder.dart';
 import 'package:astr/features/events/data/finders/opposition_finder.dart';
 import 'package:astr/features/events/domain/entities/celestial_event.dart';
@@ -144,6 +145,38 @@ Future<void> main(List<String> args) async {
     found: elongations,
     limit: (limits['elongationLikeForLikeSeconds'] as num).toDouble(),
   );
+
+  // Conjunctions (owner decision OQ-5, equal ecliptic longitude, geocentric).
+  // A Moon pair and a planet pair have their own declared limits, the second
+  // longer because a planet pair's relative motion is slow: an arcsecond of
+  // frame difference is minutes of time.
+  final Json convention = fixture['conjunctionConvention'] as Json;
+  final List<Json> conjunctionReferences = (fixture['conjunctions'] as List<dynamic>).cast<Json>();
+  final List<CelestialEvent> conjunctions = await const ConjunctionFinder().find(kernel, start, end);
+  bool isMoonPair(CelestialEvent e) => e.name.startsWith('Moon ');
+  stdout.writeln('Conjunction convention: ${convention['name']} (${convention['decision']}), '
+      'qualifying separation ${convention['qualifyingSeparationDegrees']}');
+  for (final (String label, String pairClass, String limitKey, bool Function(CelestialEvent) isClass) in <(
+    String,
+    String,
+    String,
+    bool Function(CelestialEvent)
+  )>[
+    ('Moon conjunctions', 'moon', 'moonPairLikeForLikeSeconds', isMoonPair),
+    ('Planet conjunctions', 'planet', 'planetPairLikeForLikeSeconds', (CelestialEvent e) => !isMoonPair(e)),
+  ]) {
+    compare(
+      label: label,
+      references: <Json>[
+        for (final Json r in conjunctionReferences)
+          if (r['class'] == pairClass) <String, dynamic>{'utc': r['utc'], 'planet': '${r['first']} and ${r['second']}'},
+      ],
+      bodyOf: (Json r) => r['planet'] as String,
+      foundBodyOf: (CelestialEvent e) => e.name.replaceFirst(' conjunction', ''),
+      found: conjunctions.where(isClass).toList(),
+      limit: (limits[limitKey] as num).toDouble(),
+    );
+  }
 
   bool failed = false;
   // The Horizons spot check: a different convention (annual aberration), with

@@ -13,20 +13,23 @@ import '../domain/entities/event_source_outcome.dart';
 import '../domain/entities/event_type.dart';
 import '../domain/services/i_celestial_event_source.dart';
 import 'event_finder.dart';
+import 'finders/conjunction_finder.dart';
 import 'finders/elongation_finder.dart';
 import 'finders/moon_phase_finder.dart';
 import 'finders/opposition_finder.dart';
 import 'finders/season_finder.dart';
 
 /// The finders the app registers: Moon phases (`moonPhase`), the seasons
-/// (`equinox`, `solstice`), oppositions (`opposition`) and greatest elongations
-/// (`greatestElongation`). A later event plan adds its finder here and the
-/// source's declared coverage grows with it: nothing else changes.
+/// (`equinox`, `solstice`), oppositions (`opposition`), greatest elongations
+/// (`greatestElongation`) and conjunctions (`conjunction`). A later event plan
+/// adds its finder here and the source's declared coverage grows with it:
+/// nothing else changes.
 List<EventFinder> defaultEventFinders() => const <EventFinder>[
       MoonPhaseFinder(),
       SeasonFinder(),
       OppositionFinder(),
       GreatestElongationFinder(),
+      ConjunctionFinder(),
     ];
 
 /// Celestial events computed on device on the JPL DE442s chain (D-01), not
