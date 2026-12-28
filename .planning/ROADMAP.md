@@ -608,7 +608,7 @@ Plans:
 **Existing-plan mapping:** B5 remaining legacy cleanup; C2/C3/C5–C7 acceptance
 **Depends on:** Phases 10–18 for final integrated acceptance
 **Requirements:** UX-01, UX-02, UX-03
-**Plans:** 24/35 plans executed in 12 waves. Owner gates (checkpoint decisions, the Python tool install and the meteor-source clearance) sit inside the plans they affect and are recorded in 19-OWNER-DECISIONS.md.
+**Plans:** 25/35 plans executed in 12 waves. Owner gates (checkpoint decisions, the Python tool install and the meteor-source clearance) sit inside the plans they affect and are recorded in 19-OWNER-DECISIONS.md.
 
 Plans:
 **Wave 1**
@@ -645,7 +645,7 @@ Plans:
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [x] 19-16-PLAN.md — Home Events of today and removal of the highlights stack (wave 6)
-- [ ] 19-20-PLAN.md — Lunar eclipses with the bounded-eclipse rule (wave 6)
+- [x] 19-20-PLAN.md — Lunar eclipses with the bounded-eclipse rule (wave 6)
 
 **Wave 7** *(blocked on Wave 6 completion)*
 - [x] 19-18-PLAN.md — Event map control, toast and the owner's glyph decisions (wave 7)
