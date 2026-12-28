@@ -20,6 +20,7 @@ void main() {
       'search',
       'guidance',
       'event',
+      'forecast',
       'feedback',
       'graph',
       'sky_map',
