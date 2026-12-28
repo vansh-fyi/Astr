@@ -421,9 +421,31 @@ final class CatalogueVisibilityClassification {
     _Layer? clear,
     _Layer? forecast,
     bool cloudMissing = false,
+    CatalogueVisibility Function(DateTime reference)? projection,
   })  : _clear = clear,
         _forecast = forecast,
-        _cloudMissing = cloudMissing;
+        _cloudMissing = cloudMissing,
+        _projection = projection;
+
+  /// A night whose answer at a reference instant is computed by a rule of its own, in the same
+  /// [CatalogueVisibility] words, instead of by `classify`. An event with a fixed contact interval (a lunar
+  /// eclipse) is rated on how much of that interval is observable, not on the star scorer's limits.
+  ///
+  /// Additive: `classify` and the scorer's thresholds are untouched, so the shared scorer vectors are
+  /// unaffected. [projection] receives the reference as a UTC instant and must return a result whose
+  /// [CatalogueVisibility.reference] is that instant.
+  factory CatalogueVisibilityClassification.projected({
+    required DateTime nightStart,
+    required DateTime nightEnd,
+    required CatalogueVisibility Function(DateTime reference) projection,
+  }) =>
+      CatalogueVisibilityClassification._(
+        nightStart: nightStart.toUtc(),
+        nightEnd: nightEnd.toUtc(),
+        magnitudeEstimated: false,
+        cause: null,
+        projection: projection,
+      );
 
   /// Classifies the night. The result is never an assumption: missing or unsupported evidence is a [cause].
   factory CatalogueVisibilityClassification.classify(
@@ -609,6 +631,7 @@ final class CatalogueVisibilityClassification {
   final _Layer? _clear;
   final _Layer? _forecast;
   final bool _cloudMissing;
+  final CatalogueVisibility Function(DateTime reference)? _projection;
 
   /// Thresholds. The cloud limits are the sky model's own; the rest are proposals (docs/planets-sky.mdx).
   static const double usableAltitudeAbove = 10;
@@ -681,6 +704,8 @@ final class CatalogueVisibilityClassification {
   /// "now" for another day.
   CatalogueVisibility at(DateTime reference) {
     final DateTime ref = reference.toUtc();
+    final CatalogueVisibility Function(DateTime reference)? projection = _projection;
+    if (projection != null) return projection(ref);
     final CatalogueVisibilityCause? why = cause;
     if (why != null) {
       return CatalogueVisibility(
@@ -778,6 +803,7 @@ final class CatalogueVisibilityClassification {
             <int>[s.start, s.end, if (s.twilight) 1 else 0],
         ];
     if (cause != null) return <String, Object?>{'cause': cause!.name};
+    if (_projection != null) return <String, Object?>{'projected': true};
     return <String, Object?>{
       'cloudMissing': _cloudMissing,
       'clear': <String, Object?>{
