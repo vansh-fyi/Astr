@@ -41,6 +41,7 @@ import 'package:astr/features/astronomy/presentation/providers/astro_engine_prov
 import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import 'package:astr/features/catalog/domain/entities/graph_point.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
+import 'package:astr/features/context/domain/entities/observer_timezone.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:astr/features/dashboard/data/repositories/cached_air_quality_repository.dart';
 import 'package:astr/features/dashboard/domain/entities/air_quality_forecast.dart';
@@ -55,6 +56,7 @@ import 'package:astr/features/dashboard/presentation/providers/sky_verdict_provi
 import 'package:astr/features/dashboard/presentation/providers/space_weather_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/visibility_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
+import 'package:astr/features/dashboard/presentation/widgets/air_quality_words.dart';
 import 'package:astr/features/dashboard/presentation/widgets/atmospherics_sheet.dart';
 import 'package:astr/features/dashboard/presentation/widgets/conditions_graph.dart';
 import 'package:astr/features/dashboard/presentation/widgets/hourly_forecast_list.dart';
@@ -1418,6 +1420,214 @@ void main() {
     expect(find.textContaining(RegExp('aurora|space weather', caseSensitive: false)), findsNothing);
     expect(tester.widgetList<AstrReadout>(find.byType(AstrReadout)).map((AstrReadout r) => r.label),
         <String>['VISIBILITY', 'DARKNESS', 'HUMIDITY', 'TEMP', 'AIR QUALITY', 'HAZE']);
+  });
+
+  // Plan 19-24 (CONTEXT D-09, D-19): the plus or minus 10 range, the aerosol limit near plus 4, and narrow widths.
+  // "Today" is 1 January 2025 10:00 UTC in London (UTC+0). The retained air quality ends on the evening of the
+  // 5th, today plus 4, as the provider's data does; the weather covers every night of the range.
+  group('plan 19-24: the range, the aerosol limit and the narrow width', () {
+    final DateTime clock = DateTime.utc(2025, 1, 1, 10);
+    DateTime nightOf(int plus) => DateTime.utc(2025, 1, 1 + plus, 20);
+
+    DataEnvelope<WeatherForecast> weatherFor(DateTime from) => DataEnvelope<WeatherForecast>(
+          availability: Availability.available,
+          payload: WeatherForecast(
+            hours: <HourlyForecast>[
+              for (int h = 0; h <= 14; h++)
+                HourlyForecast(
+                    time: from.add(Duration(hours: h)),
+                    cloudCover: 30,
+                    temperatureC: 15,
+                    humidity: 60,
+                    windSpeedKph: 5,
+                    seeingScore: 8,
+                    seeingLabel: 'Good'),
+            ],
+            grid: const WeatherGrid(latitude: 51.5, longitude: 0),
+          ),
+        );
+
+    /// The air quality the provider holds on [clock]: every hour from the 22nd to the end of the 5th.
+    AirQualityForecast heldAirQuality() => AirQualityForecast(
+          hours: <AirQualityHour>[
+            for (DateTime h = DateTime.utc(2024, 12, 22); h.isBefore(DateTime.utc(2025, 1, 6)); h = h.add(const Duration(hours: 1)))
+              AirQualityHour(time: h, usAqi: 42, aod550: 0.12),
+          ],
+          grid: const AirQualityGrid(latitude: 51.5, longitude: 0),
+        );
+
+    /// Opens the sheet on the night [plus] days from today with the weather answered for that night.
+    Future<void> openAt(
+      WidgetTester tester,
+      int plus, {
+      CurrentInput<AirQualityReading>? aq,
+      bool realAirQuality = false,
+      List<Override> extra = const <Override>[],
+      int defaulted = 0,
+      double scale = 1,
+      Size? size,
+    }) async {
+      late ControlledWeather weather;
+      await pumpSheet(tester,
+          now: clock,
+          date: nightOf(plus),
+          weather: () => weather = ControlledWeather(),
+          aq: aq,
+          realAirQuality: realAirQuality,
+          extra: extra,
+          defaultedHours: defaulted,
+          textScale: scale);
+      if (size != null) tester.view.physicalSize = size;
+      weather.requests[london.latitude]!.complete(goodWeather);
+      forecasts.requests[london.latitude]!.complete(weatherFor(DateTime.utc(2025, 1, 1 + plus, 18)));
+      await settle(tester);
+    }
+
+    final Finder statementPill = find.byWidgetPredicate((Widget w) => w is AstrPill && w.info && w.quiet);
+
+    /// A repository that holds [heldAirQuality] and nothing else.
+    _MockAirQualityRepository holding() {
+      final _MockAirQualityRepository repository = _MockAirQualityRepository();
+      when(() => repository.changes).thenAnswer((_) => const Stream<void>.empty());
+      when(() => repository.getForecast(london)).thenAnswer((_) async => DataEnvelope<AirQualityForecast>(
+            availability: Availability.available,
+            provenance: Provenance(provider: 'test', schemaVersion: 1, fetchedAt: DateTime.utc(2025, 1, 1, 9)),
+            payload: heldAirQuality(),
+          ));
+      return repository;
+    }
+
+    testWidgets("plus 10: the sheet and its graph read that night's weather, and nothing says it is missing",
+        (WidgetTester tester) async {
+      await openAt(tester, 10);
+      expect(readout(tester, 'HUMIDITY').value, '60%');
+      expect(readout(tester, 'TEMP').value, '15°C');
+      expect(find.text('Weather unavailable'), findsNothing);
+      expect(find.text('Hourly forecast unavailable'), findsNothing);
+      final ConditionsGraph graph = tester.widget<ConditionsGraph>(find.byType(ConditionsGraph));
+      expect(graph.cloudCoverData, isNotEmpty, reason: "the cloud line is drawn from that night's hours");
+      expect(graph.startTime, DateTime.utc(2025, 1, 11, 18));
+      expect(tester.widget<AstrHourlyList>(find.byType(AstrHourlyList)).hours, hasLength(12));
+    });
+
+    test('the retained weather window holds the whole night of minus 10 and the evening of plus 10, and offers no plus 11', () {
+      final (DateTime start, DateTime end) = weatherWindow(london, clock);
+      // The calendar offers 21 nights (night_picker_sheet_test.dart); the window starts at the local midnight of minus 10.
+      expect(start, DateTime.utc(2024, 12, 22));
+      bool covered(DateTime t) => !t.isBefore(start) && t.isBefore(end);
+      expect(covered(scriptedNight(DateTime.utc(2024, 12, 22)).start), isTrue, reason: 'minus 10, 18:00');
+      expect(covered(scriptedNight(DateTime.utc(2024, 12, 22)).end.subtract(const Duration(hours: 1))), isTrue, reason: 'minus 10, 05:00');
+      expect(covered(DateTime.utc(2025, 1, 11, 18)), isTrue, reason: 'plus 10, 18:00');
+      expect(covered(DateTime.utc(2025, 1, 12, 20)), isFalse, reason: 'plus 11 is outside, and the calendar offers no such night');
+    });
+
+    // OPEN FINDING (plan 19-24, reported to the owner): the retained window ends at the local midnight that opens
+    // day plus 11, so the hours of the night of plus 10 after that midnight (00:00 to about 06:00) are "not
+    // supported" and the verdict for that night is rated from the evening only or is cloud-free with Weather
+    // unavailable. The test states what OQ-3 and D-19 ask for and is skipped until the owner chooses between
+    // widening the window by one day and rating the covered hours only. It fails when un-skipped.
+    test('plus 10: every hour of the night is inside the retained weather window',
+        skip: 'open finding 19-24-F1: the window ends at 00:00 of day plus 11, before the night of plus 10 ends', () {
+      final (DateTime start, DateTime end) = weatherWindow(london, clock);
+      final NightInterval night = scriptedNight(DateTime.utc(2025, 1, 11));
+      for (DateTime h = night.start; h.isBefore(night.end); h = h.add(const Duration(hours: 1))) {
+        expect(!h.isBefore(start) && h.isBefore(end), isTrue, reason: '$h');
+      }
+    });
+
+    testWidgets('plus 6, beyond the air quality: both cells are -- with one short pill in the statement words, and no aerosol number',
+        (WidgetTester tester) async {
+      final _MockAirQualityRepository repository = holding();
+      await openAt(tester, 6,
+          realAirQuality: true,
+          defaulted: 8,
+          extra: <Override>[airQualityRepositoryProvider.overrideWithValue(repository)]);
+      for (final String label in <String>['AIR QUALITY', 'HAZE']) {
+        final AstrReadout r = readout(tester, label);
+        expect((r.state, r.placeholder, r.value, r.detail), (AstrDataState.unavailable, '--', null, null), reason: label);
+        expect(r.onInfo, isNotNull, reason: label);
+      }
+      expect(statementPill, findsOneWidget, reason: 'exactly one statement pill');
+      final String said = tester.widget<AstrPill>(statementPill).text;
+      expect(said, 'Air quality unavailable · Haze unavailable, assuming clear air (AOD 0.05) for the selected hour');
+      // The same words the shared helper builds for that input (air_quality_words.dart owns them).
+      expect(
+          said,
+          AirQualityWords.statement(
+                  const CurrentInput<AirQualityReading>.failed(null, AirQualityUnavailableFailure()),
+                  location: london,
+                  now: clock)!
+              .text);
+      // No aerosol value of the held data (AOD 0.12, AQI 42) is drawn for a night it does not cover.
+      expect(find.text('0.12'), findsNothing);
+      expect(find.text('42'), findsNothing);
+      expect(find.textContaining('Stars dimmed'), findsNothing);
+      // The weather of that night is still the sheet's.
+      expect(readout(tester, 'HUMIDITY').value, '60%');
+      expect(tester.widget<ConditionsGraph>(find.byType(ConditionsGraph)).cloudCoverData, isNotEmpty);
+    });
+
+    testWidgets('plus 3, inside the air quality: both cells keep their values and no pill is drawn', (WidgetTester tester) async {
+      final _MockAirQualityRepository repository = holding();
+      await openAt(tester, 3,
+          realAirQuality: true,
+          extra: <Override>[airQualityRepositoryProvider.overrideWithValue(repository)]);
+      expect(readout(tester, 'AIR QUALITY').value, '42');
+      expect(readout(tester, 'HAZE').value, '0.12');
+      expect(statementPill, findsNothing);
+    });
+
+    test('the verdict for a night at plus 6 is partial on the default optical depth, never unavailable', () {
+      final AirQualityForecast held = heldAirQuality();
+      final DateTime t0 = DateTime.utc(2025, 1, 7, 16);
+      List<SkyHourInput> night(int plus) => <SkyHourInput>[
+            for (int i = 0; i < 12; i++)
+              SkyHourInput(
+                time: t0.add(Duration(days: plus - 6, hours: i)),
+                sunAltitude: i >= 2 && i < 10 ? -30 : -10,
+                moonAltitude: -30,
+                cloudPercent: 10,
+                aod550: AirQualityEligibility.aod550At(held, t0.add(Duration(days: plus - 6, hours: i))),
+              ),
+          ];
+      (SkyVerdict?, SkyVerdictGap?) rate(List<SkyHourInput> hours) => SkyVerdictCalculator.compute(
+          hours: hours, rArt: 0, moonIllumination: 0, elevationM: 30, now: t0);
+
+      final (SkyVerdict? beyond, SkyVerdictGap? gap) = rate(night(6));
+      expect(gap, isNull);
+      expect(beyond, isNotNull, reason: 'a night beyond the air quality is still rated');
+      expect(beyond!.state, isNotNull);
+      expect(beyond.darkHours, greaterThan(0));
+      expect(beyond.aerosolDefaultedHours, beyond.darkHours, reason: 'every dark hour took the default optical depth');
+
+      final SkyVerdict inside = rate(night(3)).$1!;
+      expect(inside.aerosolDefaultedHours, 0, reason: 'a night inside the data keeps its own values');
+      expect(inside.state, beyond.state, reason: 'the default is the clear-air reference, so a clear night reads the same');
+    });
+
+    testWidgets('at 320 wide and 200 percent text the whole sheet reflows with no overflow, in data and beyond the air quality',
+        (WidgetTester tester) async {
+      await openAt(tester, 0, aq: const CurrentInput<AirQualityReading>.pending(null), scale: 2, size: const Size(320, 6400));
+      expect(tester.takeException(), isNull);
+      expect(find.byType(ConditionsGraph), findsOneWidget);
+      expect(tester.getSize(find.byType(AstrGraphFrame)).height, AstrGraph.height);
+      for (final String label in <String>['VISIBILITY', 'DARKNESS', 'HUMIDITY', 'TEMP', 'AIR QUALITY', 'HAZE']) {
+        expect(readout(tester, label).label, label);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      final _MockAirQualityRepository repository = holding();
+      await openAt(tester, 6,
+          realAirQuality: true,
+          defaulted: 8,
+          scale: 2,
+          size: const Size(320, 6400),
+          extra: <Override>[airQualityRepositoryProvider.overrideWithValue(repository)]);
+      expect(tester.takeException(), isNull);
+      expect(statementPill, findsOneWidget);
+      expect(tester.getSize(find.byType(AstrGraphFrame)).height, AstrGraph.height);
+      expect(readout(tester, 'HAZE').placeholder, '--');
+    });
   });
 }
 

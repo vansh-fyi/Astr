@@ -163,4 +163,63 @@ void main() {
           <String>['18:00', '21:00', '00:00', '03:00', '06:00']);
     });
   });
+
+  // Plan 19-24 (CONTEXT D-09): the graph's states in this widget are data, and data without a cloud line (a weather
+  // outage, a stale or absent forecast); loading, error and no night are the sheet's empty plot (AstrGraphEmpty,
+  // covered in atmospherics_sheet_test.dart), and the empty cell is not applicable, because no data is the unavailable
+  // state. The narrow width is the 320 the owner recorded as OPEN-10, with text at 200 percent.
+  group('data, no cloud line, and the narrow width (plan 19-24)', () {
+    final DateTime start = DateTime.utc(2025, 1, 1, 18);
+    final DateTime end = DateTime.utc(2025, 1, 2, 6);
+    const GeoLocation london = GeoLocation(latitude: 51.5, longitude: 0);
+    final List<GraphPoint> curve = <GraphPoint>[
+      for (int m = 0; m <= 720; m += 15) GraphPoint(time: start.add(Duration(minutes: m)), value: m < 210 ? -20 : (m - 210) / 6),
+    ];
+    final List<HourlyForecast> clouds = <HourlyForecast>[
+      for (int h = 0; h <= 12; h++)
+        HourlyForecast(
+            time: start.add(Duration(hours: h)),
+            cloudCover: 20.0 * (h % 5),
+            temperatureC: 5,
+            humidity: 60,
+            windSpeedKph: 5,
+            seeingScore: 6,
+            seeingLabel: 'Good'),
+    ];
+
+    Future<void> pumpAt(WidgetTester tester, {required double width, double scale = 1, List<HourlyForecast>? cloud, bool curved = true}) =>
+        tester.pumpWidget(MaterialApp(
+            home: MediaQuery(
+                data: MediaQueryData(disableAnimations: true, textScaler: TextScaler.linear(scale)),
+                child: Center(
+                    child: SizedBox(
+                        width: width,
+                        child: ConditionsGraph(
+                            location: london,
+                            startTime: start,
+                            endTime: end,
+                            moonCurve: curved ? curve : null,
+                            cloudCoverData: cloud))))));
+
+    for (final (double width, double scale) in const <(double, double)>[(390, 1), (320, 1), (320, 2)]) {
+      testWidgets('at $width wide and text scale $scale the graph keeps its token height and draws with no exception',
+          (WidgetTester tester) async {
+        await pumpAt(tester, width: width, scale: scale, cloud: clouds);
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byType(ConditionsGraph)), Size(width, AstrGraph.height));
+        // The five time labels are the night's own, in the observed place, whatever the width.
+        expect(ConditionsGraph.timeLabels(start, end, location: london), <String>['18:00', '21:00', '00:00', '03:00', '06:00']);
+      });
+    }
+
+    testWidgets('without a cloud line (weather unavailable or stale hours not given) the night, the curve and the size stay',
+        (WidgetTester tester) async {
+      await pumpAt(tester, width: 320, scale: 2);
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(ConditionsGraph)), const Size(320, AstrGraph.height));
+      await pumpAt(tester, width: 320, scale: 2, cloud: const <HourlyForecast>[], curved: false);
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(ConditionsGraph)), const Size(320, AstrGraph.height));
+    });
+  });
 }
