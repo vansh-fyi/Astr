@@ -197,7 +197,7 @@ For every screen, in this order: confirm the components it needs exist, build th
 | C2 | Home | Sky state background, hero label with zone, conditions card, visibility card, moon card, Events of today (replaced the highlights feed in Phase 19 plan 16), hourly list, weather summary | The hero shows the best window state, the chip shows now, the cause line is always present. |
 | C3 | Atmospherics sheet | Conditions graph, cloud graph, tiles, hourly list | Prime view band near the top. Show the best window, not the old three-to-five-hour average. Twilight prediction is future scope. |
 | C4 | Objects (catalogue) and object detail sheet | Object list item, object visibility graph (both variants), time cells, stats | Depends on D1 contracts and D2–D5 capabilities. Include global search, aliases, partial/offline results, pack states and real observing windows; a hard-coded list is not acceptance. |
-| C5 | Forecast | Forecast day rows | Each day gets the night state and cause, not just cloud. |
+| C5 | Forecast | Forecast day rows | Each day gets the night state and cause, not just cloud. Done in Phase 19 plan 19-19: the rows read the night-keyed state Home reads, and the legacy star rating, `ForecastLogic` and the qualitative condition service were removed. |
 | C6 | Settings, locations, add location, location sheet | Text field, toggle, button, list rows | Search uses the text field's search type. |
 | C7 | Splash and terms of service | Loader, button | Keep the init sequence. |
 

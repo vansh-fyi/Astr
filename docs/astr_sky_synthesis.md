@@ -140,10 +140,10 @@ path of the evidence script is **unverified** and affects no shipped result.
   `r_eq = max(0, r + b_moon + (n - 1))` (without an aerosol loss; with one, `r_eq` already carries it through
   `SQM_eff`), so a night near a ladder edge can move by one state. The three losses in §8 are measured against the
   hour's own natural sky.
-- **Stated limit.** The forecast rating (`ForecastLogic.calculateStarRating`) and the Atmospherics DARKNESS value
-  use the legacy qualitative service, not this model. The forecast rating and the DARKNESS value stay on the legacy
-  service, so the natural term cannot reach them until Phase 19, and nothing legacy is patched here. The Home
-  verdict and the Atmospherics reading can therefore differ by a few tenths of a magnitude in the meantime.
+- **Stated limit.** The Atmospherics DARKNESS value does not use this model, so the natural term cannot reach it
+  until Phase 19, and nothing legacy is patched here. The Home verdict and the Atmospherics reading can therefore
+  differ by a few tenths of a magnitude in the meantime. (The Forecast star rating that shared this limit was removed
+  in Phase 19 plan 19-19: the Forecast rows now read the night's state from this model.)
 - **No new readout.** The natural term is folded into the verdict. The sheet's MPSAS value and its bars are the
   zone's and are unchanged by it, and no natural-sky readout or pill is added (D-35).
 
@@ -592,7 +592,8 @@ changes: the projection runs the model of §3 to §8 on the verdict's own inputs
   or verdict model is never joined to a verdict.
 - **One night for every reader (Phase 19, plan 19-10).** The verdict and the samples are members of a family keyed
   by place and frame date (`skyVerdictResultFamily`, `skySamplesResultFamily`); Home reads the member for the
-  selected frame and the Forecast reads the others, so every night's state and cause come from one code path. The
+  selected frame and the Forecast reads the others (plan 19-19, one row per night, the same state and cause words as
+  Home), so every night's state and cause come from one code path. The
   Moon's illuminated fraction is read at the observer's selected instant for the selected night and at the
   night's 22:00 local evening (floored to the UTC hour for the key) for any other, so a night read as a row equals
   the same night after it is selected. At most two nights gather their Moon and curves at once. See
@@ -741,9 +742,9 @@ Seeing and transparency are separate (the weather spec). This layer uses only cl
   gate and agrees far less well; the reason was not isolated. The validation run used the Open-Meteo non-commercial
   free tier for research. The app's own use of that tier in a store release is a pre-existing licensing question for
   the owner (RESEARCH OQ10), flagged here and not solved. See `docs/verdict_validation.md`.
-- **Legacy readouts.** The forecast rating (`ForecastLogic.calculateStarRating`) and the Atmospherics DARKNESS value
-  use the legacy qualitative service and do not receive the natural term until Phase 19. No legacy code is changed in
-  Phase 14.1.
+- **Legacy readouts.** The Atmospherics DARKNESS value does not receive the natural term until Phase 19. The forecast
+  star rating was a second legacy readout in Phase 14.1; it was removed in Phase 19 plan 19-19. No legacy code was
+  changed in Phase 14.1.
 
 ## 14. Validation plan (proposal)
 
@@ -843,8 +844,8 @@ Seeing and transparency are separate (the weather spec). This layer uses only cl
   and `r` are unchanged. New section "Solar flux input" (§2): NOAA's 30-day 10.7 cm flux, refreshed after 24 hours,
   too old at 30 days, strictly validated, with a bundled predicted table as the fallback and the provenance `live`,
   `estimated` or `reference`; the "estimated" disclosure rule is `|γ (F - F_REF)| ≥ 0.13` mag. New vector keys:
-  `natural_constants`, `natural_airglow`, `natural_hours`, `natural_why`. The forecast rating and the DARKNESS
-  readout stay on the legacy service until Phase 19. The verdict key model string is `sky-verdict-5`. **Documentation
+  `natural_constants`, `natural_airglow`, `natural_hours`, `natural_why`. The forecast star rating and the DARKNESS
+  readout stayed on the legacy code in this version; the rating was removed in Phase 19 plan 19-19. The verdict key model string is `sky-verdict-5`. **Documentation
   correction:** the 1.1 entry names `sky-verdict-3`, but the key in the code at that time was `sky-verdict-4`
   (`lib/features/dashboard/presentation/providers/sky_verdict_provider.dart`); 1.1 is left as written and this entry
   records the right history. **End-to-end result (plan 14.1-17, no model change):** the preregistered check against

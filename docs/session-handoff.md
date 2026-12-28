@@ -1,5 +1,9 @@
 # Session handoff — 2026-10-11
 
+## Forecast on the night-keyed state — 2026-12-28 (plan 19-19)
+
+The Forecast day rows now read the night's state from the same family Home reads, in Home's words, with the cloud at 22:00 or `--:--` and one pill; a night with usable weather selects its night and opens Home, and any other night is a static row. The star rating, the Moon percentage and the stale 7-Day Outlook subtitle are gone, and the legacy rating path (`ForecastLogic`, the Forecast repository, the qualitative condition service, the dead condition-quality provider, the two condition models and the Bortle converter) was deleted in the same plan after a zero-caller check. The owner's answers OPEN-1, OPEN-7, OQ-1 and OQ-9 (no subtitle, seven rows, tap goes to Home with no mark, no aerosol note, no extra staleness bugs) are in the phase decisions. The runtime contract describes the path: [Forecast](runtime-contracts.md). Older sections below that mention the star rating are dated history.
+
 ## Phase 19 coverage ends and weather range — 2026-12-28 (plans 19-05, 19-09, 19-32)
 
 **Earth rotation and time scale.** The Earth-rotation end moved from 2027-02-27 to 2027-05-20 UTC (end excluded) by a stated bound, not by a new comparison against a kernel: until continuous UTC takes effect on that date, |UT1 − UTC| stays below 0.9 s, which limits the hour-angle error to 13.54″ (19.6″ with the height budget). The UTC–TAI end, 2027-07-01, did not move because no IERS Bulletin C newer than number 72 existed on 2026-12-28. The mechanism cannot carry a later end, so the limit reopens on 2027-05-20. Sources, hashes and limits are in [the extension ledger](data/astronomy-phase-19-extension.json). The dated Phase 11 and Phase 16 records below keep the 2027-02-27 end as measured history, including the `until_exclusive` domains in the observing acceptance claims, which describe what was compared on 2026-12-20.
@@ -512,7 +516,7 @@ Done, each with its website commit first and verification (check, `tsc`, lint, b
 
 Checks at this point: `flutter test` 619 passed, 31 skipped, 0 failed; 0 analysis errors. State copy and the sky hero wording are proposals for owner review.
 
-Remaining for the new look, in order: home layout (fixed 144 mini cards), the place line under the top bar and the highlights feed (pages to write), sky state background migration, conditions/cloud/object graphs on real data (then B5 deletes DarknessCalculator, QualitativeConditionService, prime_view_calculator), the atmospherics and celestial sheets, forecast, catalogue, profile, location and splash screens (Appendix B), then removing the deprecated aliases.
+Remaining for the new look, in order: home layout (fixed 144 mini cards), the place line under the top bar and the highlights feed (pages to write), sky state background migration, conditions/cloud/object graphs on real data (then B5 deletes DarknessCalculator, QualitativeConditionService, prime_view_calculator; QualitativeConditionService was removed in Phase 19 plan 19-19), the atmospherics and celestial sheets, forecast, catalogue, profile, location and splash screens (Appendix B), then removing the deprecated aliases.
 
 ## B6/D2 migration boundary — first slice (superseded by Swiss removal below)
 
