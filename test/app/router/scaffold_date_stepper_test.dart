@@ -203,6 +203,49 @@ void main() {
     });
   });
 
+  group('the selectable range is today plus or minus 10 (D-11)', () {
+    const String toast = 'Choose a night within 10 days of today';
+
+    Future<void> pressTimes(WidgetTester tester, String label, int times) async {
+      for (int i = 0; i < times; i++) {
+        await press(tester, label);
+      }
+    }
+
+    testWidgets('next reaches plus 10 and refuses plus 11 with the unchanged toast words', (WidgetTester tester) async {
+      await pumpShell(tester, utcAt(22));
+      await pressTimes(tester, 'Next day', 9);
+      expectNamed(tester, civil(9));
+      expect(find.text(toast), findsNothing);
+      await press(tester, 'Next day');
+      expectNamed(tester, civil(10));
+      expect(find.text(toast), findsNothing);
+      final int generation = container.read(astrContextProvider).requireValue.generation;
+      await press(tester, 'Next day');
+      expect(find.text(toast), findsOneWidget);
+      expectNamed(tester, civil(10));
+      expect(container.read(astrContextProvider).requireValue.generation, generation,
+          reason: 'a refused step does not call updateDate');
+      await tester.pump(const Duration(seconds: 10));
+      await finish(tester);
+    });
+
+    testWidgets('previous reaches minus 10 and refuses minus 11 with the unchanged toast words', (WidgetTester tester) async {
+      await pumpShell(tester, utcAt(22));
+      await pressTimes(tester, 'Previous day', 10);
+      expectNamed(tester, civil(-10));
+      expect(find.text(toast), findsNothing);
+      final int generation = container.read(astrContextProvider).requireValue.generation;
+      await press(tester, 'Previous day');
+      expect(find.text(toast), findsOneWidget);
+      expectNamed(tester, civil(-10));
+      expect(container.read(astrContextProvider).requireValue.generation, generation,
+          reason: 'a refused step does not call updateDate');
+      await tester.pump(const Duration(seconds: 10));
+      await finish(tester);
+    });
+  });
+
   group('steppedNight range check (civil dates)', () {
     final DateTime first = DateTime(2026, 10, 2);
     final DateTime last = DateTime(2026, 10, 22);

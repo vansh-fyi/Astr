@@ -13,6 +13,45 @@ library;
 /// date. This is also the hour the Forecast samples.
 const int kObservingNightHour = 22;
 
+/// The half-width, in civil days, of the selectable and predicted range of
+/// nights: today minus this through today plus this, in the observing place's
+/// own civil date. The top-bar stepper, the night picker, the Sky Map picker
+/// and the shared selected night all read it through [observingNightBounds].
+const int kObservingNightRangeDays = 10;
+
+/// The first and last selectable civil dates, both inclusive, around
+/// [placeToday].
+///
+/// Only the year, month and day of [placeToday] are read, so pass the
+/// observing place's own date. Each bound is built from calendar fields, never
+/// by adding a [Duration], so a daylight-saving change cannot move it.
+({DateTime first, DateTime last}) observingNightBounds(DateTime placeToday) => (
+      first: DateTime(placeToday.year, placeToday.month,
+          placeToday.day - kObservingNightRangeDays),
+      last: DateTime(placeToday.year, placeToday.month,
+          placeToday.day + kObservingNightRangeDays),
+    );
+
+/// [selected] moved to the nearest bound of [observingNightBounds] when its
+/// civil date is outside them; otherwise [selected] unchanged.
+///
+/// A moved result keeps the hour, minute and second of [selected] and carries
+/// the nearest bound's civil date as a zone-less wall-clock value, so the
+/// caller copies its fields into the place's zone.
+DateTime clampObservingNight(DateTime selected, DateTime placeToday) {
+  final ({DateTime first, DateTime last}) bounds =
+      observingNightBounds(placeToday);
+  final DateTime civil = DateTime(selected.year, selected.month, selected.day);
+  final DateTime? bound = civil.isBefore(bounds.first)
+      ? bounds.first
+      : civil.isAfter(bounds.last)
+          ? bounds.last
+          : null;
+  if (bound == null) return selected;
+  return DateTime(bound.year, bound.month, bound.day, selected.hour,
+      selected.minute, selected.second);
+}
+
 /// The wall-clock evening of [civilDate], at [kObservingNightHour].
 ///
 /// Only the year, month and day of [civilDate] are read, whatever hour or zone

@@ -95,15 +95,16 @@ class ScaffoldWithNavBar extends ConsumerWidget {
 
     void step(int days) {
       final DateTime now = currentLocalTime();
+      final ({DateTime first, DateTime last}) bounds = observingNightBounds(now);
       final DateTime? next = steppedNight(
         displayed: displayedNight,
         days: days,
-        first: DateTime(now.year, now.month, now.day - _dateRange.inDays),
-        last: DateTime(now.year, now.month, now.day + _dateRange.inDays),
+        first: bounds.first,
+        last: bounds.last,
       );
       if (next == null) {
         showAstrToast(context,
-            'Choose a night within 10 days of today');
+            'Choose a night within $kObservingNightRangeDays days of today');
         return;
       }
       ref.read(astrContextProvider.notifier).updateDate(next);
