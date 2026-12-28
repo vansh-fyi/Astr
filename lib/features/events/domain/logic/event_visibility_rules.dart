@@ -26,6 +26,7 @@ import '../entities/event_target.dart';
 import '../entities/event_type.dart';
 import '../entities/event_visibility.dart';
 import 'eclipse_visibility_rule.dart';
+import 'meteor_shower_rule.dart';
 
 /// Everything a rule reads to rate one event on one night. A pure value: no clock, no service.
 final class EventVisibilityInput {
@@ -334,6 +335,7 @@ const Map<EventType, EventVisibilityRule> kEventVisibilityRules =
   EventType.greatestElongation: CompositeObjectEventRule(),
   EventType.lunarEclipse: EclipseVisibilityRule(),
   EventType.solarEclipse: EclipseVisibilityRule(),
+  EventType.meteorShower: MeteorShowerRule(),
 };
 
 /// The rule that rates an event of [type]. A type with no registered rule is [UnmodelledEventRule].

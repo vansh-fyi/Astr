@@ -7,6 +7,7 @@
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 import 'package:astr/features/catalog/domain/services/catalogue_visibility.dart';
+import 'package:astr/features/events/domain/logic/meteor_shower_rule.dart';
 import 'package:astr/features/events/index.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -410,7 +411,7 @@ void main() {
       }
     });
 
-    test('a type whose own rule has not landed is never rated with a star rule', () {
+    test('the unmodelled rule never rates with a star rule, and every type now has its own rule', () {
       final CelestialEvent shower = CelestialEvent.multiNight(
         id: 'perseids-2026',
         type: EventType.meteorShower,
@@ -420,9 +421,12 @@ void main() {
         endUtc: _utc(14, 12),
         targets: const <EventTarget>[FixedEventTarget('Perseus', 48, 58)],
       );
-      expect(eventVisibilityRuleFor(EventType.meteorShower), isA<UnmodelledEventRule>());
+      // The meteor shower rule landed in plan 19-22, so no type is left without its own rule.
+      expect(eventVisibilityRuleFor(EventType.meteorShower), isA<MeteorShowerRule>());
+      expect(<EventType>[for (final EventType t in EventType.values) if (eventVisibilityRuleFor(t) is UnmodelledEventRule) t],
+          isEmpty);
 
-      final EventVisibility result = evaluateEventVisibility(_input(shower));
+      final EventVisibility result = const UnmodelledEventRule().evaluate(_input(shower));
 
       expect(result.status, EventVisibilityStatus.unavailable);
       expect(result.cause, CatalogueVisibilityCause.unsupportedFamily);

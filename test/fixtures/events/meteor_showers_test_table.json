@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "provenance": {
+    "source": "SYNTHETIC TEST TABLE - invented names and values, not data, not a source",
+    "url": "none - synthetic",
+    "terms": "none - synthetic test fixture, never bundled and never shipped",
+    "retrievedOn": "2026-12-28",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "equinoxConvention": "apparent-of-date",
+    "synthetic": true
+  },
+  "showers": [
+    {
+      "code": "XTA",
+      "name": "Test Shower A",
+      "activityStart": { "month": 6, "day": 1 },
+      "activityEnd": { "month": 7, "day": 15 },
+      "peakSolarLongitudeDegrees": 100.0,
+      "radiantRaDegrees": 120.0,
+      "radiantDecDegrees": 30.0,
+      "zenithalHourlyRate": 50,
+      "populationIndex": 2.0
+    },
+    {
+      "code": "XTB",
+      "name": "Test Shower B",
+      "activityStart": { "month": 12, "day": 28 },
+      "activityEnd": { "month": 1, "day": 12 },
+      "peakSolarLongitudeDegrees": 283.5,
+      "radiantRaDegrees": 230.0,
+      "radiantDecDegrees": 50.0,
+      "zenithalHourlyRate": 80
+    },
+    {
+      "code": "XTC",
+      "name": "Test Shower C",
+      "activityStart": { "month": 2, "day": 20 },
+      "activityEnd": { "month": 3, "day": 25 },
+      "peakSolarLongitudeDegrees": 0.0,
+      "radiantRaDegrees": 10.0,
+      "radiantDecDegrees": -20.0
+    }
+  ]
+}

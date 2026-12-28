@@ -16,6 +16,7 @@ import 'event_finder.dart';
 import 'finders/conjunction_finder.dart';
 import 'finders/elongation_finder.dart';
 import 'finders/lunar_eclipse_finder.dart';
+import 'finders/meteor_shower_finder.dart';
 import 'finders/moon_phase_finder.dart';
 import 'finders/opposition_finder.dart';
 import 'finders/season_finder.dart';
@@ -25,17 +26,20 @@ import 'finders/solar_eclipse_finder.dart';
 /// (`equinox`, `solstice`), oppositions (`opposition`), greatest elongations
 /// (`greatestElongation`), conjunctions (`conjunction`), lunar eclipses
 /// (`lunarEclipse`) and solar eclipses (`solarEclipse`, registered only with the
-/// local contacts and the rule that rates it, so none is listed unrated). A later
-/// event plan adds its finder here and the source's declared coverage grows with
-/// it: nothing else changes.
-List<EventFinder> defaultEventFinders() => const <EventFinder>[
-      MoonPhaseFinder(),
-      SeasonFinder(),
-      OppositionFinder(),
-      GreatestElongationFinder(),
-      ConjunctionFinder(),
-      LunarEclipseFinder(),
-      SolarEclipseFinder(),
+/// local contacts and the rule that rates it, so none is listed unrated). Meteor
+/// showers (`meteorShower`) are registered only when [kMeteorShowersShipped] is
+/// true, that is when a cleared table ships (D-03); until then the declared
+/// coverage does not list the type. A later event plan adds its finder here and
+/// the source's declared coverage grows with it: nothing else changes.
+List<EventFinder> defaultEventFinders() => <EventFinder>[
+      const MoonPhaseFinder(),
+      const SeasonFinder(),
+      const OppositionFinder(),
+      const GreatestElongationFinder(),
+      const ConjunctionFinder(),
+      const LunarEclipseFinder(),
+      const SolarEclipseFinder(),
+      if (kMeteorShowersShipped) MeteorShowerFinder(),
     ];
 
 /// Celestial events computed on device on the JPL DE442s chain (D-01), not
