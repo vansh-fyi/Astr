@@ -58,17 +58,14 @@ class LocationsScreen extends ConsumerWidget {
                           icon: TablerIcons.mapPin,
                           subtitle:
                               '${location.latitude.toStringAsFixed(4)}, ${location.longitude.toStringAsFixed(4)}',
-                          trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
+                          trailing: Wrap(
+                              alignment: WrapAlignment.end,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               spacing: AstrSpace.f8,
+                              runSpacing: AstrSpace.f5,
                               children: <Widget>[
-                                Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    spacing: AstrSpace.f5,
-                                    children: <Widget>[
-                                      if (location.isPinned)
-                                        const AstrPill('Pinned')
-                                    ]),
+                                if (location.isPinned)
+                                  const AstrPill('Pinned'),
                                 AstrHitTarget(
                                     onPressed: options,
                                     child: AstrGlassTile(
