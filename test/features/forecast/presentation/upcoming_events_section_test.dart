@@ -186,6 +186,9 @@ void main() {
       expect(source.spans.length, 7);
 
       await tester.tap(find.byType(AstrBusyAction));
+      await tester.pump();
+      // A same-key reload is quiet (settledForKey), exactly as on Home: the failure stays until the answer.
+      expect(find.text(AstrEventList.failureWords), findsOneWidget);
       await settle(tester);
 
       expect(source.spans.length, 8, reason: 'one date asked again, the other six untouched');
