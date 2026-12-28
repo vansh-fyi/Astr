@@ -228,22 +228,19 @@ Moon time is two numbers over the dark hours: how many have the moon **up** and 
 
 <DocSection id="today" title="What this replaces">
 
-Today's home screen reads a single **current-hour** cloud value for today, and a day average for other dates, then scores cloud (40%), darkness (35%) and moon illumination (25%) with Bortle-style cut-offs. The new model replaces it.
+The first version of the home screen read a single **current-hour** cloud value for today, and a day average for other dates, then scored cloud (40%), darkness (35%) and moon illumination (25%) with Bortle-style cut-offs, and the Forecast list used the same kind of single-hour score as a one to five star rating. The sky model replaced it, and the old code was removed in Phase 19 plan 19-19: Home, the Forecast rows and the Events lists all read the night's state from the model.
 
 <DocTable
-  head={["Today", "Becomes"]}
+  head={["Was", "Became"]}
   rows={[
-    ["`QualitativeConditionService.evaluate` (40/35/25 score, Bortle cut-offs)", "`skyState`"],
+    ["The 40/35/25 score with Bortle cut-offs, removed", "`skyState`"],
+    ["The Forecast star rating (one hour at 22:00), removed", "the night's state and one cause line, as on Home"],
     ["`DarknessCalculator.calculateDarkness` ($4\\,i\\sin a$ for a moon at altitude $a$)", "`sqmEffective` with `moonRatio`"],
     ["`PrimeViewCalculator` (cloud 0.7, moon 0.3, lowest average)", "`bestWindow`"],
-    ["`BortleMpsasConverter`", "removed"],
+    ["The Bortle-to-MPSAS converter", "removed"],
     ["`QualityCalculator` and `StargazingLogic` (unused)", "removed"],
   ]}
 />
-
-Today's evaluation, for reference:
-
-<SourceExcerpt file="lib/core/services/qualitative/qualitative_condition_service.dart" symbols={["evaluate"]} />
 
 </DocSection>
 
