@@ -21,6 +21,7 @@ import '../../../astronomy/presentation/providers/observing_ephemeris_provider.d
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/domain/entities/geo_location.dart';
 import '../../../context/domain/entities/observer_timezone.dart';
+import '../../../context/domain/entities/observing_night_date.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import 'night_window_provider.dart';
 
@@ -266,6 +267,67 @@ final FutureProvider<CurrentInput<MoonPhaseInfo>> moonPhaseResultProvider =
 
 final Provider<CurrentInput<MoonPhaseInfo>> moonPhaseStateProvider = Provider<CurrentInput<MoonPhaseInfo>>(
     (Ref ref) => settledForKey(ref.watch(moonPhaseResultProvider), ref.watch(moonPhaseInputKeyProvider)));
+
+/// The instant the Moon is read at for the night of `frameDate` when that night
+/// is not the observer's selected one: its 22:00 local evening
+/// ([observingNightInstant], [kObservingNightHour]) in the place's zone, the
+/// same instant the observer's selection takes when that night is chosen. An
+/// unresolved zone falls back to UTC, as [observingFrameDate] does, and the
+/// calculation reports the failure.
+DateTime nightMoonAnchor(AstronomyObserverSite site, DateTime frameDate) {
+  final DateTime evening = observingNightInstant(frameDate);
+  try {
+    return tz.TZDateTime(tz.getLocation(site.timeZoneId), evening.year, evening.month, evening.day, evening.hour);
+  } on Object {
+    return DateTime.utc(evening.year, evening.month, evening.day, evening.hour);
+  }
+}
+
+/// The identity of the Moon's phase for the night of `frameDate`. The selected
+/// night keeps [moonPhaseInputKeyProvider]'s key (the observer's selected UTC
+/// hour); every other night is keyed by its anchor ([nightMoonAnchor]) floored
+/// to the UTC hour. Both use the geocentric model string, so a place does not
+/// enter the key.
+final ProviderFamily<ObserverInputKey?, DateTime> nightMoonPhaseInputKeyFamily =
+    Provider.family<ObserverInputKey?, DateTime>((Ref ref, DateTime frameDate) {
+  final DateTime? selected = ref.watch(selectedNightFrameProvider);
+  if (selected == null) return null;
+  if (frameDate == selected) return ref.watch(moonPhaseInputKeyProvider);
+  final AstronomyObserverSite? site = ref.watch(astronomyObserverSiteProvider);
+  if (site == null) return null;
+  final DateTime t = nightMoonAnchor(site, frameDate).toUtc();
+  return ObserverInputKey(
+      latitude: 0, longitude: 0, model: 'moon-phase-geocentric-v1', instant: DateTime.utc(t.year, t.month, t.day, t.hour));
+});
+
+/// The Moon's phase for the night of `frameDate` (D-21), the one rule for
+/// every reader: the observer's selected night reads [moonPhaseResultProvider]
+/// itself (the Moon at the selected instant, as Home does); any other night
+/// reads the phase at its own 22:00 anchor ([nightMoonAnchor]). A selected
+/// non-current night is already at its anchor, so the two rules agree whenever
+/// a night is selected, and a night read as a non-selected row equals Home's
+/// answer after the observer selects it. A failed ephemeris is a failure, never
+/// a new Moon.
+final FutureProviderFamily<CurrentInput<MoonPhaseInfo>, DateTime> nightMoonPhaseFamily =
+    FutureProvider.family<CurrentInput<MoonPhaseInfo>, DateTime>((Ref ref, DateTime frameDate) async {
+  final ObserverInputKey? key = ref.watch(nightMoonPhaseInputKeyFamily(frameDate));
+  if (key == null) return const CurrentInput<MoonPhaseInfo>.pending(null);
+  if (frameDate == ref.watch(selectedNightFrameProvider)) return ref.watch(moonPhaseResultProvider.future);
+  final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
+  if (site == null) return CurrentInput<MoonPhaseInfo>.pending(key);
+  final IAstroEngine engine = ref.watch(astroEngineProvider);
+  try {
+    // The anchor itself, not its hour: it is the instant the selection takes.
+    final Either<Failure, MoonPhaseInfo> result = await engine.getMoonPhaseInfo(time: nightMoonAnchor(site, frameDate));
+    return result.fold(
+      (Failure failure) => CurrentInput<MoonPhaseInfo>.failed(key, failure,
+          availability: failure is AstroDateUnsupportedFailure ? Availability.missingCoverage : Availability.unavailable),
+      (MoonPhaseInfo info) => CurrentInput<MoonPhaseInfo>.ready(key, info, availability: Availability.available),
+    );
+  } on Object catch (error) {
+    return CurrentInput<MoonPhaseInfo>.failed(key, error, availability: Availability.unavailable);
+  }
+});
 
 /// The Moon's geometric altitude over the night (D-07), a whole-night claim on
 /// the same site: computed, or why not (D-13). It is a layer of the night plot,

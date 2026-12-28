@@ -45,6 +45,7 @@ import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/domain/entities/observer_timezone.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../../dashboard/domain/logic/sky_verdict.dart';
+import '../../../dashboard/presentation/providers/night_window_provider.dart' show selectedNightFrameProvider;
 import '../../../dashboard/presentation/providers/sky_verdict_provider.dart';
 import '../../data/repositories/fixed_sky_seed_inputs.dart';
 import '../../data/services/catalogue_observing_impl.dart'
@@ -1356,7 +1357,10 @@ void retryCatalogueVisibility(WidgetRef ref, CatalogueVisibilityRequest request,
     case CatalogueGuidanceRetry.calculation:
       ref.invalidate(catalogueVisibilityScienceProvider(request));
     case CatalogueGuidanceRetry.sky:
+      // The shared sky is the selected night's family member (D-21): refresh it with its reader.
+      final DateTime? frame = ref.read(selectedNightFrameProvider);
       ref.invalidate(skySamplesResultProvider);
+      if (frame != null) ref.invalidate(skySamplesResultFamily(frame));
   }
 }
 

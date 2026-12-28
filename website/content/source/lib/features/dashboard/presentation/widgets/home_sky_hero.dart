@@ -12,6 +12,7 @@ import '../../../context/domain/entities/observer_timezone.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../domain/logic/sky_verdict.dart';
 import '../providers/home_facts_provider.dart';
+import '../providers/night_window_provider.dart' show nightPlotResultFamily, selectedNightFrameProvider;
 import '../providers/sky_verdict_provider.dart';
 import '../providers/visibility_provider.dart';
 import '../providers/weather_provider.dart';
@@ -115,6 +116,7 @@ class _HomeSkyHeroState extends ConsumerState<HomeSkyHero> {
   Future<void> _retry(CurrentInput<SkyVerdict> result) async {
     if (_retrying) return;
     setState(() => _retrying = true);
+    final DateTime? frame = ref.read(selectedNightFrameProvider);
     final Set<GuidanceInput> inputs = <GuidanceInput>{
       for (final InputLimit limit in result.limits)
         if (limit.retryable) limit.input,
@@ -126,11 +128,17 @@ class _HomeSkyHeroState extends ConsumerState<HomeSkyHero> {
       ]);
       // A recoverable astronomy failure (the kernel could not be read) is
       // asked again for the same key; the verdict's own curves rerun below.
-      if (inputs.contains(GuidanceInput.astronomy)) ref.invalidate(nightPlotResultProvider);
+      // The selected night is the family member that Home's providers read (D-21), so asking again
+      // refreshes that member as well as Home's own reader of it.
+      if (inputs.contains(GuidanceInput.astronomy)) {
+        ref.invalidate(nightPlotResultProvider);
+        if (frame != null) ref.invalidate(nightPlotResultFamily(frame));
+      }
       if (inputs.contains(GuidanceInput.moonPhase)) ref.invalidate(moonPhaseResultProvider);
     } finally {
       if (mounted) {
         ref.invalidate(skyVerdictResultProvider);
+        if (frame != null) ref.invalidate(skyVerdictResultFamily(frame));
         setState(() => _retrying = false);
       }
     }
