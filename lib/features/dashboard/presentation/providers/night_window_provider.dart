@@ -56,24 +56,47 @@ List<DateTime> nightHours(NightInterval night, WeatherForecast? forecast, {int p
   ];
 }
 
-/// A site-night key: the place, its IANA zone, the effective WGS84 height and
-/// its source, and the observing frame, for [model]. Every site-dependent Home
-/// night fact keys on exactly these inputs, so a new place, zone, height or
-/// night is a new key and a minute tick is not.
-ObserverInputKey siteNightKey(AstrContext observer, AstronomyObserverSite site, {required String model}) =>
+/// The key of the observing night of `frameDate` on [site], for [model]: the
+/// place, its IANA zone, the effective WGS84 height and its source, and the
+/// frame. Every site-dependent night fact keys on exactly these inputs, so a
+/// new place, zone, height or night is a new key and a minute tick is not.
+/// This is the identity of an observing night (D-21): a place plus a frame
+/// date, never "the selected frame".
+ObserverInputKey nightKeyFor(AstronomyObserverSite site, DateTime frameDate, {required String model}) =>
     ObserverInputKey.fromAstronomySite(site,
         model: model,
         effectiveHeight: const JplOperationCoverage().effectiveHeight(site),
-        instant: observingFrameDate(observer),
+        instant: frameDate,
         identity: site.timeZoneId);
 
-/// The night's identity. A minute tick is not a new key; another night,
-/// place, zone or height is, and is pending in the same frame.
-final Provider<ObserverInputKey?> nightPlotInputKeyProvider = Provider<ObserverInputKey?>((Ref ref) {
+/// The key of the observer's selected night: [nightKeyFor] at the selected
+/// frame, for [model].
+ObserverInputKey siteNightKey(AstrContext observer, AstronomyObserverSite site, {required String model}) =>
+    nightKeyFor(site, observingFrameDate(observer), model: model);
+
+/// The frame date of the observer's selected night, or null before the observer
+/// resolves. A minute tick keeps the value (it compares by value), so nothing
+/// that reads only the selected frame recomputes on a tick.
+final Provider<DateTime?> selectedNightFrameProvider = Provider<DateTime?>((Ref ref) {
   final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
+  return observer == null ? null : observingFrameDate(observer);
+});
+
+/// The identity of the night of a frame date on the shared site. A minute tick
+/// is not a new key; another night, place, zone or height is, and is pending in
+/// the same frame.
+final ProviderFamily<ObserverInputKey?, DateTime> nightPlotInputKeyFamily =
+    Provider.family<ObserverInputKey?, DateTime>((Ref ref, DateTime frameDate) {
   final AstronomyObserverSite? site = ref.watch(astronomyObserverSiteProvider);
-  if (observer == null || site == null) return null;
-  return siteNightKey(observer, site, model: 'night-plot-v1');
+  if (site == null) return null;
+  return nightKeyFor(site, frameDate, model: 'night-plot-v1');
+});
+
+/// The night's identity for the observer's selected frame: the member of
+/// [nightPlotInputKeyFamily] that Home reads.
+final Provider<ObserverInputKey?> nightPlotInputKeyProvider = Provider<ObserverInputKey?>((Ref ref) {
+  final DateTime? frame = ref.watch(selectedNightFrameProvider);
+  return frame == null ? null : ref.watch(nightPlotInputKeyFamily(frame));
 });
 
 /// How available a typed outcome is: computed, outside the supported dates,
@@ -108,7 +131,7 @@ InputLimit astronomyLimitOf(Object? failure, {GuidanceInput input = GuidanceInpu
       _ => InputLimit(input, InputLimitation.calculationFailed, retryable: false),
     };
 
-/// Home's observing night (D-03, D-10, D-13): the typed night on the shared
+/// The observing night of `frameDate` (D-03, D-10, D-13, D-21): the typed night on the shared
 /// site, from the qualified observing boundary. A night that does not occur
 /// (polar day), a date outside the supported range, a verified-height
 /// requirement and a failure each keep their own outcome, so each consumer
@@ -120,12 +143,11 @@ InputLimit astronomyLimitOf(Object? failure, {GuidanceInput input = GuidanceInpu
 /// a pure function of the key: before local noon it is the night that began
 /// the previous evening, also after its sunrise, whenever the provider first
 /// ran.
-final FutureProvider<CurrentInput<AstronomyOutcome<ObservingNight>>> nightPlotResultProvider =
-    FutureProvider<CurrentInput<AstronomyOutcome<ObservingNight>>>((Ref ref) async {
-  final ObserverInputKey? key = ref.watch(nightPlotInputKeyProvider);
+final FutureProviderFamily<CurrentInput<AstronomyOutcome<ObservingNight>>, DateTime> nightPlotResultFamily =
+    FutureProvider.family<CurrentInput<AstronomyOutcome<ObservingNight>>, DateTime>((Ref ref, DateTime frameDate) async {
+  final ObserverInputKey? key = ref.watch(nightPlotInputKeyFamily(frameDate));
   final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
-  final DateTime? frameDate = key?.instant;
-  if (key == null || frameDate == null || site == null) {
+  if (key == null || site == null) {
     return const CurrentInput<AstronomyOutcome<ObservingNight>>.pending(null);
   }
   final IQualifiedObservingEphemeris ephemeris = ref.watch(qualifiedObservingEphemerisProvider);
@@ -136,6 +158,16 @@ final FutureProvider<CurrentInput<AstronomyOutcome<ObservingNight>>> nightPlotRe
     night = AstronomyFailure<ObservingNight>(AstronomyFailureKind.calculation, recoverable: false, cause: error);
   }
   return CurrentInput<AstronomyOutcome<ObservingNight>>.ready(key, night, availability: availabilityOf(night));
+});
+
+/// Home's observing night: the member of [nightPlotResultFamily] for the
+/// observer's selected frame, so Home and every other night's reader share one
+/// code path. Pending while there is no observer.
+final FutureProvider<CurrentInput<AstronomyOutcome<ObservingNight>>> nightPlotResultProvider =
+    FutureProvider<CurrentInput<AstronomyOutcome<ObservingNight>>>((Ref ref) async {
+  final DateTime? frame = ref.watch(selectedNightFrameProvider);
+  if (frame == null) return const CurrentInput<AstronomyOutcome<ObservingNight>>.pending(null);
+  return ref.watch(nightPlotResultFamily(frame).future);
 });
 
 /// The settled night for the current key; a late reply for a superseded key

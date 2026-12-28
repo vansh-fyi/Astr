@@ -13,7 +13,6 @@ import '../../../astronomy/domain/entities/moon_phase_info.dart';
 import '../../../astronomy/domain/entities/observing_night.dart';
 import '../../../astronomy/domain/services/i_observing_ephemeris.dart';
 import '../../../astronomy/presentation/providers/observing_ephemeris_provider.dart';
-import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/domain/entities/geo_location.dart';
 import '../../../context/domain/entities/observer_selection.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
@@ -38,26 +37,36 @@ const String skyVerdictModel = 'sky-verdict-6';
 /// The sample projection's own model string (part of its key).
 const String skySamplesModel = 'sky-samples-1';
 
-/// Identity of the night's guidance: the shared site night (the place, its
-/// IANA zone, the effective WGS84 height and its source, and the observing
-/// frame). The display name, generation and minute are excluded: none changes
-/// the answer. A new height or height source is a new key, so a verdict
-/// computed for another height never shows under this one (D-08).
-final Provider<ObserverInputKey?> skyVerdictInputKeyProvider = Provider<ObserverInputKey?>((Ref ref) {
-  final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
+/// Identity of the guidance for the night of a frame date (D-21): the shared
+/// site night (the place, its IANA zone, the effective WGS84 height and its
+/// source, and the frame). The display name, generation and minute are
+/// excluded: none changes the answer. A new height or height source is a new
+/// key, so a verdict computed for another height never shows under this one
+/// (D-08).
+final ProviderFamily<ObserverInputKey?, DateTime> skyVerdictInputKeyFamily =
+    Provider.family<ObserverInputKey?, DateTime>((Ref ref, DateTime frameDate) {
   final AstronomyObserverSite? site = ref.watch(astronomyObserverSiteProvider);
-  if (observer == null || site == null) return null;
-  return siteNightKey(observer, site, model: skyVerdictModel);
+  if (site == null) return null;
+  return nightKeyFor(site, frameDate, model: skyVerdictModel);
 });
 
-/// The night's sky verdict for the shared observer (docs/next-steps.md B1),
-/// tagged with the key captured before any await.
+/// The verdict's identity for the observer's selected frame: the member of
+/// [skyVerdictInputKeyFamily] that Home reads.
+final Provider<ObserverInputKey?> skyVerdictInputKeyProvider = Provider<ObserverInputKey?>((Ref ref) {
+  final DateTime? frame = ref.watch(selectedNightFrameProvider);
+  return frame == null ? null : ref.watch(skyVerdictInputKeyFamily(frame));
+});
+
+/// The sky verdict of the night of `frameDate` on the shared site (docs/next-steps.md B1, D-21),
+/// tagged with the key captured before any await. Home reads the member for the observer's selected
+/// frame ([skyVerdictResultProvider]); Forecast day rows and Upcoming events read the other nights'
+/// members, so every night's state and cause come from this one path.
 ///
 /// The sky model runs only when every required input is usable for this
-/// place and night: the shared qualified night ([nightPlotResultProvider]),
+/// place and night: the shared qualified night ([nightPlotResultFamily]),
 /// the zone ([VisibilityState.guidanceFor]), the weather for every night hour
 /// ([WeatherGuidanceEligibility]), the Moon's geocentric phase
-/// ([moonPhaseResultProvider]) and the Sun's and Moon's whole-interval curves
+/// ([nightMoonPhaseFamily]) and the Sun's and Moon's whole-interval curves
 /// on the same site, read at each hour's own sample. Otherwise the result
 /// carries one [InputLimit] per withholding input and no verdict, so nothing
 /// is computed from absence: no Zone 1, clear sky, moonless night, new Moon
@@ -72,14 +81,15 @@ final Provider<ObserverInputKey?> skyVerdictInputKeyProvider = Provider<Observer
 /// `AstrSkyModel.aodReference` and counted in [SkyVerdict.aerosolDefaultedHours],
 /// which makes the verdict [Availability.partial]; when air quality arrives the
 /// verdict recomputes under the same key, quietly. No air-quality index is read.
-final FutureProvider<CurrentInput<SkyVerdict>> skyVerdictResultProvider =
-    FutureProvider<CurrentInput<SkyVerdict>>((Ref ref) async {
-  final ObserverInputKey? key = ref.watch(skyVerdictInputKeyProvider);
-  final ObserverInputKey? nightKey = ref.watch(nightPlotInputKeyProvider);
+final FutureProviderFamily<CurrentInput<SkyVerdict>, DateTime> skyVerdictResultFamily =
+    FutureProvider.family<CurrentInput<SkyVerdict>, DateTime>((Ref ref, DateTime frameDate) async {
+  final ObserverInputKey? key = ref.watch(skyVerdictInputKeyFamily(frameDate));
+  final ObserverInputKey? nightKey = ref.watch(nightPlotInputKeyFamily(frameDate));
   final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
   if (key == null || nightKey == null || site == null) return CurrentInput<SkyVerdict>.pending(key);
 
-  final _NightInputs inputs = await _gatherNightInputs(ref, nightKey: nightKey, site: site, weatherRequired: true);
+  final _NightInputs inputs = await _gatherNightInputs(ref,
+      frameDate: frameDate, nightKey: nightKey, site: site, weatherRequired: true);
   final _Stop? stop = inputs.stop;
   if (stop != null) return stop.asInput<SkyVerdict>(key);
   if (inputs.polarDay) {
@@ -147,17 +157,33 @@ final FutureProvider<CurrentInput<SkyVerdict>> skyVerdictResultProvider =
   );
 });
 
-/// Identity of the night's keyed sky samples: the verdict's site night under the projection's own model
-/// string, so both are for the same place, zone, effective height and source, and observing frame.
-final Provider<ObserverInputKey?> skySamplesInputKeyProvider = Provider<ObserverInputKey?>((Ref ref) {
-  final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
-  final AstronomyObserverSite? site = ref.watch(astronomyObserverSiteProvider);
-  if (observer == null || site == null) return null;
-  return siteNightKey(observer, site, model: skySamplesModel);
+/// Home's sky verdict: the member of [skyVerdictResultFamily] for the observer's selected frame.
+final FutureProvider<CurrentInput<SkyVerdict>> skyVerdictResultProvider =
+    FutureProvider<CurrentInput<SkyVerdict>>((Ref ref) async {
+  final DateTime? frame = ref.watch(selectedNightFrameProvider);
+  if (frame == null) return const CurrentInput<SkyVerdict>.pending(null);
+  return ref.watch(skyVerdictResultFamily(frame).future);
 });
 
-/// The selected night's hourly sky samples for the catalogue's visibility (D-15): the same inputs
-/// [skyVerdictResultProvider] reads (the shared qualified night, the zone, the Moon's phase, the Sun's
+/// Identity of the keyed sky samples of the night of a frame date: the verdict's site night under the
+/// projection's own model string, so both are for the same place, zone, effective height and source,
+/// and observing frame.
+final ProviderFamily<ObserverInputKey?, DateTime> skySamplesInputKeyFamily =
+    Provider.family<ObserverInputKey?, DateTime>((Ref ref, DateTime frameDate) {
+  final AstronomyObserverSite? site = ref.watch(astronomyObserverSiteProvider);
+  if (site == null) return null;
+  return nightKeyFor(site, frameDate, model: skySamplesModel);
+});
+
+/// The samples' identity for the observer's selected frame: the member of [skySamplesInputKeyFamily]
+/// that Home and the catalogue read.
+final Provider<ObserverInputKey?> skySamplesInputKeyProvider = Provider<ObserverInputKey?>((Ref ref) {
+  final DateTime? frame = ref.watch(selectedNightFrameProvider);
+  return frame == null ? null : ref.watch(skySamplesInputKeyFamily(frame));
+});
+
+/// The hourly sky samples of the night of `frameDate` for the catalogue's visibility (D-15, D-21): the same inputs
+/// [skyVerdictResultFamily] reads (the shared qualified night, the zone, the Moon's phase, the Sun's
 /// and Moon's whole-interval altitudes, the air quality and the solar flux), projected hour by hour
 /// through [SkyVerdictCalculator.samples] with a forecast value and a clear-sky baseline that differ in
 /// the cloud alone.
@@ -169,14 +195,15 @@ final Provider<ObserverInputKey?> skySamplesInputKeyProvider = Provider<Observer
 /// A forecast hour is read at its own instant and carries the time it was last updated, so a row can
 /// say how old the cloud it used is. The zone, the night, the Moon and the Sun's and Moon's curves
 /// withhold exactly as they do for the verdict, with the same limit per input.
-final FutureProvider<CurrentInput<SkySampleSet>> skySamplesResultProvider =
-    FutureProvider<CurrentInput<SkySampleSet>>((Ref ref) async {
-  final ObserverInputKey? key = ref.watch(skySamplesInputKeyProvider);
-  final ObserverInputKey? nightKey = ref.watch(nightPlotInputKeyProvider);
+final FutureProviderFamily<CurrentInput<SkySampleSet>, DateTime> skySamplesResultFamily =
+    FutureProvider.family<CurrentInput<SkySampleSet>, DateTime>((Ref ref, DateTime frameDate) async {
+  final ObserverInputKey? key = ref.watch(skySamplesInputKeyFamily(frameDate));
+  final ObserverInputKey? nightKey = ref.watch(nightPlotInputKeyFamily(frameDate));
   final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
   if (key == null || nightKey == null || site == null) return CurrentInput<SkySampleSet>.pending(key);
 
-  final _NightInputs inputs = await _gatherNightInputs(ref, nightKey: nightKey, site: site, weatherRequired: false);
+  final _NightInputs inputs = await _gatherNightInputs(ref,
+      frameDate: frameDate, nightKey: nightKey, site: site, weatherRequired: false);
   final _Stop? stop = inputs.stop;
   if (stop != null) return stop.asInput<SkySampleSet>(key);
   if (inputs.polarDay) {
@@ -265,6 +292,14 @@ final FutureProvider<CurrentInput<SkySampleSet>> skySamplesResultProvider =
     availability: stale ? Availability.stale : partial ? Availability.partial : Availability.available,
     reason: inputs.weatherGuidance?.reason ?? zone.reason,
   );
+});
+
+/// The selected night's samples: the member of [skySamplesResultFamily] for the observer's selected frame.
+final FutureProvider<CurrentInput<SkySampleSet>> skySamplesResultProvider =
+    FutureProvider<CurrentInput<SkySampleSet>>((Ref ref) async {
+  final DateTime? frame = ref.watch(selectedNightFrameProvider);
+  if (frame == null) return const CurrentInput<SkySampleSet>.pending(null);
+  return ref.watch(skySamplesResultFamily(frame).future);
 });
 
 SkyCloudOmission _omissionOf(InputLimitation limitation) => switch (limitation) {
@@ -362,13 +397,14 @@ class _NightInputs {
   final double? elevation;
 }
 
-/// The one gathering order of the night's inputs for [skyVerdictResultProvider] and
-/// [skySamplesResultProvider], so the two read the same night, zone, weather, air quality, solar flux,
+/// The one gathering order of the night's inputs for [skyVerdictResultFamily] and
+/// [skySamplesResultFamily], so the two read the same night, zone, weather, air quality, solar flux,
 /// Moon phase and curves and cannot disagree about any of them. With [weatherRequired] a weather limit
 /// stops the gathering together with a zone limit (the verdict); without it only a zone limit stops it
 /// and the weather is left to the caller, hour by hour.
 Future<_NightInputs> _gatherNightInputs(
   Ref ref, {
+  required DateTime frameDate,
   required ObserverInputKey nightKey,
   required AstronomyObserverSite site,
   required bool weatherRequired,
@@ -380,7 +416,7 @@ Future<_NightInputs> _gatherNightInputs(
   const _NightInputs pending = _NightInputs.stopped(_Stop.pending());
 
   // The night first: it fixes the hours every other input is checked for.
-  final CurrentInput<AstronomyOutcome<ObservingNight>> night = await ref.watch(nightPlotResultProvider.future);
+  final CurrentInput<AstronomyOutcome<ObservingNight>> night = await ref.watch(nightPlotResultFamily(frameDate).future);
   if (night.key != nightKey) return pending;
   final NightInterval observingNight;
   switch (night.value) {
@@ -444,10 +480,10 @@ Future<_NightInputs> _gatherNightInputs(
     ));
   }
 
-  // The Moon's phase is geocentric: its own key (the selected UTC hour) and
-  // its own reason. A failed phase is never a new Moon.
-  final CurrentInput<MoonPhaseInfo> phase = await ref.watch(moonPhaseResultProvider.future);
-  if (phase.key != ref.read(moonPhaseInputKeyProvider)) return pending;
+  // The Moon's phase is geocentric: its own key (the selected UTC hour for the selected night, the
+  // night's 22:00 anchor for any other) and its own reason. A failed phase is never a new Moon.
+  final CurrentInput<MoonPhaseInfo> phase = await ref.watch(nightMoonPhaseFamily(frameDate).future);
+  if (phase.key != ref.read(nightMoonPhaseInputKeyFamily(frameDate))) return pending;
   final MoonPhaseInfo? illumination = phase.value;
   if (illumination == null) {
     return withheld(phase.error, astronomyLimitOf(phase.error, input: GuidanceInput.moonPhase),
