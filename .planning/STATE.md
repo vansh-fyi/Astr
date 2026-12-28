@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 19
 current_phase_name: Forecast and migrated-screen acceptance
-current_plan: 2
+current_plan: 3
 status: executing
-stopped_at: Completed 19-01-PLAN.md
-last_updated: "2026-12-28T04:06:07.425Z"
+stopped_at: Completed 19-02-PLAN.md
+last_updated: "2026-12-28T04:16:37.261Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 19 execution started
-state_head: 2b77a72247278dc742523cf59a0c85ea0d3ddae4
+state_head: 5acd71562930a98d21b78b4f530d610aab0ba8b8
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 185
-  completed_plans: 151
+  completed_plans: 152
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 2
+Current Plan: 3
 Total Plans in Phase: 35
 Phase: 19 (Forecast and migrated-screen acceptance) — EXECUTING
-Plan: 2 of 35
+Plan: 3 of 35
 Status: Ready to execute
 Last activity: 2026-12-28 — Phase 19 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
@@ -204,6 +204,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 18 P20 | 17 min | 3 tasks | 8 files |
 | Phase 18 P21 | 100 min | 3 tasks | 12 files |
 | Phase 19 P01 | 15 min | 3 tasks | 14 files |
+| Phase 19 P02 | 55 min | 3 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -450,6 +451,7 @@ Recent decisions affecting current work:
 - [Phase 18]: 18-21: the detail position and sections families are keyed on CatalogueObjectKey (id, type, name, magnitude, ra, dec, solar-system marker); CelestialObject equality by id is unchanged
 - [Phase 18]: 18-21: the visibility key's sky part is a SHA-256 digest of the sky's content; the detail snapshot budget is UTF-8 bytes and a time more than 5 minutes ahead of the clock is expired (unmeasured proposal)
 - [Phase 19]: 19-01: one shared observing-night range (kObservingNightRangeDays=10, observingNightBounds) and a context-level clamp (D-11, D-12, D-13); no widget clamps on its own
+- [Phase 19]: 19-02: AstrRowVisibility.tone, titleMaxLines and AstrGlassTile.decorative are option extensions defaulting to today's behaviour; the caller supplies the visibility tone from CatalogueVisibilityTag.tone
 
 ### Pending Todos
 
@@ -514,8 +516,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-28T04:06:07.262Z
-Stopped at: Completed 19-01-PLAN.md
+Last session: 2026-12-28T04:16:37.088Z
+Stopped at: Completed 19-02-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
