@@ -608,7 +608,7 @@ Plans:
 **Existing-plan mapping:** B5 remaining legacy cleanup; C2/C3/C5–C7 acceptance
 **Depends on:** Phases 10–18 for final integrated acceptance
 **Requirements:** UX-01, UX-02, UX-03
-**Plans:** 27/35 plans executed in 12 waves. Owner gates (checkpoint decisions, the Python tool install and the meteor-source clearance) sit inside the plans they affect and are recorded in 19-OWNER-DECISIONS.md.
+**Plans:** 28/35 plans executed in 12 waves. Owner gates (checkpoint decisions, the Python tool install and the meteor-source clearance) sit inside the plans they affect and are recorded in 19-OWNER-DECISIONS.md.
 
 Plans:
 **Wave 1**
@@ -653,7 +653,7 @@ Plans:
 
 **Wave 8** *(blocked on Wave 7 completion)*
 - [ ] 19-19-PLAN.md — Forecast on the night-keyed model and removal of the star-rating path (wave 8)
-- [ ] 19-34-PLAN.md — Solar eclipse local contacts, rating and registration (wave 8)
+- [x] 19-34-PLAN.md — Solar eclipse local contacts, rating and registration (wave 8)
 - [x] 19-24-PLAN.md — Home, graphs and Atmospherics acceptance (wave 8)
 
 **Wave 9** *(blocked on Wave 8 completion)*
