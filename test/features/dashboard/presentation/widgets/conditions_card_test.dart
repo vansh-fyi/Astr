@@ -568,7 +568,7 @@ void main() {
   testWidgets('an unsupported date keeps the date and every independent fact, with no Retry',
       (WidgetTester tester) async {
     await pump(tester,
-        selection: FixedObserver(london, date: DateTime.utc(2027, 3, 15, 20), current: false), events: jpl());
+        selection: FixedObserver(london, date: JplOperationCoverage.rotationEndUtc.add(const Duration(days: 2, hours: 20)), current: false), events: jpl());
     await settle(tester);
     onlyTimesOrDashes(tester);
     expect(find.text('--:--'), findsNWidgets(4));

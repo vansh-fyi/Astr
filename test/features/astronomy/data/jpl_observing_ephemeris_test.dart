@@ -158,9 +158,11 @@ void main() {
       final DateTime want = DateTime.parse(events[i]['utc'] as String);
       expect(outcome.value.crossings[i].utc.difference(want).abs(), lessThan(const Duration(seconds: 5)));
     }
+    // A local civil day that starts before the end is partly supported, so the
+    // refused day is the one after the end whichever offset Greenwich keeps.
     final AstronomyOutcome<DailyAstronomyEvents> cutoff = await service.dailyEvents(
       body: CelestialBody.sun,
-      instant: JplOperationCoverage.rotationEndUtc,
+      instant: JplOperationCoverage.rotationEndUtc.add(const Duration(days: 2)),
       site: _greenwich,
     );
     expect(

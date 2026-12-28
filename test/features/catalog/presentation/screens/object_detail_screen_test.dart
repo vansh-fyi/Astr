@@ -27,6 +27,7 @@ import 'package:astr/core/engine/ephemeris/topocentric.dart';
 import 'package:astr/core/providers/astronomy_observer_site_provider.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/data/jpl_operation_coverage.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
@@ -803,7 +804,8 @@ void main() {
       await pump(tester,
           object: sirius,
           state: const ObjectDetailState(object: sirius),
-          selection: FixedObserver(greenwich, date: DateTime.utc(2027, 3, 15, 20), current: false),
+          // Two days past the end of the Earth-rotation dates.
+          selection: FixedObserver(greenwich, date: JplOperationCoverage.rotationEndUtc.add(const Duration(days: 2, hours: 20)), current: false),
           ephemeris: jpl());
       await settle(tester);
       expect(find.descendant(of: find.byType(AstrEventTimes), matching: find.text('--:--')), findsNWidgets(2));

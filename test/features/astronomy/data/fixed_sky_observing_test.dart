@@ -380,7 +380,7 @@ void main() {
     expect(await sut.fixedSkyTrajectory(input: arcturus, start: last, end: ceiling, site: site),
         _unsupported<AstronomyTrajectory>());
     expect(
-        await sut.fixedSkyDailyEvents(input: arcturus, instant: ceiling.add(const Duration(hours: 12)), site: site),
+        await sut.fixedSkyDailyEvents(input: arcturus, instant: ceiling.add(const Duration(days: 2)), site: site),
         _unsupported<DailyAstronomyEvents>());
   });
 
@@ -527,7 +527,8 @@ void main() {
       final Observer observer = Observer();
       final ProviderContainer scope = container(observer);
       await scope.read(astrContextProvider.future);
-      observer.select(date: DateTime.utc(2027, 3, 5, 9));
+      // A morning two days past the end: its whole local day is beyond the limit.
+      observer.select(date: JplOperationCoverage.rotationEndUtc.add(const Duration(days: 2, hours: 9)));
       expect(await providerDay(scope, listed['arcturus']!), _unsupported<DailyAstronomyEvents>());
     });
 

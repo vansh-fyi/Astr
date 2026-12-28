@@ -20,6 +20,7 @@ import 'package:astr/core/engine/ephemeris/leap_seconds.dart';
 import 'package:astr/core/engine/ephemeris/spk_type2.dart';
 import 'package:astr/features/astronomy/data/jpl_astro_engine.dart';
 import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/data/jpl_operation_coverage.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
@@ -745,7 +746,8 @@ void main() {
           name: 'Arcturus',
           star: 'arcturus',
           placeId: 'sydney',
-          utc: DateTime.utc(2027, 3, 1, 22)),
+          // Two days past the end of the Earth-rotation dates, as before.
+          utc: JplOperationCoverage.rotationEndUtc.add(const Duration(days: 2, hours: 22))),
       await _fixedSky(sut, kernel,
           key: 'deep-sky',
           label: 'Deep sky',

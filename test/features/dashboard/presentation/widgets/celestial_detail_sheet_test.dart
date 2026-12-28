@@ -18,6 +18,7 @@ import 'package:astr/core/engine/ephemeris/spk_type2.dart';
 import 'package:astr/core/providers/astronomy_observer_site_provider.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/data/jpl_operation_coverage.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
@@ -38,6 +39,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
 
 import '../../../catalog/presentation/screens/object_detail_screen_test.dart'
     show FakeObjectDetailNotifier;
@@ -429,14 +431,20 @@ void main() {
 
     testWidgets('a date past the qualified range on the production adapter keeps the sheet, with no Retry',
         (WidgetTester tester) async {
-      await host(tester, () async => <String, DateTime?>{'transit': DateTime.utc(2027, 3, 15, 12)},
-          selection: FixedObserver(greenwich, date: DateTime.utc(2027, 3, 15, 20), current: false),
+      // Two days past the end of the Earth-rotation dates.
+      final DateTime past = JplOperationCoverage.rotationEndUtc.add(const Duration(days: 2));
+      // The sheet writes the transit in Greenwich time, which is summer time on this date.
+      final tz.TZDateTime transit = tz.TZDateTime.from(past.add(const Duration(hours: 12)), tz.getLocation('Europe/London'));
+      final String transitText =
+          '${transit.hour.toString().padLeft(2, '0')}:${transit.minute.toString().padLeft(2, '0')}';
+      await host(tester, () async => <String, DateTime?>{'transit': past.add(const Duration(hours: 12))},
+          selection: FixedObserver(greenwich, date: past.add(const Duration(hours: 20)), current: false),
           events: JplObservingEphemeris(loadKernel: () async => kernel));
       await settle(tester);
       expect(inTimes(find.text('--:--')), findsNWidgets(4));
       expect(note(tester), 'Rise and set times not supported for this date');
       expect(retry(), findsNothing);
-      expect(find.text('12:00'), findsOneWidget, reason: 'the object transit stays');
+      expect(find.text(transitText), findsOneWidget, reason: 'the object transit stays');
     });
 
     testWidgets('a verified height requirement is local and keeps the object readouts',

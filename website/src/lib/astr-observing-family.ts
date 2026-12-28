@@ -84,7 +84,7 @@ const RADIANS_PER_MAS = Math.PI / (180 * 3600 * 1000);
 
 /** The first and the first excluded instant of the qualified Earth-rotation dates. */
 const ROTATION_START = Date.UTC(2000, 0, 1);
-const ROTATION_END = Date.UTC(2027, 1, 27);
+const ROTATION_END = Date.UTC(2027, 4, 20);
 
 const norm = (v: number[]): number => Math.hypot(v[0], v[1], v[2]);
 

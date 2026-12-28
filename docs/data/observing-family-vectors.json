@@ -134,10 +134,10 @@
       "label": "Unsupported date",
       "name": "Arcturus",
       "identifier": "HIP 69673",
-      "inputs": "ICRS · epoch J1991.25 · 1 Mar 2027 22:00 UTC · Sydney",
+      "inputs": "ICRS · epoch J1991.25 · 22 May 2027 22:00 UTC · Sydney",
       "operation": "fixedSky",
       "fixture": "fixed-sky-sofa",
-      "utc": "2027-03-01T22:00:00.000Z",
+      "utc": "2027-05-22T22:00:00.000Z",
       "site": {
         "name": "Sydney",
         "latitudeDegrees": -33.8568,
