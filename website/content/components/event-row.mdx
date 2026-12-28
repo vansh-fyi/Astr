@@ -1,0 +1,61 @@
+export const meta = {
+  title: "Event row", group: "Components",
+  description: "One event of the sky as a static card row: a round event-type mark, the name wrapping in full, then exactly one line. An informational event shows its time; a rateable event shows its visibility tag and viewing window. A map button appears only when the event has an object.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="event-row" values={{ state: "informational", map: false }} /><ComponentPreview name="event-row" values={{ state: "rateable" }} /><ComponentPreview name="event-row" values={{ state: "pending" }} /><ComponentPreview name="event-row" values={{ state: "no-clouds" }} /><ComponentPreview name="event-row" values={{ state: "too-cloudy", map: false }} /><ComponentPreview name="event-row" values={{ state: "rateable", longName: true, narrow: true }} /><ComponentPreview name="event-row" values={{ state: "rateable", longName: true, large: true }} /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="event-row" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_event.dart" symbols={["AstrEventRow"]} />}>
+<ReactExcerpt file="src/components/app/app-event.tsx" symbols={["AppEventRow"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-event-row", ".app-event-row .app-row-lead > .app-tile", ".app-row-lead"]} />
+</CodeTabs>
+Every event, name, time and window in the previews is made up to show the layout. Nothing is observed, no ephemeris, forecast or place is behind a row and no event is being judged. The row draws what the screen gives it: the screen decides whether an event is informational or rateable from the type's own rule, builds the words and the tag tone, and the row never computes, compares or rounds anything. The glyph is a parameter, not part of the row: the previews use a few Tabler glyphs as examples, and which glyph an event type takes is the screen's choice.
+
+The row is one static card, the material of the [List row](/components/list-row), and is never a button: it has no hover, no press and no focus ring, and its leading mark and its text are not controls. Left to right it holds the round mark, the copy, and, only when the event has an object, the map button. The copy is the event name wrapping in full (`titleMaxLines` null on the list row, so at 200 percent text and at the narrowest width the row grows taller and nothing is cut or scrolls sideways) and then exactly one line. The row says each thing once.
+
+The line is one of two kinds. An informational event, such as an equinox, shows its event time only, with no tag. A rateable event shows its visibility tag in the existing Objects vocabulary (Excellent, Good, Fair, Poor, Very poor, Not visible, Too cloudy, Ended) followed by its viewing window as `from 21:40`, `until 04:02` or `ended 04:02`, and an optional note such as Clouds not included. The tag is the [Pill](/components/pill) in the list row's visibility slot, named by its words, never by colour alone. Its tone is supplementary: the screen reads it from the one Objects word-to-tone mapping and passes it in, so the row holds no mapping of its own and the tag reads the same under the red night-vision overlay. A state with no verdict yet is the quiet info pill, Checking visibility. The row never shows both a time and a tag.
+
+When the event itself happens is not shown on a rateable row: it shows the viewing window only, so a viewer who wants the exact instant of a conjunction opens the object. This is the owner's decision. Times are written in 24-hour form, such as 16:01 or 21:40, like every other time in Astr, and that too is the owner's decision. They are the observer's local time; an event whose time zone cannot be resolved shows no time at all, never a device or UTC time.
+
+The leading mark is the [Icon tile](/components/icon-tile) in its decorative form: a round tile at its default 55 holding one glyph, at full strength, drawn in its default deep space tone. It is a mark and not a control: it is hidden from assistive technology and has no states. The type of an event is carried by the shape of the glyph and by the name, never by hue.
+
+The map button is the one control. It is a small [Icon tile](/components/icon-tile) at 34 holding the map glyph, inside the invisible 55 hit area of [Focus and hit targets](/components/focus-and-hit-targets), at the end of the row. It is named Show on Sky Map followed by the event name, such as Show on Sky Map, Moon and Jupiter conjunction, so a screen reader hears one named control per row. It appears only when the event has an associated object: an event with none draws no button and no placeholder, and the row is as wide as it was. The row only reports the press; the screen decides whether the Sky Map holds the object or a message explains why not.
+
+The six states of the examples are separate: informational, rateable, pending, weather not included, too cloudy and a long name. Pending, weather not included and too cloudy are the three words the Objects rows already use. A rateable event whose clouds are not part of its tag says so in its note, and a tag with no window draws no window.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["name", "name", "The event name. It wraps in full and is never cut. Required."],
+  ["glyph", "glyph", "The event-type mark inside the round tile (a glyph name in React, an IconData such as TablerIcons.moon in Flutter). Required; the set of glyphs belongs to the screen."],
+  ["time", "time", "The event time of an informational event, in 24-hour local time. Omitted for a rateable event; omitted and null for an event with no resolvable time. Never given together with the visibility."],
+  ["visibility: { label, window, note, quiet, spoken, tone }", "visibility: AstrRowVisibility(label, window:, note:, quiet:, spoken:, tone:)", "The tag, local window and note of a rateable event, exactly as the [List row](/components/list-row) visibility slot takes them. The tone comes from the caller's one Objects mapping. Omitted for an informational event."],
+  ["hasMap = false, onMap", "onShowOnMap", "The map button. React draws it when hasMap is true and calls onMap; Flutter draws it when onShowOnMap is not null and calls it. Absent draws no button and no placeholder."],
+  ["mapLabel = Show on Sky Map", "mapLabel = 'Show on Sky Map'", "The words before the event name in the map button's accessible name."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Material and row states", ".app-list-row (static, no press): sheen, fill, --hair edge, --spacing-f13 radius, f13 by f8 padding", "AstrListRow without onPressed (astrGlassSurface, AstrRadius.f13, AstrSpace.f13, f8)", "Not used by a screen yet"],
+  ["Name", ".app-heading with the clamp lifted (.is-full)", "AstrText.heading, titleMaxLines null", "Not used by a screen yet"],
+  ["Event time", ".app-label-sm with the clamp lifted", "AstrText.labelSm, subtitleMaxLines null", "Not used by a screen yet"],
+  ["Visibility tag, window and note", ".app-row-visibility, indented by --spacing-f55 plus --spacing-f13; the pill and .app-label-sm", "AstrRowVisibility; AstrPill, AstrText.labelSm; indent AstrSize.mark plus AstrSpace.f13", "Not used by a screen yet; the Objects rows draw the same tag"],
+  ["Leading mark", ".app-row-lead (--spacing-f55 square) holding .app-tile.is-decorative, made round by .app-event-row (--radius-full)", "AstrGlassTile(round: true, decorative: true), AstrTileSize.md (55), in an AstrSize.mark square", "Not used by a screen yet"],
+  ["Map button", ".app-tile.is-sm (--spacing-f34) in .app-hit-target (--spacing-f55 minimum)", "AstrGlassTile(size: AstrTileSize.sm) in AstrHitTarget, AstrSize.touchTarget (55)", "The object detail's Show on Sky Map is a glass button; no tile yet"],
+  ["Map glyph", "map (Tabler 3.56.0 outline)", "TablerIcons.map", "Show on Sky Map on the object detail"],
+  ["Gap between mark and copy", "--spacing-f13", "AstrSpace.f13", "Not used by a screen yet"],
+  ["Time and window format", "24-hour local time, such as 21:40", "the caller's strings", "Every other time in the app"],
+]} /></DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
+
+<DocTiming
+  note="The row is static and nothing in it moves by itself. Only the map button moves, and it follows [Pressable](/components/pressable):"
+  rows={[
+    { moves: "Hover lift and press squeeze of the map button, and their release", step: "f13", curve: "orbit-out" },
+    { moves: "Glow of the map button on hover and press", step: "f21", curve: "orbit-out" },
+  ]}
+  reduced="Reduced motion removes the map button's lift and squeeze and keeps its glow. The row and its mark never move."
+/>
+
+A row appears with its list and never animates in, so nothing moves under a finger.
+
+</DocSection>

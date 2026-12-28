@@ -27,7 +27,7 @@ The Disclosure control shows a likely visible pass, one that is sunlit for part 
   ["title, subtitle", "title, subtitle", "Required heading; optional secondary description."],
   ["titleMaxLines = 1", "titleMaxLines = 1", "How many lines the title may take, then an ellipsis. Null shows every line, for a name that must never be cut."],
   ["subtitleMaxLines = 2", "subtitleMaxLines = 2", "How many lines the subtitle may take, then an ellipsis. Null shows every line, for a sentence that must never be cut."],
-  ["glyph, trailing", "icon or leading; trailing or trailingIcon", "Leading mark and optional trailing content."],
+  ["glyph or leading, trailing", "icon or leading; trailing or trailingIcon", "Leading mark and optional trailing content. In React `leading` is any node held in the same 55 square as the glyph, such as the [Event row](/components/event-row)'s round tile; `glyph` wins when both are given."],
   ["selected", "selected", "Tone edge and wash, reported as selected."],
   ["selectedLabel", "selectedLabel", "Optional pill at the end of a selected row. None by default (nullable in Flutter, absent in React)."],
   ["tone, disabled, onClick", "tone, enabled, onPressed, onLongPress", "Colour tone, availability and actions."],

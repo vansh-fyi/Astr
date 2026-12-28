@@ -89,12 +89,13 @@ export type RowVisibility = { label: string; window?: string; note?: string; qui
  * The title shows up to `titleMaxLines` lines, one by default; null shows every line, for a name that must never be cut (an event name).
  * The subtitle shows up to `subtitleMaxLines` lines, two by default; null shows every line, for a sentence that must never be cut at large text.
  * `spokenSubtitle` is heard in place of the subtitle, for units and compass points in full.
+ * `leading` is a mark at the start in place of `glyph`, held in a 55 square (a decorative round icon tile, as the event row draws); `glyph` wins when both are given.
  * `visibility` is the optional visibility slot under the identity (see RowVisibilityTag): one tag pill and a separate local window on a line as wide as the row, indented past the glyph, so the row keeps its trailing magnitude and chevron without narrowing it.
  * A defined `expanded` makes the row a disclosure: it reports aria-expanded, draws its own chevron, shows the whole subtitle, and is
  * named `label` with its own words as the description. `detailsId` names the element it controls while that element is drawn.
  */
-export function AppListRow({ title, titleMaxLines = 1, subtitle, subtitleMaxLines = 2, spokenSubtitle, visibility, glyph, trailing, selected, selectedLabel, disabled, tone = "deep-space", expanded, label, detailsId, onClick }: {
-  title: string; titleMaxLines?: number | null; subtitle?: string; subtitleMaxLines?: number | null; spokenSubtitle?: string; visibility?: RowVisibility; glyph?: GlyphName; trailing?: ReactNode; selected?: boolean; selectedLabel?: string; disabled?: boolean; tone?: Tone; expanded?: boolean; label?: string; detailsId?: string; onClick?: () => void;
+export function AppListRow({ title, titleMaxLines = 1, subtitle, subtitleMaxLines = 2, spokenSubtitle, visibility, glyph, leading, trailing, selected, selectedLabel, disabled, tone = "deep-space", expanded, label, detailsId, onClick }: {
+  title: string; titleMaxLines?: number | null; subtitle?: string; subtitleMaxLines?: number | null; spokenSubtitle?: string; visibility?: RowVisibility; glyph?: GlyphName; leading?: ReactNode; trailing?: ReactNode; selected?: boolean; selectedLabel?: string; disabled?: boolean; tone?: Tone; expanded?: boolean; label?: string; detailsId?: string; onClick?: () => void;
 }) {
   const copyId = useId();
   const disclosure = expanded !== undefined;
@@ -108,7 +109,7 @@ export function AppListRow({ title, titleMaxLines = 1, subtitle, subtitleMaxLine
   const end = trailing || (selected && selectedLabel) || disclosure;
   // A --:-- in the title moves to the next line whole, never split at its hyphens.
   const heading = title.split("--:--").flatMap((part, index) => index ? [<span key={index} className="app-nowrap">--:--</span>, part] : [part]);
-  const body = <>{glyph && <span className="app-row-mark"><Glyph name={glyph} /></span>}<span id={copyId} className="app-row-copy"><span className={headingClass} style={headingStyle}>{heading}</span>{subtitle && <span className={subtitleClass} style={subtitleStyle}>{words}</span>}</span>{end && <span className="app-row-end">{trailing}{selected && selectedLabel && <AppPill text={selectedLabel} />}{disclosure && <Glyph name={expanded ? "chevron-up" : "chevron-down"} />}</span>}{visibility && <RowVisibilityTag {...visibility} indented={Boolean(glyph)} />}</>;
+  const body = <>{glyph ? <span className="app-row-mark"><Glyph name={glyph} /></span> : leading && <span className="app-row-lead">{leading}</span>}<span id={copyId} className="app-row-copy"><span className={headingClass} style={headingStyle}>{heading}</span>{subtitle && <span className={subtitleClass} style={subtitleStyle}>{words}</span>}</span>{end && <span className="app-row-end">{trailing}{selected && selectedLabel && <AppPill text={selectedLabel} />}{disclosure && <Glyph name={expanded ? "chevron-up" : "chevron-down"} />}</span>}{visibility && <RowVisibilityTag {...visibility} indented={Boolean(glyph || leading)} />}</>;
   const rowClass = visibility ? "app-list-row has-visibility" : "app-list-row";
   return onClick
     ? <AppPressable className={rowClass} tone={tone} aria-pressed={selected} aria-expanded={expanded} aria-controls={detailsId} aria-label={label} aria-describedby={label ? copyId : undefined} disabled={disabled} onClick={onClick}>{body}</AppPressable>

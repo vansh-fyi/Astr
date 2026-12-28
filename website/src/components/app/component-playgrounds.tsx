@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Config, Values } from "./playground";
-import { AppButton, AppIconTile, Glyph } from "./app-icons";
+import { AppButton, AppIconTile, Glyph, type GlyphName } from "./app-icons";
 import { AppChoiceGroup, AppDisclosureRow, AppHitTarget, AppFocusRing, AppHourlyList, AppListRow, AppPill, AppPressable, AppRatingBars, AppReadout, AppReadoutGrid, AppScreen, AppScreenHeader, AppSectionHeader, AppSpinner, AppTheme, type AppHour, type ReadoutState, type RowVisibility, type SpinnerShape } from "./app-foundations";
 import { AppDialog, AppSheet, AppStatus, AppToast, type StatusKind } from "./app-feedback";
 import { AppGraphChrome } from "./app-graph-chrome";
@@ -11,6 +11,7 @@ import { AppNightCalendarPreview } from "./app-night-calendar";
 import { AppStartup } from "./app-widgets";
 import { AppSkyCompassExample, AppSkyMapCanvas, AppSkyMapHeaderExample, AppSkyPathPanelExample } from "./app-sky-map";
 import { AppGuidanceCardExample, GUIDANCE_CASES } from "./guidance-example";
+import { AppEventRow } from "./app-event";
 import { AppScopeLineExample, AppSearchGroupExample, SCOPE_NOTES, SCOPE_WORDS, SEARCH_CASES } from "./search-example";
 import { dartTone, TIME, TONE_LABEL, type PillTone, type Tone } from "./tokens";
 
@@ -411,6 +412,47 @@ const guidanceFlutter = (v: Values) => {
   return `// Made-up values, not a prediction.\n${sizedDart(`AstrGuidanceCard(\n  ${lines.join("\n  ")}\n)`, v)}`;
 };
 
+/**
+ * Made-up events for the Event row page: no ephemeris, place or forecast is behind them, and the glyphs are examples (which
+ * glyph an event type takes is the screen's choice). The preview and both code tabs are built from this one table. The tag
+ * tones are the ones the app reads from its Objects verdict mapping; the row never decides a tone. Times are 24-hour.
+ */
+type EventCase = { name: string; glyph: GlyphName; dartGlyph: string; time?: string; visibility?: RowVisibility };
+const EVENT_NAMES = { short: "Moon and Jupiter conjunction", long: "Moon and Venus close approach, low in the south-west with the Moon below the horizon for most of the night" };
+const EVENT_CASES: Record<string, EventCase> = {
+  informational: { name: "March equinox", glyph: "calendar", dartGlyph: "TablerIcons.calendar", time: "16:01" },
+  rateable: { name: EVENT_NAMES.short, glyph: "moon", dartGlyph: "TablerIcons.moon", visibility: { label: "Good", window: "from 21:40", tone: "deep-space" } },
+  pending: { name: EVENT_NAMES.short, glyph: "moon", dartGlyph: "TablerIcons.moon", visibility: { label: "Checking visibility", quiet: true } },
+  "no-clouds": { name: EVENT_NAMES.short, glyph: "moon", dartGlyph: "TablerIcons.moon", visibility: { label: "Good", window: "from 21:40", note: "Clouds not included", tone: "deep-space" } },
+  "too-cloudy": { name: "Mars opposition", glyph: "planet", dartGlyph: "TablerIcons.planet", visibility: { label: "Too cloudy" } },
+};
+const eventCase = (v: Values): EventCase => {
+  const base = EVENT_CASES[String(v.state)] ?? EVENT_CASES.informational;
+  return v.longName ? { ...base, name: EVENT_NAMES.long } : base;
+};
+const eventMap = (v: Values) => v.map !== false;
+function EventPreview({ values }: { values: Values }) {
+  const c = eventCase(values);
+  return sized(<div className="app-ui app-disclosure">
+    <p className="app-label-sm">Made-up event, not a prediction</p>
+    <AppEventRow name={c.name} glyph={c.glyph} {...(c.visibility ? { visibility: c.visibility } : { time: c.time })} hasMap={eventMap(values)} />
+  </div>, values);
+}
+const eventReact = (v: Values) => {
+  const c = eventCase(v);
+  const fields = c.visibility ? [`label: ${jsString(c.visibility.label)}`, c.visibility.window && `window: ${jsString(c.visibility.window)}`, c.visibility.note && `note: ${jsString(c.visibility.note)}`, c.visibility.quiet && "quiet: true", c.visibility.tone && `tone: ${jsString(c.visibility.tone)}`].filter(Boolean).join(", ") : "";
+  const lines = [`name=${jsString(c.name)}`, `glyph="${c.glyph}"`, c.visibility ? `visibility={{ ${fields} }}` : `time=${jsString(c.time ?? "")}`];
+  if (eventMap(v)) lines.push("hasMap", "onMap={showOnSkyMap}");
+  return `// Made-up values, not a prediction.\n${sizedReact(`<AppEventRow\n  ${lines.join("\n  ")}\n/>`, v)}`;
+};
+const eventFlutter = (v: Values) => {
+  const c = eventCase(v);
+  const fields = c.visibility ? [dartString(c.visibility.label), c.visibility.window && `window: ${dartString(c.visibility.window)}`, c.visibility.note && `note: ${dartString(c.visibility.note)}`, c.visibility.quiet && "quiet: true", c.visibility.tone && `tone: AstrTone.${dartTone(c.visibility.tone)}`].filter(Boolean).join(", ") : "";
+  const lines = [`name: ${dartString(c.name)},`, `glyph: ${c.dartGlyph},`, c.visibility ? `visibility: const AstrRowVisibility(${fields}),` : `time: ${dartString(c.time ?? "")},`];
+  if (eventMap(v)) lines.push("onShowOnMap: showOnSkyMap,");
+  return `// Made-up values, not a prediction.\n${sizedDart(`AstrEventRow(\n  ${lines.join("\n  ")}\n)`, v)}`;
+};
+
 const legendItems: { label: string; kind: LegendKind }[] = [
   { label: "Cloud", kind: "cloud" }, { label: "Moon", kind: "moon" }, { label: "Prime view", kind: "prime" }, { label: "Now", kind: "now" }, { label: "Moon rise", kind: "rise" }, { label: "Object", kind: "object" },
 ];
@@ -497,6 +539,16 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
     preview: (v) => <AppScopeLineExample key={`${v.scope}-${v.note}-${v.large}-${v.narrow}`} scope={String(v.scope)} note={String(v.note)} large={Boolean(v.large)} narrow={Boolean(v.narrow)} />,
     react: (v) => sizedReact(`<AppScopeLine\n  text=${jsString(SCOPE_WORDS[String(v.scope)])}${scopeNote(v) ? `\n  note=${jsString(scopeNote(v).text)}\n  spokenNote=${jsString(scopeNote(v).spoken)}` : ""}\n/>`, v),
     flutter: (v) => sizedDart(`AstrScopeLine(\n  ${dartString(SCOPE_WORDS[String(v.scope)])}${scopeNote(v) ? `,\n  note: ${dartString(scopeNote(v).text)},\n  spokenNote: ${dartString(scopeNote(v).spoken)},` : ","}\n)`, v),
+  },
+  "event-row": {
+    controls: [
+      { kind: "segment", key: "state", label: "Event", options: [{ value: "informational", label: "Informational" }, { value: "rateable", label: "Rateable" }, { value: "pending", label: "Pending" }, { value: "no-clouds", label: "Clouds not included" }, { value: "too-cloudy", label: "Too cloudy" }] },
+      { kind: "toggle", key: "map", label: "Map button" }, { kind: "toggle", key: "longName", label: "Long name" }, { kind: "toggle", key: "large", label: "Large text" }, { kind: "toggle", key: "narrow", label: "Narrow column" },
+    ],
+    initial: { state: "rateable", map: true, longName: false, large: false, narrow: false }, column: true,
+    preview: (v) => <EventPreview key={`${v.state}-${v.map}-${v.longName}-${v.large}-${v.narrow}`} values={v} />,
+    react: eventReact,
+    flutter: eventFlutter,
   },
   "guidance-card": {
     controls: [

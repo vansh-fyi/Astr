@@ -623,6 +623,8 @@
 .app-row-end > .app-glyph { width: var(--spacing-f13); height: var(--spacing-f13); stroke: var(--c-muted); }
 .app-row-mark { flex: none; width: var(--spacing-f55); height: var(--spacing-f55); display: grid; place-items: center; color: var(--tone, var(--c-accent)); }
 .app-row-mark svg { width: var(--spacing-f21); height: var(--spacing-f21); }
+/* A mark at the start of a row that is not a bare glyph (AstrListRow.leading), such as the event row's round tile: held in the same 55 square as .app-row-mark and drawn at its own size. */
+.app-row-lead { flex: none; width: var(--spacing-f55); height: var(--spacing-f55); display: grid; place-items: center; }
 /* A list row with details that show and hide in place: the row, the details, then the one note, f8 apart. The note pill is centred, as under the event times. */
 .app-nowrap { white-space: nowrap; }
 .app-disclosure { display: grid; gap: var(--spacing-f8); width: 100%; min-width: 0; }
@@ -651,6 +653,9 @@
 .app-guidance > .app-body { color: var(--c-text); overflow-wrap: break-word; }
 .app-guidance-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-f8) var(--spacing-f13); min-width: 0; }
 .app-guidance-note > .app-zone-pill { min-width: 0; max-width: 100%; }
+/* The event row (AstrEventRow): a static list row whose leading mark is a decorative icon tile made fully round, as the nav bar's centre action is. Everything else is the list row, the tag pill and the tile's own roles. */
+.app-event-row { width: 100%; min-width: 0; }
+.app-event-row .app-row-lead > .app-tile { border-radius: var(--radius-full); }
 .app-choice-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-f8); max-width: 100%; }
 .app-choice-group.is-scroll { flex-wrap: nowrap; overflow-x: auto; }
 .app-choice-group.is-scroll > * { flex: none; }
