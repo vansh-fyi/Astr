@@ -67,7 +67,7 @@ class EventsOfToday extends ConsumerWidget {
     final List<AstrEventGroup> groups = <AstrEventGroup>[
       if (night.rows.isNotEmpty)
         AstrEventGroup(rows: <Widget>[
-          for (final EvaluatedEvent row in night.rows) _rowOf(eventRowContent(row, observer, now)),
+          for (final EvaluatedEvent row in night.rows) eventRowWidget(context, eventRowContent(row, observer, now)),
         ]),
     ];
     if (night.noNight) {
@@ -79,11 +79,4 @@ class EventsOfToday extends ConsumerWidget {
     }
     return AstrEventList(title: title, state: AstrEventListState.events, groups: groups);
   }
-
-  Widget _rowOf(EventRowContent content) => AstrEventRow(
-        name: content.name,
-        glyph: content.glyph,
-        time: content.time,
-        visibility: content.visibility,
-      );
 }

@@ -113,6 +113,22 @@ void main() {
       expect(find.text('23:00'), findsNothing, reason: 'the occurrence time is not repeated on a rateable row');
     });
 
+    testWidgets('a row with an object has the map control and a row with none has no control (D-15)',
+        (WidgetTester tester) async {
+      final SemanticsHandle handle = tester.ensureSemantics();
+      await pumpHome(
+          tester,
+          rigFor(
+              FakeEventSource(<CelestialEvent>[conjunction(), informational('September equinox', _utc(11, 22))]),
+              extra: <Override>[zoneFollowsPlace]));
+
+      expect(rows(), findsNWidgets(2));
+      expect(find.bySemanticsLabel('Show on Sky Map, Mars and Jupiter'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Show on Sky Map, September equinox')), findsNothing,
+          reason: 'an event with no associated object draws no control');
+      handle.dispose();
+    });
+
     testWidgets('a night with no opportunity reads Not visible with its mapped tone', (WidgetTester tester) async {
       await pumpHome(
           tester,

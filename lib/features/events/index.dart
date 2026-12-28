@@ -15,8 +15,9 @@
 /// `eventVisibilityStateFamily` (the settled, keyed rating of one event on one night) and the bounded
 /// `EventVisibilityGate`
 ///
-/// **Widgets:** `EventsOfToday` (Home's section) and `eventRowContent`, `eventGlyph`, `eventTimeLine` (one
-/// event as the content of `AstrEventRow`)
+/// **Widgets:** `EventsOfToday` (Home's section) and `eventRowContent`, `eventRowWidget`, `eventGlyph`,
+/// `eventTimeLine` (one event as the content and the row of `AstrEventRow`), with its map control
+/// `eventMapTarget`, `openEventOnMap` and `openMapTarget` (the Map opens by `skyMapHolds`, else one toast)
 ///
 /// **Logic:** frame arithmetic (`EventFrame`, `upcomingFrameDates`),
 /// ownership (`eventsOwnedBy`, `eventFramesOf`) and visibility evaluation
@@ -58,5 +59,8 @@ export 'presentation/providers/events_provider.dart'
         retryEventsOfNight,
         retryEventsOfNightIn,
         upcomingEventsStateProvider;
-export 'presentation/widgets/event_row_model.dart' show EventRowContent, eventGlyph, eventRowContent, eventTimeLine;
+export 'presentation/widgets/event_map_target.dart'
+    show EventMapTarget, eventMapTarget, eventMapTargetOf, kEventMapNameLimit, openEventOnMap, openMapTarget;
+export 'presentation/widgets/event_row_model.dart'
+    show EventRowContent, eventGlyph, eventRowContent, eventRowWidget, eventTimeLine;
 export 'presentation/widgets/events_of_today.dart' show EventsOfToday;
