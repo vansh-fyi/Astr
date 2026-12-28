@@ -26,8 +26,7 @@ import 'package:astr/features/dashboard/presentation/providers/bortle_provider.d
 import 'package:astr/features/dashboard/presentation/providers/visibility_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
-import 'package:astr/features/forecast/domain/entities/daily_forecast.dart';
-import 'package:astr/features/forecast/presentation/providers/forecast_provider.dart';
+import 'package:astr/features/forecast/presentation/forecast_screen.dart';
 import 'package:astr/features/profile/presentation/providers/settings_provider.dart';
 import 'package:astr/features/profile/presentation/providers/tos_provider.dart';
 import 'package:astr/features/sky_map/sky_map_painter.dart';
@@ -236,13 +235,6 @@ void main() {
           settingsNotifierProvider.overrideWith(MockSettingsNotifier.new),
           tosNotifierProvider.overrideWith(MockTosNotifier.new),
           initializationNotifierProvider.overrideWith(MockInitializationNotifier.new),
-          forecastStateProvider.overrideWithValue(CurrentInput<List<ForecastDayState>>.ready(null, <ForecastDayState>[
-            ForecastDayState(
-                night: DateTime(2026, 11, 2, 22),
-                weather: const CurrentInput<ForecastWeather>.ready(null, ForecastWeather(cloudCover: 10)),
-                moon: const CurrentInput<double>.ready(null, 0),
-                rating: const CurrentInput<int>.ready(null, 5)),
-          ])),
           launchResultProvider.overrideWith((Ref ref) async => const LaunchTimeout()),
         ],
         child: Consumer(
@@ -343,8 +335,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     // Verify Forecast Screen is displayed
-    // The header shows 'Forecast' and '7-Day Outlook'
-    expect(find.text('7-Day Outlook'), findsOneWidget);
+    // The header names the screen and carries no subtitle (owner answer OPEN-1, plan 19-19).
+    expect(find.byType(ForecastScreen), findsOneWidget);
+    expect(find.text('7-Day Outlook'), findsNothing);
 
     // Navigate to Settings (label is "Settings" in nav bar)
     await tester.tap(find.bySemanticsLabel('Settings'));

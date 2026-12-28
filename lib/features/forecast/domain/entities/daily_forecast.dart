@@ -1,13 +1,11 @@
 import 'package:equatable/equatable.dart';
 
-import '../../../../core/data/data_envelope.dart';
-import '../../../../core/providers/observer_input_provider.dart';
 import '../../../context/domain/entities/observing_night_date.dart';
 
-/// The local hour each forecast night samples, as the forecast always has: the
+/// The local hour a forecast row reads its cloud value at and selects: the
 /// shared [kObservingNightHour], so a Forecast row selects the same night the
-/// top bar names. Phase 19's shared nightly sky-state model replaces this
-/// one-hour sample.
+/// top bar names. The row's state is the whole night's (the night-keyed
+/// family Home reads), not this one-hour sample.
 const int kForecastNightHour = kObservingNightHour;
 
 /// The number of nights the forecast lists, starting at the selected night.
@@ -25,63 +23,4 @@ class ForecastWeather extends Equatable {
 
   @override
   List<Object?> get props => <Object?>[cloudCover, weatherCode];
-}
-
-/// The zone input to the forecast's ratings, as the shared zone guidance
-/// decided it for this place. A withheld zone is a failed or unsupported lookup;
-/// a cell absent from the zone table arrives as a Zone 1 measurement.
-class ForecastZone extends Equatable {
-  /// The zone for this place has not settled.
-  const ForecastZone.pending()
-      : pending = true,
-        visibilityIndex = null,
-        limit = null,
-        availability = null,
-        reason = null;
-
-  /// A valid measurement: its zone index, 1 to 9.
-  const ForecastZone.usable(int this.visibilityIndex, {this.availability, this.reason})
-      : pending = false,
-        limit = null;
-
-  /// The zone withholds the ratings, for [limit].
-  const ForecastZone.withheld(InputLimit this.limit, {this.availability, this.reason})
-      : pending = false,
-        visibilityIndex = null;
-
-  final bool pending;
-  final int? visibilityIndex;
-  final InputLimit? limit;
-
-  /// The zone envelope's availability and reason, kept.
-  final Availability? availability;
-  final FailureReason? reason;
-
-  @override
-  List<Object?> get props => <Object?>[pending, visibilityIndex, limit, availability, reason];
-}
-
-/// One forecast night. Each fact stands on its own and keeps its source's
-/// availability, reason and provenance: the weather at the sampled hour, the
-/// Moon's illuminated fraction and the 1 to 5 rating. The rating depends on
-/// the weather, the Moon and the zone, so it exists only when all three are
-/// valid; otherwise it is pending, or failed with one limit per withholding
-/// input (a failed Moon is the rating's error). A failed or unsupported input is
-/// not a clear sky or a moonless night, and a withheld zone is a failed or
-/// unsupported lookup, not Zone 1.
-class ForecastDayState {
-  const ForecastDayState({
-    required this.night,
-    required this.weather,
-    required this.moon,
-    required this.rating,
-  });
-
-  /// The sampled instant: [kForecastNightHour] at the place, in its time zone.
-  final DateTime night;
-  final CurrentInput<ForecastWeather> weather;
-
-  /// The Moon's illuminated fraction, 0 to 1. A failure is never 0.
-  final CurrentInput<double> moon;
-  final CurrentInput<int> rating;
 }
