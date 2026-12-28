@@ -236,6 +236,19 @@ void main() {
       expect(kMeteorShowersShipped, assetExists);
     });
 
+    test('NOTICE and the declared coverage agree with the flag', () {
+      final String notice = File('NOTICE').readAsStringSync().toLowerCase();
+      final String coverage = File('docs/celestial-events.md').readAsStringSync();
+      if (!kMeteorShowersShipped) {
+        // No cleared source: nothing in NOTICE credits shower data and the document says plainly that none ships.
+        expect(notice, isNot(contains('meteor')));
+        expect(coverage, contains('Meteor showers are not supported by the app'));
+        return;
+      }
+      final MeteorShowerTable table = MeteorShowerTable.parse(File(MeteorShowerTable.asset).readAsStringSync());
+      expect(notice, contains(table.provenance.source.toLowerCase()));
+    });
+
     test('the synthetic fixture is never bundled', () {
       final String pubspec = File('pubspec.yaml').readAsStringSync();
       expect(pubspec, isNot(contains('meteor_showers_test_table')));
