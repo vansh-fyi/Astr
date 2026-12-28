@@ -21,6 +21,7 @@ import '../../dashboard/presentation/providers/weather_provider.dart';
 import '../../dashboard/presentation/widgets/home_sky_hero.dart';
 import '../domain/entities/forecast_night.dart';
 import 'providers/forecast_provider.dart';
+import 'widgets/upcoming_events_section.dart';
 
 /// The Forecast list: one [AstrForecastDayRow] per observing night, each a member of the night-keyed
 /// state Home reads ([forecastNightRowProvider]). A row says the night's sky state and one cause in
@@ -28,7 +29,8 @@ import 'providers/forecast_provider.dart';
 /// one short pill that says why a value is missing (`HomeSkyHero.limitLabel`). A night with usable
 /// weather is pressable and selects its night; a night without it keeps its astronomical state, is a
 /// static row and can never select one. A new place or date shows that selection's rows loading in
-/// the same frame. One shared Retry appears only for a recoverable weather, zone or night limit.
+/// the same frame. After the rows come the Upcoming events of the seven nights after the selected one
+/// ([UpcomingEventsSection], owner answer OPEN-1: days first). One shared Retry appears only for a recoverable weather, zone or night limit.
 class ForecastScreen extends ConsumerStatefulWidget {
   const ForecastScreen({super.key});
 
@@ -182,6 +184,9 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen> {
           if (i > 0) const SizedBox(height: AstrSpace.f8),
           _row(context, nights[i], today),
         ],
+        // The seven nights after Home's selected night, after the day rows (OPEN-1).
+        const SizedBox(height: AstrSpace.f21),
+        const UpcomingEventsSection(),
       ],
     );
   }

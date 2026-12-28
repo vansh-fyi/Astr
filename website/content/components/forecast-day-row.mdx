@@ -35,7 +35,7 @@ The states of the previews are separate. Covered: state, cause and cloud value, 
   ["onClick", "onPressed", "Called when the row is pressed. Absent makes a static row at full strength, so the night cannot be selected; the screen gives it only for a night with weather coverage."],
 ]} /></DocSection>
 <DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
-  ["Material and row states", ".app-list-row (pressable with a callback, static without): sheen, fill, --hair edge, --radius-f13, f13 by f8 padding", "AstrListRow with or without onPressed (astrGlassSurface, AstrRadius.f13, AstrSpace.f13, f8)", "Forecast, the day rows (this component)"],
+  ["Material and row states", ".app-list-row (pressable with a callback, static without): sheen, fill, --hair edge, --radius-f13, f13 by f8 padding", "AstrListRow with or without onPressed (astrGlassSurface, AstrRadius.f13, AstrSpace.f13, f8)", "Forecast, the day rows (this component), above Upcoming events"],
   ["Title", ".app-heading with the clamp lifted (.is-full)", "AstrText.heading, titleMaxLines null", "Forecast, the day rows (this component)"],
   ["Subtitle: date and state, then the cause", ".app-label-sm with the clamp lifted and the line break kept (.app-forecast-row)", "AstrText.labelSm, subtitleMaxLines null", "Forecast, the day rows (this component)"],
   ["Trailing column", ".app-forecast-end, max-width --spacing-f144, children f5 apart", "ConstrainedBox maxWidth AstrSpace.f144, Column spacing AstrSpace.f5", "Forecast, the day rows (this component)"],
