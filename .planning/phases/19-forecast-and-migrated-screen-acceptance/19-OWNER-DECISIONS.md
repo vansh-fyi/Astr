@@ -8,6 +8,9 @@ Ledger of owner answers. Every later gated task in this phase reads its row from
 | OPEN-3 | defaults: occurrence not shown | 19-06 | 2026-12-28 | Owner selected option `defaults` in the 19-06 Task 1 decision dialog (orchestrator AskUserQuestion). A rateable event row shows its visibility tag and viewing window only. |
 | OPEN-5 | defaults: 24-hour times | 19-06 | 2026-12-28 | Same answer. Every event time on the row, the page examples and the tests is written in 24-hour form. |
 | OQ-4A | informational | 19-07 | 2026-12-28 | Owner selected option `informational` in the 19-07 Task 1 decision dialog (orchestrator AskUserQuestion). A Moon phase event is its time only, with no visibility rating; it is built with `CelestialEvent.informational`. Equinoxes and solstices are informational in both options. |
+| OPEN-8 | defaults: per-row note | 19-08 | 2026-12-28 | Owner selected option `defaults` in the 19-08 Task 1 decision dialog (orchestrator AskUserQuestion). A night without usable weather keeps its clear-sky tags with the note Clouds not included on each row (the Phase 18 precedent), not one section pill. |
+| OPEN-9 | defaults: captions approved as written | 19-08 | 2026-12-28 | Same answer. Home empty: No events tonight. Forecast empty: No events in these seven nights. Forecast no-night: The sky does not get dark enough. Home no-night keeps its existing words The sky does not get dark enough tonight. |
+| OPEN-10 | defaults: date column authored by the website page | 19-08 | 2026-12-28 | Same answer. The website page authors the date column's width, letter case and narrow form within tokens and states them as a proposal; the narrow acceptance width is 320 logical pixels. |
 
 ## Notes on EPH-MECHANISM
 
