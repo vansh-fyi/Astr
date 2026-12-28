@@ -185,6 +185,7 @@ void main() {
   setUpAll(tz_data.initializeTimeZones);
 
   const GeoLocation tPlace = GeoLocation(latitude: 51.5, longitude: 0);
+  const GeoLocation tOther = GeoLocation(latitude: 40, longitude: -3);
   const GeoLocation tKolkata = GeoLocation(latitude: 22.57, longitude: 88.36);
   final LightPollution tDark = LightPollution(
       visibilityIndex: 1,
@@ -412,6 +413,111 @@ void main() {
       expect(asSelected.key, asRow.key);
       expect(asSelected.value!.illumination, asRow.value!.illumination);
       expect((await container.read(moonPhaseResultProvider.future)).value!.illumination, asRow.value!.illumination);
+    });
+  });
+
+  group('staleness (D-05)', () {
+    test("a new place is pending in the same frame; the previous place's verdict is never returned", () async {
+      final FixedContext context = FixedContext(tObserver);
+      final ProviderContainer container = await settled(context: context);
+      final CurrentInput<SkyVerdict> here = container.read(skyVerdictStateFamily(oct11));
+      expect(here.value, isNotNull);
+
+      context.select(AstrContext(selectedDate: tObserver.selectedDate, location: tOther));
+      for (final DateTime night in <DateTime>[oct11, oct12]) {
+        final CurrentInput<SkyVerdict> next = container.read(skyVerdictStateFamily(night));
+        expect(next.isLoading, isTrue, reason: '$night');
+        expect(next.value, isNull, reason: '$night');
+        expect(next.key!.latitude, tOther.latitude);
+      }
+      final CurrentInput<SkySampleSet> samples = container.read(skySamplesStateFamily(oct11));
+      expect(samples.isLoading, isTrue);
+      expect(samples.value, isNull);
+      expect(samples.key!.latitude, tOther.latitude);
+
+      await pump();
+      final CurrentInput<SkyVerdict> there = container.read(skyVerdictStateFamily(oct11));
+      expect(there.key!.latitude, tOther.latitude);
+    });
+
+    test('a late reply for a superseded place is dropped when released', () async {
+      final FixedContext context = FixedContext(tObserver);
+      final Gauge gauge = Gauge();
+      final SkyFake sky = SkyFake(gauge)..hold[(tPlace.latitude, 12)] = Completer<void>();
+      final ProviderContainer container = await settled(sky: sky, engine: DatedPhaseEngine(gauge), context: context);
+      expect(container.read(skyVerdictStateFamily(oct12)).isLoading, isTrue, reason: 'the night is still on its way');
+
+      context.select(AstrContext(selectedDate: tObserver.selectedDate, location: tOther));
+      await pump();
+      final CurrentInput<SkyVerdict> other = container.read(skyVerdictStateFamily(oct12));
+      expect(other.key!.latitude, tOther.latitude);
+
+      sky.release(tPlace.latitude, 12);
+      await pump();
+      final CurrentInput<SkyVerdict> after = container.read(skyVerdictStateFamily(oct12));
+      expect(after.key!.latitude, tOther.latitude, reason: "the superseded place's night never replaces the selected one");
+      expect(after.key!.longitude, tOther.longitude);
+      final CurrentInput<SkySampleSet> samples = container.read(skySamplesStateFamily(oct12));
+      expect(samples.key!.latitude, tOther.latitude);
+    });
+
+    test("selecting another date: the new frame's member is pending in the same frame, the old frame keeps its own value",
+        () async {
+      final FixedContext context = FixedContext(tObserver);
+      final Gauge gauge = Gauge();
+      final SkyFake sky = SkyFake(gauge)..hold[(tPlace.latitude, 13)] = Completer<void>();
+      final ProviderContainer container = await settled(sky: sky, engine: DatedPhaseEngine(gauge), context: context);
+      final CurrentInput<SkyVerdict> before = container.read(skyVerdictStateFamily(oct11));
+      expect(before.value, isNotNull);
+
+      context.updateDate(DateTime(2026, 10, 13, 22));
+      final CurrentInput<SkyVerdict> next = container.read(skyVerdictStateProvider);
+      expect(next.isLoading, isTrue, reason: 'pending in the same frame');
+      expect(next.value, isNull);
+      expect(next.key!.instant, DateTime.utc(2026, 10, 13));
+      expect(container.read(skySamplesStateFamily(DateTime.utc(2026, 10, 13))).isLoading, isTrue);
+      // The 11 October member is a different night and keeps its own answer under its own key.
+      final CurrentInput<SkyVerdict> old = container.read(skyVerdictStateFamily(oct11));
+      expect(old.key!.instant, oct11);
+      expect(old.value, isNotNull);
+
+      sky.release(tPlace.latitude, 13);
+      await pump();
+      expect(container.read(skyVerdictStateProvider).key!.instant, DateTime.utc(2026, 10, 13));
+      expect(container.read(skyVerdictStateProvider).value, isNotNull);
+      expectSameVerdict(container.read(skyVerdictStateFamily(oct11)).value!, before.value!,
+          reason: 'selecting 13 October leaves 11 October as it was');
+    });
+  });
+
+  group('bounded work (Pitfall 7)', () {
+    test('seven nights requested together never run more than two gatherings at once', () async {
+      final Gauge gauge = Gauge();
+      final DatedPhaseEngine engine = DatedPhaseEngine(gauge, delay: const Duration(milliseconds: 8));
+      final SkyFake sky = SkyFake(gauge, curveDelay: const Duration(milliseconds: 8));
+      final ProviderContainer container = await settled(sky: sky, engine: engine);
+      final List<DateTime> nights = <DateTime>[for (int d = 8; d <= 14; d++) DateTime.utc(2026, 10, d)];
+      final List<CurrentInput<SkyVerdict>> results = await Future.wait(
+          <Future<CurrentInput<SkyVerdict>>>[for (final DateTime n in nights) container.read(skyVerdictResultFamily(n).future)]);
+      for (int i = 0; i < nights.length; i++) {
+        expect(results[i].value, isNotNull, reason: '${nights[i]}: ${results[i].limits}');
+      }
+      expect(gauge.started, greaterThanOrEqualTo(nights.length * 2), reason: 'each night ran its own Moon and curves');
+      expect(gauge.peak, 2, reason: 'two gatherings overlap, never more');
+      expect(gauge.inFlight, 0);
+    });
+
+    test('a night withheld by its own weather leaves another night computed', () async {
+      // Weather for the night of 11 October only (17:00 UTC for 14 hours).
+      final ProviderContainer container = await settled(forecast: weather(count: 14, from: DateTime.utc(2026, 10, 11, 17)));
+      final CurrentInput<SkyVerdict> covered = await container.read(skyVerdictResultFamily(oct11).future);
+      final CurrentInput<SkyVerdict> beyond = await container.read(skyVerdictResultFamily(oct12).future);
+      expect(covered.value, isNotNull, reason: '${covered.limits}');
+      expect(beyond.value, isNull);
+      expect(beyond.limits.single.input, GuidanceInput.weather);
+      // The samples of the night the weather does not cover still come from the baseline.
+      final CurrentInput<SkySampleSet> samples = await container.read(skySamplesResultFamily(oct12).future);
+      expect(samples.value, isNotNull, reason: '${samples.limits}');
     });
   });
 }

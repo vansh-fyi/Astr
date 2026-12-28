@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:collection';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -302,12 +305,61 @@ final FutureProvider<CurrentInput<SkySampleSet>> skySamplesResultProvider =
   return ref.watch(skySamplesResultFamily(frame).future);
 });
 
+/// The settled verdict for the night of `frameDate` (D-05, D-21): a same-key reload keeps the usable
+/// value quietly; a new place or height is pending in the same frame under the new key, so another
+/// place's verdict never shows under this one.
+final ProviderFamily<CurrentInput<SkyVerdict>, DateTime> skyVerdictStateFamily =
+    Provider.family<CurrentInput<SkyVerdict>, DateTime>((Ref ref, DateTime frameDate) =>
+        settledForKey(ref.watch(skyVerdictResultFamily(frameDate)), ref.watch(skyVerdictInputKeyFamily(frameDate))));
+
+/// The settled sky samples for the night of `frameDate`, under the same guarantee as
+/// [skyVerdictStateFamily].
+final ProviderFamily<CurrentInput<SkySampleSet>, DateTime> skySamplesStateFamily =
+    Provider.family<CurrentInput<SkySampleSet>, DateTime>((Ref ref, DateTime frameDate) =>
+        settledForKey(ref.watch(skySamplesResultFamily(frameDate)), ref.watch(skySamplesInputKeyFamily(frameDate))));
+
 SkyCloudOmission _omissionOf(InputLimitation limitation) => switch (limitation) {
       InputLimitation.unsupported => SkyCloudOmission.unsupported,
       InputLimitation.notCovered => SkyCloudOmission.notCovered,
       InputLimitation.invalidValues => SkyCloudOmission.invalidValues,
       _ => SkyCloudOmission.unavailable,
     };
+
+/// Bounds the per-night calculations (Pitfall 7): at most [maxActive] gatherings reach the Moon and
+/// curve calculations at once, in first-in-first-out order, so a week of nights read together cannot
+/// flood the main isolate. A job nobody wants any more (its provider was superseded by a new place,
+/// date or input) is not started.
+final class _NightWorkGate {
+  _NightWorkGate({this.maxActive = 2});
+
+  final int maxActive;
+  final Queue<Completer<void>> _waiting = Queue<Completer<void>>();
+  int _active = 0;
+
+  /// Runs [job] when a place is free, or returns null when [wanted] is false by then.
+  Future<T?> run<T>(Future<T> Function() job, {required bool Function() wanted}) async {
+    if (_active < maxActive) {
+      _active++;
+    } else {
+      final Completer<void> turn = Completer<void>();
+      _waiting.add(turn);
+      // The finishing job hands its place over, so the count stays.
+      await turn.future;
+    }
+    try {
+      if (!wanted()) return null;
+      return await job();
+    } finally {
+      if (_waiting.isNotEmpty) {
+        _waiting.removeFirst().complete();
+      } else {
+        _active--;
+      }
+    }
+  }
+}
+
+final Provider<_NightWorkGate> _nightWorkGateProvider = Provider<_NightWorkGate>((Ref ref) => _NightWorkGate());
 
 /// Why the shared night inputs stopped: pending, or one failure with its limits.
 class _Stop {
@@ -414,6 +466,10 @@ Future<_NightInputs> _gatherNightInputs(
           (limit.limitation == InputLimitation.unsupported ? Availability.missingCoverage : Availability.unavailable),
       limits: <InputLimit>[limit]));
   const _NightInputs pending = _NightInputs.stopped(_Stop.pending());
+  // Set when this build is replaced (a new place, night or input): nothing after that is published,
+  // and work that has not started is not started.
+  bool superseded = false;
+  ref.onDispose(() => superseded = true);
 
   // The night first: it fixes the hours every other input is checked for.
   final CurrentInput<AstronomyOutcome<ObservingNight>> night = await ref.watch(nightPlotResultFamily(frameDate).future);
@@ -480,58 +536,67 @@ Future<_NightInputs> _gatherNightInputs(
     ));
   }
 
-  // The Moon's phase is geocentric: its own key (the selected UTC hour for the selected night, the
-  // night's 22:00 anchor for any other) and its own reason. A failed phase is never a new Moon.
-  final CurrentInput<MoonPhaseInfo> phase = await ref.watch(nightMoonPhaseFamily(frameDate).future);
-  if (phase.key != ref.read(nightMoonPhaseInputKeyFamily(frameDate))) return pending;
-  final MoonPhaseInfo? illumination = phase.value;
-  if (illumination == null) {
-    return withheld(phase.error, astronomyLimitOf(phase.error, input: GuidanceInput.moonPhase),
-        availability: phase.availability);
-  }
-
-  // The Sun's and Moon's altitudes at each hour's middle, from one
-  // whole-interval curve per body on the same site. A curve that is not
-  // computed, or lacks an hour's sample, withholds the result: it is never
-  // clamped to its last point or read as a Moon below the horizon.
   final IQualifiedObservingEphemeris ephemeris = ref.watch(qualifiedObservingEphemerisProvider);
-  final List<DateTime> mids = <DateTime>[for (final DateTime h in hours) h.add(const Duration(minutes: 30))];
-  if (mids.isEmpty) {
-    return withheld(const CalculationFailure('Night unavailable'), astronomyLimitOf(null));
-  }
-  final List<List<double>> altitudes = <List<double>>[];
-  for (final CelestialBody body in <CelestialBody>[CelestialBody.sun, CelestialBody.moon]) {
-    AstronomyOutcome<AstronomyTrajectory> curve;
-    try {
-      curve = await ephemeris.altitudeTrajectory(body: body, start: mids.first, end: mids.last, site: site);
-    } on Object catch (error) {
-      curve = AstronomyFailure<AstronomyTrajectory>(AstronomyFailureKind.calculation, recoverable: false, cause: error);
+  final _NightWorkGate gate = ref.read(_nightWorkGateProvider);
+
+  // The Moon's phase and the Sun's and Moon's whole-interval curves are this night's own calculations,
+  // so they run through the gate. A build that was replaced while it waited, or while it ran, returns
+  // pending instead of publishing, and its work is never started if it was replaced in the queue.
+  final _NightInputs? gathered = await gate.run<_NightInputs>(() async {
+    // The Moon's phase is geocentric: its own key (the selected UTC hour for the selected night, the
+    // night's 22:00 anchor for any other) and its own reason. A failed phase is never a new Moon.
+    final CurrentInput<MoonPhaseInfo> phase = await ref.watch(nightMoonPhaseFamily(frameDate).future);
+    if (superseded || phase.key != ref.read(nightMoonPhaseInputKeyFamily(frameDate))) return pending;
+    final MoonPhaseInfo? illumination = phase.value;
+    if (illumination == null) {
+      return withheld(phase.error, astronomyLimitOf(phase.error, input: GuidanceInput.moonPhase),
+          availability: phase.availability);
     }
-    if (curve is! AstronomyComputed<AstronomyTrajectory>) {
-      final Failure failure = astronomyFailureOf(curve, message: 'Night unavailable')!;
-      return withheld(failure, astronomyLimitOf(failure), availability: availabilityOf(curve));
-    }
-    final List<double>? hourly = altitudesAt(curve.value, mids);
-    if (hourly == null) {
+
+    // The Sun's and Moon's altitudes at each hour's middle, from one
+    // whole-interval curve per body on the same site. A curve that is not
+    // computed, or lacks an hour's sample, withholds the result: it is never
+    // clamped to its last point or read as a Moon below the horizon.
+    final List<DateTime> mids = <DateTime>[for (final DateTime h in hours) h.add(const Duration(minutes: 30))];
+    if (mids.isEmpty) {
       return withheld(const CalculationFailure('Night unavailable'), astronomyLimitOf(null));
     }
-    altitudes.add(hourly);
-  }
+    final List<List<double>> altitudes = <List<double>>[];
+    for (final CelestialBody body in <CelestialBody>[CelestialBody.sun, CelestialBody.moon]) {
+      AstronomyOutcome<AstronomyTrajectory> curve;
+      try {
+        curve = await ephemeris.altitudeTrajectory(body: body, start: mids.first, end: mids.last, site: site);
+      } on Object catch (error) {
+        curve = AstronomyFailure<AstronomyTrajectory>(AstronomyFailureKind.calculation, recoverable: false, cause: error);
+      }
+      if (curve is! AstronomyComputed<AstronomyTrajectory>) {
+        final Failure failure = astronomyFailureOf(curve, message: 'Night unavailable')!;
+        return withheld(failure, astronomyLimitOf(failure), availability: availabilityOf(curve));
+      }
+      final List<double>? hourly = altitudesAt(curve.value, mids);
+      if (hourly == null) {
+        return withheld(const CalculationFailure('Night unavailable'), astronomyLimitOf(null));
+      }
+      altitudes.add(hourly);
+    }
 
-  return _NightInputs.ready(
-    night: observingNight,
-    selection: selection,
-    zone: zone,
-    weather: weather,
-    weatherGuidance: weatherGuidance,
-    airQuality: airQuality,
-    solarFlux: solarFlux,
-    illumination: illumination.illumination,
-    hours: hours,
-    sunAltitudes: altitudes[0],
-    moonAltitudes: altitudes[1],
-    elevation: selection.elevation?.payload?.metres,
-  );
+    return _NightInputs.ready(
+      night: observingNight,
+      selection: selection,
+      zone: zone,
+      weather: weather,
+      weatherGuidance: weatherGuidance,
+      airQuality: airQuality,
+      solarFlux: solarFlux,
+      illumination: illumination.illumination,
+      hours: hours,
+      sunAltitudes: altitudes[0],
+      moonAltitudes: altitudes[1],
+      elevation: selection.elevation?.payload?.metres,
+    );
+  }, wanted: () => !superseded);
+  if (gathered == null || superseded) return pending;
+  return gathered;
 }
 
 /// The verdict for the current key. A same-key reload (minute tick, routine
