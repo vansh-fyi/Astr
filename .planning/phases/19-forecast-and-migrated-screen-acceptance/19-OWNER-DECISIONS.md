@@ -5,6 +5,8 @@ Ledger of owner answers. Every later gated task in this phase reads its row from
 | Decision ID | Answer | Recorded by plan | Date | Evidence |
 | --- | --- | --- | --- | --- |
 | EPH-MECHANISM | bounded-utc-policy | 19-03 | 2026-12-28 | Mechanism B in `19-EPHEMERIS-SPIKE.md` (candidate `JplOperationCoverage.rotationEndUtc` 2027-05-20T00:00:00Z, `LeapSeconds.verifiedUntil` unchanged 2027-07-01, worst-case 13.54 arcsec). Spike Failing direction Result line: `Result: extension available: A, B and C`, so keep-current was not offered. |
+| OPEN-3 | defaults: occurrence not shown | 19-06 | 2026-12-28 | Owner selected option `defaults` in the 19-06 Task 1 decision dialog (orchestrator AskUserQuestion). A rateable event row shows its visibility tag and viewing window only. |
+| OPEN-5 | defaults: 24-hour times | 19-06 | 2026-12-28 | Same answer. Every event time on the row, the page examples and the tests is written in 24-hour form. |
 
 ## Notes on EPH-MECHANISM
 
