@@ -13,6 +13,7 @@
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/core/design/astr_event.dart' show AstrEventRow;
 import 'package:astr/core/design/astr_forecast.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/engine/models/sky_state.dart';
@@ -305,7 +306,13 @@ void main() {
     expect(frame, hasLength(kForecastNights));
     expect(frame.every((AstrForecastDayRow r) => r.loading), isTrue, reason: "London's rows must not show under Madrid");
     expect(frame.first.state, isNull);
-    expect(find.byType(AstrSpinner), findsNWidgets(kForecastNights));
+    // The Upcoming events section below the rows is loading too, so only the rows' own spinners are counted.
+    expect(find.descendant(of: find.byType(AstrForecastDayRow), matching: find.byType(AstrSpinner)),
+        findsNWidgets(kForecastNights));
+    // The Upcoming events under the rows are the new place's too: loading, never the previous place's rows.
+    expect(find.text('Upcoming events'), findsOneWidget);
+    expect(find.byType(AstrEventRow), findsNothing);
+    expect(find.byType(AstrSpinner), findsNWidgets(kForecastNights + 1));
 
     hold.complete();
     await settle(tester);

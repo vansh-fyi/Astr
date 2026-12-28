@@ -7,6 +7,7 @@
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/core/design/astr_event.dart';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_forecast.dart';
 import 'package:astr/core/design/astr_list.dart';
@@ -24,8 +25,10 @@ import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart';
 import 'package:astr/features/dashboard/domain/repositories/i_weather_repository.dart';
 import 'package:astr/features/dashboard/presentation/providers/sky_verdict_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
+import 'package:astr/features/events/index.dart';
 import 'package:astr/features/forecast/domain/entities/daily_forecast.dart';
 import 'package:astr/features/forecast/presentation/forecast_screen.dart';
+import 'package:astr/features/forecast/presentation/widgets/upcoming_events_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -123,10 +126,25 @@ void main() {
   late CurrentInput<NightSkyState> Function(DateTime) script;
   late FixedContext context;
   late bool weatherFails;
+  late UpcomingEvents upcoming;
 
   setUp(() {
     script = byCoverage;
     weatherFails = false;
+    upcoming = UpcomingEvents(<UpcomingDate>[
+      UpcomingDate(
+          frameDate: DateTime.utc(2026, 11, 11),
+          night: CurrentInput<EventNight>.ready(
+              null,
+              EventNight.computed(frameDate: DateTime.utc(2026, 11, 11), rows: <EvaluatedEvent>[
+                EvaluatedEvent(
+                    event: CelestialEvent.informational(
+                        id: 'equinox', type: EventType.equinox, name: 'Equinox', occurrenceUtc: DateTime.utc(2026, 11, 11, 21)),
+                    role: EventFrameRole.occurrence,
+                    visibility: CurrentInput<EventVisibility>.ready(
+                        null, EventVisibility.informational(reference: DateTime.utc(2026, 11, 11, 21)))),
+              ]))),
+    ]);
     GatedWeather.refreshes = 0;
   });
 
@@ -142,6 +160,8 @@ void main() {
       weatherProvider.overrideWith(GatedWeather.new),
       weatherSupportedWindowProvider.overrideWithValue((GeoLocation _) => tWindow),
       observerClockProvider.overrideWithValue(() => clock ?? tNow),
+      // The Upcoming events are tested in upcoming_events_section_test.dart; here one scripted date sits under the rows.
+      upcomingEventsStateProvider.overrideWithValue(upcoming),
       skyNightStateStateFamily.overrideWith((Ref ref, DateTime frame) {
         // The scripted state recomputes with the weather, as the real family does.
         ref.watch(weatherForecastProvider);
@@ -297,7 +317,7 @@ void main() {
     expect(row.state, isNull);
     expect(row.note, isNull);
     expect(row.onPressed, isNull);
-    expect(find.byType(AstrSpinner), findsOneWidget);
+    expect(find.descendant(of: find.byType(AstrForecastDayRow), matching: find.byType(AstrSpinner)), findsOneWidget);
     expect(rows(tester).first.state, 'Starry skies');
   });
 
@@ -330,6 +350,21 @@ void main() {
     expect(find.text('Retry'), findsNothing);
     expect(find.byType(AstrToast), findsNothing, reason: 'recovery is quiet');
     expect(rows(tester).first.cloud, 'Cloud 20%');
+  });
+
+  testWidgets('Upcoming events come after the seven day rows, days first (OPEN-1), with the shared row',
+      (WidgetTester tester) async {
+    tall(tester);
+    await tester.pumpWidget(app(overrides(tNow)));
+    await settle(tester);
+    expect(find.byType(UpcomingEventsSection), findsOneWidget);
+    expect(find.text('Upcoming events'), findsOneWidget);
+    expect(find.byType(AstrEventRow), findsOneWidget);
+    expect(find.text('Equinox'), findsOneWidget);
+    expect(find.text('Wed'), findsOneWidget, reason: 'the date column of 11 November');
+    final double lastDay = tester.getTopLeft(find.byType(AstrForecastDayRow).last).dy;
+    expect(tester.getTopLeft(find.text('Upcoming events')).dy, greaterThan(lastDay), reason: 'days first, then Upcoming events');
+    expect(rows(tester), hasLength(kForecastNights), reason: 'the day rows are unchanged');
   });
 
   testWidgets('a night beyond coverage offers no Retry: it is not a transient outage', (WidgetTester tester) async {
