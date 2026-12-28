@@ -578,7 +578,7 @@ changes: the projection runs the model of §3 to §8 on the verdict's own inputs
   no extrapolation and no neighbour: an instant with no sample has none.
 - **Cloud is the one input that does not withhold.** The verdict needs a cloud value for every hour. The samples
   keep the baseline for an hour with no usable forecast and label why: `notCovered` (the forecast has no such hour),
-  `unsupported` (outside the retained weather window, today plus or minus two local days), `invalidValues` or
+  `unsupported` (outside the retained weather window, today plus or minus 10 local days: 11 past and 12 forecast days are requested, and aerosol reaches only about today plus 4, so later hours take the default optical depth and are disclosed), `invalidValues` or
   `unavailable` (no usable forecast). A cloud is never assumed clear and never inferred from a categorical state.
   The zone, the night, the Moon's phase and the Sun's and Moon's curves withhold exactly as they do for the
   verdict, with the same typed limit.
