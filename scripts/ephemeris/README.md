@@ -175,6 +175,28 @@ dart run scripts/ephemeris/validate_phase11_topocentric.dart assets/ephemeris/de
 flutter test --no-pub test/features/astronomy/data/jpl_astro_engine_test.dart
 ```
 
+#### Phase 19 extension (bounded UTC-as-UT1 policy)
+
+The Earth-rotation end moves from 2027-02-27 to 2027-05-20 by a stated bound,
+not by a new comparison. The record is
+[the extension ledger](../../docs/data/astronomy-phase-19-extension.json). The
+Phase 11 fixtures and ledgers are not edited. To repeat the check, fetch
+`https://maia.usno.navy.mil/ser7/finals2000A.all` yourself, confirm its
+SHA-256 against the ledger (or pass `--sha256` and `--bytes` for a newer
+revision and record it), then run, with the Python standard library only:
+
+```sh
+python3 -I scripts/ephemeris/check_ut1_utc_bound.py /path/to/finals2000A.all
+flutter test --no-pub test/features/astronomy/data/jpl_operation_coverage_ledger_test.dart
+```
+
+The script requires every row before the end to carry UT1 - UTC, the largest
+magnitude to stay below 0.9 s, and 0.9 s times 15.0410686 arcsec/s (13.54
+arcsec), plus the 6.07 arcsec height budget, to stay inside the limits declared
+in the Phase 11 position ledger. It stops being valid on 2027-05-20, when
+continuous UTC takes effect and the 0.9 s rule ends; a later end needs a
+measured comparison or a UT1 source.
+
 The [position qualification ledger](../../docs/data/astronomy-phase-11-qualification.json)
 records the predeclared acceptance limits, exact measured and predicted results,
 and coverage checks. For the prediction, the IERS formal uncertainty describes

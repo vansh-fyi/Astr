@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "status": "Earth-rotation range extended by a stated bound, not by a measured comparison. Time-scale range unchanged.",
+  "decision": {
+    "id": "EPH-MECHANISM",
+    "answer": "bounded-utc-policy",
+    "recordedBy": "19-03",
+    "ledger": ".planning/phases/19-forecast-and-migrated-screen-acceptance/19-OWNER-DECISIONS.md",
+    "spike": ".planning/phases/19-forecast-and-migrated-screen-acceptance/19-EPHEMERIS-SPIKE.md"
+  },
+  "mechanism": "bounded UTC-as-UT1 policy to the date continuous UTC takes effect",
+  "previous": {
+    "rotationEndUtc": "2027-02-27T00:00:00Z",
+    "verifiedUntil": "2027-07-01T00:00:00Z",
+    "source": "docs/data/astronomy-phase-11-qualification.json"
+  },
+  "rotationEndUtc": "2027-05-20T00:00:00Z",
+  "verifiedUntil": "2027-07-01T00:00:00Z",
+  "effectiveTopocentricEndUtc": "2027-05-20T00:00:00Z",
+  "effectiveGeocentricEndUtc": "2027-07-01T00:00:00Z",
+  "reasoning": {
+    "rotationEnd": "The end of the date on which the UTC rule |UT1 - UTC| < 0.9 s holds. It is not a forecast. It is the preTransitionPolicyEndsUtc already recorded in astronomy-phase-11-qualification.json.",
+    "verifiedUntil": "Unchanged. No IERS Bulletin C newer than number 72 existed on 2026-12-28, so nothing decides the leap second after 2027-06-30. The CGPM resolution is not a Bulletin C and does not say that no further leap seconds follow; treating it as the time-scale source would be an inference this record does not make.",
+    "notClaimed": "No position, event time or rise or set is claimed to be measured against a kernel after 2027-02-27. From that date to 2027-05-20 the claim is the stated bound below."
+  },
+  "sources": [
+    {
+      "name": "USNO finals2000A.all, revision Last-Modified 2026-12-24",
+      "url": "https://maia.usno.navy.mil/ser7/finals2000A.all",
+      "retrieved": "2026-12-28",
+      "bytes": 3785756,
+      "sha256": "71d2f74e5e987a245b6bf3af9444b7fc21d158c7f44d20127d3ab4f8a7d8af5d",
+      "use": "UT1 - UTC rows checked by scripts/ephemeris/check_ut1_utc_bound.py. Not committed; the file is republished weekly."
+    },
+    {
+      "name": "BIPM CGPM 28th meeting, Resolution 5 (2026)",
+      "url": "https://www.bipm.org/en/cgpm-2026/resolution-5",
+      "retrieved": "2026-12-28",
+      "bytes": 229075,
+      "sha256": "0ef55c619ea169040c8a4eaa7507c09cb03a9040f6bb25c8b48f04608bb44739",
+      "use": "Continuous UTC becomes effective on 20 May 2027; after it the maximum |UT1 - UTC| is 3600 s, so the 0.9 s rule ends on that date."
+    },
+    {
+      "name": "IERS Bulletin C 72 (Paris, 6 July 2026)",
+      "url": "https://hpiers.obspm.fr/iers/bul/bulc/bulletinc.dat",
+      "retrieved": "2026-12-28",
+      "bytes": 1528,
+      "sha256": "310e172eadacacca3adf92cb9bd646fcc0d6320e35e996a106d2644ede3b52f0",
+      "use": "No leap second at the end of December 2026; UTC - TAI = -37 s. Newest bulletin on the retrieval date, so verifiedUntil does not move."
+    }
+  ],
+  "bound": {
+    "policyLimitSeconds": 0.9,
+    "siderealArcsecPerSecond": 15.0410686,
+    "hourAngleBoundArcsec": 13.54,
+    "heightBudgetArcsec": 6.07,
+    "boundWithHeightBudgetArcsec": 19.6,
+    "finalsRowsChecked": 19861,
+    "largestAbsUt1MinusUtcSeconds": 0.8084178,
+    "largestAbsUt1MinusUtcDate": "1973-01-02",
+    "extensionWindowStartUtc": "2027-02-27T00:00:00Z",
+    "extensionWindowLargestAbsUt1MinusUtcSeconds": 0.2883456,
+    "extensionWindowLargestAbsUt1MinusUtcDate": "2027-05-19",
+    "lastMeasuredRowDate": "2026-12-24",
+    "script": "scripts/ephemeris/check_ut1_utc_bound.py",
+    "scriptOutput": "passed: true, no failures, run on the file in sources[0]"
+  },
+  "limitsDeclaredBeforeComparison": {
+    "source": "docs/data/astronomy-phase-11-qualification.json, operation.limits",
+    "utcVerifiedHeightArcsec": 20.0,
+    "utcFallbackArcsec": 25.0,
+    "productDisplayArcsec": 60.0,
+    "result": "13.54 arcsec is inside 20 arcsec; 19.60 arcsec with the height budget is inside 25 and 60 arcsec. These are limits for a bound, not a measurement."
+  },
+  "events": {
+    "limitsSource": "docs/data/astronomy-phase-11-event-qualification.json, utcPolicy (25 arcsec residual, 30 s)",
+    "note": "A 0.9 s clock error moves a non-grazing rise or set by about 1 s, and grazing geometry amplifies it as in Phase 11. The published UT1 prediction puts the real error through 2027-07-01 at no more than 0.3061487 s (4.6 arcsec), so 0.9 s is a conservative envelope, not an expected error."
+  },
+  "phase11Preserved": {
+    "ledgers": [
+      "docs/data/astronomy-phase-11-qualification.json",
+      "docs/data/astronomy-phase-11-event-qualification.json"
+    ],
+    "fixtures": [
+      "test/fixtures/ephemeris/phase11_topocentric_reference.json",
+      "test/fixtures/ephemeris/phase11_event_reference.json",
+      "test/fixtures/ephemeris/phase11_iers_ut1.json",
+      "test/fixtures/ephemeris/phase11_event_iers_ut1.json"
+    ],
+    "note": "Not edited. The withdrawn NAIF kernel earth_000101_270227_261201.bpc stays pinned by SHA-256 in the Phase 11 fixture so a substituted file is rejected."
+  },
+  "maintenance": {
+    "untilRotationEnd": "None for the bound. If a newer finals2000A revision is published, scripts/ephemeris/check_ut1_utc_bound.py may be rerun with --sha256 and --bytes for it; the claim does not depend on the revision.",
+    "afterRotationEnd": "After 2027-05-20 the rule no longer bounds |UT1 - UTC| at 0.9 s, so this mechanism cannot carry a later end. D-20 reopens on that date. A later extension needs a measured comparison against a dated NAIF kernel (re-qualification as in Phase 11) or a UT1 data source; both are separate work.",
+    "leapSecond": "When IERS Bulletin C 73 (expected about January 2027) or later is published, read it and move LeapSeconds.verifiedUntil together with this record and the tests."
+  }
+}
