@@ -51,6 +51,7 @@ export const DOCS_GROUPS = [
       { href: "/components/guidance-card", label: "Guidance card" },
       { href: "/components/event-row", label: "Event row" },
       { href: "/components/event-list", label: "Event list" },
+      { href: "/components/forecast-day-row", label: "Forecast day row" },
     ],
   },
   {

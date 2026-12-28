@@ -15,8 +15,8 @@ const GLOBALS = join(ROOT, "src/app/globals.css");
 const SCALE = join(ROOT, "src/app/scale.css");
 const EXPECTED_SHA =
   "3e3d60003ee84a7bface6a8ff088f03c592c141c875c80eb0b8cd79e2231ae1c";
-const PAGES = ["/", "/colour-stops", "/opacity-ladder", "/gradients", "/spacing", "/typography", "/layout", "/time", "/components", "/components/icon-tile", "/components/button", "/components/toggle", "/components/text-field", "/components/nav-bar", "/components/night-calendar", "/components/cloud-bar", "/components/sky-hero", "/components/visibility-card", "/components/moon-card", "/components/conditions-card", "/components/highlights", "/components/sky-state", "/components/conditions-graph", "/components/cloud-cover-graph", "/components/object-graph", "/sky-science", "/zone-scale", "/light-pollution", "/sky-brightness", "/sky-states", "/weather-clouds", "/aurora-chance", "/planets-sky", "/graphs", "/offline", "/catalogue-paths", "/components/theme", "/components/pressable", "/components/focus-and-hit-targets", "/components/spinner", "/components/pill", "/components/rating-bars", "/components/screen", "/components/startup", "/components/list-row", "/components/choice-group", "/components/readout", "/components/status", "/components/toast", "/components/sheet", "/components/dialog", "/components/graph-primitives", "/components/graph-legend", "/components/graph-chrome", "/components/hourly-forecast", "/components/search-group", "/components/scope-line", "/components/guidance-card", "/components/event-row", "/components/event-list", "/components/sky-map", "/components/sky-map-header", "/components/sky-path-panel", "/components/sky-compass", "/privacy", "/terms", "/accreditation"];
-const LABELS = ["Introduction", "Colour stops", "Opacity ladder", "Gradients", "Spacing", "Typography", "Layout and size", "Time", "Overview", "Icon tile", "Button", "Toggle", "Text field", "Nav bar", "Night calendar", "Cloud bar", "Sky hero", "Visibility card", "Moon card", "Conditions card", "Highlights feed", "Sky state background", "Conditions graph", "Cloud cover graph", "Object visibility graph", "Overview", "Zone scale", "Light pollution data", "Moonlight and sky brightness", "Sky states", "Weather and clouds", "Aurora chance", "Planets and the sky", "Graphs", "Offline and sync", "Catalogue lookup", "Theme", "Pressable", "Focus and hit targets", "Spinner", "Pill", "Rating bars", "Screen", "Startup", "List row", "Choice group", "Readout", "Status", "Toast", "Sheet", "Dialog", "Graph primitives", "Graph legend", "Graph chrome", "Hourly forecast", "Search group", "Scope line", "Guidance card", "Event row", "Event list", "Sky Map", "Sky Map header", "Sky path panel", "Sky compass", "Privacy Policy", "Terms of Service", "Accreditation"];
+const PAGES = ["/", "/colour-stops", "/opacity-ladder", "/gradients", "/spacing", "/typography", "/layout", "/time", "/components", "/components/icon-tile", "/components/button", "/components/toggle", "/components/text-field", "/components/nav-bar", "/components/night-calendar", "/components/cloud-bar", "/components/sky-hero", "/components/visibility-card", "/components/moon-card", "/components/conditions-card", "/components/highlights", "/components/sky-state", "/components/conditions-graph", "/components/cloud-cover-graph", "/components/object-graph", "/sky-science", "/zone-scale", "/light-pollution", "/sky-brightness", "/sky-states", "/weather-clouds", "/aurora-chance", "/planets-sky", "/graphs", "/offline", "/catalogue-paths", "/components/theme", "/components/pressable", "/components/focus-and-hit-targets", "/components/spinner", "/components/pill", "/components/rating-bars", "/components/screen", "/components/startup", "/components/list-row", "/components/choice-group", "/components/readout", "/components/status", "/components/toast", "/components/sheet", "/components/dialog", "/components/graph-primitives", "/components/graph-legend", "/components/graph-chrome", "/components/hourly-forecast", "/components/search-group", "/components/scope-line", "/components/guidance-card", "/components/event-row", "/components/event-list", "/components/forecast-day-row", "/components/sky-map", "/components/sky-map-header", "/components/sky-path-panel", "/components/sky-compass", "/privacy", "/terms", "/accreditation"];
+const LABELS = ["Introduction", "Colour stops", "Opacity ladder", "Gradients", "Spacing", "Typography", "Layout and size", "Time", "Overview", "Icon tile", "Button", "Toggle", "Text field", "Nav bar", "Night calendar", "Cloud bar", "Sky hero", "Visibility card", "Moon card", "Conditions card", "Highlights feed", "Sky state background", "Conditions graph", "Cloud cover graph", "Object visibility graph", "Overview", "Zone scale", "Light pollution data", "Moonlight and sky brightness", "Sky states", "Weather and clouds", "Aurora chance", "Planets and the sky", "Graphs", "Offline and sync", "Catalogue lookup", "Theme", "Pressable", "Focus and hit targets", "Spinner", "Pill", "Rating bars", "Screen", "Startup", "List row", "Choice group", "Readout", "Status", "Toast", "Sheet", "Dialog", "Graph primitives", "Graph legend", "Graph chrome", "Hourly forecast", "Search group", "Scope line", "Guidance card", "Event row", "Event list", "Forecast day row", "Sky Map", "Sky Map header", "Sky path panel", "Sky compass", "Privacy Policy", "Terms of Service", "Accreditation"];
 const PHI = (1 + Math.sqrt(5)) / 2;
 
 function fail(message) {
@@ -406,6 +406,32 @@ function eventRowComponentChecks() {
   for (const needle of ["each thing once", "never a button", "24-hour", "Show on Sky Map", "no button and no placeholder", "55 hit area", "Checking visibility", "Clouds not included", "wraps in full"])
     assert(page.includes(needle), `event-row.mdx lacks "${needle}"`);
   ok("event row: one list row, the name wrapping in full, the decorative round mark, one map control only with an object, the same words in React and Flutter, the mirror byte for byte, the page states the contract");
+}
+
+// The Forecast day row (plan 19-12): the React and Flutter rows compose the same parts, show every line, are static without a callback,
+// draw --:-- only with its one pill, and keep the Flutter mirror byte for byte. Additions only; no earlier check was changed.
+function forecastDayRowComponentChecks() {
+  const tsx = readFileSync(join(ROOT, "src/components/app/app-forecast-day-row.tsx"), "utf8");
+  const dartPath = join(ROOT, "content/flutter/astr_forecast.dart");
+  const dart = readFileSync(dartPath, "utf8");
+  const css = readFileSync(join(ROOT, "src/components/app/app-ui.css"), "utf8");
+  const mirror = join(ROOT, "..", "lib/core/design/astr_forecast.dart");
+  if (existsSync(mirror)) assert(Buffer.compare(readFileSync(mirror), readFileSync(dartPath)) === 0, "lib/core/design/astr_forecast.dart differs from content/flutter/astr_forecast.dart");
+  assert(count(tsx, "<AppListRow") === 1 && count(dart, "AstrListRow(") === 1, "forecast day row: exactly one list row in each implementation");
+  assert(/titleMaxLines=\{null\}/.test(tsx) && /subtitleMaxLines=\{null\}/.test(tsx) && /titleMaxLines: null/.test(dart) && /subtitleMaxLines: null/.test(dart), "forecast day row: every line of the title and subtitle shows in React and Flutter");
+  assert(/onClick=\{loading \? undefined : onClick\}/.test(tsx) && /onPressed: loading \? null : onPressed/.test(dart), "forecast day row: without a callback, and while loading, the row is static in React and Flutter");
+  assert(/AppPill text=\{note\} quiet info/.test(tsx) && /AstrPill\(note!, quiet: true, info: true\)/.test(dart), "forecast day row: the one pill is the quiet info pill in React and Flutter");
+  assert(count(tsx, "<AppPill") === 1 && count(dart, "AstrPill(") === 1, "forecast day row: exactly one pill in each implementation");
+  assert(tsx.includes("--:--") && dart.includes("'--:--'") && tsx.includes("Unavailable") && dart.includes("'Unavailable'"), "forecast day row: the placeholder and its spoken reading must be the same in React and Flutter");
+  assert(/AppSpinner/.test(tsx) && /AstrSpinner\(/.test(dart), "forecast day row: loading is the spinner in both");
+  assert(/AstrSpace\.f144/.test(dart) && /\.app-forecast-end \{[^}]*max-width: var\(--spacing-f144\)/.test(css), "forecast day row: the trailing column is capped at f144 in CSS and Flutter");
+  assert(!/\bstyle=/.test(tsx) && !/#[0-9a-fA-F]{3,8}\b/.test(tsx), "app-forecast-day-row.tsx: no inline style and no colour literal");
+  assert(!/Color\(0x|Colors\.|fontSize:|fontWeight:/.test(dart), "astr_forecast.dart: no colour, font size or weight literal");
+  assert(!/\b(stars?|rating|moon)\b/i.test(dart.replace(/\/\/.*$/gm, "").replace(/'[^']*'/g, "")) && !/\b(stars?|rating|moon)\b/i.test(tsx.replace(/\/\*[\s\S]*?\*\//g, "")), "forecast day row: no star rating and no Moon percentage in the component");
+  const page = readFileSync(join(ROOT, "content/components/forecast-day-row.mdx"), "utf8");
+  for (const needle of ["OPEN-2", "each thing once", "static list row", "never a dimmed disabled row", "never select a night", "--:--", "Weather unavailable", "Date not supported", "The sky does not get dark enough", "the old star rating", "f144", "320", "200 percent", "Nothing significant limits the sky"])
+    assert(page.toLowerCase().includes(needle.toLowerCase()), `forecast-day-row.mdx lacks "${needle}"`);
+  ok("forecast day row: one list row and one pill, every line shown, static without a callback, --:-- only with its pill, the trailing column capped at f144 in CSS and Flutter, the mirror byte for byte, the page states the contract");
 }
 
 // The ISS visibility port and its shared cases are held by their own script.
@@ -899,6 +925,7 @@ function staticChecks() {
   guidanceComponentChecks();
   eventRowComponentChecks();
   eventListComponentChecks();
+  forecastDayRowComponentChecks();
 
   for (const name of ["introduction", "colour-stops", "opacity-ladder", "gradients", "spacing", "typography", "layout", "components", "sky-science", "zone-scale", "light-pollution", "sky-brightness", "sky-states", "weather-clouds", "aurora-chance", "planets-sky", "graphs", "offline", "catalogue-paths"]) {
     const src = readFileSync(join(ROOT, `content/${name}.mdx`), "utf8");

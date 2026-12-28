@@ -671,6 +671,11 @@
   .app-event-group.is-dated { grid-template-columns: minmax(0, 1fr); }
   .app-event-date { display: flex; align-items: baseline; gap: var(--spacing-f5); min-width: 0; }
 }
+/* The Forecast day row (AstrForecastDayRow): a list row whose subtitle keeps the line break between the date and state line and the cause line, and whose trailing column (the cloud value, or --:--, then at most one info pill) is capped at f144 and wraps at large text. Everything else is the list row and the pill. */
+.app-forecast-row { width: 100%; min-width: 0; }
+.app-forecast-row .app-row-copy > .app-label-sm { white-space: pre-line; }
+.app-forecast-end { display: flex; flex-direction: column; align-items: flex-end; gap: var(--spacing-f5); min-width: 0; max-width: var(--spacing-f144); text-align: end; }
+.app-forecast-end > .app-zone-pill { min-width: 0; max-width: 100%; }
 .app-choice-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-f8); max-width: 100%; }
 .app-choice-group.is-scroll { flex-wrap: nowrap; overflow-x: auto; }
 .app-choice-group.is-scroll > * { flex: none; }

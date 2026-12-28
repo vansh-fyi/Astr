@@ -12,6 +12,7 @@ import { AppStartup } from "./app-widgets";
 import { AppSkyCompassExample, AppSkyMapCanvas, AppSkyMapHeaderExample, AppSkyPathPanelExample } from "./app-sky-map";
 import { AppGuidanceCardExample, GUIDANCE_CASES } from "./guidance-example";
 import { AppEventList, AppEventRow, type EventGroup, type EventListState } from "./app-event";
+import { AppForecastDayRow } from "./app-forecast-day-row";
 import { AppScopeLineExample, AppSearchGroupExample, SCOPE_NOTES, SCOPE_WORDS, SEARCH_CASES } from "./search-example";
 import { dartTone, TIME, TONE_LABEL, type PillTone, type Tone } from "./tokens";
 
@@ -551,6 +552,57 @@ function EventListPreview({ values }: { values: Values }) {
   </div>, values);
 }
 
+/**
+ * Made-up nights for the Forecast day row page. No ephemeris, forecast or place is behind them. The state and cause words are Home's sky hero
+ * words (HomeSkyHero.stateLabel and causeLabel) and the pills are its limit words (limitLabel), so the page invents none. The preview and
+ * both code tabs are built from this one table. A night with weather coverage is pressable; every other state is a static row.
+ */
+type ForecastCase = { title: string; date: string; state?: string; cause?: string; cloud?: string; note?: string; loading?: boolean; press: boolean };
+const FORECAST_CASES: Record<string, ForecastCase> = {
+  covered: { title: "Tuesday", date: "29 Dec", state: "Starry skies", cause: "Limited by cloud", cloud: "Cloud 32%", press: true },
+  beyond: { title: "Saturday", date: "9 Jan", state: "Starry skies", cause: "Nothing significant limits the sky", note: "Weather unavailable", press: false },
+  failed: { title: "Friday", date: "1 Jan", state: "Few stars", cause: "Limited by the moon", note: "Weather unavailable for this time", press: false },
+  unsupported: { title: "Monday", date: "28 Dec 2027", note: "Date not supported", press: false },
+  "no-night": { title: "Sunday", date: "21 Jun", state: "The sky does not get dark enough", note: "Weather unavailable", press: false },
+  loading: { title: "Wednesday", date: "30 Dec", loading: true, press: false },
+};
+const forecastCase = (v: Values): ForecastCase => {
+  const base = FORECAST_CASES[String(v.state)] ?? FORECAST_CASES.covered;
+  if (!v.longText || base.loading) return base;
+  return { ...base, title: "Wednesday", ...(base.state === "Starry skies" || base.state === "Few stars" ? { state: "Milky Way visible", cause: "Limited by light pollution" } : {}) };
+};
+function ForecastPreview({ values }: { values: Values }) {
+  const c = forecastCase(values);
+  return sized(<div className="app-ui app-disclosure">
+    <p className="app-label-sm">Made-up night, not a prediction</p>
+    <AppForecastDayRow title={c.title} date={c.date} state={c.state} cause={c.cause} cloud={c.cloud} note={c.note} loading={c.loading} selected={Boolean(values.selected)} onClick={c.press ? () => undefined : undefined} />
+  </div>, values);
+}
+const forecastReact = (v: Values) => {
+  const c = forecastCase(v);
+  const lines = [`title=${jsString(c.title)}`, `date=${jsString(c.date)}`];
+  if (c.state) lines.push(`state=${jsString(c.state)}`);
+  if (c.cause) lines.push(`cause=${jsString(c.cause)}`);
+  if (c.cloud) lines.push(`cloud=${jsString(c.cloud)}`);
+  if (c.note) lines.push(`note=${jsString(c.note)}`);
+  if (c.loading) lines.push("loading");
+  if (v.selected) lines.push("selected");
+  if (c.press) lines.push("onClick={selectNight}");
+  return `// Made-up values, not a prediction.\n${sizedReact(`<AppForecastDayRow\n  ${lines.join("\n  ")}\n/>`, v)}`;
+};
+const forecastFlutter = (v: Values) => {
+  const c = forecastCase(v);
+  const lines = [`title: ${dartString(c.title)},`, `date: ${dartString(c.date)},`];
+  if (c.state) lines.push(`state: ${dartString(c.state)},`);
+  if (c.cause) lines.push(`cause: ${dartString(c.cause)},`);
+  if (c.cloud) lines.push(`cloud: ${dartString(c.cloud)},`);
+  if (c.note) lines.push(`note: ${dartString(c.note)},`);
+  if (c.loading) lines.push("loading: true,");
+  if (v.selected) lines.push("selected: true,");
+  if (c.press) lines.push("onPressed: selectNight,");
+  return `// Made-up values, not a prediction.\n${sizedDart(`AstrForecastDayRow(\n  ${lines.join("\n  ")}\n)`, v)}`;
+};
+
 const legendItems: { label: string; kind: LegendKind }[] = [
   { label: "Cloud", kind: "cloud" }, { label: "Moon", kind: "moon" }, { label: "Prime view", kind: "prime" }, { label: "Now", kind: "now" }, { label: "Moon rise", kind: "rise" }, { label: "Object", kind: "object" },
 ];
@@ -647,6 +699,16 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
     preview: (v) => <EventPreview key={`${v.state}-${v.map}-${v.longName}-${v.large}-${v.narrow}`} values={v} />,
     react: eventReact,
     flutter: eventFlutter,
+  },
+  "forecast-day-row": {
+    controls: [
+      { kind: "segment", key: "state", label: "Night", options: [{ value: "covered", label: "Covered" }, { value: "beyond", label: "Beyond coverage" }, { value: "failed", label: "Weather failed" }, { value: "unsupported", label: "Date not supported" }, { value: "no-night", label: "No night" }, { value: "loading", label: "Loading" }] },
+      { kind: "toggle", key: "selected", label: "Selected" }, { kind: "toggle", key: "longText", label: "Longest words" }, { kind: "toggle", key: "large", label: "Large text" }, { kind: "toggle", key: "narrow", label: "Narrow column" },
+    ],
+    initial: { state: "covered", selected: false, longText: false, large: false, narrow: false }, column: true,
+    preview: (v) => <ForecastPreview key={`${v.state}-${v.selected}-${v.longText}-${v.large}-${v.narrow}`} values={v} />,
+    react: forecastReact,
+    flutter: forecastFlutter,
   },
   "event-list": {
     controls: [
