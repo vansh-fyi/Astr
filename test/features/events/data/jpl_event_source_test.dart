@@ -93,10 +93,15 @@ void main() {
       );
 
   group('coverage', () {
-    test('declares the moon phase, equinox, solstice and opposition types and no other', () {
+    test('declares the moon phase, equinox, solstice, opposition and greatest elongation types and no other', () {
       final EventCoverage coverage = source().coverage;
-      expect(coverage.types,
-          <EventType>{EventType.moonPhase, EventType.equinox, EventType.solstice, EventType.opposition});
+      expect(coverage.types, <EventType>{
+        EventType.moonPhase,
+        EventType.equinox,
+        EventType.solstice,
+        EventType.opposition,
+        EventType.greatestElongation,
+      });
       expect(coverage.startUtc, DateTime.utc(2000));
       expect(coverage.endUtc, LeapSeconds.verifiedUntil);
     });

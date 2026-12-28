@@ -1,4 +1,5 @@
-// Validate the planet-geometry event finders (oppositions) against the
+// Validate the planet-geometry event finders (oppositions, greatest
+// elongations) against the
 // independent CSPICE reference in docs/data/events-geometry-reference.json.
 //
 // usage: dart run scripts/ephemeris/validate_events_geometry.dart KERNEL FIXTURE
@@ -17,6 +18,7 @@ import 'dart:typed_data';
 
 import 'package:astr/core/engine/ephemeris/leap_seconds.dart';
 import 'package:astr/core/engine/ephemeris/spk_type2.dart';
+import 'package:astr/features/events/data/finders/elongation_finder.dart';
 import 'package:astr/features/events/data/finders/opposition_finder.dart';
 import 'package:astr/features/events/domain/entities/celestial_event.dart';
 import 'package:crypto/crypto.dart';
@@ -126,7 +128,44 @@ Future<void> main(List<String> args) async {
     limit: (limits['oppositionLikeForLikeSeconds'] as num).toDouble(),
   );
 
+  final List<CelestialEvent> elongations = await const GreatestElongationFinder().find(kernel, start, end);
+  compare(
+    label: 'Greatest elongations',
+    references: <Json>[
+      for (final Json r in (fixture['elongations'] as List<dynamic>).cast<Json>())
+        // The side is part of the identity: eastern and western alternate per planet.
+        <String, dynamic>{'utc': r['utc'], 'planet': '${r['planet']} ${r['side']}'},
+    ],
+    bodyOf: (Json r) => r['planet'] as String,
+    foundBodyOf: (CelestialEvent e) {
+      final List<String> words = e.name.split(' ');
+      return '${words.first} ${words[3]}';
+    },
+    found: elongations,
+    limit: (limits['elongationLikeForLikeSeconds'] as num).toDouble(),
+  );
+
   bool failed = false;
+  // The Horizons spot check: a different convention (annual aberration), with
+  // its own declared limit. The comparison is the Horizons estimate minus the
+  // CSPICE estimate from the same estimator at the same instants.
+  final Json spot = fixture['horizonsSpotCheck'] as Json;
+  final double spotLimit = (limits['publishedConventionSeconds'] as num).toDouble();
+  for (final Json event in (spot['events'] as List<dynamic>).cast<Json>()) {
+    final String name = '${event['planet']} ${event['type']} ${event['referenceUtc']}';
+    if (event['status'] != 'run') {
+      stdout.writeln('Horizons spot check: $name not run (${event['reason']})');
+      continue;
+    }
+    final double difference = (event['horizonsMinusCspiceSeconds'] as num).toDouble();
+    final bool within = difference.abs() <= spotLimit;
+    stdout.writeln('Horizons spot check: $name differs by ${difference.toStringAsFixed(1)} s '
+        '(limit ${spotLimit.toStringAsFixed(0)} s)${within ? '' : ' EXCEEDS'}');
+    if (!within) {
+      stderr.writeln('FAIL: Horizons spot check $name differs by $difference s (limit $spotLimit s)');
+      failed = true;
+    }
+  }
   for (final MapEntry<String, _Result> entry in results.entries) {
     final _Result r = entry.value;
     stdout.writeln('${entry.key}: compared ${r.compared}, largest difference '

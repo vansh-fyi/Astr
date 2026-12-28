@@ -17,6 +17,7 @@
       "startUtc": "2026-01-01T00:00:00Z",
       "endUtc": "2028-12-31T23:59:59Z"
     },
+    "elongationSearch": "CSPICE gfsep, Sun and planet as POINT targets, observer EARTH, LT, relation LOCMAX, one-day step; each maximum checked against the separation an hour either side; eastern when planet minus Sun ECLIPJ2000 longitude is positive",
     "oppositionSearch": "hourly samples of the wrapped planet-minus-Sun longitude minus 180 degrees, sign changes bisected to 0.1 s"
   },
   "kernels": {
@@ -45,7 +46,9 @@
     "Saturn": 6,
     "Uranus": 7,
     "Neptune": 8,
-    "Pluto": 9
+    "Pluto": 9,
+    "Mercury": 199,
+    "Venus": 299
   },
   "oppositions": [
     {
@@ -112,5 +115,264 @@
       "planet": "Uranus",
       "utc": "2028-12-03T20:12:57.036Z"
     }
-  ]
+  ],
+  "elongations": [
+    {
+      "planet": "Mercury",
+      "side": "eastern",
+      "utc": "2026-02-19T17:41:08.629Z",
+      "separationDegrees": 18.122396
+    },
+    {
+      "planet": "Mercury",
+      "side": "western",
+      "utc": "2026-04-03T22:33:33.726Z",
+      "separationDegrees": 27.820104
+    },
+    {
+      "planet": "Mercury",
+      "side": "eastern",
+      "utc": "2026-06-15T19:59:52.006Z",
+      "separationDegrees": 24.51638
+    },
+    {
+      "planet": "Mercury",
+      "side": "western",
+      "utc": "2026-08-02T08:07:29.282Z",
+      "separationDegrees": 19.468289
+    },
+    {
+      "planet": "Venus",
+      "side": "eastern",
+      "utc": "2026-08-15T06:31:47.029Z",
+      "separationDegrees": 45.890593
+    },
+    {
+      "planet": "Mercury",
+      "side": "eastern",
+      "utc": "2026-10-12T10:03:18.904Z",
+      "separationDegrees": 25.16022
+    },
+    {
+      "planet": "Mercury",
+      "side": "western",
+      "utc": "2026-11-20T23:31:17.579Z",
+      "separationDegrees": 19.622075
+    },
+    {
+      "planet": "Venus",
+      "side": "western",
+      "utc": "2027-01-03T17:57:49.311Z",
+      "separationDegrees": 46.952031
+    },
+    {
+      "planet": "Mercury",
+      "side": "eastern",
+      "utc": "2027-02-03T06:14:46.459Z",
+      "separationDegrees": 18.315052
+    },
+    {
+      "planet": "Mercury",
+      "side": "western",
+      "utc": "2027-03-17T06:49:58.220Z",
+      "separationDegrees": 27.630733
+    },
+    {
+      "planet": "Mercury",
+      "side": "eastern",
+      "utc": "2027-05-28T09:57:32.913Z",
+      "separationDegrees": 22.918491
+    },
+    {
+      "planet": "Mercury",
+      "side": "western",
+      "utc": "2027-07-15T19:24:33.856Z",
+      "separationDegrees": 20.701928
+    },
+    {
+      "planet": "Mercury",
+      "side": "eastern",
+      "utc": "2027-09-24T21:59:03.560Z",
+      "separationDegrees": 26.259981
+    },
+    {
+      "planet": "Mercury",
+      "side": "western",
+      "utc": "2027-11-04T08:54:46.777Z",
+      "separationDegrees": 18.767185
+    },
+    {
+      "planet": "Mercury",
+      "side": "eastern",
+      "utc": "2028-01-17T17:16:29.742Z",
+      "separationDegrees": 18.809905
+    },
+    {
+      "planet": "Mercury",
+      "side": "western",
+      "utc": "2028-02-27T16:35:35.347Z",
+      "separationDegrees": 26.894589
+    },
+    {
+      "planet": "Venus",
+      "side": "eastern",
+      "utc": "2028-03-22T12:27:01.648Z",
+      "separationDegrees": 46.114753
+    },
+    {
+      "planet": "Mercury",
+      "side": "eastern",
+      "utc": "2028-05-09T06:13:26.087Z",
+      "separationDegrees": 21.387072
+    },
+    {
+      "planet": "Mercury",
+      "side": "western",
+      "utc": "2028-06-26T19:34:14.910Z",
+      "separationDegrees": 22.233131
+    },
+    {
+      "planet": "Venus",
+      "side": "western",
+      "utc": "2028-08-10T16:03:34.660Z",
+      "separationDegrees": 45.784293
+    },
+    {
+      "planet": "Mercury",
+      "side": "eastern",
+      "utc": "2028-09-06T10:20:27.470Z",
+      "separationDegrees": 27.053419
+    },
+    {
+      "planet": "Mercury",
+      "side": "western",
+      "utc": "2028-10-17T23:03:31.310Z",
+      "separationDegrees": 18.186595
+    },
+    {
+      "planet": "Mercury",
+      "side": "eastern",
+      "utc": "2028-12-31T00:43:16.382Z",
+      "separationDegrees": 19.582774
+    }
+  ],
+  "horizonsSpotCheck": {
+    "source": "https://ssd.jpl.nasa.gov/api/horizons.api",
+    "convention": "apparent geocentric ecliptic longitude and latitude (Horizons quantity 31), which includes annual aberration; the reference is light-time only",
+    "limitSeconds": 1800.0,
+    "events": [
+      {
+        "status": "run",
+        "type": "opposition",
+        "planet": "Mars",
+        "referenceUtc": "2027-02-19T15:38:51.600Z",
+        "windowHours": 3,
+        "stepMinutes": 10,
+        "rows": 37,
+        "horizonsEstimateOffsetSeconds": 723.5,
+        "cspiceEstimatorOffsetSeconds": 0.0,
+        "horizonsMinusCspiceSeconds": 723.5,
+        "requests": [
+          {
+            "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%27499%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272027-02-19+12%3A38%27&STOP_TIME=%272027-02-19+18%3A38%27&STEP_SIZE=%2710+m%27&QUANTITIES=%2731%27&ANG_FORMAT=%27DEG%27&CSV_FORMAT=%27YES%27&TIME_DIGITS=%27MINUTES%27",
+            "retrievedUtc": "2026-12-28T06:24:38Z",
+            "bytes": 7083,
+            "responseSha256": "8dcbc84c86726609ec3ed7d6f528db366e564dcb89f46acc5113997fad68e839",
+            "dataBlockSha256": "4bd19e3c0f7e8d62e81a64f873ac164501e8cc162af3bc2c108d88411d6d661e"
+          },
+          {
+            "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%2710%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272027-02-19+12%3A38%27&STOP_TIME=%272027-02-19+18%3A38%27&STEP_SIZE=%2710+m%27&QUANTITIES=%2731%27&ANG_FORMAT=%27DEG%27&CSV_FORMAT=%27YES%27&TIME_DIGITS=%27MINUTES%27",
+            "retrievedUtc": "2026-12-28T06:24:39Z",
+            "bytes": 7082,
+            "responseSha256": "778314edb147fd3d9375463f6361b1606b97012a55905c30ee9b2bdd575915b5",
+            "dataBlockSha256": "1cae6d0cbabedfbfe06fe6990f372cae1df243b7afb2a9948966691de8b4eb39"
+          }
+        ]
+      },
+      {
+        "status": "run",
+        "type": "opposition",
+        "planet": "Jupiter",
+        "referenceUtc": "2026-01-10T08:27:42.643Z",
+        "windowHours": 3,
+        "stepMinutes": 10,
+        "rows": 37,
+        "horizonsEstimateOffsetSeconds": 867.0,
+        "cspiceEstimatorOffsetSeconds": 0.0,
+        "horizonsMinusCspiceSeconds": 867.0,
+        "requests": [
+          {
+            "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%27599%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272026-01-10+05%3A27%27&STOP_TIME=%272026-01-10+11%3A27%27&STEP_SIZE=%2710+m%27&QUANTITIES=%2731%27&ANG_FORMAT=%27DEG%27&CSV_FORMAT=%27YES%27&TIME_DIGITS=%27MINUTES%27",
+            "retrievedUtc": "2026-12-28T06:24:40Z",
+            "bytes": 7106,
+            "responseSha256": "03431224de73efffcb52fde73648dc73bcf6eccae256b1c2af7fc51e0ac1cfcc",
+            "dataBlockSha256": "5455a395367ea310afdf169a57234191a72cf27282342ac941b5eeea84eb1068"
+          },
+          {
+            "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%2710%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272026-01-10+05%3A27%27&STOP_TIME=%272026-01-10+11%3A27%27&STEP_SIZE=%2710+m%27&QUANTITIES=%2731%27&ANG_FORMAT=%27DEG%27&CSV_FORMAT=%27YES%27&TIME_DIGITS=%27MINUTES%27",
+            "retrievedUtc": "2026-12-28T06:24:41Z",
+            "bytes": 7082,
+            "responseSha256": "e1342c587656ad748310400fd523a6a3088a527c065c843f077714121b43292e",
+            "dataBlockSha256": "034c04c2def12bf724a9ae6f33ada3bd051bde8f3f0609c146bf59185aa8a00f"
+          }
+        ]
+      },
+      {
+        "status": "run",
+        "type": "elongation",
+        "planet": "Mercury",
+        "referenceUtc": "2026-02-19T17:41:08.629Z",
+        "windowHours": 12,
+        "stepMinutes": 10,
+        "rows": 145,
+        "horizonsEstimateOffsetSeconds": -190.5,
+        "cspiceEstimatorOffsetSeconds": -190.5,
+        "horizonsMinusCspiceSeconds": 0.0,
+        "requests": [
+          {
+            "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%27199%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272026-02-19+05%3A41%27&STOP_TIME=%272026-02-20+05%3A41%27&STEP_SIZE=%2710+m%27&QUANTITIES=%2731%27&ANG_FORMAT=%27DEG%27&CSV_FORMAT=%27YES%27&TIME_DIGITS=%27MINUTES%27",
+            "retrievedUtc": "2026-12-28T06:24:42Z",
+            "bytes": 12482,
+            "responseSha256": "98bd4d89ce3cae658a5a8002ea7b8bb220d78635806ade193d292f42bdc7a0a3",
+            "dataBlockSha256": "c60f6aae4f64bdd7094d1bad574cf4ad70ffa7e5bfa1756c6a3eb5e87c7f7769"
+          },
+          {
+            "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%2710%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272026-02-19+05%3A41%27&STOP_TIME=%272026-02-20+05%3A41%27&STEP_SIZE=%2710+m%27&QUANTITIES=%2731%27&ANG_FORMAT=%27DEG%27&CSV_FORMAT=%27YES%27&TIME_DIGITS=%27MINUTES%27",
+            "retrievedUtc": "2026-12-28T06:24:43Z",
+            "bytes": 12482,
+            "responseSha256": "8c4bbffd097095e39baae11684838a00af33aa952a19d1bae94bd9fc4bca9884",
+            "dataBlockSha256": "ff868813505c7755b8fa95406f90513ca5adce412e34896e9e0df29db9474eaf"
+          }
+        ]
+      },
+      {
+        "status": "run",
+        "type": "elongation",
+        "planet": "Venus",
+        "referenceUtc": "2026-08-15T06:31:47.029Z",
+        "windowHours": 12,
+        "stepMinutes": 10,
+        "rows": 145,
+        "horizonsEstimateOffsetSeconds": -88.7,
+        "cspiceEstimatorOffsetSeconds": -75.3,
+        "horizonsMinusCspiceSeconds": -13.4,
+        "requests": [
+          {
+            "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%27299%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272026-08-14+18%3A31%27&STOP_TIME=%272026-08-15+18%3A31%27&STEP_SIZE=%2710+m%27&QUANTITIES=%2731%27&ANG_FORMAT=%27DEG%27&CSV_FORMAT=%27YES%27&TIME_DIGITS=%27MINUTES%27",
+            "retrievedUtc": "2026-12-28T06:24:44Z",
+            "bytes": 12482,
+            "responseSha256": "ec3f7e75a373f6303044bd0a27f9664537c867cd70b8ebc1dff4306a8301b33c",
+            "dataBlockSha256": "556b7a243c2d5a4001099100515a4d94516403dd64767722a36f311470b21e9d"
+          },
+          {
+            "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%2710%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272026-08-14+18%3A31%27&STOP_TIME=%272026-08-15+18%3A31%27&STEP_SIZE=%2710+m%27&QUANTITIES=%2731%27&ANG_FORMAT=%27DEG%27&CSV_FORMAT=%27YES%27&TIME_DIGITS=%27MINUTES%27",
+            "retrievedUtc": "2026-12-28T06:24:45Z",
+            "bytes": 12482,
+            "responseSha256": "043d34cea72a5b788cfb4022f3823b01ae929734fdf5954eabddf7dab5c7e4f1",
+            "dataBlockSha256": "d7c96301f4a906ef9cf9d48038eb1f2e1e30b1fd20313e8526d0c91ad89ea3bc"
+          }
+        ]
+      }
+    ]
+  }
 }

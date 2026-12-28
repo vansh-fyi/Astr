@@ -20,8 +20,8 @@ import '../event_finder.dart';
 /// window of an instant event is plus or minus 12 hours.
 ///
 /// Mars to Pluto resolve to their system barycentres (NAIF 4 to 9), the only
-/// targets in DE442s; the offset of the centre is below 0.12 arcsec,
-/// negligible for event timing (docs/data/barycentre-offset-bound.json).
+/// targets in DE442s; the offset of the centre is below 0.12 arcsec, about 3
+/// seconds of time at most (docs/data/barycentre-offset-bound.json).
 ///
 /// The scan steps daily. The planet's longitude relative to the Sun never
 /// reverses for an outer planet (about -0.9 to -1.4 degrees a day), so each

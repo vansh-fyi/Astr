@@ -18,6 +18,8 @@ there and the declared coverage grows with it.
 | `moonPhase` | New Moon, First Quarter, Full Moon, Last Quarter | `MoonPhaseFinder` | informational |
 | `equinox` | March Equinox, September Equinox | `SeasonFinder` | informational |
 | `solstice` | June Solstice, December Solstice | `SeasonFinder` | informational |
+| `opposition` | Mars, Jupiter, Saturn, Uranus, Neptune and Pluto at opposition | `OppositionFinder` | instantWindow |
+| `greatestElongation` | Mercury and Venus at greatest eastern or western elongation | `GreatestElongationFinder` | instantWindow |
 
 Moon phases are informational by owner decision OQ-4A (2026-12-28, in `19-OWNER-DECISIONS.md`): a phase is a moment,
 so an event of this type shows its time only, with no viewing window and no rating. Equinoxes and solstices are
@@ -25,8 +27,13 @@ informational as well. The visibility registry below still holds a composite-obj
 reached, because the evaluation returns the informational result for any event that is not rateable before it asks
 the type's rule.
 
-No other type is found yet: conjunctions, oppositions, greatest elongations, eclipses and meteor showers belong to
-later plans and are not in the declared coverage.
+An opposition or greatest elongation is an instant with a viewing window of its occurrence plus or minus 12 hours,
+looking at the planet (never the Sun), and is rateable. Its name is the planet's display name followed by `at
+opposition`, `at greatest eastern elongation` or `at greatest western elongation`, and its id carries the planet and
+the instant (`opposition-mars-20270219T153851Z`).
+
+No other type is found yet: conjunctions, eclipses and meteor showers belong to later plans and are not in the
+declared coverage.
 
 ### Coverage and the three non-answers
 
@@ -43,7 +50,8 @@ separately, by the Earth-rotation limit of `JplOperationCoverage`.
 | `EventsFailure` | the kernel did not load (recoverable unless the kernel is malformed) or a scan did not converge (typed `CalculationFailure`) |
 
 A finder only reports events whose occurrence lies inside the covered range. An event just outside the range, whose
-window would reach in, is therefore not listed; with Moon phases and seasons informational this never arises.
+window would reach in, is therefore not listed. Moon phases and seasons are informational, so this cannot arise for
+them; for an opposition or a greatest elongation it can, within 12 hours of either end of the coverage.
 
 ### The overlap rule and identity
 
@@ -78,7 +86,23 @@ between them. A measured frame-budget gate for the whole app is Phase 20 work, n
   aberration was added, missed 9 of 74 phases, all Full Moons, and all six seasons by 477 to 517 seconds against the
   declared 90 seconds. The tolerance was not changed; the geometry was corrected.
 
-### Reference and tolerance
+- **Opposition.** The planet's geocentric ecliptic longitude of date minus the Sun's reaches 180 degrees. Both
+  directions are light-time corrected and read from `SolarSystemGeometry` without annual aberration (the difference
+  of two longitudes does not depend on the equinox, and the reference uses the same convention). Scan step 1 day:
+  an outer planet's longitude relative to the Sun moves about -0.9 to -1.4 degrees a day and never reverses, so each
+  synodic period has one crossing. Mars to Pluto resolve to their system barycentres (NAIF 4 to 9), the only targets
+  in DE442s; the centre is offset from the barycentre by under 0.12 arcsec for every one of them
+  (`docs/data/barycentre-offset-bound.json`, against a declared target of 60 arcsec), at most about 3 seconds of time at
+  an opposition (0.12 arcsec at about 0.04 arcsec a second), which is inside the 60 second limit, so event timing
+  ignores it.
+- **Greatest elongation.** A local maximum of the geocentric angle between Mercury or Venus (planet centres, NAIF 199
+  and 299) and the Sun, with the same light-time-only convention. Eastern when the planet's longitude minus the Sun's
+  is positive (an evening object), western when it is negative. Scan step 1 day on the epoch-anchored grid: a sample
+  larger than both neighbours brackets a maximum, which `refineExtremum` takes to 0.5 seconds. A maximum is flat, so
+  its time is as sharp as the quantity allows, not as the refinement; this is why its limit is wider than an
+  opposition's.
+
+### Reference and tolerance: Moon phases and seasons
 
 The reference is the U.S. Naval Observatory Astronomical Applications API (`/api/moon/phases/year` and
 `/api/seasons`), for 2026, 2027 and 2028. It is an independent computation of the same quantity, not an observation.
@@ -122,6 +146,87 @@ API documentation page (https://aa.usno.navy.mil/data/api) states no licence or 
 date, 2026-12-28), and works of the U.S. Government are not subject to copyright (17 U.S.C. 105). Attribution given:
 Astronomical Applications Department, U.S. Naval Observatory. This is a reading of the page on the fetch date, not
 legal advice, and is repeated in the fixture's `source.rights`.
+
+### Reference and tolerance: oppositions and greatest elongations
+
+The reference is CSPICE (spiceypy 8.2.0, toolkit CSPICE_N0067, Python 3.14.6, numpy 2.5.4) on the same unmodified
+DE442s the app reads (`54d97562...323c`), Earth-centred, with a light-time-only correction and ECLIPJ2000 longitudes.
+Oppositions are the sign changes of the wrapped planet-minus-Sun longitude minus 180 degrees, sampled hourly and
+bisected to 0.1 s; greatest elongations are the local maxima found by `gfsep` (relation `LOCMAX`, one-day step), each
+checked against the separation an hour either side. Both cover 2026-01-01 to 2028-12-31: 16 oppositions (six bodies)
+and 23 elongations (Mercury and Venus, eastern and western).
+
+The limits were declared in the generator and written into the fixture (`limits`, first key) before any comparison:
+
+| Comparison | Limit | Why |
+| --- | --- | --- |
+| Opposition, like for like | 60 s | the same model on the same kernel; what is left is the frame of the longitude and the finder's refinement |
+| Greatest elongation, like for like | 120 s | the maximum is flat, so its time is the least sharp quantity compared |
+| Published convention (Horizons) | 1800 s | a different aberration convention, below |
+
+Fixture: `docs/data/events-geometry-reference.json`, written by `scripts/ephemeris/generate_event_geometry_reference.py`
+(records the toolkit and library versions, the three kernels with their bytes and SHA-256, the limits and every event
+with its time, and for each elongation its side and separation). Validator:
+`scripts/ephemeris/validate_events_geometry.dart`, which prints the largest difference per type and exits non-zero on a
+difference above its limit, a missing event or an extra event.
+
+**Result** (`dart run scripts/ephemeris/validate_events_geometry.dart assets/ephemeris/de442s.bsp
+docs/data/events-geometry-reference.json`): only references inside the source's coverage (to 2027-07-01) are compared;
+the rest are kept and counted.
+
+| Type | Compared | Largest difference | Limit |
+| --- | --- | --- | --- |
+| Oppositions | 7 | 15.6 s (Mars 2027-02-19) | 60 s |
+| Greatest elongations | 11 | 0.2 s (Mercury western 2026-11-20) | 120 s |
+
+The opposition difference is the frame, not the finder: the app takes longitudes in the ecliptic of date, the
+reference in ECLIPJ2000. A longitude difference does not depend on the equinox, but a planet off the ecliptic (Mars is
+4.5 degrees north at that opposition) moves by the ecliptic's own change since 2000, about 1 arcsec, which at the
+planet's 0.05 arcsec a second relative motion is a quarter of a minute. A one-off recomputation in the reference
+environment with the of-date precession-nutation matrices gave 15.5 s for that Mars opposition (not kept in the
+repository). Elongations agree to a fraction of a second because both programs maximise the same geometric angle.
+
+**Spot check against JPL Horizons** (retrieved 2026-12-28, https://ssd.jpl.nasa.gov/api/horizons.api, geocentre
+`500@399`, apparent ecliptic longitude and latitude, quantity 31, 10 minute steps; planet and Sun requested separately,
+two events of each type). Horizons applies annual aberration, which the reference and the app leave out, so this is a
+different convention measured against the declared 1800 s, not a second run of the same model. Each request's URL,
+retrieval time, byte count and SHA-256 are in the fixture, with the SHA-256 of the data block (the response header
+carries the request time, so the whole-response hash is not repeatable). The event time is taken from a quadratic fit
+to the Horizons rows; the same fit applied to CSPICE rows at the same instants is subtracted, so the estimator's own
+bias (up to 190 s for a flat Mercury maximum) is not counted as a convention difference.
+
+| Event | Reference time | Horizons minus CSPICE | Estimator bias |
+| --- | --- | --- | --- |
+| Mars opposition | 2027-02-19T15:38:51.600Z | +723.5 s | +0.0 s |
+| Jupiter opposition | 2026-01-10T08:27:42.643Z | +867.0 s | +0.0 s |
+| Mercury greatest elongation | 2026-02-19T17:41:08.629Z | +0.0 s | -190.5 s |
+| Venus greatest elongation | 2026-08-15T06:31:47.029Z | -13.4 s | -75.3 s |
+
+Annual aberration moves an opposition by minutes (the two measured here are 12 and 14 minutes, the size to expect
+from the Sun and the planet being displaced by about 20 arcsec in opposite senses at opposition; Horizons' apparent
+place also includes other small terms, so the whole difference is not attributed to aberration alone); it hardly moves
+a greatest elongation, where both bodies are displaced together. That is why the viewing window of an instant event is plus or minus 12 hours: the window is
+wider than the largest convention difference in the checked events. Both are inside the 1800 s limit.
+
+The agreement is model comparison on one kernel and the same JPL ephemeris, not an observation of the sky, and not
+an accuracy claim. The spot check is two events of each type; it is not a sweep. If Horizons cannot be reached when
+the fixture is regenerated, the spot check is written as `not run` with the reason and the CSPICE reference stands
+alone; the validator prints which case it is.
+
+**Reproduce.** The inputs outside git are the three pinned NAIF kernels (the generator rejects any file whose SHA-256
+differs) and the Phase 11 reference environment (`/tmp/astr-spice-validation`, wheels verified in
+`scripts/ephemeris/README.md`):
+
+```sh
+curl --fail --location https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls -o /tmp/astr-naif0012.tls
+curl --fail --location https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc -o /tmp/astr-pck00011.tpc
+/tmp/astr-spice-validation/bin/python scripts/ephemeris/generate_event_geometry_reference.py assets/ephemeris/de442s.bsp /tmp/astr-naif0012.tls /tmp/astr-pck00011.tpc /tmp/astr-geometry-ref.json
+dart run scripts/ephemeris/validate_events_geometry.dart assets/ephemeris/de442s.bsp docs/data/events-geometry-reference.json
+flutter test --no-pub test/features/events/data
+```
+
+Add `--no-spot-check` to generate offline. The CSPICE sections (`oppositions`, `elongations`) reproduce exactly; only
+`horizonsSpotCheck` varies with the retrieval time, so compare the two files with that key removed.
 
 ## Visibility evaluation
 
