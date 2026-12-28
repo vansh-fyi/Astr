@@ -608,7 +608,7 @@ Plans:
 **Existing-plan mapping:** B5 remaining legacy cleanup; C2/C3/C5–C7 acceptance
 **Depends on:** Phases 10–18 for final integrated acceptance
 **Requirements:** UX-01, UX-02, UX-03
-**Plans:** 4/35 plans executed in 12 waves. Owner gates (checkpoint decisions, the Python tool install and the meteor-source clearance) sit inside the plans they affect and are recorded in 19-OWNER-DECISIONS.md.
+**Plans:** 5/35 plans executed in 12 waves. Owner gates (checkpoint decisions, the Python tool install and the meteor-source clearance) sit inside the plans they affect and are recorded in 19-OWNER-DECISIONS.md.
 
 Plans:
 **Wave 1**
@@ -617,7 +617,7 @@ Plans:
 - [ ] 19-03-PLAN.md — Ephemeris extension spike, verified Python tools and mechanism decision (wave 1)
 - [x] 19-04-PLAN.md — Event model, source interface, ownership and coverage (wave 1)
 - [x] 19-30-PLAN.md — Shared JPL geometry and bounded scan-and-refine helper (wave 1)
-- [ ] 19-31-PLAN.md — Date-pinning tests follow the coverage constants (wave 1)
+- [x] 19-31-PLAN.md — Date-pinning tests follow the coverage constants (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 19-05-PLAN.md — Plus or minus 10 prediction range, request limits and docs (wave 2)
