@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 19
 current_phase_name: Forecast and migrated-screen acceptance
-current_plan: 30
+current_plan: 31
 status: executing
-stopped_at: Completed 19-19-PLAN.md
-last_updated: "2026-12-28T15:43:39.159Z"
+stopped_at: Completed 19-22-PLAN.md
+last_updated: "2026-12-28T15:57:30.342Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 19 execution started
-state_head: a11df2c0404fe0e4281f8dae98254850debcd077
+state_head: 228000a5c73336c1ac4920517e8e55b296941baf
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 185
-  completed_plans: 179
+  completed_plans: 180
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 30
+Current Plan: 31
 Total Plans in Phase: 35
 Phase: 19 (Forecast and migrated-screen acceptance) — EXECUTING
-Plan: 30 of 35
+Plan: 31 of 35
 Status: Ready to execute
 Last activity: 2026-12-28 — Phase 19 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
@@ -232,6 +232,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 19 P21 | 50min | 1 tasks | 5 files |
 | Phase 19 P34 | 25m | 2 tasks | 15 files |
 | Phase 19 P19-19 | 130min | 4 tasks | 40 files |
+| Phase 19 P22 | 70min | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -515,6 +516,8 @@ Recent decisions affecting current work:
 - [Phase 19]: 19-21: SolarEclipseFinder reuses the OQ-6 constants; shadow axis through the Moon (geometric) and the Sun (apparent); Earth a sphere of one equatorial radius; finder left unregistered until 19-34
 - [Phase 19]: 19-34: solar eclipse rated on the site's local window; the owner's single 5 degree minimum altitude is applied to the Sun (to confirm); OQ-4C applied to solar eclipses
 - [Phase 19]: 19-19: owner took UI-SPEC defaults for Forecast (no subtitle, 7 rows, tap goes to Home with no mark, no aerosol note, no named staleness bugs); the plus 10 night is cloud-free with the Weather unavailable pill and is static (F1)
+- [Phase 19]: D-03-SOURCE not cleared: no meteor shower table ships; engine built on a synthetic table, kMeteorShowersShipped false (plan 19-22)
+- [Phase 19]: OQ-4B peak night only (peak plus or minus 12 h); radiant 20 deg, limiting magnitude 5.0, shares 75/50/25/10 (plan 19-22)
 
 ### Pending Todos
 
@@ -579,8 +582,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-28T15:43:38.982Z
-Stopped at: Completed 19-19-PLAN.md
+Last session: 2026-12-28T15:57:30.162Z
+Stopped at: Completed 19-22-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
