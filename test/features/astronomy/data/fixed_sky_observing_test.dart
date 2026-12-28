@@ -38,7 +38,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 
-import '../../dashboard/presentation/providers/tonight_highlights_provider_test.dart' show Observer;
+import '../../../helpers/observer_fixture.dart' show Observer;
 
 final Map<String, dynamic> _reference =
     jsonDecode(File('test/fixtures/ephemeris/fixed_sky_sofa_reference.json').readAsStringSync())

@@ -44,8 +44,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
-import '../../../dashboard/presentation/providers/tonight_highlights_provider_test.dart'
-    show Observer, dehradun, delhi;
+import '../../../../helpers/observer_fixture.dart' show Observer, dehradun, delhi;
 
 const AstronomyProvenance _scripted = AstronomyProvenance(
     kernelSha256: 'scripted', timeSource: 'scripted', frame: 'scripted', targetIdentity: AstronomyTargetIdentity.bodyCentre);

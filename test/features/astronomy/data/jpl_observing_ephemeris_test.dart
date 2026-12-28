@@ -35,7 +35,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 
-import '../../dashboard/presentation/providers/tonight_highlights_provider_test.dart' show Observer;
+import '../../../helpers/observer_fixture.dart' show Observer;
 
 Map<String, dynamic> _fixture(String name) =>
     jsonDecode(File('test/fixtures/ephemeris/$name').readAsStringSync()) as Map<String, dynamic>;
