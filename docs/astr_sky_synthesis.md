@@ -598,6 +598,36 @@ changes: the projection runs the model of §3 to §8 on the verdict's own inputs
   the same night after it is selected. At most two nights gather their Moon and curves at once. See
   `docs/runtime-contracts.md`, "The night is keyed by place and frame date".
 
+### The astronomical state of a night (Phase 19, plan 19-13, D-04)
+
+A night the forecast cannot supply has no verdict today: the calculator withholds it when any hour lacks cloud.
+D-04 requires such a night to show its astronomical state, with weather as `--:--` and one short pill.
+
+- **What it is.** The same sky model, with every hour's cloud set to zero: `SkyVerdictCalculator.computeCloudFree`
+  maps each hour to the same input with `cloudPercent` 0 and calls `compute`, so the zone check, the Moon, the
+  aerosol default, the natural term and the window rules are the code the verdict already runs. No cloud value is
+  invented, extrapolated or read from a neighbouring hour, and the model, its constants and its vectors are unchanged.
+- **What it is not.** It is not a clear sky and says nothing about weather. With no cloud the cause cannot be cloud
+  (`why` caps the state by cloud only), and the state cannot be Cloudy; what is left is the sky the zone, the Moon, the
+  haze and the natural term allow. A screen that shows it must say that weather is not included.
+- **When it is used.** `skyNightStateFamily` (`NightSkyState`: verdict, `cloudFree`, `weatherUsable`, the weather
+  limit) returns Home's own verdict, through the same function as `skyVerdictResultFamily`, when every night hour
+  has usable weather and the night is inside the rating horizon, with `cloudFree` false. Otherwise it returns the
+  astronomical state with `cloudFree` true; `weatherUsable` is true only when the weather covers every hour of a
+  night that is beyond the horizon, so a covered night can be told from an uncovered one, and an uncovered night
+  carries the weather limit for the existing short pill. Polar day, an unsupported date and a zone failure keep the
+  outcomes they have. The result is always partial (the cloud is missing from it), and the air-quality default is
+  counted as for any verdict.
+- **Words (owner, OQ-2, 2026-12-28).** The state words are the same as Home's. Beyond coverage the existing
+  `Weather unavailable` pill is used. The owner did not supply a model entry; the sentence "A night without usable
+  weather shows its astronomical state: the sky model with cloud left out, which is not a clear sky and says
+  nothing about weather" is a **proposal** for owner review.
+- **Horizon (owner, OQ-3, 2026-12-28).** Every night that has usable weather is rated like the nights before it,
+  including nights plus 8 to plus 10, whose cloud comes from a coarser model interpolated to hourly. The horizon is
+  one constant, `kRatedNightHorizon`, equal to the selectable range of 10 nights, read by `isNightRated` alone.
+  Whether a cloud rating at plus 10 deserves the same confidence as one at plus 2 is **unverified**: Open-Meteo
+  publishes no cloud accuracy by lead time, so no skill is claimed and the rule is a proposal.
+
 This is a projection of the existing model. It adds no physical claim, no limiting-magnitude threshold for any
 object and no state; scoring an object against these hours is a separate step with its own limits.
 
@@ -773,6 +803,10 @@ Seeing and transparency are separate (the weather spec). This layer uses only cl
 
 ## 15. Changelog
 
+- **1.3.3 (Phase 19, plan 19-13):** The astronomical state of a night (§9): the same model with cloud as zero,
+  returned for a night with no usable weather and flagged `cloudFree`, never worded as a clear sky. Every covered night
+  is rated like Home's (owner decision OQ-3). No constant, formula, threshold or vector changed, and the model strings
+  stay `sky-verdict-6` and `sky-samples-1`.
 - **1.3.2 (Phase 19, plan 19-10):** The verdict and the samples are available for any night (a place plus a frame
   date); Home reads the selected night's member. The Moon is read at the selected instant for the selected night and
   at the 22:00 local anchor for any other. No constant, formula, threshold or vector changed, and the model strings

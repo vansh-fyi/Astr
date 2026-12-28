@@ -18,6 +18,8 @@ import '../../../astronomy/domain/services/i_observing_ephemeris.dart';
 import '../../../astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import '../../../context/domain/entities/geo_location.dart';
 import '../../../context/domain/entities/observer_selection.dart';
+import '../../../context/domain/entities/observer_timezone.dart';
+import '../../../context/domain/entities/observing_night_date.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../domain/entities/air_quality_forecast.dart';
 import '../../domain/entities/hourly_forecast.dart';
@@ -39,6 +41,9 @@ const String skyVerdictModel = 'sky-verdict-6';
 
 /// The sample projection's own model string (part of its key).
 const String skySamplesModel = 'sky-samples-1';
+
+/// The night state's own model string (part of its key): the verdict model with the cloud-free choice.
+const String skyNightStateModel = 'sky-night-state-1';
 
 /// Identity of the guidance for the night of a frame date (D-21): the shared
 /// site night (the place, its IANA zone, the effective WGS84 height and its
@@ -104,60 +109,7 @@ final FutureProviderFamily<CurrentInput<SkyVerdict>, DateTime> skyVerdictResultF
     );
   }
 
-  final ObserverSelection selection = inputs.selection!;
-  final DataEnvelope<WeatherForecast> weather = inputs.weather!;
-  final WeatherGuidanceEligibility weatherGuidance = inputs.weatherGuidance!;
-  final VisibilityState zone = inputs.zone!;
-  final List<DateTime> hours = inputs.hours;
-  final WeatherForecast forecast = weather.payload!;
-  final Map<int, HourlyForecast> byHour = <int, HourlyForecast>{
-    for (final HourlyForecast h in forecast.hours) h.time.toUtc().millisecondsSinceEpoch: h,
-  };
-  final double? elevation = inputs.elevation;
-  final (SkyVerdict? verdict, SkyVerdictGap? gap) = SkyVerdictCalculator.compute(
-    hours: <SkyHourInput>[
-      for (int i = 0; i < hours.length; i++)
-        SkyHourInput(
-          time: hours[i],
-          sunAltitude: inputs.sunAltitudes[i],
-          moonAltitude: inputs.moonAltitudes[i],
-          cloudPercent: byHour[hours[i].millisecondsSinceEpoch]?.cloudCover,
-          // The stored hour containing this one, never a neighbour; null when it holds no value.
-          aod550: AirQualityEligibility.aod550At(inputs.airQuality, hours[i]),
-        ),
-    ],
-    rArt: zone.lightPollution.artificialRatio,
-    moonIllumination: inputs.illumination!,
-    elevationM: elevation,
-    latitude: selection.location.latitude,
-    longitude: selection.location.longitude,
-    solarFlux: inputs.solarFlux,
-    // The injected observer clock, like the eligibility decision above: the
-    // right-now state is the sky at the observer's own instant.
-    now: ref.read(observerClockProvider)().toUtc(),
-  );
-  if (verdict == null) {
-    // The eligibility checks above cover both gaps; this keeps the model honest.
-    return CurrentInput<SkyVerdict>.failed(key, null, availability: Availability.unavailable, limits: <InputLimit>[
-      if (gap == SkyVerdictGap.weatherHours)
-        const InputLimit(GuidanceInput.weather, InputLimitation.notCovered, retryable: true)
-      else
-        const InputLimit(GuidanceInput.lightPollution, InputLimitation.invalidValues, retryable: true),
-    ]);
-  }
-
-  // Internal provenance only: a due refresh is never shown (D-10), and a
-  // failed refresh that kept covered hours does not withhold the verdict.
-  // Stale weather or zone wins; otherwise an unknown height or any dark hour computed on the default
-  // optical depth makes the verdict partial, never unavailable.
-  final bool stale = weather.availability == Availability.stale || zone.availability == Availability.stale;
-  final bool partial = elevation == null || verdict.aerosolDefaultedHours > 0;
-  return CurrentInput<SkyVerdict>.ready(
-    key,
-    verdict,
-    availability: stale ? Availability.stale : partial ? Availability.partial : Availability.available,
-    reason: weatherGuidance.reason ?? zone.reason,
-  );
+  return _verdictFromInputs(ref, key, inputs, cloudFree: false);
 });
 
 /// Home's sky verdict: the member of [skyVerdictResultFamily] for the observer's selected frame.
@@ -318,6 +270,142 @@ final ProviderFamily<CurrentInput<SkySampleSet>, DateTime> skySamplesStateFamily
     Provider.family<CurrentInput<SkySampleSet>, DateTime>((Ref ref, DateTime frameDate) =>
         settledForKey(ref.watch(skySamplesResultFamily(frameDate)), ref.watch(skySamplesInputKeyFamily(frameDate))));
 
+/// The first night after today (counting nights from today's frame) that is not rated from its
+/// weather: a night this many nights after today or earlier is rated like Home when its weather is
+/// usable. The owner answered OQ-3 as "rate every covered night" (19-OWNER-DECISIONS.md), so this is
+/// the whole selectable range, [kObservingNightRangeDays] (10), the same limit as the retained weather
+/// window; a covered night at plus 8 to plus 10 is rated, and no forecast skill by lead time is
+/// claimed (that claim is unverified, see docs/astr_sky_synthesis.md). To rate fewer nights, change
+/// this one number and nothing else; [isNightRated] is the only reader.
+const int kRatedNightHorizon = kObservingNightRangeDays;
+
+/// Whether the night of [frameDate] is inside the rating horizon on [todayFrame]: not more than
+/// [kRatedNightHorizon] nights after today. Nights before today are never beyond the horizon.
+bool isNightRated({required DateTime frameDate, required DateTime todayFrame}) =>
+    DateTime.utc(frameDate.year, frameDate.month, frameDate.day)
+        .difference(DateTime.utc(todayFrame.year, todayFrame.month, todayFrame.day))
+        .inDays <=
+    kRatedNightHorizon;
+
+/// The state of one night for a screen that shows many nights (Forecast rows, event ratings), D-04.
+///
+/// [verdict] is either the verdict Home would show for the night ([cloudFree] false: the night's own
+/// weather is in it) or the astronomical state with cloud as zero ([cloudFree] true: the sky model
+/// without weather, whose cause can never be cloud). A cloud-free verdict is **never a clear sky**: a
+/// screen that shows it must say that weather is not included, with the existing short pill
+/// (Weather unavailable) when [weatherUsable] is false, and must not word, colour or rate it as clear
+/// (Pitfall 4). The flag is a required field for that reason: there is no way to build the state
+/// without saying which of the two it is.
+@immutable
+class NightSkyState {
+  const NightSkyState({
+    required this.verdict,
+    required this.cloudFree,
+    required this.weatherUsable,
+    this.weatherLimit,
+  })  : assert(cloudFree || weatherUsable, 'a verdict rated from weather needs usable weather'),
+        assert(weatherLimit == null || !weatherUsable, 'a weather limit belongs to a night with no usable weather');
+
+  /// The night's verdict; its [SkyVerdict.state] is null on a polar-day night, which has no night.
+  final SkyVerdict verdict;
+
+  /// True when [verdict] was computed with cloud as zero: weather is not included in it.
+  final bool cloudFree;
+
+  /// Whether the forecast has usable weather for every hour of the night. A covered night beyond
+  /// [kRatedNightHorizon] is cloud-free with this true, so a screen can tell it from an uncovered one.
+  final bool weatherUsable;
+
+  /// The weather limit to show beside the state when [weatherUsable] is false; otherwise null.
+  final InputLimit? weatherLimit;
+
+  /// Whether the night's own weather is part of [verdict] (the opposite of [cloudFree]).
+  bool get weatherIncluded => !cloudFree;
+}
+
+/// Identity of the state of the night of a frame date: the verdict's site night under its own model
+/// string, so a new place, zone, height or night is a new key.
+final ProviderFamily<ObserverInputKey?, DateTime> skyNightStateInputKeyFamily =
+    Provider.family<ObserverInputKey?, DateTime>((Ref ref, DateTime frameDate) {
+  final AstronomyObserverSite? site = ref.watch(astronomyObserverSiteProvider);
+  if (site == null) return null;
+  return nightKeyFor(site, frameDate, model: skyNightStateModel);
+});
+
+/// The state of the night of `frameDate` (D-04, D-21), tagged with the key captured before any await.
+///
+/// The night's inputs are gathered once, without requiring weather (the same gathering as the verdict
+/// and the samples). When every night hour has usable weather and the night is inside the rating
+/// horizon ([isNightRated]) the result is [skyVerdictResultFamily]'s verdict through the very same
+/// function, `cloudFree` false. Otherwise it is [SkyVerdictCalculator.computeCloudFree] with
+/// `cloudFree` true, carrying the weather limit when the weather is not usable. Polar day, an
+/// unsupported date, a zone limit and a failed night keep the outcomes the verdict has: a polar day is
+/// a computed answer with no state (verdict state null, `cloudFree` false), the others are the same
+/// failed or pending result with the same limits. Nothing is rated from absent cloud.
+final FutureProviderFamily<CurrentInput<NightSkyState>, DateTime> skyNightStateFamily =
+    FutureProvider.family<CurrentInput<NightSkyState>, DateTime>((Ref ref, DateTime frameDate) async {
+  final ObserverInputKey? key = ref.watch(skyNightStateInputKeyFamily(frameDate));
+  final ObserverInputKey? nightKey = ref.watch(nightPlotInputKeyFamily(frameDate));
+  final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
+  if (key == null || nightKey == null || site == null) return CurrentInput<NightSkyState>.pending(key);
+
+  final _NightInputs inputs = await _gatherNightInputs(ref,
+      frameDate: frameDate, nightKey: nightKey, site: site, weatherRequired: false);
+  final _Stop? stop = inputs.stop;
+  if (stop != null) return stop.asInput<NightSkyState>(key);
+  if (inputs.polarDay) {
+    return CurrentInput<NightSkyState>.ready(
+      key,
+      const NightSkyState(
+        verdict: SkyVerdict(state: null, cause: null, windowStart: null, windowEnd: null, now: null, darkHours: 0, moonUpHours: 0),
+        cloudFree: false,
+        weatherUsable: true,
+      ),
+      availability: Availability.available,
+    );
+  }
+
+  final WeatherGuidanceEligibility weatherGuidance = inputs.weatherGuidance!;
+  final bool rated = weatherGuidance.usable &&
+      isNightRated(frameDate: frameDate, todayFrame: _todayFrame(ref, inputs.selection!.location));
+  final CurrentInput<SkyVerdict> verdict = _verdictFromInputs(ref, key, inputs, cloudFree: !rated);
+  final SkyVerdict? value = verdict.value;
+  if (value == null) {
+    return CurrentInput<NightSkyState>.failed(key, verdict.error,
+        availability: verdict.availability, reason: verdict.reason, limits: verdict.limits);
+  }
+  return CurrentInput<NightSkyState>.ready(
+    key,
+    NightSkyState(
+      verdict: value,
+      cloudFree: !rated,
+      weatherUsable: weatherGuidance.usable,
+      weatherLimit: weatherGuidance.limit,
+    ),
+    availability: verdict.availability,
+    reason: verdict.reason,
+  );
+});
+
+/// The settled state for the night of `frameDate`, under the same guarantee as
+/// [skyVerdictStateFamily]: a same-key reload keeps the value quietly; a new place or night is pending
+/// in the same frame.
+final ProviderFamily<CurrentInput<NightSkyState>, DateTime> skyNightStateStateFamily =
+    Provider.family<CurrentInput<NightSkyState>, DateTime>((Ref ref, DateTime frameDate) =>
+        settledForKey(ref.watch(skyNightStateFamily(frameDate)), ref.watch(skyNightStateInputKeyFamily(frameDate))));
+
+/// Today's frame in the observing place: the civil date of the place's current local time, as the UTC
+/// midnight [observingFrameOf] gives. A key must never throw, so an unresolvable zone uses the UTC clock,
+/// as [observingFrameDate] does.
+DateTime _todayFrame(Ref ref, GeoLocation location) {
+  final DateTime now = ref.read(observerClockProvider)();
+  try {
+    return observingFrameOf(observerTime(location, now));
+  } on Object {
+    return observingFrameOf(now.toUtc());
+  }
+}
+
 SkyCloudOmission _omissionOf(InputLimitation limitation) => switch (limitation) {
       InputLimitation.unsupported => SkyCloudOmission.unsupported,
       InputLimitation.notCovered => SkyCloudOmission.notCovered,
@@ -447,6 +535,76 @@ class _NightInputs {
   final List<double> sunAltitudes;
   final List<double> moonAltitudes;
   final double? elevation;
+}
+
+/// The verdict of a gathered night, for [skyVerdictResultFamily] (with the night's own cloud) and for
+/// [skyNightStateFamily] (with [cloudFree] when weather is not used). One body, so a night with usable
+/// weather is exactly the verdict Home shows. [cloudFree] runs [SkyVerdictCalculator.computeCloudFree]
+/// instead: the same model with cloud as zero, read from no weather hour, flagged partial because
+/// weather is not in it, and aged only by the zone (the weather does not take part).
+CurrentInput<SkyVerdict> _verdictFromInputs(
+  Ref ref,
+  ObserverInputKey key,
+  _NightInputs inputs, {
+  required bool cloudFree,
+}) {
+  final ObserverSelection selection = inputs.selection!;
+  final DataEnvelope<WeatherForecast> weather = inputs.weather!;
+  final WeatherGuidanceEligibility weatherGuidance = inputs.weatherGuidance!;
+  final VisibilityState zone = inputs.zone!;
+  final List<DateTime> hours = inputs.hours;
+  final Map<int, HourlyForecast> byHour = cloudFree
+      ? const <int, HourlyForecast>{}
+      : <int, HourlyForecast>{
+          for (final HourlyForecast h in weather.payload!.hours) h.time.toUtc().millisecondsSinceEpoch: h,
+        };
+  final double? elevation = inputs.elevation;
+  final (SkyVerdict? verdict, SkyVerdictGap? gap) =
+      (cloudFree ? SkyVerdictCalculator.computeCloudFree : SkyVerdictCalculator.compute)(
+    hours: <SkyHourInput>[
+      for (int i = 0; i < hours.length; i++)
+        SkyHourInput(
+          time: hours[i],
+          sunAltitude: inputs.sunAltitudes[i],
+          moonAltitude: inputs.moonAltitudes[i],
+          cloudPercent: byHour[hours[i].millisecondsSinceEpoch]?.cloudCover,
+          // The stored hour containing this one, never a neighbour; null when it holds no value.
+          aod550: AirQualityEligibility.aod550At(inputs.airQuality, hours[i]),
+        ),
+    ],
+    rArt: zone.lightPollution.artificialRatio,
+    moonIllumination: inputs.illumination!,
+    elevationM: elevation,
+    latitude: selection.location.latitude,
+    longitude: selection.location.longitude,
+    solarFlux: inputs.solarFlux,
+    // The injected observer clock, like the eligibility decision above: the
+    // right-now state is the sky at the observer's own instant.
+    now: ref.read(observerClockProvider)().toUtc(),
+  );
+  if (verdict == null) {
+    // The eligibility checks above cover both gaps; this keeps the model honest.
+    return CurrentInput<SkyVerdict>.failed(key, null, availability: Availability.unavailable, limits: <InputLimit>[
+      if (gap == SkyVerdictGap.weatherHours)
+        const InputLimit(GuidanceInput.weather, InputLimitation.notCovered, retryable: true)
+      else
+        const InputLimit(GuidanceInput.lightPollution, InputLimitation.invalidValues, retryable: true),
+    ]);
+  }
+
+  // Internal provenance only: a due refresh is never shown (D-10), and a
+  // failed refresh that kept covered hours does not withhold the verdict.
+  // Stale weather or zone wins; otherwise an unknown height or any dark hour computed on the default
+  // optical depth makes the verdict partial, never unavailable. A cloud-free verdict is always partial
+  // (the cloud is missing from it, as for the samples) and is never aged by weather it did not use.
+  final bool stale = (!cloudFree && weather.availability == Availability.stale) || zone.availability == Availability.stale;
+  final bool partial = cloudFree || elevation == null || verdict.aerosolDefaultedHours > 0;
+  return CurrentInput<SkyVerdict>.ready(
+    key,
+    verdict,
+    availability: stale ? Availability.stale : partial ? Availability.partial : Availability.available,
+    reason: (cloudFree ? null : weatherGuidance.reason) ?? zone.reason,
+  );
 }
 
 /// The one gathering order of the night's inputs for [skyVerdictResultFamily] and

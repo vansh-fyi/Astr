@@ -11,6 +11,7 @@ export const meta = {
     { id: "calibration", title: "Calibration to observer reports" },
     { id: "why", title: "What is limiting the sky" },
     { id: "night", title: "The night, the hero and the chip" },
+    { id: "astronomical-state", title: "A night without weather" },
     { id: "moon-time", title: "Moon time" },
     { id: "try", title: "Try it" },
     { id: "today", title: "What this replaces" },
@@ -197,6 +198,22 @@ The 0.25 cut is a proposal, and so is the order that puts haze after cloud and b
 
 </DocSection>
 
+<DocSection id="astronomical-state" title="A night without weather">
+
+A night the forecast cannot supply, because it lies beyond the retained weather window or the fetch failed, still has a state. It is the **astronomical state**: the same sky model run with every hour's cloud as zero. Nothing else changes, so the Moon, the zone, the haze default and the natural term are the code the verdict already runs, and no cloud value is invented or extrapolated.
+
+- **It is not a clear sky.** It says nothing about weather. With cloud as zero its cause can never be cloud and its state can never be Cloudy; what remains is what the zone, the Moon, the haze and the natural term leave. The app marks it as cloud-free and says that weather is not included, with the existing pill, Weather unavailable, when the night has no usable weather.
+- **When it is used.** A night whose every hour has usable weather is rated exactly as the Home verdict, with the same function. Any other night shows its astronomical state. A night with usable weather beyond the rating horizon would also show it, and that one is told apart from an uncovered night by its weather being usable.
+- **Words.** The state words are the same as Home's, by the owner's answer of 2026-12-28.
+- **Model entry (a proposal for owner review).** The owner gave no wording for this entry. The sentence is a proposal: *a night without usable weather shows its astronomical state, the sky model with cloud left out, which is not a clear sky and says nothing about weather.*
+- **Horizon (the owner's answer).** Every night with usable weather is rated like the nights before it, up to plus 10 nights, the whole selectable range. The nights plus 8 to plus 10 take their cloud from a coarser model interpolated to hourly, and the forecast provider publishes no cloud accuracy by lead time. Whether a rating at plus 10 deserves the confidence of one at plus 2 is **unverified**, so no skill is claimed. The horizon rule itself is a **proposal** to revisit when that skill is measured: it is one constant in the code and nothing else reads it.
+
+<SourceExcerpt file="lib/features/dashboard/domain/logic/sky_verdict.dart" symbols={["computeCloudFree"]} />
+
+<SourceExcerpt file="lib/features/dashboard/presentation/providers/sky_verdict_provider.dart" symbols={["kRatedNightHorizon", "isNightRated", "NightSkyState"]} />
+
+</DocSection>
+
 <DocSection id="moon-time" title="Moon time">
 
 Moon time is two numbers over the dark hours: how many have the moon **up** and how many have it **down**. The moon's cost is $\Delta\text{SQM} = \text{SQM}(r) - \text{SQM}_{\text{eff}}$ in magnitudes, at the zenith or at an object. The night state already includes it through $r_{\text{eff}}$.
@@ -241,6 +258,7 @@ Today's evaluation, for reference:
 - The tested range of 0.5 optical depth is a proposal and unverified. Above it the Krisciunas and Schaefer fit and the haze response are not trusted, and the value is not clamped. Only the HAZE readout says "Above tested range"; the verdict does not flag it, a known limit.
 - The haze loss is a zenith figure, and a column optical depth overstates the aerosol above a high site. See [Haze and the baseline](/sky-brightness#aerosols).
 - The calibration is two constants fitted to observer reports, not a physical explanation. Its evidence is one held-out test with partial prior exposure, mostly North American, with a larger error in 2025; see [Calibration to observer reports](#calibration). About 17 percent of observer report hours change state.
+- The astronomical state of a night without weather uses no cloud and is not a clear sky. Its model entry and the rule that every covered night is rated up to plus 10 are proposals, and the cloud skill by lead time is **unverified**. See [A night without weather](#astronomical-state).
 - The natural term is the solar-cycle airglow only; its slope, its reference flux and the 0.13 magnitude resolution it is judged against are **unverified** proposals. The zodiacal light and the integrated starlight are not modelled. See [The natural sky](/sky-brightness#natural-sky).
 - The forecast rating and the DARKNESS readout of the atmospherics sheet use the older scoring and do not include the natural term until Phase 19. The verdict on Home and those two readings can therefore differ by a few tenths of a magnitude in the meantime.
 
