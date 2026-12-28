@@ -46,7 +46,7 @@ key-decisions:
   - "skyVerdictStateProvider and its siblings keep reading the delegate providers (not the state family) so existing overrides of skyVerdictResultProvider in the Home tests keep working unchanged; the value is identical."
   - "Per-night work is bounded by a Provider-held gate of two (per container, not a global), covering the Moon phase and both curves, which is the only per-night CPU work; the cheap night call is not gated, as the plan states."
 
-requirements-completed: []  # UX-01 was marked by 19-01; the Forecast screens that consume these families are accepted by later plans
+requirements-completed: []  # UX-01 stays open: this plan supplies the night-keyed providers only; the Forecast and Upcoming events screens that consume them are accepted by later plans
 
 completed: 2026-12-28
 ---
