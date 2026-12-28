@@ -9,8 +9,10 @@
 ///
 /// **Service interface:** `ICelestialEventSource`
 ///
-/// **Logic:** frame arithmetic (`EventFrame`, `upcomingFrameDates`) and
-/// ownership (`eventsOwnedBy`, `eventFramesOf`)
+/// **Logic:** frame arithmetic (`EventFrame`, `upcomingFrameDates`),
+/// ownership (`eventsOwnedBy`, `eventFramesOf`) and visibility evaluation
+/// (`EventVisibility`, `evaluateEventVisibility`, `eventVisibilityRuleFor`,
+/// `compositeGeometry`, `clipToAllowedWindow`, `eventReferenceFor`)
 library;
 
 export 'domain/entities/celestial_event.dart';
@@ -19,6 +21,8 @@ export 'domain/entities/event_kind.dart';
 export 'domain/entities/event_source_outcome.dart';
 export 'domain/entities/event_target.dart';
 export 'domain/entities/event_type.dart';
+export 'domain/entities/event_visibility.dart';
 export 'domain/logic/event_frames.dart';
 export 'domain/logic/event_ownership.dart';
+export 'domain/logic/event_visibility_rules.dart';
 export 'domain/services/i_celestial_event_source.dart';
