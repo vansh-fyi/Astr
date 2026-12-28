@@ -68,7 +68,9 @@ const toneVar = (tone: TileTone): string =>
   tone === "space-grey" ? "var(--color-space-grey-300)" : `var(--color-${TONE_STOP[tone]})`;
 
 /** Glass icon tile. Pass `pressed` for a toggle; `label` is the accessible name; `describedBy` points the tile at the
- * words it acts on, such as the info pill a Retry tile sits beside. */
+ * words it acts on, such as the info pill a Retry tile sits beside. `decorative` is a mark, not a control: the same material
+ * and tone at rest, drawn as a span hidden from assistive technology, with no press, hover or focus state and no disabled
+ * opacity, for a glyph that labels a row. It takes no `onClick`, and its `label` is not spoken. */
 export function AppIconTile({
   glyph,
   tone = "deep-space",
@@ -77,6 +79,7 @@ export function AppIconTile({
   pressed,
   disabled,
   describedBy,
+  decorative,
   onClick,
 }: {
   glyph: GlyphName;
@@ -86,8 +89,16 @@ export function AppIconTile({
   pressed?: boolean;
   disabled?: boolean;
   describedBy?: string;
+  decorative?: boolean;
   onClick?: MouseEventHandler<HTMLButtonElement>;
 }) {
+  if (decorative) {
+    return (
+      <span className={`app-ui app-tile is-decorative${size ? ` is-${size}` : ""}`} style={{ ["--tone" as string]: toneVar(tone) }} aria-hidden="true">
+        <Glyph name={glyph} />
+      </span>
+    );
+  }
   return (
     <button
       type="button"

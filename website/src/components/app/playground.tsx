@@ -654,15 +654,15 @@ const CONFIGS: Record<string, Config> = {
       { kind: "segment", key: "glyph", label: "Glyph", options: opts("moon", "cloud", "graph", "compass", "search") },
       { kind: "segment", key: "tone", label: "Tone", options: TONES },
       { kind: "segment", key: "size", label: "Size", options: [{ value: "sm", label: "Small" }, { value: "md", label: "Medium" }, { value: "lg", label: "Large" }] },
-      { kind: "segment", key: "state", label: "State", options: opts("default", "selected", "disabled") },
+      { kind: "segment", key: "state", label: "State", options: opts("default", "selected", "disabled", "decorative") },
     ],
     initial: { glyph: "moon", tone: "deep-space", size: "md", state: "default" },
     preview: (v) => (
-      <AppIconTile glyph={v.glyph as GlyphName} tone={tone(v)} size={v.size === "md" ? undefined : (v.size as "sm" | "lg")} label={String(v.glyph)} pressed={v.state === "selected" ? true : undefined} disabled={v.state === "disabled"} />
+      <AppIconTile glyph={v.glyph as GlyphName} tone={tone(v)} size={v.size === "md" ? undefined : (v.size as "sm" | "lg")} label={String(v.glyph)} pressed={v.state === "selected" ? true : undefined} disabled={v.state === "disabled"} decorative={v.state === "decorative"} />
     ),
-    react: (v) => `<AppIconTile glyph="${v.glyph}" label="${pascal(String(v.glyph))}"${attrs([["tone", v.tone, "deep-space"], ["size", v.size, "md"]])}${v.state === "selected" ? " pressed" : v.state === "disabled" ? " disabled" : ""} />`,
+    react: (v) => `<AppIconTile glyph="${v.glyph}" label="${pascal(String(v.glyph))}"${attrs([["tone", v.tone, "deep-space"], ["size", v.size, "md"]])}${v.state === "selected" ? " pressed" : v.state === "disabled" ? " disabled" : v.state === "decorative" ? " decorative" : ""} />`,
     flutter: (v) =>
-      `AstrGlassTile(\n  icon: ${ICONS[String(v.glyph)]},\n  label: '${pascal(String(v.glyph))}',\n${v.tone !== "deep-space" ? `  tone: AstrTone.${dartTone(v.tone as Tone)},\n` : ""}${v.size !== "md" ? `  size: AstrTileSize.${v.size},\n` : ""}${v.state === "selected" ? "  selected: true,\n" : ""}  onPressed: ${v.state === "disabled" ? "null" : "() {}"},\n)`,
+      `AstrGlassTile(\n  icon: ${ICONS[String(v.glyph)]},\n  label: '${pascal(String(v.glyph))}',\n${v.tone !== "deep-space" ? `  tone: AstrTone.${dartTone(v.tone as Tone)},\n` : ""}${v.size !== "md" ? `  size: AstrTileSize.${v.size},\n` : ""}${v.state === "selected" ? "  selected: true,\n" : ""}${v.state === "decorative" ? "  decorative: true,\n)" : `  onPressed: ${v.state === "disabled" ? "null" : "() {}"},\n)`}`,
   },
   button: {
     controls: [

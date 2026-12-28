@@ -51,7 +51,7 @@ export const meta = {
 
 <ReactExcerpt file="src/components/app/app-icons.tsx" symbols={["AppIconTile", "Glyph"]} />
 
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-tile", ".app-tile svg", ".app-tile:hover", ".app-tile[aria-pressed=\"true\"]", ".app-tile.is-sm", ".app-tile.is-lg"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-tile", ".app-tile svg", ".app-tile:hover", ".app-tile[aria-pressed=\"true\"]", ".app-tile.is-sm", ".app-tile.is-lg", ".app-tile.is-decorative"]} />
 </CodeTabs>
 
 <DocNote>AstrGlassTile is used by navigation, screen headers and highlights. Its interaction states come from <a href="/components/pressable">AstrPressable</a>, including keyboard focus and reduced motion. Compact tiles need a <a href="/components/focus-and-hit-targets">55 hit target</a>.</DocNote>
@@ -129,6 +129,13 @@ export const meta = {
     "A fully rounded tile, as the nav bar's centre action. The web tile has the .is-round style but no prop."
   ],
   [
+    "decorative",
+    "decorative",
+    "boolean",
+    "false",
+    "A mark, not a control, for a glyph that labels a row (the round event-type mark). The same material and tone at full strength, with no press, hover or focus state, not a button and excluded from semantics, so its label is not spoken. It takes no onClick or onPressed (Flutter asserts it). The web draws a span hidden from assistive technology."
+  ],
+  [
     "none (the nav bar sets the svg size in CSS)",
     "iconSize",
     "double?",
@@ -186,6 +193,12 @@ export const meta = {
     "the tone, glyph --color-space-grey-950",
     "tone, _ink",
     "AstrGlassTile: tone, _ink"
+  ],
+  [
+    "Decorative",
+    ".app-tile.is-decorative: pointer-events none, no hover, press or focus rule, opacity unchanged",
+    "AstrGlassTile.decorative: no AstrPressable, ExcludeSemantics, full strength",
+    "Not drawn by the app yet: the event rows take it for the round event-type mark"
   ],
   [
     "Disabled",

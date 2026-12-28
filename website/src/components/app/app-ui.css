@@ -797,6 +797,8 @@
 
 /* Nav bar tabs are bare 55 glass tiles holding only their icon, 21 (the tile edge times the golden minor); the selected tab fills with its tone and draws the filled icon. The centre action keeps the tile and draws a 34 icon. */
 .app-tile.is-round { border-radius: var(--radius-full); }
+/* A decorative tile (AstrGlassTile.decorative) is a mark, not a control: the same material and tone at rest, with no press, hover or focus state and no disabled opacity. It only removes interactivity. */
+.app-tile.is-decorative { cursor: default; pointer-events: none; }
 .app-navbar-tab { flex: 0 1 var(--spacing-f55); min-width: 0; --tone: var(--color-space-grey-300); }
 .app-navbar-tab[data-active] { --tone: var(--color-deep-space-200); }
 .app-navbar-action svg { width: var(--spacing-f34); height: var(--spacing-f34); }
