@@ -9,15 +9,22 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 import 'package:astr/features/catalog/domain/services/catalogue_visibility.dart';
+import 'package:astr/features/catalog/presentation/providers/catalogue_detail_sections_provider.dart'
+    show CataloguePositionLimit;
 import 'package:astr/features/events/data/finders/lunar_eclipse_finder.dart';
 import 'package:astr/features/events/domain/entities/celestial_event.dart';
+import 'package:astr/features/events/domain/entities/event_target.dart';
 import 'package:astr/features/events/domain/entities/event_type.dart';
 import 'package:astr/features/events/domain/entities/event_visibility.dart';
 import 'package:astr/features/events/domain/logic/eclipse_visibility_rule.dart';
+import 'package:astr/features/events/domain/logic/event_ownership.dart';
 import 'package:astr/features/events/domain/logic/event_visibility_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
 
 DateTime _utc(String value) => DateTime.parse(value);
 
@@ -400,6 +407,267 @@ void main() {
       ));
       expect(result.status, EventVisibilityStatus.rated);
       expect(result.visibility!.tier, CatalogueVisibilityTier.excellent);
+    });
+  });
+
+  // --- Solar eclipses (plan 19-34) ---------------------------------------------------------------------
+  //
+  // The events and the local first and last contacts are the reference's own (docs/data/
+  // events-eclipse-reference.json, `solarEclipses`): a global event from its penumbral span and the contacts
+  // of a fixed public place from `localCircumstances`. The Sun's altitude and the forecast cloud are
+  // scripted and made up. The thresholds are the same owner-accepted proposals as for a lunar eclipse.
+  group('a solar eclipse is rated on the local window of the place', () {
+    final Map<String, dynamic> solarSection =
+        (jsonDecode(File('docs/data/events-eclipse-reference.json').readAsStringSync())
+            as Map<String, dynamic>)['solarEclipses'] as Map<String, dynamic>;
+
+    Map<String, dynamic> global(String date) =>
+        (solarSection['eclipses'] as List<dynamic>).cast<Map<String, dynamic>>().firstWhere(
+            (Map<String, dynamic> e) => (e['greatestUtc'] as String).startsWith(date));
+
+    Map<String, dynamic> localCase(String date, String site) =>
+        ((solarSection['localCircumstances'] as Map<String, dynamic>)['cases'] as List<dynamic>)
+            .cast<Map<String, dynamic>>()
+            .firstWhere((Map<String, dynamic> c) =>
+                (c['greatestUtc'] as String).startsWith(date) && c['site'] == site);
+
+    CelestialEvent solarEvent(String date) {
+      final Map<String, dynamic> g = global(date);
+      return CelestialEvent.bounded(
+        id: 'solar-eclipse-${g['type']}-$date',
+        type: EventType.solarEclipse,
+        name: 'Solar Eclipse',
+        occurrenceUtc: _utc(g['greatestUtc'] as String),
+        startUtc: _utc(g['penumbralFirstContactUtc'] as String),
+        endUtc: _utc(g['penumbralLastContactUtc'] as String),
+        targets: const <EventTarget>[BodyEventTarget(CelestialBody.sun)],
+      );
+    }
+
+    EventLocalWindow window(String date, String site) {
+      final Map<String, dynamic> c = localCase(date, site);
+      return EventLocalWindow(start: _utc(c['firstContactUtc'] as String), end: _utc(c['lastContactUtc'] as String));
+    }
+
+    // Reykjavik, the total eclipse of 2026-08-12 (about two hours of partial phases around a minute of
+    // totality) and Madrid, the same eclipse seen at 99.95 percent.
+    final CelestialEvent eclipse = solarEvent('2026-08-12');
+    final EventLocalWindow reykjavik = window('2026-08-12', 'Reykjavik');
+
+    EventVisibilityInput solarInput(
+      CelestialEvent event, {
+      EventLocalWindow? local,
+      double Function(DateTime)? altitude,
+      List<EventCloudHour> cloudHours = const <EventCloudHour>[],
+      DateTime? reference,
+      CatalogueVisibilityCause? geometryCause,
+      CataloguePositionLimit? geometryLimit,
+    }) {
+      final EventLocalWindow? w = local;
+      return EventVisibilityInput(
+        event: event,
+        // A daytime event: no night interval is given or needed, and the frame has none to offer.
+        noNight: true,
+        localWindow: w,
+        geometries: w == null
+            ? const <CatalogueVisibilityGeometry>[]
+            : <CatalogueVisibilityGeometry>[
+                _geometry(w.start.subtract(const Duration(hours: 1)), w.end.add(const Duration(hours: 1)),
+                    altitude ?? (DateTime _) => 40),
+              ],
+        geometryCause: geometryCause,
+        geometryLimit: geometryLimit,
+        cloudHours: cloudHours,
+        reference: reference ?? (w?.start ?? event.allowedStartUtc!).subtract(const Duration(hours: 1)),
+      );
+    }
+
+    test('the registry maps a solar eclipse to the eclipse rule', () {
+      expect(eventVisibilityRuleFor(EventType.solarEclipse), isA<EclipseVisibilityRule>());
+    });
+
+    test('a total eclipse with the Sun high for the whole local window rates at the top tier on that window', () {
+      final EventVisibility result = evaluateEventVisibility(solarInput(eclipse, local: reykjavik));
+      expect(result.status, EventVisibilityStatus.rated);
+      final CatalogueVisibility v = result.visibility!;
+      expect(v.tier, CatalogueVisibilityTier.excellent);
+      expect(v.usableWindows.single.start, reykjavik.start);
+      expect(v.usableWindows.single.end, reykjavik.end);
+      expect(v.usableDuration, reykjavik.end.difference(reykjavik.start));
+      // The window is the place's, not the global penumbral span (which is longer).
+      expect(v.usableDuration, lessThan(eclipse.allowedEndUtc!.difference(eclipse.allowedStartUtc!)));
+    });
+
+    test('the night plays no part: the same eclipse is rated with or without a night interval', () {
+      final NightInterval farNight = NightInterval(
+        civilDate: DateTime.utc(2026, 8, 12),
+        frameStart: DateTime.utc(2026, 8, 12, 12),
+        frameEnd: DateTime.utc(2026, 8, 13, 12),
+        start: DateTime.utc(2026, 8, 12, 22),
+        end: DateTime.utc(2026, 8, 13, 4),
+        hasSunset: true,
+        hasSunrise: true,
+      );
+      final EventVisibilityInput base = solarInput(eclipse, local: reykjavik);
+      final EventVisibility withNight = evaluateEventVisibility(EventVisibilityInput(
+        event: eclipse,
+        night: farNight,
+        localWindow: reykjavik,
+        geometries: base.geometries,
+        reference: base.reference,
+      ));
+      expect(withNight.status, EventVisibilityStatus.rated);
+      expect(withNight.visibility!.usableWindows.single.start, reykjavik.start);
+    });
+
+    test('the Sun below 5 degrees for the whole local window is Not visible with no window', () {
+      final EventVisibility result =
+          evaluateEventVisibility(solarInput(eclipse, local: reykjavik, altitude: (DateTime _) => 4.9));
+      expect(result.status, EventVisibilityStatus.notVisible);
+      expect(result.science, isNull);
+      expect(result.visibility, isNull);
+    });
+
+    test('a window that ends after sunset is rated on the share before it', () {
+      for (final (double, CatalogueVisibilityTier) share in <(double, CatalogueVisibilityTier)>[
+        (0.95, CatalogueVisibilityTier.excellent),
+        (0.75, CatalogueVisibilityTier.good),
+        (0.45, CatalogueVisibilityTier.fair),
+        (0.20, CatalogueVisibilityTier.poor),
+        (0.05, CatalogueVisibilityTier.veryPoor),
+      ]) {
+        final DateTime sets = reykjavik.start.add(
+            Duration(milliseconds: (reykjavik.end.difference(reykjavik.start).inMilliseconds * share.$1).round()));
+        final CatalogueVisibility v =
+            evaluateEventVisibility(solarInput(eclipse, local: reykjavik, altitude: _setsAt(sets))).visibility!;
+        expect(v.tier, share.$2, reason: 'share ${share.$1}');
+        expect(v.usableWindows.single.start, reykjavik.start);
+        expect(v.usableWindows.single.end, sets);
+      }
+    });
+
+    test('a Sun that rises during the window (low at its start) is rated on the part after it', () {
+      final DateTime rises = reykjavik.start.add(const Duration(minutes: 30));
+      final CatalogueVisibility v =
+          evaluateEventVisibility(solarInput(eclipse, local: reykjavik, altitude: _risesAt(rises))).visibility!;
+      expect(v.usableWindows.single.start, rises);
+      expect(v.usableWindows.single.end, reykjavik.end);
+    });
+
+    test('usable cloud over the whole observable window is Too cloudy; some cloud lowers the share', () {
+      final EventVisibility cloudy = evaluateEventVisibility(solarInput(eclipse,
+          local: reykjavik, cloudHours: _cloud(reykjavik.start, reykjavik.end, (DateTime _) => 0.95)));
+      expect(cloudy.status, EventVisibilityStatus.tooCloudy);
+      expect(cloudy.visibility!.cloudIncluded, isTrue);
+
+      final DateTime firstClear = DateTime.utc(reykjavik.start.year, reykjavik.start.month, reykjavik.start.day,
+          reykjavik.start.hour + 1);
+      final CatalogueVisibility partly = evaluateEventVisibility(solarInput(eclipse,
+              local: reykjavik,
+              cloudHours: _cloud(reykjavik.start, reykjavik.end, (DateTime h) => h.isBefore(firstClear) ? 0.1 : 0.95)))
+          .visibility!;
+      final double share =
+          partly.usableDuration.inMilliseconds / reykjavik.end.difference(reykjavik.start).inMilliseconds;
+      expect(partly.status, CatalogueVisibilityStatus.rated);
+      expect(partly.tier, eclipseTierForShare(share));
+      expect(partly.cloudIncluded, isTrue);
+    });
+
+    test('a missing daytime forecast keeps the clear tier with the clouds not included, never Too cloudy', () {
+      final EventVisibility none = evaluateEventVisibility(solarInput(eclipse, local: reykjavik));
+      expect(none.visibility!.status, CatalogueVisibilityStatus.rated);
+      expect(none.visibility!.cloudIncluded, isFalse);
+      expect(none.visibility!.tier, CatalogueVisibilityTier.excellent);
+      final EventVisibility uncovered = evaluateEventVisibility(solarInput(eclipse,
+          local: reykjavik, cloudHours: _cloud(reykjavik.start, reykjavik.end, (DateTime _) => null)));
+      expect(uncovered.visibility!.cloudIncluded, isFalse);
+      expect(uncovered.visibility!.tier, CatalogueVisibilityTier.excellent);
+    });
+
+    test('a place with no local eclipse is Not visible, whatever the Sun does', () {
+      // Madrid on 2027-02-06 misses the penumbra by under a minute of arc (the reference records it).
+      final CelestialEvent annular = solarEvent('2027-02-06');
+      expect(localCase('2027-02-06', 'Madrid')['visible'], isFalse);
+      final EventVisibility result = evaluateEventVisibility(solarInput(annular));
+      expect(result.status, EventVisibilityStatus.notVisible);
+      expect(result.science, isNull);
+    });
+
+    test('a date past the qualified Earth-rotation range is unavailable, with its limit, and no window is guessed', () {
+      final EventVisibility result = evaluateEventVisibility(solarInput(eclipse,
+          geometryCause: CatalogueVisibilityCause.unsupportedPosition,
+          geometryLimit: CataloguePositionLimit.dateNotSupported));
+      expect(result.status, EventVisibilityStatus.unavailable);
+      expect(result.cause, CatalogueVisibilityCause.unsupportedPosition);
+      expect(result.science!.limit, CataloguePositionLimit.dateNotSupported);
+    });
+
+    test('a Sun geometry that fails, has a gap or does not cover the window is unavailable, never a rating', () {
+      final EventVisibility failed = evaluateEventVisibility(solarInput(eclipse,
+          local: reykjavik,
+          geometryCause: CatalogueVisibilityCause.calculationFailed,
+          geometryLimit: CataloguePositionLimit.unavailable));
+      expect(failed.status, EventVisibilityStatus.unavailable);
+      expect(failed.cause, CatalogueVisibilityCause.calculationFailed);
+
+      final EventVisibility short = evaluateEventVisibility(EventVisibilityInput(
+        event: eclipse,
+        noNight: true,
+        localWindow: reykjavik,
+        geometries: <CatalogueVisibilityGeometry>[
+          _geometry(reykjavik.start, reykjavik.start.add(const Duration(minutes: 20)), (DateTime _) => 40),
+        ],
+        reference: reykjavik.start,
+      ));
+      expect(short.status, EventVisibilityStatus.unavailable);
+      expect(short.cause, CatalogueVisibilityCause.calculationFailed);
+    });
+
+    test('a solar eclipse whose target is not the Sun is unavailable', () {
+      final CelestialEvent moonOnly = CelestialEvent.bounded(
+        id: 'solar-eclipse-moon-target',
+        type: EventType.solarEclipse,
+        name: 'Solar Eclipse',
+        occurrenceUtc: eclipse.occurrenceUtc,
+        startUtc: eclipse.allowedStartUtc!,
+        endUtc: eclipse.allowedEndUtc!,
+        targets: const <EventTarget>[BodyEventTarget(CelestialBody.moon)],
+      );
+      final EventVisibility result = evaluateEventVisibility(solarInput(moonOnly, local: reykjavik));
+      expect(result.status, EventVisibilityStatus.unavailable);
+      expect(result.cause, CatalogueVisibilityCause.unsupportedPosition);
+    });
+
+    test('during the eclipse the window is ongoing and after the last contact it has Ended', () {
+      final DateTime middle = DateTime.fromMillisecondsSinceEpoch(
+          (reykjavik.start.millisecondsSinceEpoch + reykjavik.end.millisecondsSinceEpoch) ~/ 2,
+          isUtc: true);
+      final CatalogueVisibility during =
+          evaluateEventVisibility(solarInput(eclipse, local: reykjavik, reference: middle)).visibility!;
+      expect(during.windowOngoing, isTrue);
+      expect(during.usableWindows.single.start, middle);
+      final CatalogueVisibility after = evaluateEventVisibility(
+              solarInput(eclipse, local: reykjavik, reference: reykjavik.end.add(const Duration(minutes: 5))))
+          .visibility!;
+      expect(after.status, CatalogueVisibilityStatus.ended);
+      expect(after.endedAt, reykjavik.end);
+    });
+
+    test('a morning eclipse belongs to the frame that began the previous noon, and to that one only (OQ-4C)', () {
+      tz_data.initializeTimeZones();
+      final tz.Location zone = tz.getLocation('Atlantic/Reykjavik');
+      // 2025-03-29: the greatest eclipse is before local noon (UTC+0 all year).
+      final CelestialEvent morning = solarEvent('2025-03-29');
+      expect(morning.occurrenceUtc.hour, lessThan(12));
+      expect(eventsOwnedBy(<CelestialEvent>[morning], zone, DateTime.utc(2025, 3, 28), includeOverlap: true),
+          <CelestialEvent>[morning]);
+      expect(eventsOwnedBy(<CelestialEvent>[morning], zone, DateTime.utc(2025, 3, 29), includeOverlap: true),
+          isEmpty);
+      // An afternoon eclipse belongs to the frame that begins that day's noon.
+      expect(eventsOwnedBy(<CelestialEvent>[eclipse], zone, DateTime.utc(2026, 8, 12), includeOverlap: true),
+          <CelestialEvent>[eclipse]);
+      expect(eventsOwnedBy(<CelestialEvent>[eclipse], zone, DateTime.utc(2026, 8, 11), includeOverlap: true),
+          isEmpty);
     });
   });
 }

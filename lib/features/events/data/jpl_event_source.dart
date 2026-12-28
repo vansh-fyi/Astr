@@ -19,12 +19,15 @@ import 'finders/lunar_eclipse_finder.dart';
 import 'finders/moon_phase_finder.dart';
 import 'finders/opposition_finder.dart';
 import 'finders/season_finder.dart';
+import 'finders/solar_eclipse_finder.dart';
 
 /// The finders the app registers: Moon phases (`moonPhase`), the seasons
 /// (`equinox`, `solstice`), oppositions (`opposition`), greatest elongations
-/// (`greatestElongation`), conjunctions (`conjunction`) and lunar eclipses
-/// (`lunarEclipse`). A later event plan adds its finder here and the source's
-/// declared coverage grows with it: nothing else changes.
+/// (`greatestElongation`), conjunctions (`conjunction`), lunar eclipses
+/// (`lunarEclipse`) and solar eclipses (`solarEclipse`, registered only with the
+/// local contacts and the rule that rates it, so none is listed unrated). A later
+/// event plan adds its finder here and the source's declared coverage grows with
+/// it: nothing else changes.
 List<EventFinder> defaultEventFinders() => const <EventFinder>[
       MoonPhaseFinder(),
       SeasonFinder(),
@@ -32,6 +35,7 @@ List<EventFinder> defaultEventFinders() => const <EventFinder>[
       GreatestElongationFinder(),
       ConjunctionFinder(),
       LunarEclipseFinder(),
+      SolarEclipseFinder(),
     ];
 
 /// Celestial events computed on device on the JPL DE442s chain (D-01), not

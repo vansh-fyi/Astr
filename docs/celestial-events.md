@@ -22,6 +22,7 @@ there and the declared coverage grows with it.
 | `greatestElongation` | Mercury and Venus at greatest eastern or western elongation | `GreatestElongationFinder` | instantWindow |
 | `conjunction` | The Moon with Mercury to Neptune, and each planet with each later planet | `ConjunctionFinder` | instantWindow |
 | `lunarEclipse` | Total, Partial and Penumbral Lunar Eclipse | `LunarEclipseFinder` | bounded |
+| `solarEclipse` | Total, Annular, Hybrid and Partial Solar Eclipse | `SolarEclipseFinder` | bounded |
 
 Moon phases are informational by owner decision OQ-4A (2026-12-28, in `19-OWNER-DECISIONS.md`): a phase is a moment,
 so an event of this type shows its time only, with no viewing window and no rating. Equinoxes and solstices are
@@ -40,9 +41,10 @@ followed by `conjunction` (`Moon and Jupiter conjunction`, `Mars and Jupiter con
 the planets from Mercury outwards, and its id carries both bodies and the instant
 (`conjunction-moon-jupiter-20260103T225425Z`).
 
-A lunar eclipse is a bounded event: its viewing window is its contact interval, not a margin around an instant (see
-"Lunar eclipses" below). No other type is found yet: solar eclipses and meteor showers belong to later plans and are
-not in the declared coverage.
+A lunar or solar eclipse is a bounded event: its viewing window is its contact interval, not a margin around an
+instant (see "Lunar eclipses" and "Solar eclipses" below). A solar eclipse is registered only together with its local
+contacts and the rule that rates it, so none is listed unrated. No other type is found yet: meteor showers belong to a
+later plan and are not in the declared coverage.
 
 ### Coverage and the three non-answers
 
@@ -441,9 +443,139 @@ their pinned digests, and `--catalogue-pdf` checks the publication's pin and the
     /tmp/astr-spice-validation/bin/python scripts/ephemeris/generate_event_eclipse_reference.py assets/ephemeris/de442s.bsp /tmp/astr-naif0012.tls /tmp/astr-pck00011.tpc docs/data/events-eclipse-reference.json
     dart run scripts/ephemeris/validate_events_eclipse.dart assets/ephemeris/de442s.bsp docs/data/events-eclipse-reference.json
 
-**Not covered.** No comparison with an observation or a second ephemeris; no local circumstances (a site's contact
-times, magnitude as seen, Moon altitude per contact) beyond the rating's altitude test; no Danjon-versus-Chauvenet
-choice per user; no eclipse after 2027-07-01 in the app (the source's declared coverage).
+**Not covered.** No comparison with an observation or a second ephemeris; no local circumstances for a lunar eclipse (a
+site's contact times, Moon altitude per contact) beyond the rating's altitude test; no Danjon-versus-Chauvenet
+choice per user; no eclipse after 2027-07-01 in the app (the source's declared coverage). Solar eclipses follow below.
+
+### Solar eclipses
+
+Constants from owner decision OQ-6 and the date rule OQ-4C (2026-12-28, in `19-OWNER-DECISIONS.md`), reused from the
+lunar eclipses; nothing new was chosen. Code: `lib/features/events/data/finders/solar_eclipse_finder.dart` (the global
+event, plan 19-21), `lib/features/events/data/solar_eclipse_local.dart` (the site's contacts, plan 19-34) and
+`lib/features/events/domain/logic/eclipse_visibility_rule.dart` (the rating).
+
+**The owner's convention.** The Moon's radius is `k = 0.2724880` Earth equatorial radii (the NASA catalogue's), Earth's
+equatorial radius 6378.1366 km and the Sun's radius 695700 km (the pinned NAIF `pck00011.tpc`; the NASA solar catalogue
+pages publish no numeric Sun radius either). The shadow axis is the line through the Moon's centre (where it is at the
+instant) and the Sun's apparent centre (light time and annual aberration), the same two places as the lunar eclipses.
+
+**Global definitions** (`SolarEclipseFinder`; the same for everyone on Earth). With `d` the distance between the Moon
+and the Sun, `sin f1 = (Rs + Rm) / d` and `sin f2 = (Rs - Rm) / d` are the half-angles of the penumbral and umbral cones,
+and with `zeta` the Moon's height above the fundamental plane (the plane through Earth's centre perpendicular to the
+axis) toward the Sun, the radii at that plane in Earth radii are
+
+    penumbral radius  l1 = (zeta * tan f1 + Rm / cos f1) / Re
+    umbral radius     l2 = (Rm / cos f2 - zeta * tan f2) / Re      (negative: an antumbra, an annular eclipse)
+
+**Gamma** is the distance of the axis from Earth's centre in Earth radii, positive when the axis crosses the plane north
+of Earth's centre (north is the projection of the pole of date). **Greatest eclipse** is the instant gamma is least (the
+NASA catalogue's definition). A new moon is an eclipse when gamma is under `1 + l1`; it is partial when gamma is not
+under `1 + |l2|`, total when `l2` is not negative, and otherwise annular or, if `l2` turns positive within the height of
+the central line, hybrid. The global event's window is the first to last instant the penumbra touches Earth (gamma equal
+to `1 + l1`), up to about 6.5 hours, with the Sun its one target. Earth is a sphere of one equatorial radius there.
+
+**Local definitions** (`solarEclipseLocal`; the place's own). The Sun and the Moon are the qualified topocentric
+directions of the app (reception light time, stellar plus diurnal aberration, a WGS84 site at the effective height, the
+IAU 2006/2000B Earth orientation with UT1 taken as UTC and no polar motion, no refraction). The angular radii are the
+asin of the recorded Sun radius and the Moon's `k * Re` over each topocentric distance.
+
+- **C1 and C4**, the first and last contact, are the instants the angular separation of the centres equals the sum of the
+  radii. **C2 and C3** are where it equals their difference; they exist only inside the umbra or antumbra.
+- The **maximum** is the instant the separation is least. The **magnitude** is the fraction of the Sun's diameter the
+  Moon covers then, `(rs + rm - separation) / (2 rs)`; one or more is total. The **obscuration** is the fraction of the
+  Sun's disc covered (the lens of the two discs).
+- The separation has one minimum in the span (the Moon moves about 0.55 degrees an hour past the Sun, always faster than
+  the site's parallax motion, at most about 0.25), found from a 2 minute scan then a golden-section search, and each
+  contact is bisected to 0.01 s. An eclipse whose separation never falls below the sum is **not visible at the
+  site** (`SolarEclipseLocalAbsent`), complete evidence and not a failure.
+- **Not computed beyond the qualified range.** Every time the search reads is checked against
+  `JplOperationCoverage` (the Earth-rotation end `rotationEndUtc`, 2027-05-20, and the verified leap-second limit,
+  2027-07-01). An eclipse whose padded span reaches either gives `SolarEclipseLocalUnsupported` with the limit and no
+  time; the screens read it as Date not supported, never a guessed time. The global event is still listed (the source's
+  coverage runs to 2027-07-01); only its local circumstances are withheld. No solar eclipse falls between the two limits.
+
+**The rating** (`EclipseVisibilityRule`, the shape the lunar eclipses use, on the place's window).
+
+- The viewing window is the local C1 to C4. A solar eclipse is a daytime event, so no night is intersected, no dark-sky
+  test is applied and no sky hour is read; a polar-day frame and a Zone or sky failure cannot hide it.
+- The observable interval is the local window with the Sun at least `kEclipseMinAltitudeDegrees` (5 degrees) up. The owner
+  recorded one minimum altitude (OQ-6, stated for the eclipsed Moon); the Sun uses that single value, and it is the one
+  reading of "the owner's minimum altitude" to confirm.
+- The share is the observable time over the **whole local window**, compared with 90, 60, 30 and 10 percent for Excellent,
+  Good, Fair and Poor, as for the lunar eclipses; none observable is Not visible.
+- Cloud is the forecast hours over the local window. With a forecast covering every observable hour, hours within the
+  scorer's usable cloud limit count, and observable time with every hour clouded is Too cloudy. When any observable hour has
+  no forecast the clear-sky share stands with the note that clouds are not included (never Too cloudy).
+- A place with no local eclipse is Not visible; an unsupported date is unavailable (Date not supported); an altitude that
+  cannot be computed is unavailable. No word is typed in the rule and no eye-safety statement is made or implied.
+- **Across dates (OQ-4C, greatest-night).** A solar eclipse is listed under the observing night that contains its global
+  greatest eclipse only (`kOccurrenceNightOnlyTypes`): a morning eclipse belongs to the frame that began the previous
+  noon. Its window can cross a place's noon, where a frame begins, which is why overlap frames are not used. The plan took
+  OQ-4C to apply to solar eclipses; the owner decided it for lunar eclipses.
+
+**Reference and tolerance.** `scripts/ephemeris/generate_event_eclipse_reference.py` writes `solarEclipses` in
+`docs/data/events-eclipse-reference.json`. The global elements are CSPICE (`spkezr`, `pxform`) with numpy (see the plan
+19-21 results). The local circumstances (`solarEclipses.localCircumstances`) are a second implementation: CSPICE `spkezr`
+barycentric states with an iterated light time and `stelab` for the observer's aberration, and ERFA (`nut00b`, `pfw06`,
+`fw2m`, `gst06`, `gd2gc`) with UT1 taken as UTC, none of the app's reader, time-scale or aberration code. The sites are
+three fixed public places, never a user or device coordinate: Reykjavik 64.1466 N 21.9426 W (20 m), Madrid 40.4168 N
+3.7038 W (650 m) and Sydney 33.8688 S 151.2093 E (25 m); the heights are declared model inputs (rounded city
+elevations), not survey values, and both implementations use the same. The case list covers every eclipse before the
+Earth-rotation end (9, from 2023-04-20 to 2027-02-06) at each site, and records the sites with no local eclipse. The limits
+were declared in the generator and written into the fixture before any comparison:
+
+| Comparison | Limit |
+| --- | --- |
+| Local C1, C2, C3 and C4 against the reference | 10 s |
+| Local maximum against the reference | 10 s |
+| Local magnitude, local obscuration | 0.001 each |
+
+The 10 s contact limit is the plan's; the maximum, magnitude and obscuration limits were added by plan 19-34 for
+quantities the plan names but gives no number for.
+
+**Result** (`dart run scripts/ephemeris/validate_events_eclipse.dart assets/ephemeris/de442s.bsp
+docs/data/events-eclipse-reference.json`, exit 0): 27 cases, of which 13 are visible (only one, Reykjavik on 2026-08-12,
+is inside the total phase, so C2 and C3 are checked on that case alone; the other 12 are partial) and 14 sites have no
+local eclipse (all agree on the absence; the nearest miss, Madrid on 2027-02-06, is 58 arcsec short of first contact).
+
+| Comparison | Compared | Largest difference | Limit |
+| --- | --- | --- | --- |
+| Local first, second, third or last contact | 13 visible cases | 0.045 s | 10 s |
+| Local maximum | 13 | 0.040 s | 10 s |
+| Local magnitude | 13 | 0.000005 | 0.001 |
+| Local obscuration | 13 | 0.000005 | 0.001 |
+
+Global results (plan 19-21), for the record: 20 eclipses from 2023 to 2031, the finder within 0.06 s of the CSPICE
+reference (greatest eclipse), under 0.000005 in signed gamma and within 0.07 s on the penumbral contacts; within 1.9 s and
+0.00005 of the NASA catalogue and equal in type; equal to the USNO list in date and type for 2026 to 2028.
+
+**Published sources and credit.** NASA GSFC Five Millennium Catalog of Solar Eclipses, 2001 to 2100 page
+(`https://eclipse.gsfc.nasa.gov/SEcat5/SE2001-2100.html`, 127736 bytes, SHA-256
+`a9c08f5b4b51d5c85ccfa18d8bfccd98ec8a7d93f06e2d40691943b4105acf9e`) with its key page (`SEcatkey.html`, 14821 bytes,
+`714d4d35e9eebf335a5c9c651fd994911a8d1d5f82ebb7a9e7c4e1c59a8b9113`), each pinned in the generator; the credit line, read
+from the live copyright page, is "Eclipse map/figure/table/predictions courtesy of Fred Espenak, NASA/Goddard Space Flight
+Center, from eclipse.gsfc.nasa.gov." The USNO list is `https://aa.usno.navy.mil/api/eclipses/solar/year?year=` for 2026,
+2027 and 2028 (a date and a type, no time, and no coordinate sent). Both cross-checks were run by plan 19-21.
+
+**Published local circumstances were not available and were not used.** The USNO eclipse service ends in 2024, so
+there is no published local contact time for 2026 to 2028 to compare; the local contacts are compared with an independent
+implementation only, and the fixture says so (`localCircumstances.published`).
+
+**Limits, stated.** The agreement is model comparison on one kernel and one convention, not an observation of the sky.
+The local model is geometric: no refraction (the Sun's altitude is the geometric one), no limb profile or lunar
+topography, no polar motion, UT1 taken as UTC (the stated bound of the Earth-rotation range, 13.54 arcsec at its end), and
+the Earth is a WGS84 ellipsoid locally but a sphere in the global span. A site's real contact times differ by seconds
+from any model for these reasons. The local contact limit of 10 s says two implementations agree, not that a
+contact will be seen at that second. Global first contact on a sphere differs from a place's by up to a few seconds, which
+is why the local search pads the span by 5 minutes. A grazing site (separation within tens of arcseconds of the sum)
+could be classified differently by another model. This plan adds **no eye-safety statement**: the app states none here
+and the rating never says an eclipse is safe or unsafe to look at.
+
+Regenerate the local block alone (no network; the two NAIF text kernels must match their pinned digests):
+
+    /tmp/astr-spice-validation/bin/python scripts/ephemeris/generate_event_eclipse_reference.py assets/ephemeris/de442s.bsp <naif0012.tls> <pck00011.tpc> docs/data/events-eclipse-reference.json --local-only
+
+and the whole solar section (global elements, the NASA and USNO cross-checks and the local block) with `--solar-only`.
 
 ## Visibility evaluation
 
@@ -536,7 +668,7 @@ night's hours only.
 
 An event belongs to the frame that contains its occurrence. A rateable event whose allowed window overlaps
 another frame may be listed there as a secondary occurrence, and only when the clipped opportunity in that frame
-is rated or Too cloudy. A Not visible secondary is dropped. A lunar eclipse is the exception (OQ-4C): it is listed
+is rated or Too cloudy. A Not visible secondary is dropped. A lunar or solar eclipse is the exception (OQ-4C): it is listed
 under its greatest-eclipse night only (`kOccurrenceNightOnlyTypes`), never as a secondary occurrence. The evaluation supplies the status per frame; the
 lists (Events of today, Upcoming events) apply this rule using `eventsOwnedBy(includeOverlap: true)`.
 
@@ -545,11 +677,12 @@ lists (Events of today, Upcoming events) apply this rule using `eventsOwnedBy(in
 `kEventVisibilityRules` maps an `EventType` to its `EventVisibilityRule`. Equinoxes and solstices are
 informational; conjunctions, oppositions and greatest elongations use the composite object rule (the `moonPhase`
 entry is not reached: Moon phases are informational, see "Supported types so far"); a lunar eclipse uses
-`EclipseVisibilityRule` (the bounded contact interval, see "Lunar eclipses"). A
-type with no registered rule (a solar eclipse, a meteor shower until its plan lands) is not scored
-(`UnmodelledEventRule`, cause: no model for the family) rather than rated with a star's rule. The solar eclipse plan
-adds a rule on its local contacts, and the meteor plan one on the radiant's altitude, by adding an
-entry; the rules above are not edited. `EclipseVisibilityRule` builds its result through
+`EclipseVisibilityRule` (the bounded contact interval, see "Lunar eclipses") and a solar eclipse the same rule on the
+place's local contact window (see "Solar eclipses"; its provider path localizes the contacts inside the gate and needs
+neither a night nor a sky). A
+type with no registered rule (a meteor shower until its plan lands) is not scored
+(`UnmodelledEventRule`, cause: no model for the family) rather than rated with a star's rule. The meteor plan adds a rule
+on the radiant's altitude by adding an entry; the rules above are not edited. `EclipseVisibilityRule` builds its result through
 `CatalogueVisibilityClassification.projected`, an additive factory that lets a rule supply its own answer at a
 reference instant in the shared `CatalogueVisibility` words; the scorer's `classify` and thresholds are untouched.
 

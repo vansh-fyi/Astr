@@ -134,10 +134,9 @@ class SolarEclipse {
 /// The window says when the eclipse is under way somewhere on Earth, not when
 /// it can be seen from a site. No eye-safety advice or wording is added here.
 ///
-/// This finder is not registered in `defaultEventFinders()`: plan 19-34 adds the
-/// local contacts, the rule that rates a solar eclipse and the daytime cloud
-/// rule, and registers the finder only then, so no solar eclipse is listed
-/// unrated. Reference: docs/celestial-events.md,
+/// This finder is registered in `defaultEventFinders()` by plan 19-34, together with the local contacts
+/// (`solarEclipseLocal`), the rule that rates a solar eclipse on the window of the place and the daytime cloud
+/// rule, so no solar eclipse is listed unrated. Reference: docs/celestial-events.md,
 /// docs/data/events-eclipse-reference.json (`solarEclipses`).
 class SolarEclipseFinder implements EventFinder {
   const SolarEclipseFinder();

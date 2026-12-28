@@ -93,7 +93,7 @@ void main() {
       );
 
   group('coverage', () {
-    test('declares the moon phase, equinox, solstice, opposition, greatest elongation, conjunction and lunar eclipse types and no other', () {
+    test('declares the moon phase, equinox, solstice, opposition, greatest elongation, conjunction, lunar eclipse and solar eclipse types and no other', () {
       final EventCoverage coverage = source().coverage;
       expect(coverage.types, <EventType>{
         EventType.moonPhase,
@@ -103,6 +103,7 @@ void main() {
         EventType.greatestElongation,
         EventType.conjunction,
         EventType.lunarEclipse,
+        EventType.solarEclipse,
       });
       expect(coverage.startUtc, DateTime.utc(2000));
       expect(coverage.endUtc, LeapSeconds.verifiedUntil);
