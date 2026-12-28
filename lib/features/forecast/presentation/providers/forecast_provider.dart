@@ -16,6 +16,7 @@ import '../../../dashboard/presentation/providers/visibility_provider.dart';
 import '../../../dashboard/presentation/providers/weather_provider.dart';
 import '../../data/repositories/forecast_repository.dart';
 import '../../domain/entities/daily_forecast.dart';
+import '../../domain/entities/forecast_night.dart';
 import '../../domain/logic/forecast_logic.dart';
 import '../../domain/repositories/i_forecast_repository.dart';
 
@@ -187,3 +188,60 @@ final FutureProvider<CurrentInput<List<ForecastDayState>>> forecastResultProvide
 final Provider<CurrentInput<List<ForecastDayState>>> forecastStateProvider =
     Provider<CurrentInput<List<ForecastDayState>>>(
         (Ref ref) => settledForKey(ref.watch(forecastResultProvider), ref.watch(forecastInputKeyProvider)));
+
+/// The frame dates of the Forecast rows: [kForecastNights] consecutive observing nights from the key's
+/// frame date, each the UTC midnight of its civil date, which is the key of every night-keyed family
+/// (`skyNightStateStateFamily`). Empty while there is no place. A new place or date is a new list in
+/// the same frame, and each row below is keyed by its own frame date, so one selection's nights are
+/// never shown under another.
+final Provider<List<DateTime>> forecastNightRowsProvider = Provider<List<DateTime>>((Ref ref) {
+  final ObserverInputKey? key = ref.watch(forecastInputKeyProvider);
+  if (key == null) return const <DateTime>[];
+  final DateTime frame = key.instant!;
+  return <DateTime>[
+    for (int d = 0; d < kForecastNights; d++) DateTime.utc(frame.year, frame.month, frame.day + d),
+  ];
+});
+
+/// One Forecast row: the night of `frameDate` as Home reads it (`skyNightStateStateFamily`) and the
+/// weather at its 22:00 through the shared weather eligibility. No Forecast-only calculation: the
+/// state, its cause and its weather limit are the night-keyed family's own.
+final ProviderFamily<ForecastNight, DateTime> forecastNightRowProvider =
+    Provider.family<ForecastNight, DateTime>((Ref ref, DateTime frameDate) {
+  final ObserverInputKey? key = ref.watch(forecastInputKeyProvider);
+  final CurrentInput<NightSkyState> state = ref.watch(skyNightStateStateFamily(frameDate));
+  if (key == null) {
+    return ForecastNight(
+        frameDate: frameDate, instant: null, state: state, weather: const CurrentInput<ForecastWeather>.pending(null));
+  }
+  final GeoLocation place = GeoLocation(latitude: key.latitude, longitude: key.longitude);
+  DateTime? instant;
+  try {
+    final tz.Location zone = observerTimezone(place);
+    final DateTime evening = observingNightInstant(frameDate);
+    instant = tz.TZDateTime(zone, evening.year, evening.month, evening.day, evening.hour);
+  } on Object {
+    // No time zone: nothing can be placed, so the night has no instant and cannot be selected.
+  }
+  if (instant == null) {
+    return ForecastNight(
+        frameDate: frameDate, instant: null, state: state, weather: CurrentInput<ForecastWeather>.pending(key));
+  }
+  // Equality-filtered: an equal envelope from a quiet refresh changes nothing.
+  final (bool, DataEnvelope<WeatherForecast>?, Object?) w = ref.watch(forecastWeatherStateProvider.select(
+      (CurrentInput<DataEnvelope<WeatherForecast>> s) =>
+          _samePlace(s.key, key) && !s.isLoading ? (false, s.value, s.error) : (true, null, null)));
+  final CurrentInput<DataEnvelope<WeatherForecast>> envelope = w.$1
+      ? CurrentInput<DataEnvelope<WeatherForecast>>.pending(key)
+      : w.$2 != null
+          ? CurrentInput<DataEnvelope<WeatherForecast>>.ready(key, w.$2)
+          : CurrentInput<DataEnvelope<WeatherForecast>>.failed(key, w.$3);
+  final (DateTime, DateTime) supported = ref.read(weatherSupportedWindowProvider)(place);
+  return ForecastNight(
+    frameDate: frameDate,
+    instant: instant,
+    state: state,
+    weather: forecastWeatherAt(
+        key: key, weather: envelope, night: instant, now: ref.read(observerClockProvider)(), supported: supported),
+  );
+});
