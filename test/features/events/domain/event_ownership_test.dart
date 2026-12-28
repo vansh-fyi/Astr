@@ -6,6 +6,7 @@ import 'package:astr/features/events/domain/entities/event_coverage.dart';
 import 'package:astr/features/events/domain/entities/event_kind.dart';
 import 'package:astr/features/events/domain/entities/event_source_outcome.dart';
 import 'package:astr/features/events/domain/entities/event_type.dart';
+import 'package:astr/features/events/domain/logic/event_frames.dart';
 import 'package:astr/features/events/domain/logic/event_ownership.dart';
 import 'package:astr/features/events/domain/services/i_celestial_event_source.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -119,6 +120,228 @@ void main() {
       );
       expect(outcome, isA<EventsDateUnsupported>());
       expect(outcome, isNot(isA<EventsComputed>()));
+    });
+  });
+
+  group('event kinds and windows', () {
+    final DateTime occurrence = DateTime.utc(2026, 5, 1, 12);
+
+    test('instantWindow spans the occurrence plus or minus 12 hours', () {
+      final CelestialEvent event = CelestialEvent.instantWindow(
+        id: 'full',
+        type: EventType.moonPhase,
+        name: 'Full Moon',
+        occurrenceUtc: occurrence,
+      );
+      expect(event.kind, EventKind.instantWindow);
+      expect(event.allowedStartUtc, DateTime.utc(2026, 5, 1));
+      expect(event.allowedEndUtc, DateTime.utc(2026, 5, 2));
+      expect(event.isRateable, isTrue);
+    });
+
+    test('instantWindow is narrowed by a supplied start or end', () {
+      final CelestialEvent event = CelestialEvent.instantWindow(
+        id: 'full',
+        type: EventType.moonPhase,
+        name: 'Full Moon',
+        occurrenceUtc: occurrence,
+        notBeforeUtc: DateTime.utc(2026, 5, 1, 6),
+        notAfterUtc: DateTime.utc(2026, 5, 1, 20),
+      );
+      expect(event.allowedStartUtc, DateTime.utc(2026, 5, 1, 6));
+      expect(event.allowedEndUtc, DateTime.utc(2026, 5, 1, 20));
+    });
+
+    test('a bound wider than 12 hours does not widen the window', () {
+      final CelestialEvent event = CelestialEvent.instantWindow(
+        id: 'full',
+        type: EventType.moonPhase,
+        name: 'Full Moon',
+        occurrenceUtc: occurrence,
+        notBeforeUtc: DateTime.utc(2026, 4, 1),
+        notAfterUtc: DateTime.utc(2026, 6),
+      );
+      expect(event.allowedStartUtc, DateTime.utc(2026, 5, 1));
+      expect(event.allowedEndUtc, DateTime.utc(2026, 5, 2));
+    });
+
+    test('a bounded event window is exactly its contact interval', () {
+      final CelestialEvent event = CelestialEvent.bounded(
+        id: 'lunar-eclipse',
+        type: EventType.lunarEclipse,
+        name: 'Lunar eclipse',
+        occurrenceUtc: occurrence,
+        startUtc: DateTime.utc(2026, 5, 1, 10),
+        endUtc: DateTime.utc(2026, 5, 1, 14),
+      );
+      expect(event.kind, EventKind.bounded);
+      expect(event.allowedStartUtc, DateTime.utc(2026, 5, 1, 10));
+      expect(event.allowedEndUtc, DateTime.utc(2026, 5, 1, 14));
+    });
+
+    test('a multi-night event window is its activity period', () {
+      final CelestialEvent event = CelestialEvent.multiNight(
+        id: 'quadrantids',
+        type: EventType.meteorShower,
+        name: 'Quadrantids',
+        occurrenceUtc: occurrence,
+        startUtc: DateTime.utc(2026, 4, 28),
+        endUtc: DateTime.utc(2026, 5, 4),
+      );
+      expect(event.kind, EventKind.multiNight);
+      expect(event.allowedStartUtc, DateTime.utc(2026, 4, 28));
+      expect(event.allowedEndUtc, DateTime.utc(2026, 5, 4));
+    });
+
+    test('an informational event has no window and is not rateable', () {
+      final CelestialEvent event = _informational('eq', occurrence);
+      expect(event.allowedStartUtc, isNull);
+      expect(event.allowedEndUtc, isNull);
+      expect(event.isRateable, isFalse);
+    });
+  });
+
+  group('eventFramesOf', () {
+    test('an informational event only has the occurrence frame', () {
+      final CelestialEvent event =
+          _informational('eq', local(2026, 3, 10, 22));
+      final List<EventFrameEntry> frames = eventFramesOf(event, zone);
+      expect(frames, hasLength(1));
+      expect(frames.single.role, EventFrameRole.occurrence);
+      expect(frames.single.frame.civilDate, DateTime.utc(2026, 3, 10));
+    });
+
+    test('an instant event at 02:00 reaches back into the previous frame',
+        () {
+      // 02:00 on 2026-03-11 belongs to the frame of 2026-03-10; its window
+      // from 14:00 on the 10th to 14:00 on the 11th also overlaps the frame
+      // of 2026-03-11 (noon to 14:00).
+      final CelestialEvent event = CelestialEvent.instantWindow(
+        id: 'full',
+        type: EventType.moonPhase,
+        name: 'Full Moon',
+        occurrenceUtc: local(2026, 3, 11, 2),
+      );
+      final List<EventFrameEntry> frames = eventFramesOf(event, zone);
+      expect(frames.map((EventFrameEntry e) => e.frame.civilDate),
+          <DateTime>[DateTime.utc(2026, 3, 10), DateTime.utc(2026, 3, 11)]);
+      expect(frames.map((EventFrameEntry e) => e.role), <EventFrameRole>[
+        EventFrameRole.occurrence,
+        EventFrameRole.overlap,
+      ]);
+    });
+
+    test('an instant event whose window stays inside one frame has no '
+        'overlap frame', () {
+      final CelestialEvent event = CelestialEvent.instantWindow(
+        id: 'full',
+        type: EventType.moonPhase,
+        name: 'Full Moon',
+        occurrenceUtc: local(2026, 3, 11, 2),
+        notBeforeUtc: local(2026, 3, 10, 20),
+        notAfterUtc: local(2026, 3, 11, 6),
+      );
+      final List<EventFrameEntry> frames = eventFramesOf(event, zone);
+      expect(frames, hasLength(1));
+      expect(frames.single.role, EventFrameRole.occurrence);
+    });
+
+    test('a multi-night event lists every frame its period overlaps in '
+        'civil-date order', () {
+      final CelestialEvent event = CelestialEvent.multiNight(
+        id: 'shower',
+        type: EventType.meteorShower,
+        name: 'Shower',
+        occurrenceUtc: local(2026, 3, 12, 23),
+        startUtc: local(2026, 3, 10, 20),
+        endUtc: local(2026, 3, 14, 5),
+      );
+      final List<EventFrameEntry> frames = eventFramesOf(event, zone);
+      expect(frames.map((EventFrameEntry e) => e.frame.civilDate), <DateTime>[
+        DateTime.utc(2026, 3, 10),
+        DateTime.utc(2026, 3, 11),
+        DateTime.utc(2026, 3, 12),
+        DateTime.utc(2026, 3, 13),
+      ]);
+      expect(
+          frames
+              .where((EventFrameEntry e) => e.role == EventFrameRole.occurrence)
+              .single
+              .frame
+              .civilDate,
+          DateTime.utc(2026, 3, 12));
+    });
+
+    test('a window ending exactly at a frame start does not overlap it', () {
+      final CelestialEvent event = CelestialEvent.bounded(
+        id: 'eclipse',
+        type: EventType.lunarEclipse,
+        name: 'Lunar eclipse',
+        occurrenceUtc: local(2026, 3, 11, 10),
+        startUtc: local(2026, 3, 11, 8),
+        endUtc: local(2026, 3, 11, 12),
+      );
+      final List<EventFrameEntry> frames = eventFramesOf(event, zone);
+      expect(frames, hasLength(1));
+      expect(frames.single.frame.civilDate, DateTime.utc(2026, 3, 10));
+    });
+
+    test('ownership across a daylight-saving frame uses the real interval',
+        () {
+      final tz.Location london = tz.getLocation('Europe/London');
+      // 2026-03-29 10:59:59Z is 11:59:59 BST; 11:00:00Z is 12:00:00 BST.
+      final CelestialEvent before = _informational(
+          'before', DateTime.utc(2026, 3, 29, 10, 59, 59));
+      final CelestialEvent after =
+          _informational('after', DateTime.utc(2026, 3, 29, 11));
+      final List<CelestialEvent> events = <CelestialEvent>[before, after];
+      expect(eventsOwnedBy(events, london, DateTime.utc(2026, 3, 28)),
+          <CelestialEvent>[before]);
+      expect(eventsOwnedBy(events, london, DateTime.utc(2026, 3, 29)),
+          <CelestialEvent>[after]);
+    });
+  });
+
+  group('eventsOwnedBy with includeOverlap', () {
+    test('defaults to the occurrence frame only', () {
+      final CelestialEvent event = CelestialEvent.instantWindow(
+        id: 'full',
+        type: EventType.moonPhase,
+        name: 'Full Moon',
+        occurrenceUtc: local(2026, 3, 11, 2),
+      );
+      expect(eventsOwnedBy(<CelestialEvent>[event], zone,
+          DateTime.utc(2026, 3, 11)), isEmpty);
+    });
+
+    test('lists a rateable event in a frame its window overlaps when asked',
+        () {
+      final CelestialEvent event = CelestialEvent.instantWindow(
+        id: 'full',
+        type: EventType.moonPhase,
+        name: 'Full Moon',
+        occurrenceUtc: local(2026, 3, 11, 2),
+      );
+      expect(
+        eventsOwnedBy(<CelestialEvent>[event], zone, DateTime.utc(2026, 3, 11),
+            includeOverlap: true),
+        <CelestialEvent>[event],
+      );
+      expect(
+        eventsOwnedBy(<CelestialEvent>[event], zone, DateTime.utc(2026, 3, 12),
+            includeOverlap: true),
+        isEmpty,
+      );
+    });
+
+    test('never lists an informational event outside its occurrence frame',
+        () {
+      final CelestialEvent event = _informational('eq', local(2026, 3, 11, 2));
+      expect(
+        eventsOwnedBy(<CelestialEvent>[event], zone, DateTime.utc(2026, 3, 11),
+            includeOverlap: true),
+        isEmpty,
+      );
     });
   });
 }
