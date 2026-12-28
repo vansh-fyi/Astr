@@ -1,0 +1,571 @@
+{
+  "schema": "astr-events-eclipse-reference-1",
+  "limits": {
+    "lunarLikeForLikeSeconds": 10.0,
+    "publishedContactSeconds": 180.0,
+    "publishedGreatestSeconds": 120.0,
+    "publishedMagnitude": 0.01,
+    "referenceRefinementSeconds": 0.1,
+    "declaredBeforeComparison": true
+  },
+  "convention": {
+    "decision": "OQ-6 in 19-OWNER-DECISIONS.md",
+    "name": "NASA GSFC Five Millennium Catalog of Lunar Eclipses (Danjon's shadow enlargement)",
+    "umbralRadius": "Ru = 1.01 * Pm - Ss + Ps",
+    "penumbralRadius": "Rp = 1.01 * Pm + Ss + Ps",
+    "enlargement": 1.01,
+    "moonRadiusEarthRadii": 0.272488,
+    "moonRadiusSource": "NASA/TP-2009-214173 section 1.3, k = 0.2724880 (mean over the lunar topography)",
+    "earthEquatorialRadiusKm": 6378.1366,
+    "sunRadiusKm": 695700.0,
+    "radiiSource": "pinned NAIF pck00011.tpc BODY399_RADII and BODY10_RADII; the catalogue publishes neither",
+    "contacts": "P1 and P4: Moon limb externally tangent to the penumbra; U1 and U4: externally tangent to the umbra; U2 and U3: internally tangent to the umbra",
+    "greatestEclipse": "the instant the Moon's centre is closest to the axis of Earth's shadow",
+    "shadowAxis": "away from the Sun's apparent geocentric direction, light time and annual aberration (CSPICE LT+S): Earth's motion during the light's travel to the Moon moves the shadow",
+    "moonPlace": "geometric at the instant (CSPICE NONE)",
+    "limitsAreProposals": false
+  },
+  "reference": {
+    "toolkit": "CSPICE_N0067",
+    "spiceypy": "8.2.0",
+    "python": "3.14.6",
+    "numpy": "2.5.4",
+    "model": "CSPICE spkezr, observer EARTH, frame J2000, Sun with light-time and stellar aberration correction (LT+S), Moon geometric (NONE); no site, no coordinate",
+    "span": {
+      "startUtc": "2026-01-01T00:00:00Z",
+      "endUtc": "2028-12-31T23:59:59Z"
+    },
+    "search": "full moons from 6 hour samples of the wrapped Moon minus Sun ECLIPJ2000 longitude minus 180 degrees; greatest eclipse as the sign change of the central difference (30 s) of the angular axis distance within 4 hours of the full moon; contacts by walking outward in 5 minute steps and bisecting to 0.1 s"
+  },
+  "kernels": {
+    "kernel": {
+      "name": "de442s.bsp",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp",
+      "bytes": 32701440,
+      "sha256": "54d97562a5b094d298b1b8eafa5a2e17e3e010ce85e1a366d07f003ad159323c"
+    },
+    "lsk": {
+      "name": "naif0012.tls",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls",
+      "bytes": 5257,
+      "sha256": "678e32bdb5a744117a467cd9601cd6b373f0e9bc9bbde1371d5eee39600a039b"
+    },
+    "pck": {
+      "name": "pck00011.tpc",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc",
+      "bytes": 131226,
+      "sha256": "3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1"
+    }
+  },
+  "lunarEclipses": [
+    {
+      "type": "total",
+      "greatestUtc": "2026-03-03T11:33:41.524Z",
+      "contacts": {
+        "P1": "2026-03-03T08:44:24.700Z",
+        "U1": "2026-03-03T09:50:03.519Z",
+        "U2": "2026-03-03T11:04:29.168Z",
+        "U3": "2026-03-03T12:02:51.170Z",
+        "U4": "2026-03-03T13:17:15.867Z",
+        "P4": "2026-03-03T14:23:03.328Z"
+      },
+      "penumbralMagnitude": 2.18364,
+      "umbralMagnitude": 1.1509,
+      "gammaEarthRadii": 0.37649,
+      "asymmetrySeconds": {
+        "penumbral": -5.0,
+        "umbral": 3.7,
+        "total": 2.7
+      }
+    },
+    {
+      "type": "partial",
+      "greatestUtc": "2026-08-28T04:12:53.700Z",
+      "contacts": {
+        "P1": "2026-08-28T01:23:58.409Z",
+        "U1": "2026-08-28T02:33:51.012Z",
+        "U4": "2026-08-28T05:52:01.002Z",
+        "P4": "2026-08-28T07:01:45.328Z"
+      },
+      "penumbralMagnitude": 1.9643,
+      "umbralMagnitude": 0.93015,
+      "gammaEarthRadii": 0.49641,
+      "asymmetrySeconds": {
+        "penumbral": 3.7,
+        "umbral": -4.6
+      }
+    },
+    {
+      "type": "penumbral",
+      "greatestUtc": "2027-02-20T23:12:54.823Z",
+      "contacts": {
+        "P1": "2027-02-20T21:12:22.999Z",
+        "P4": "2027-02-21T01:13:22.472Z"
+      },
+      "penumbralMagnitude": 0.92639,
+      "umbralMagnitude": -0.05672,
+      "gammaEarthRadii": 1.04796,
+      "asymmetrySeconds": {
+        "penumbral": 4.2
+      }
+    },
+    {
+      "type": "penumbral",
+      "greatestUtc": "2027-07-18T16:02:59.833Z",
+      "contacts": {
+        "P1": "2027-07-18T15:58:05.509Z",
+        "P4": "2027-07-18T16:07:50.934Z"
+      },
+      "penumbralMagnitude": 0.00098,
+      "umbralMagnitude": -1.06798,
+      "gammaEarthRadii": 1.57578,
+      "asymmetrySeconds": {
+        "penumbral": 3.2
+      }
+    },
+    {
+      "type": "penumbral",
+      "greatestUtc": "2027-08-17T07:13:47.258Z",
+      "contacts": {
+        "P1": "2027-08-17T05:24:32.851Z",
+        "P4": "2027-08-17T09:03:05.327Z"
+      },
+      "penumbralMagnitude": 0.54532,
+      "umbralMagnitude": -0.52526,
+      "gammaEarthRadii": 1.27965,
+      "asymmetrySeconds": {
+        "penumbral": -3.7
+      }
+    },
+    {
+      "type": "partial",
+      "greatestUtc": "2028-01-12T04:13:02.982Z",
+      "contacts": {
+        "P1": "2028-01-12T02:07:43.243Z",
+        "U1": "2028-01-12T03:45:04.380Z",
+        "U4": "2028-01-12T04:41:08.028Z",
+        "P4": "2028-01-12T06:18:24.991Z"
+      },
+      "penumbralMagnitude": 1.04652,
+      "umbralMagnitude": 0.06631,
+      "gammaEarthRadii": 0.98171,
+      "asymmetrySeconds": {
+        "penumbral": -2.3,
+        "umbral": -6.4
+      }
+    },
+    {
+      "type": "partial",
+      "greatestUtc": "2028-07-06T18:19:46.592Z",
+      "contacts": {
+        "P1": "2028-07-06T15:44:26.780Z",
+        "U1": "2028-07-06T17:08:56.385Z",
+        "U4": "2028-07-06T19:30:28.596Z",
+        "P4": "2028-07-06T20:55:06.111Z"
+      },
+      "penumbralMagnitude": 1.42631,
+      "umbralMagnitude": 0.38938,
+      "gammaEarthRadii": 0.79035,
+      "asymmetrySeconds": {
+        "penumbral": 0.3,
+        "umbral": 8.2
+      }
+    },
+    {
+      "type": "total",
+      "greatestUtc": "2028-12-31T16:52:04.580Z",
+      "contacts": {
+        "P1": "2028-12-31T14:03:53.821Z",
+        "U1": "2028-12-31T15:07:40.139Z",
+        "U2": "2028-12-31T16:16:24.554Z",
+        "U3": "2028-12-31T17:27:46.951Z",
+        "U4": "2028-12-31T18:36:32.317Z",
+        "P4": "2028-12-31T19:40:09.993Z"
+      },
+      "penumbralMagnitude": 2.27399,
+      "umbralMagnitude": 1.24647,
+      "gammaEarthRadii": 0.32582,
+      "asymmetrySeconds": {
+        "penumbral": 5.3,
+        "umbral": -3.3,
+        "total": -2.3
+      }
+    }
+  ],
+  "conventionSensitivity": {
+    "sunRadius696000": {
+      "largestContactShiftSecondsByContact": {
+        "P1": 32.6,
+        "P4": 32.6,
+        "U1": 2.7,
+        "U2": 1.4,
+        "U3": 1.5,
+        "U4": 2.7
+      },
+      "largestContactShiftSeconds": 32.6,
+      "largestContactShiftSecondsByEclipse": {
+        "2026-03-03T11:33:41.524Z": 1.5,
+        "2026-08-28T04:12:53.700Z": 1.0,
+        "2027-02-20T23:12:54.823Z": 1.0,
+        "2027-07-18T16:02:59.833Z": 32.6,
+        "2027-08-17T07:13:47.258Z": 1.5,
+        "2028-01-12T04:13:02.982Z": 2.7,
+        "2028-07-06T18:19:46.592Z": 1.4,
+        "2028-12-31T16:52:04.580Z": 1.1
+      },
+      "classificationChanges": [],
+      "eclipsesFound": 8
+    },
+    "chauvenet": {
+      "largestContactShiftSecondsByContact": {
+        "P1": 1246.7,
+        "P4": 1246.8,
+        "U1": 70.0,
+        "U2": 31.7,
+        "U3": 31.7,
+        "U4": 70.1
+      },
+      "largestContactShiftSeconds": 1246.8,
+      "largestContactShiftSecondsByEclipse": {
+        "2026-03-03T11:33:41.524Z": 96.4,
+        "2026-08-28T04:12:53.700Z": 100.6,
+        "2027-02-20T23:12:54.823Z": 116.9,
+        "2027-07-18T16:02:59.833Z": 1246.8,
+        "2027-08-17T07:13:47.258Z": 171.4,
+        "2028-01-12T04:13:02.982Z": 110.4,
+        "2028-07-06T18:19:46.592Z": 111.6,
+        "2028-12-31T16:52:04.580Z": 94.1
+      },
+      "classificationChanges": [],
+      "eclipsesFound": 8
+    }
+  },
+  "published": {
+    "status": "run",
+    "source": "NASA GSFC Five Millennium Catalog of Lunar Eclipses, 2001 to 2100 page",
+    "creditLine": "Eclipse map/figure/table/predictions courtesy of Fred Espenak, NASA/Goddard Space Flight Center, from eclipse.gsfc.nasa.gov.",
+    "creditNote": "Read from the live copyright page on the retrieval date; the catalogue key page states an older acknowledgment, \"Eclipse Predictions by Fred Espenak and Jean Meeus (NASA's GSFC)\". Values are stored as facts with the credit, not as a copy of a page.",
+    "timeScale": "The catalogue lists Terrestrial Dynamical Time of greatest eclipse. It is compared on that uniform scale (UTC plus TAI-UTC plus 32.184 s, the app's own offset), not on the catalogue's extrapolated delta T.",
+    "limits": {
+      "publishedContactSeconds": 180.0,
+      "publishedGreatestSeconds": 120.0,
+      "publishedMagnitude": 0.01
+    },
+    "documents": {
+      "shadow": {
+        "url": "https://eclipse.gsfc.nasa.gov/LEcat5/shadow.html",
+        "retrievedUtc": "2026-12-28T12:09:35Z",
+        "bytes": 18980,
+        "sha256": "95b466d625a292a16f3d6f1a3aa9e7e4fb5224a2e13b4fd9a5252ff5de20841f",
+        "pinnedSha256": "95b466d625a292a16f3d6f1a3aa9e7e4fb5224a2e13b4fd9a5252ff5de20841f",
+        "pinMatches": true,
+        "phrasesFound": true
+      },
+      "figure": {
+        "url": "https://eclipse.gsfc.nasa.gov/LEcat5/figure.html",
+        "retrievedUtc": "2026-12-28T12:09:36Z",
+        "bytes": 23211,
+        "sha256": "550e5238ff6e7a4ac0704eb4722eb6aa7e992b985ae5a4f2a51c9ea93de65430",
+        "pinnedSha256": "550e5238ff6e7a4ac0704eb4722eb6aa7e992b985ae5a4f2a51c9ea93de65430",
+        "pinMatches": true,
+        "phrasesFound": true
+      },
+      "key": {
+        "url": "https://eclipse.gsfc.nasa.gov/LEcat5/LEcatkey.html",
+        "retrievedUtc": "2026-12-28T12:09:37Z",
+        "bytes": 12756,
+        "sha256": "84013fdc74d8a8b114fdcd9dbc1b493493d7f07b3e2ad8bc45276dc2169308b4",
+        "pinnedSha256": "84013fdc74d8a8b114fdcd9dbc1b493493d7f07b3e2ad8bc45276dc2169308b4",
+        "pinMatches": true,
+        "phrasesFound": true
+      },
+      "catalogue": {
+        "url": "https://eclipse.gsfc.nasa.gov/LEcat5/LE2001-2100.html",
+        "retrievedUtc": "2026-12-28T12:09:40Z",
+        "bytes": 78017,
+        "sha256": "0f640913669a640418f05c173cea0bdeca194fcac6b5b196b6b9ab1b08122792",
+        "pinnedSha256": "0f640913669a640418f05c173cea0bdeca194fcac6b5b196b6b9ab1b08122792",
+        "pinMatches": true,
+        "phrasesFound": true
+      }
+    },
+    "copyrightPage": {
+      "url": "https://eclipse.gsfc.nasa.gov/SEpubs/copyright.html",
+      "retrievedUtc": "2026-12-28T12:09:41Z",
+      "bytes": 3717,
+      "sha256": "a89ef4884078abd0363fba876a208207063c98ccd50ad3b197cd154041dd5968",
+      "creditLine": "Eclipse map/figure/table/predictions courtesy of Fred Espenak, NASA/Goddard Space Flight Center, from eclipse.gsfc.nasa.gov."
+    },
+    "cataloguePublication": {
+      "url": "https://eclipse.gsfc.nasa.gov/5MCLE/5MKLE-214173.pdf",
+      "bytes": 14477450,
+      "sha256": "c21e3d13662669ef7609a9624061fcbd9e16d666c97733b5013762019d1fee60",
+      "kStatement": "k=0.2724880",
+      "verifiedThisRun": true
+    },
+    "unmatchedRows": [],
+    "referenceEclipsesWithoutRow": [],
+    "eclipses": [
+      {
+        "catalogueNumber": "09708",
+        "date": "2026 Mar 03",
+        "greatestTd": "11:34:52",
+        "deltaTSeconds": 75,
+        "type": "T",
+        "gamma": -0.3765,
+        "penumbralMagnitude": 2.1838,
+        "umbralMagnitude": 1.1507,
+        "penumbralMinutes": 338.6,
+        "partialMinutes": 207.2,
+        "totalMinutes": 58.3,
+        "greatestUtcAtAppOffset": "2026-03-03T11:33:42.816Z",
+        "matchedReferenceGreatestUtc": "2026-03-03T11:33:41.524Z",
+        "contacts": {
+          "P1": "2026-03-03T08:44:24.816Z",
+          "P4": "2026-03-03T14:23:00.816Z",
+          "U1": "2026-03-03T09:50:06.816Z",
+          "U4": "2026-03-03T13:17:18.816Z",
+          "U2": "2026-03-03T11:04:33.816Z",
+          "U3": "2026-03-03T12:02:51.816Z"
+        },
+        "referenceMinusPublished": {
+          "greatestSeconds": -1.3,
+          "contactsSeconds": {
+            "P1": -0.1,
+            "P4": 2.5,
+            "U1": -3.3,
+            "U4": -2.9,
+            "U2": -4.6,
+            "U3": -0.6
+          },
+          "penumbralMagnitude": -0.0002,
+          "umbralMagnitude": 0.0002,
+          "typeAgrees": true
+        }
+      },
+      {
+        "catalogueNumber": "09709",
+        "date": "2026 Aug 28",
+        "greatestTd": "04:14:04",
+        "deltaTSeconds": 75,
+        "type": "P",
+        "gamma": 0.4964,
+        "penumbralMagnitude": 1.9645,
+        "umbralMagnitude": 0.9299,
+        "penumbralMinutes": 337.8,
+        "partialMinutes": 198.1,
+        "totalMinutes": null,
+        "greatestUtcAtAppOffset": "2026-08-28T04:12:54.816Z",
+        "matchedReferenceGreatestUtc": "2026-08-28T04:12:53.700Z",
+        "contacts": {
+          "P1": "2026-08-28T01:24:00.816Z",
+          "P4": "2026-08-28T07:01:48.816Z",
+          "U1": "2026-08-28T02:33:51.816Z",
+          "U4": "2026-08-28T05:51:57.816Z"
+        },
+        "referenceMinusPublished": {
+          "greatestSeconds": -1.1,
+          "contactsSeconds": {
+            "P1": -2.4,
+            "P4": -3.5,
+            "U1": -0.8,
+            "U4": 3.2
+          },
+          "penumbralMagnitude": -0.0002,
+          "umbralMagnitude": 0.0002,
+          "typeAgrees": true
+        }
+      },
+      {
+        "catalogueNumber": "09710",
+        "date": "2027 Feb 20",
+        "greatestTd": "23:14:06",
+        "deltaTSeconds": 76,
+        "type": "N",
+        "gamma": -1.048,
+        "penumbralMagnitude": 0.9266,
+        "umbralMagnitude": -0.0569,
+        "penumbralMinutes": 241.0,
+        "partialMinutes": null,
+        "totalMinutes": null,
+        "greatestUtcAtAppOffset": "2027-02-20T23:12:56.816Z",
+        "matchedReferenceGreatestUtc": "2027-02-20T23:12:54.823Z",
+        "contacts": {
+          "P1": "2027-02-20T21:12:26.816Z",
+          "P4": "2027-02-21T01:13:26.816Z"
+        },
+        "referenceMinusPublished": {
+          "greatestSeconds": -2.0,
+          "contactsSeconds": {
+            "P1": -3.8,
+            "P4": -4.3
+          },
+          "penumbralMagnitude": -0.0002,
+          "umbralMagnitude": 0.0002,
+          "typeAgrees": true
+        }
+      },
+      {
+        "catalogueNumber": "09711",
+        "date": "2027 Jul 18",
+        "greatestTd": "16:04:09",
+        "deltaTSeconds": 76,
+        "type": "N",
+        "gamma": -1.5758,
+        "penumbralMagnitude": 0.0014,
+        "umbralMagnitude": -1.068,
+        "penumbralMinutes": 11.8,
+        "partialMinutes": null,
+        "totalMinutes": null,
+        "greatestUtcAtAppOffset": "2027-07-18T16:02:59.816Z",
+        "matchedReferenceGreatestUtc": "2027-07-18T16:02:59.833Z",
+        "contacts": {
+          "P1": "2027-07-18T15:57:05.816Z",
+          "P4": "2027-07-18T16:08:53.816Z"
+        },
+        "referenceMinusPublished": {
+          "greatestSeconds": 0.0,
+          "contactsSeconds": {
+            "P1": 59.7,
+            "P4": -62.9
+          },
+          "penumbralMagnitude": -0.0004,
+          "umbralMagnitude": 0.0,
+          "typeAgrees": true
+        }
+      },
+      {
+        "catalogueNumber": "09712",
+        "date": "2027 Aug 17",
+        "greatestTd": "07:14:59",
+        "deltaTSeconds": 76,
+        "type": "N",
+        "gamma": 1.2797,
+        "penumbralMagnitude": 0.5456,
+        "umbralMagnitude": -0.5254,
+        "penumbralMinutes": 218.6,
+        "partialMinutes": null,
+        "totalMinutes": null,
+        "greatestUtcAtAppOffset": "2027-08-17T07:13:49.816Z",
+        "matchedReferenceGreatestUtc": "2027-08-17T07:13:47.258Z",
+        "contacts": {
+          "P1": "2027-08-17T05:24:31.816Z",
+          "P4": "2027-08-17T09:03:07.816Z"
+        },
+        "referenceMinusPublished": {
+          "greatestSeconds": -2.6,
+          "contactsSeconds": {
+            "P1": 1.0,
+            "P4": -2.5
+          },
+          "penumbralMagnitude": -0.0003,
+          "umbralMagnitude": 0.0001,
+          "typeAgrees": true
+        }
+      },
+      {
+        "catalogueNumber": "09713",
+        "date": "2028 Jan 12",
+        "greatestTd": "04:14:13",
+        "deltaTSeconds": 76,
+        "type": "P",
+        "gamma": 0.9817,
+        "penumbralMagnitude": 1.0468,
+        "umbralMagnitude": 0.0662,
+        "penumbralMinutes": 250.7,
+        "partialMinutes": 56.0,
+        "totalMinutes": null,
+        "greatestUtcAtAppOffset": "2028-01-12T04:13:03.816Z",
+        "matchedReferenceGreatestUtc": "2028-01-12T04:13:02.982Z",
+        "contacts": {
+          "P1": "2028-01-12T02:07:42.816Z",
+          "P4": "2028-01-12T06:18:24.816Z",
+          "U1": "2028-01-12T03:45:03.816Z",
+          "U4": "2028-01-12T04:41:03.816Z"
+        },
+        "referenceMinusPublished": {
+          "greatestSeconds": -0.8,
+          "contactsSeconds": {
+            "P1": 0.4,
+            "P4": 0.2,
+            "U1": 0.6,
+            "U4": 4.2
+          },
+          "penumbralMagnitude": -0.0003,
+          "umbralMagnitude": 0.0001,
+          "typeAgrees": true
+        }
+      },
+      {
+        "catalogueNumber": "09714",
+        "date": "2028 Jul 06",
+        "greatestTd": "18:20:57",
+        "deltaTSeconds": 77,
+        "type": "P",
+        "gamma": -0.7903,
+        "penumbralMagnitude": 1.4266,
+        "umbralMagnitude": 0.3892,
+        "penumbralMinutes": 310.6,
+        "partialMinutes": 141.5,
+        "totalMinutes": null,
+        "greatestUtcAtAppOffset": "2028-07-06T18:19:47.816Z",
+        "matchedReferenceGreatestUtc": "2028-07-06T18:19:46.592Z",
+        "contacts": {
+          "P1": "2028-07-06T15:44:29.816Z",
+          "P4": "2028-07-06T20:55:05.816Z",
+          "U1": "2028-07-06T17:09:02.816Z",
+          "U4": "2028-07-06T19:30:32.816Z"
+        },
+        "referenceMinusPublished": {
+          "greatestSeconds": -1.2,
+          "contactsSeconds": {
+            "P1": -3.0,
+            "P4": 0.3,
+            "U1": -6.4,
+            "U4": -4.2
+          },
+          "penumbralMagnitude": -0.0003,
+          "umbralMagnitude": 0.0002,
+          "typeAgrees": true
+        }
+      },
+      {
+        "catalogueNumber": "09715",
+        "date": "2028 Dec 31",
+        "greatestTd": "16:53:15",
+        "deltaTSeconds": 77,
+        "type": "T",
+        "gamma": 0.3258,
+        "penumbralMagnitude": 2.2742,
+        "umbralMagnitude": 1.2463,
+        "penumbralMinutes": 336.2,
+        "partialMinutes": 208.8,
+        "totalMinutes": 71.3,
+        "greatestUtcAtAppOffset": "2028-12-31T16:52:05.816Z",
+        "matchedReferenceGreatestUtc": "2028-12-31T16:52:04.580Z",
+        "contacts": {
+          "P1": "2028-12-31T14:03:59.816Z",
+          "P4": "2028-12-31T19:40:11.816Z",
+          "U1": "2028-12-31T15:07:41.816Z",
+          "U4": "2028-12-31T18:36:29.816Z",
+          "U2": "2028-12-31T16:16:26.816Z",
+          "U3": "2028-12-31T17:27:44.816Z"
+        },
+        "referenceMinusPublished": {
+          "greatestSeconds": -1.2,
+          "contactsSeconds": {
+            "P1": -6.0,
+            "P4": -1.8,
+            "U1": -1.7,
+            "U4": 2.5,
+            "U2": -2.3,
+            "U3": 2.1
+          },
+          "penumbralMagnitude": -0.0002,
+          "umbralMagnitude": 0.0002,
+          "typeAgrees": true
+        }
+      }
+    ]
+  }
+}

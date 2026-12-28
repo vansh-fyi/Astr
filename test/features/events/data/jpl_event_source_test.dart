@@ -93,7 +93,7 @@ void main() {
       );
 
   group('coverage', () {
-    test('declares the moon phase, equinox, solstice, opposition, greatest elongation and conjunction types and no other', () {
+    test('declares the moon phase, equinox, solstice, opposition, greatest elongation, conjunction and lunar eclipse types and no other', () {
       final EventCoverage coverage = source().coverage;
       expect(coverage.types, <EventType>{
         EventType.moonPhase,
@@ -102,6 +102,7 @@ void main() {
         EventType.opposition,
         EventType.greatestElongation,
         EventType.conjunction,
+        EventType.lunarEclipse,
       });
       expect(coverage.startUtc, DateTime.utc(2000));
       expect(coverage.endUtc, LeapSeconds.verifiedUntil);
@@ -278,6 +279,21 @@ void main() {
       final EventSourceOutcome atStart = await source().eventsBetween(
           startUtc: full.occurrenceUtc, endUtc: full.occurrenceUtc.add(const Duration(hours: 5)));
       expect((atStart as EventsComputed).events, <CelestialEvent>[full]);
+    });
+
+    test('a lunar eclipse whose greatest instant is after the span but whose contact window reaches in is returned',
+        () async {
+      // The partial eclipse of 2026-08-28: U1 02:34 UTC, greatest 04:12 UTC.
+      final EventSourceOutcome inside = await source()
+          .eventsBetween(startUtc: DateTime.utc(2026, 8, 28, 2), endUtc: DateTime.utc(2026, 8, 28, 3));
+      final List<CelestialEvent> events = (inside as EventsComputed).events;
+      expect(events.map((CelestialEvent e) => e.name), <String>['Partial Lunar Eclipse']);
+      expect(events.single.kind, EventKind.bounded);
+      expect(events.single.occurrenceUtc.isAfter(DateTime.utc(2026, 8, 28, 3)), isTrue);
+      // The window starts at the umbral contact, so a span that ends before it does not list the eclipse.
+      final EventSourceOutcome before = await source()
+          .eventsBetween(startUtc: DateTime.utc(2026, 8, 28, 1), endUtc: DateTime.utc(2026, 8, 28, 2));
+      expect((before as EventsComputed).events, isEmpty);
     });
 
     test('a span reaching the last covered instant is computed', () async {
