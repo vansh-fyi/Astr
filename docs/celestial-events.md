@@ -1,8 +1,127 @@
 # Celestial events
 
 The one document for the event engine (`lib/features/events/`). Each event plan extends it with its own types,
-conventions and references; this file starts with the section every event shares, how an event is rated for a
-night.
+conventions and references. It starts with how events are found on device (the source, its coverage, and the types
+found so far), then the section every event shares, how an event is rated for a night.
+
+## Finding events
+
+Events are computed on device on the JPL DE442s chain, not with Swiss Ephemeris and not from a feed (D-01).
+`JplEventSource` (`lib/features/events/data/jpl_event_source.dart`) implements `ICelestialEventSource` over a list
+of `EventFinder`s, and `defaultEventFinders()` returns the registered ones; a later event plan adds its finder
+there and the declared coverage grows with it.
+
+### Supported types so far
+
+| Type | Events | Finder | Kind |
+| --- | --- | --- | --- |
+| `moonPhase` | New Moon, First Quarter, Full Moon, Last Quarter | `MoonPhaseFinder` | informational |
+| `equinox` | March Equinox, September Equinox | `SeasonFinder` | informational |
+| `solstice` | June Solstice, December Solstice | `SeasonFinder` | informational |
+
+Moon phases are informational by owner decision OQ-4A (2026-12-28, in `19-OWNER-DECISIONS.md`): a phase is a moment,
+so an event of this type shows its time only, with no viewing window and no rating. Equinoxes and solstices are
+informational as well. The visibility registry below still holds a composite-object entry for `moonPhase`; it is not
+reached, because the evaluation returns the informational result for any event that is not rateable before it asks
+the type's rule.
+
+No other type is found yet: conjunctions, oppositions, greatest elongations, eclipses and meteor showers belong to
+later plans and are not in the declared coverage.
+
+### Coverage and the three non-answers
+
+The coverage is declared in code, never inferred from results: the union of the registered finders' types, from
+2000-01-01 UTC to `LeapSeconds.verifiedUntil` (2027-07-01, exclusive). Topocentric visibility is limited
+separately, by the Earth-rotation limit of `JplOperationCoverage`.
+
+| Answer | When |
+| --- | --- |
+| `EventsDateUnsupported(utcTai)` | the span ends after `LeapSeconds.verifiedUntil`: the UTC-TAI offset is unverified there |
+| `EventsDateUnsupported(earthRotation)` | the span starts before 2000-01-01, where Earth rotation is qualified from |
+| `EventsDateUnsupported(kernel)` | `JplOperationCoverage.kernelInstantLimit` reports the kernel segments do not reach the instant |
+| `EventsComputed` with no events | a covered period with nothing in it: an answer, never a failure |
+| `EventsFailure` | the kernel did not load (recoverable unless the kernel is malformed) or a scan did not converge (typed `CalculationFailure`) |
+
+A finder only reports events whose occurrence lies inside the covered range. An event just outside the range, whose
+window would reach in, is therefore not listed; with Moon phases and seasons informational this never arises.
+
+### The overlap rule and identity
+
+A span is half-open. The source asks each finder for the span widened by that finder's `windowMargin` (12 hours for
+an instant with a viewing window, zero for an informational instant) and keeps an informational event when its own
+instant is in the span, any other kind when its allowed window overlaps it. Results are sorted by occurrence.
+
+The scan grid is anchored to the Unix epoch, not to the requested start, so a given crossing is always bracketed the
+same way and refined to the same instant whatever span asked for it. An event's time and its id
+(`moon-phase-full-20260729T143543Z`) are therefore the same on every request.
+
+### How a crossing is found
+
+`findCrossings` (`event_finder.dart`) scans the quantity at a coarse step, brackets each sign change of the wrapped
+difference to a target with `findRoots` and bisects it with `refineRoot` to 0.5 seconds (`scan_refine.dart`). The scan
+runs on the main isolate in slices of 120 steps and awaits a zero-length delay between slices, so the event loop runs
+between them. A measured frame-budget gate for the whole app is Phase 20 work, not claimed here.
+
+### Conventions
+
+- **Moon phase.** The Moon's apparent ecliptic longitude of date minus the Sun's reaches 0, 90, 180 or 270 degrees.
+  Apparent means geocentric, light-time corrected and with annual aberration (`SolarSystemGeometry`, `aberrated:
+  true`). Scan step 6 hours: the elongation moves 3 to 4 degrees a step and never reverses, so no crossing is missed
+  or doubled.
+- **Equinox and solstice.** The apparent true equinox of date, as USNO defines the seasons: the Sun's apparent
+  ecliptic longitude of date (true equator and equinox, true obliquity) reaches 0 and 180 degrees (equinoxes) or 90
+  and 270 degrees (solstices). Scan step 1 day.
+- **Why aberration is in.** `JplAstroEngine.getMoonPhaseInfo` keeps its geometric elongation, which is right for how
+  much of the Moon is lit. A phase's time has to use the apparent longitudes: without annual aberration the Sun's
+  position is the geometric one, 20.5 arcsec forward, which is about 8 minutes of time at an equinox, and the Moon
+  and Sun are displaced in opposite senses at Full Moon, 80 to 130 seconds. The first run of the validator, before
+  aberration was added, missed 9 of 74 phases, all Full Moons, and all six seasons by 477 to 517 seconds against the
+  declared 90 seconds. The tolerance was not changed; the geometry was corrected.
+
+### Reference and tolerance
+
+The reference is the U.S. Naval Observatory Astronomical Applications API (`/api/moon/phases/year` and
+`/api/seasons`), for 2026, 2027 and 2028. It is an independent computation of the same quantity, not an observation.
+USNO publishes minute-resolution times in UT1; they are compared as UTC (|UT1 - UTC| is under 0.9 s), so a reference
+carries up to 30 seconds of rounding.
+
+The tolerance is **90 seconds** for every type and was declared in the fetch script and written into the fixture
+before any comparison was run. Fixture: `docs/data/events-usno-moon-seasons.json`, written by
+`scripts/ephemeris/fetch_usno_event_reference.py` (Python standard library only; sends a year and nothing else; exits
+non-zero on any network or parse error, so no reference time is typed by hand; `--check` re-verifies the stored
+bodies, hashes, byte counts, parsed rows and tolerances offline). Each response, with its raw body kept in the file:
+
+| URL | Retrieved (UTC) | Bytes | SHA-256 |
+| --- | --- | --- | --- |
+| https://aa.usno.navy.mil/api/moon/phases/year?year=2026 | 2026-12-28T05:54:43Z | 6308 | `8e063694ffbf6cb49a650875f4bf1df6c361f955c63886c9fccfbe8aec084fa8` |
+| https://aa.usno.navy.mil/api/moon/phases/year?year=2027 | 2026-12-28T05:54:43Z | 6183 | `cd7746fc328f88e6279d0869dfb8b16d50bf87a7cd457ac67b0732f50007c560` |
+| https://aa.usno.navy.mil/api/moon/phases/year?year=2028 | 2026-12-28T05:54:43Z | 6309 | `24fd09c1a74a7c0df1557d43fc02c87a1c18ad581c8e4450d3f6cdffd48fa3cb` |
+| https://aa.usno.navy.mil/api/seasons?year=2026 | 2026-12-28T05:54:43Z | 827 | `6d62dcd6de55cc5b9cf94df813844bda6750a2438098256e6826e56bcf5c22c4` |
+| https://aa.usno.navy.mil/api/seasons?year=2027 | 2026-12-28T05:54:43Z | 827 | `1a0c001621026c30979abb78c5036f43b9234b1000640db588a12cffbc0f6310` |
+| https://aa.usno.navy.mil/api/seasons?year=2028 | 2026-12-28T05:54:43Z | 827 | `5b021f3139ac79fca8e26e571faee646d6597bfa6093d188ebc580326a20d68f` |
+
+**Result** (`dart run scripts/ephemeris/validate_events_astronomical.dart assets/ephemeris/de442s.bsp
+docs/data/events-usno-moon-seasons.json`, kernel `54d97562...323c`): only references inside the declared coverage are
+compared, so the 2027-07-01 limit leaves the later half of 2027 and all of 2028 uncompared (they are kept to show the
+source reports them unsupported).
+
+| Type | Compared | Largest difference | Limit |
+| --- | --- | --- | --- |
+| Moon phases | 74 | 41.3 s (First Quarter 2026-10-18) | 90 s |
+| Equinoxes | 3 | 18.8 s (March Equinox 2027-03-20) | 90 s |
+| Solstices | 3 | 30.4 s (June Solstice 2026-06-21) | 90 s |
+
+These numbers show agreement with another program's computation of the same definition, within the reference's own
+minute resolution. They are not an accuracy claim against the sky, and the validator makes no comparison before 2026.
+Events from 2000 to 2025 are produced by the same code but have no reference in the fixture.
+
+### Rights
+
+The reference times are recorded as U.S. Government data: the API is published by an official U.S. Navy website, the
+API documentation page (https://aa.usno.navy.mil/data/api) states no licence or attribution text (read on the fetch
+date, 2026-12-28), and works of the U.S. Government are not subject to copyright (17 U.S.C. 105). Attribution given:
+Astronomical Applications Department, U.S. Naval Observatory. This is a reading of the page on the fetch date, not
+legal advice, and is repeated in the fixture's `source.rights`.
 
 ## Visibility evaluation
 
@@ -101,7 +220,8 @@ lists (Events of today, Upcoming events) apply this rule using `eventsOwnedBy(in
 ### Registry
 
 `kEventVisibilityRules` maps an `EventType` to its `EventVisibilityRule`. Equinoxes and solstices are
-informational; Moon phases, conjunctions, oppositions and greatest elongations use the composite object rule. A
+informational; conjunctions, oppositions and greatest elongations use the composite object rule (the `moonPhase`
+entry is not reached: Moon phases are informational, see "Supported types so far"). A
 type with no registered rule (an eclipse, a meteor shower until its plan lands) is not scored
 (`UnmodelledEventRule`, cause: no model for the family) rather than rated with a star's rule. The eclipse plan
 adds a rule on the bounded contact interval, and the meteor plan one on the radiant's altitude, by adding an

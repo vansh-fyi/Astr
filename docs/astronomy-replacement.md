@@ -177,6 +177,8 @@ Phase 16 adds time-dependent catalogue records beside the Phase 11 stored direct
 
 **Reference.** IAU SOFA `iauPmsafe` and `iauAtco13` with refraction off agree within 0.029″ over 304 positions and within 0.033 s over 44 rise and set crossings (limits fixed beforehand: 0.1″ and 1 s). This is model agreement under the app's UT1 = UTC policy, not accuracy of a catalogue record. Since 2026-12-20 the M31, M42 and M45 centres are OpenNGC v20260501 positions (CC BY-SA 4.0). Records, sources, tolerances and limits: [fixed-sky qualification](fixed-sky-qualification.md).
 
+Events (Moon phases, equinoxes and solstices so far) are found on this same chain; their types, coverage, conventions and the USNO reference they are checked against are in [celestial events](celestial-events.md).
+
 ## Per-family support and examples — 2026-12-20
 
 What each family computes today, and its open gates. No new family has an app screen.
