@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:astr/core/design/astr_graph.dart';
 import 'package:astr/core/design/astr_spacing.dart';
 import 'package:astr/features/catalog/domain/entities/graph_point.dart';
@@ -221,5 +223,28 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(tester.getSize(find.byType(ConditionsGraph)), const Size(320, AstrGraph.height));
     });
+  });
+
+  // Found looking at the running app (plan 19-24): the first and last time labels started and ended on the plot's
+  // edge, where the frame's rounded corner clipped them ("15:57" read "5:57"). They now sit f8 inside the plot.
+  test('the first and last time labels sit f8 inside the plot, so the frame corner never clips them', () {
+    final TestRecordingCanvas canvas = TestRecordingCanvas();
+    const Size plot = Size(400, AstrGraph.height - AstrGraph.labelBand);
+    AstrGraph.paintTimeLabels(canvas, plot, <String>['15:57', '19:59', '00:01', '04:03', '08:05']);
+    final List<(double, double)> drawn = <(double, double)>[
+      for (final RecordedInvocation r in canvas.invocations)
+        if (r.invocation.memberName == #drawParagraph)
+          (
+            (r.invocation.positionalArguments[1] as Offset).dx,
+            (r.invocation.positionalArguments[0] as ui.Paragraph).longestLine,
+          ),
+    ];
+    expect(drawn, hasLength(5));
+    expect(drawn.first.$1, AstrSpace.f8, reason: 'the first label starts f8 from the left edge');
+    expect(drawn.last.$1 + drawn.last.$2, closeTo(plot.width - AstrSpace.f8, 0.01), reason: 'the last label ends f8 from the right edge');
+    // The three between stay centred on their ticks.
+    for (int i = 1; i <= 3; i++) {
+      expect(drawn[i].$1 + drawn[i].$2 / 2, closeTo(plot.width * i / 4, 0.01), reason: 'label $i');
+    }
   });
 }

@@ -7,15 +7,19 @@
 // Every verdict, event, place and time is made up and nothing opens a connection. The fakes are the ones
 // home_screen_test.dart already owns. Nothing in lib/ is read around or changed by this file.
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_event.dart';
 import 'package:astr/core/design/astr_feedback.dart';
+import 'package:astr/core/design/astr_theme.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/engine/models/sky_state.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/core/providers/observer_selection_provider.dart';
+import 'package:astr/core/widgets/red_mode_overlay.dart';
 import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 import 'package:astr/features/astronomy/presentation/providers/astronomy_provider.dart';
 import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
@@ -40,6 +44,8 @@ import 'package:astr/features/events/index.dart';
 import 'package:astr/features/splash/domain/entities/launch_result.dart';
 import 'package:astr/features/splash/presentation/providers/smart_launch_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/services.dart' show ByteData, FontLoader, rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
@@ -134,8 +140,9 @@ CurrentInput<SkyVerdict> _withheld(ObserverInputKey key, List<InputLimit> limits
 void main() {
   setUpAll(tz_data.initializeTimeZones);
 
-  Future<void> pumpHome(WidgetTester tester, _Scene scene, {double width = 390, double scale = 1}) async {
-    tester.view.physicalSize = Size(width, 844);
+  Future<void> pumpHome(WidgetTester tester, _Scene scene,
+      {double width = 390, double scale = 1, double height = 844, GlobalKey? frame, bool red = false}) async {
+    tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -168,11 +175,15 @@ void main() {
         }),
       ],
       child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: frame == null ? null : AstrTheme.dark,
         builder: (BuildContext context, Widget? child) => MediaQuery(
             data: MediaQuery.of(context)
                 .copyWith(padding: const EdgeInsets.only(top: 100), disableAnimations: true, textScaler: TextScaler.linear(scale)),
             child: child!),
-        home: const HomeScreen(),
+        home: frame == null
+            ? const HomeScreen()
+            : RepaintBoundary(key: frame, child: RedModeOverlay(enabled: red, child: const HomeScreen())),
       ),
     ));
     for (int i = 0; i < 6; i++) {
@@ -367,6 +378,88 @@ void main() {
       await pumpHome(tester, scene, width: 320);
       expect(tester.takeException(), isNull);
       await leave(tester);
+    }
+  });
+
+  // ---- Evidence captures (opt-in) ------------------------------------------------------------------------------
+  //
+  // Not a check. With ASTR_CAPTURE_DIR set, the real Home is drawn in each state at the phone width (390) and the 320
+  // narrow width, plain and under the Red Mode overlay, with the real fonts, and written as PNG files. The viewport is
+  // 1500 high so that Events of today, below the fold on a phone, is in the picture. They are widget-rendered fixtures,
+  // not a device and not the running app.
+  final String? captureDir = Platform.environment['ASTR_CAPTURE_DIR'];
+  group('evidence captures (plan 19-24)', skip: captureDir == null ? 'set ASTR_CAPTURE_DIR to write the screenshots' : false, () {
+    final GlobalKey frame = GlobalKey();
+
+    Future<void> fonts(WidgetTester tester) async {
+      Future<void> load(String family, List<String> assets) async {
+        final FontLoader loader = FontLoader(family);
+        for (final String a in assets) {
+          loader.addFont(rootBundle.load(a));
+        }
+        await loader.load();
+      }
+
+      await tester.runAsync(() async {
+        await load('Inter', <String>['assets/fonts/Inter-Regular.ttf', 'assets/fonts/Inter-SemiBold.ttf']);
+        await load('Satoshi', <String>[
+          'assets/fonts/Satoshi-Bold.ttf',
+          'assets/fonts/Satoshi-Medium.ttf',
+          'assets/fonts/Satoshi-Regular.ttf',
+          'assets/fonts/Satoshi-Light.ttf',
+        ]);
+        await load('packages/tabler_icons_plus/tabler-icons', <String>['packages/tabler_icons_plus/lib/fonts/tabler-icons.ttf']);
+        await load('packages/tabler_icons_plus/tabler-icons-filled', <String>['packages/tabler_icons_plus/lib/fonts/tabler-icons-filled.ttf']);
+      });
+    }
+
+    Future<void> shot(WidgetTester tester, String name) async {
+      await tester.pump(const Duration(milliseconds: 600));
+      tester.takeException();
+      final RenderRepaintBoundary boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(frame));
+      await tester.runAsync(() async {
+        final ui.Image image = await boundary.toImage(pixelRatio: 2);
+        final ByteData? bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        Directory(captureDir!).createSync(recursive: true);
+        File('$captureDir/astr-19-24-$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+      });
+    }
+
+    final Map<String, _Scene> scenes = <String, _Scene>{
+      'loading': _Scene(
+          verdict: (ObserverInputKey key) => null,
+          events: const CurrentInput<EventNight>.pending(null),
+          weather: _NeverWeather.new),
+      'data': dataScene(),
+      'stale': dataScene(
+          verdict: (ObserverInputKey key) =>
+              CurrentInput<SkyVerdict>.ready(key, _starry, availability: Availability.stale, reason: FailureReason.offline)),
+      'error': _Scene(
+          verdict: (ObserverInputKey key) => _withheld(key, const <InputLimit>[_weatherTime]),
+          events: _ready(EventNight.sourceFailure(frameDate: _frame, failure: const CalculationFailure('x'), recoverable: true)),
+          weather: _FailedWeather.new),
+      'empty': dataScene(events: _ready(EventNight.computed(frameDate: _frame, rows: const <EvaluatedEvent>[]))),
+      'polar': _Scene(
+          verdict: (ObserverInputKey key) => CurrentInput<SkyVerdict>.ready(key,
+              const SkyVerdict(state: null, cause: null, windowStart: null, windowEnd: null, now: null, darkHours: 0, moonUpHours: 0)),
+          events: _ready(EventNight.computed(frameDate: _frame, noNight: true, rows: <EvaluatedEvent>[
+            _informational('Solstice', DateTime.utc(2026, 10, 11, 22)),
+            _conjunction(noNight: true),
+          ])),
+          weather: () => RecordingWeather(null),
+          night: _polar),
+    };
+
+    for (final MapEntry<String, _Scene> scene in scenes.entries) {
+      for (final (String width, double w) in const <(String, double)>[('phone', 390), ('narrow', 320)]) {
+        for (final bool red in <bool>[false, true]) {
+          testWidgets('${scene.key} at the $width width${red ? ' under Red Mode' : ''}', (WidgetTester tester) async {
+            await fonts(tester);
+            await pumpHome(tester, scene.value, width: w, height: 1500, frame: frame, red: red);
+            await shot(tester, 'home-${scene.key}-$width${red ? '-red' : ''}');
+          });
+        }
+      }
     }
   });
 }

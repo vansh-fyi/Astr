@@ -14,6 +14,8 @@
 // weather; the night's own outcomes are local statuses with Retry only for a
 // recoverable failure. The four cells are the typed day (AstrEventTimes).
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_feedback.dart';
@@ -21,6 +23,7 @@ import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_graph.dart';
 import 'package:astr/core/design/astr_list.dart';
 import 'package:astr/core/design/astr_spacing.dart';
+import 'package:astr/core/design/astr_theme.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
 import 'package:astr/core/engine/ephemeris/ephemeris_time.dart';
@@ -29,6 +32,7 @@ import 'package:astr/core/engine/ephemeris/spk_type2.dart';
 import 'package:astr/core/engine/ephemeris/topocentric.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/core/widgets/red_mode_overlay.dart';
 import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
@@ -61,6 +65,7 @@ import 'package:astr/features/dashboard/presentation/widgets/atmospherics_sheet.
 import 'package:astr/features/dashboard/presentation/widgets/conditions_graph.dart';
 import 'package:astr/features/dashboard/presentation/widgets/hourly_forecast_list.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -310,8 +315,12 @@ void main() {
     Future<bool> Function(Uri)? opener,
     bool realAirQuality = false,
     List<Override> extra = const <Override>[],
+    Size? size,
+    GlobalKey? frame,
+    bool red = false,
+    ThemeData? theme,
   }) async {
-    tester.view.physicalSize = const Size(1200, 2600);
+    tester.view.physicalSize = size ?? const Size(1200, 2600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     observer = date == null ? FixedObserver(london) : FixedObserver(london, date: date, current: false);
@@ -356,9 +365,17 @@ void main() {
         }),
       ],
       child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: theme,
         home: MediaQuery(
             data: MediaQueryData(disableAnimations: true, textScaler: TextScaler.linear(textScale)),
-            child: Scaffold(body: AtmosphericsSheet(openLink: opener ?? (Uri _) async => true))),
+            child: frame == null
+                ? Scaffold(body: AtmosphericsSheet(openLink: opener ?? (Uri _) async => true))
+                : RepaintBoundary(
+                    key: frame,
+                    child: RedModeOverlay(
+                        enabled: red,
+                        child: Scaffold(body: AtmosphericsSheet(openLink: opener ?? (Uri _) async => true))))),
       ),
     ));
     await tester.pump();
@@ -1627,6 +1644,125 @@ void main() {
       expect(statementPill, findsOneWidget);
       expect(tester.getSize(find.byType(AstrGraphFrame)).height, AstrGraph.height);
       expect(readout(tester, 'HAZE').placeholder, '--');
+    });
+
+    // ---- Evidence captures (opt-in) ----------------------------------------------------------------------------
+    //
+    // Not a check. With ASTR_CAPTURE_DIR set, the real sheet is drawn in the states that cannot be reached live at the
+    // phone width (390) and the 320 narrow width, plain and under the Red Mode overlay, with the real fonts, and written
+    // as PNG files. They are widget-rendered fixtures, not a device and not the running app.
+    final String? captureDir = Platform.environment['ASTR_CAPTURE_DIR'];
+    group('evidence captures (plan 19-24)', skip: captureDir == null ? 'set ASTR_CAPTURE_DIR to write the screenshots' : false, () {
+      final GlobalKey frame = GlobalKey();
+
+      Future<void> fonts(WidgetTester tester) async {
+        Future<void> load(String family, List<String> assets) async {
+          final FontLoader loader = FontLoader(family);
+          for (final String a in assets) {
+            loader.addFont(rootBundle.load(a));
+          }
+          await loader.load();
+        }
+
+        await tester.runAsync(() async {
+          await load('Inter', <String>['assets/fonts/Inter-Regular.ttf', 'assets/fonts/Inter-SemiBold.ttf']);
+          await load('Satoshi', <String>[
+            'assets/fonts/Satoshi-Bold.ttf',
+            'assets/fonts/Satoshi-Medium.ttf',
+            'assets/fonts/Satoshi-Regular.ttf',
+            'assets/fonts/Satoshi-Light.ttf',
+          ]);
+          await load('packages/tabler_icons_plus/tabler-icons', <String>['packages/tabler_icons_plus/lib/fonts/tabler-icons.ttf']);
+          await load('packages/tabler_icons_plus/tabler-icons-filled', <String>['packages/tabler_icons_plus/lib/fonts/tabler-icons-filled.ttf']);
+        });
+      }
+
+      Future<void> shot(WidgetTester tester, String name) async {
+        await tester.pump(const Duration(milliseconds: 600));
+        tester.takeException();
+        final RenderRepaintBoundary boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(frame));
+        await tester.runAsync(() async {
+          final ui.Image image = await boundary.toImage(pixelRatio: 2);
+          final ByteData? bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          Directory(captureDir!).createSync(recursive: true);
+          File('$captureDir/astr-19-24-$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+        });
+      }
+
+      AirQualityReading held({bool stale = false}) => AirQualityReading(
+          hourStart: DateTime.utc(2025, 1, 1, 20), usAqi: 42, aod550: 0.12, fetchedAt: DateTime.utc(2025, 1, 1, 9), stale: stale);
+
+      // One scene is the sheet's state; each is drawn at both widths, plain and red.
+      final Map<String, Future<void> Function(WidgetTester, Size, {required bool red})> scenes = <String, Future<void> Function(WidgetTester, Size, {required bool red})>{
+        'data': (WidgetTester t, Size size, {required bool red}) async {
+          late ControlledWeather weather;
+          await pumpSheet(t,
+              now: clock,
+              weather: () => weather = ControlledWeather(),
+              aq: CurrentInput<AirQualityReading>.ready(null, held()),
+              size: size, frame: frame, red: red, theme: AstrTheme.dark);
+          weather.requests[london.latitude]!.complete(goodWeather);
+          forecasts.reply(london);
+          await settle(t);
+        },
+        'loading': (WidgetTester t, Size size, {required bool red}) async {
+          await pumpSheet(t, now: clock, size: size, frame: frame, red: red, theme: AstrTheme.dark);
+          await settle(t);
+        },
+        'error': (WidgetTester t, Size size, {required bool red}) async {
+          await pumpSheet(t, now: clock, weather: FailingWeather.new, size: size, frame: frame, red: red, theme: AstrTheme.dark);
+          forecasts.fail(london);
+          await settle(t);
+        },
+        'stale': (WidgetTester t, Size size, {required bool red}) async {
+          late ControlledWeather weather;
+          await pumpSheet(t,
+              now: clock,
+              weather: () => weather = ControlledWeather(),
+              aq: CurrentInput<AirQualityReading>.ready(null, held(stale: true)),
+              size: size, frame: frame, red: red, theme: AstrTheme.dark);
+          weather.requests[london.latitude]!.complete(goodWeather);
+          forecasts.reply(london);
+          await settle(t);
+        },
+        'polar': (WidgetTester t, Size size, {required bool red}) async {
+          late ControlledWeather weather;
+          await pumpSheet(t,
+              sky: PlotSky(night: polarDay(DateTime.utc(2025))),
+              now: clock,
+              weather: () => weather = ControlledWeather(),
+              size: size, frame: frame, red: red, theme: AstrTheme.dark);
+          weather.requests[london.latitude]!.complete(goodWeather);
+          forecasts.reply(london);
+          await settle(t);
+        },
+        'aerosol-plus6': (WidgetTester t, Size size, {required bool red}) async {
+          late ControlledWeather weather;
+          await pumpSheet(t,
+              now: clock,
+              date: nightOf(6),
+              weather: () => weather = ControlledWeather(),
+              realAirQuality: true,
+              defaultedHours: 8,
+              extra: <Override>[airQualityRepositoryProvider.overrideWithValue(holding())],
+              size: size, frame: frame, red: red, theme: AstrTheme.dark);
+          weather.requests[london.latitude]!.complete(goodWeather);
+          forecasts.requests[london.latitude]!.complete(weatherFor(DateTime.utc(2025, 1, 7, 18)));
+          await settle(t);
+        },
+      };
+
+      for (final MapEntry<String, Future<void> Function(WidgetTester, Size, {required bool red})> scene in scenes.entries) {
+        for (final (String width, Size size) in const <(String, Size)>[('phone', Size(390, 2600)), ('narrow', Size(320, 3000))]) {
+          for (final bool red in <bool>[false, true]) {
+            testWidgets('${scene.key} at the $width width${red ? ' under Red Mode' : ''}', (WidgetTester tester) async {
+              await fonts(tester);
+              await scene.value(tester, size, red: red);
+              await shot(tester, 'atmospherics-${scene.key}-$width${red ? '-red' : ''}');
+            });
+          }
+        }
+      }
     });
   });
 }
