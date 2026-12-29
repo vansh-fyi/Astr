@@ -243,12 +243,35 @@ void main() {
     expect(context.state.value!.selectedDate, before);
   });
 
-  testWidgets('plus 10 is cloud-free with one pill when the retained weather ends at 00:00 of plus 11 (19-24 F1)',
+  testWidgets('plus 10 is rated and pressable when the retained weather runs to noon of plus 11 (gap 1, D-19)',
       (WidgetTester tester) async {
     tall(tester);
-    // Today is 11 October; the retained hours end at 00:00 of 22 October, as the weather window does.
+    // Today is 11 October; the retained hours end, excluded, at 12:00 of 22 October, as the weather window
+    // does: 360 hours from 7 October 12:00 hold the whole night of plus 10.
     await boot(
-        forecast: weather(count: 348, cloudAt: (_) => 100), supportedEnd: DateTime.utc(2026, 10, 22));
+        forecast: weather(count: 360, cloudAt: (_) => 100), supportedEnd: DateTime.utc(2026, 10, 22, 12));
+    context.updateDate(DateTime.utc(2026, 10, 15, 21));
+    await tester.pumpWidget(host(const ForecastScreen()));
+    await settle(tester);
+    final List<AstrForecastDayRow> all = rows(tester);
+    expect(all.map((AstrForecastDayRow r) => r.date), <String>['15 Oct', '16 Oct', '17 Oct', '18 Oct', '19 Oct', '20 Oct', '21 Oct']);
+    for (final AstrForecastDayRow r in all) {
+      expect(r.state, 'Cloudy', reason: r.date);
+      expect(r.cloud, 'Cloud 100%', reason: r.date);
+      expect(r.note, isNull, reason: 'no pill on a rated night: ${r.date}');
+      expect(r.onPressed, isNotNull, reason: 'covered, so selectable: ${r.date}');
+    }
+    expect(all.last.date, '21 Oct', reason: 'the last row is plus 10');
+    expect(find.byType(AstrPill), findsNothing);
+  });
+
+  testWidgets('a night with missing hours inside the window is not rated from the hours it has and stays static (D-05)',
+      (WidgetTester tester) async {
+    tall(tester);
+    // The window runs to noon of plus 11 but the hours stop at 00:00 of 22 October: the night of plus 10 is
+    // partly missing, so it keeps its astronomical state with --:-- and one pill.
+    await boot(
+        forecast: weather(count: 348, cloudAt: (_) => 100), supportedEnd: DateTime.utc(2026, 10, 22, 12));
     context.updateDate(DateTime.utc(2026, 10, 15, 21));
     await tester.pumpWidget(host(const ForecastScreen()));
     await settle(tester);
@@ -260,10 +283,11 @@ void main() {
       expect(r.onPressed, isNotNull, reason: 'plus 9 and earlier are covered');
     }
     final AstrForecastDayRow plusTen = all.last;
-    expect(plusTen.state, isNot('Cloudy'), reason: 'cloud-free, never rated from absent cloud');
+    expect(plusTen.state, isNot('Cloudy'), reason: 'cloud-free, never rated from the hours it has');
     expect(plusTen.cloud, isNull);
-    expect(plusTen.note, 'Weather unavailable');
-    expect(plusTen.onPressed, isNull, reason: 'plus 10 is not fully inside the retained weather, so it is static');
+    expect(plusTen.note, 'Weather unavailable for this time');
+    expect(plusTen.onPressed, isNull, reason: 'a night with missing hours is static');
+    expect(find.byType(AstrPill), findsOneWidget);
   });
 
   testWidgets('the selected instant is 22:00 in the places zone and the legacy rating is absent',

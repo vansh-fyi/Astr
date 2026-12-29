@@ -6,8 +6,10 @@
 //    (skyVerdictResultFamily), with cloudFree false;
 //  - a night beyond weather coverage, or with a failed fetch, returns the cloud-free state with
 //    cloudFree true, weatherUsable false and the weather limit for the one pill;
-//  - the horizon is one constant (OQ-3, owner: rate every covered night, so plus 10 is rated and a
-//    covered night beyond it is cloud-free with usable weather);
+//  - the horizon is one constant counted from the place's civil date, the same day the calendar's
+//    bounds count from (OQ-3, owner: rate every covered night, so plus 10 is rated and a covered
+//    night beyond it is cloud-free with usable weather), also between local midnight and noon and
+//    in a zone far from UTC (IN-05);
 //  - polar day is a computed answer with no state; a zone limit and an unsupported night keep their
 //    limits; aerosol gaps are still counted; a new place is pending in the same frame (D-21).
 import 'dart:async';
@@ -32,6 +34,7 @@ import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/domain/entities/observer_elevation.dart';
 import 'package:astr/features/context/domain/entities/observer_timezone.dart';
+import 'package:astr/features/context/domain/entities/observing_night_date.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:astr/features/dashboard/domain/entities/air_quality_forecast.dart';
 import 'package:astr/features/dashboard/domain/entities/hourly_forecast.dart';
@@ -256,6 +259,7 @@ void main() {
     DataEnvelope<WeatherForecast>? forecast,
     VisibilityState? zone,
     bool aerosolMissing = false,
+    DateTime? clock,
   }) async {
     final Gauge gauge = Gauge();
     final DatedPhaseEngine engine = DatedPhaseEngine(gauge);
@@ -272,7 +276,7 @@ void main() {
       weatherForecastProvider.overrideWith((Ref ref) async => forecast ?? weather()),
       weatherSupportedWindowProvider
           .overrideWithValue((GeoLocation _) => (DateTime.utc(2026, 10), DateTime.utc(2026, 10, 30))),
-      observerClockProvider.overrideWithValue(() => DateTime.utc(2026, 10, 11, 21)),
+      observerClockProvider.overrideWithValue(() => clock ?? DateTime.utc(2026, 10, 11, 21)),
       airQualityForecastProvider.overrideWith((Ref ref) async => airQuality(missing: aerosolMissing)),
       solarFluxInputProvider.overrideWith((Ref ref) async => SolarFluxInput.reference),
       qualifiedObservingEphemerisProvider.overrideWithValue(sky ?? SkyFake(gauge)),
@@ -388,10 +392,17 @@ void main() {
     test('the constant is the whole selectable range and one function reads it', () {
       expect(kRatedNightHorizon, 10);
       final DateTime today = DateTime.utc(2026, 10, 11);
-      expect(isNightRated(frameDate: DateTime.utc(2026, 10, 21), todayFrame: today), isTrue, reason: 'plus 10');
-      expect(isNightRated(frameDate: DateTime.utc(2026, 10, 22), todayFrame: today), isFalse, reason: 'plus 11');
-      expect(isNightRated(frameDate: DateTime.utc(2026, 10, 18), todayFrame: today), isTrue, reason: 'plus 7');
-      expect(isNightRated(frameDate: DateTime.utc(2026, 10), todayFrame: today), isTrue, reason: 'minus 10');
+      expect(isNightRated(frameDate: DateTime.utc(2026, 10, 21), placeToday: today), isTrue, reason: 'plus 10');
+      expect(isNightRated(frameDate: DateTime.utc(2026, 10, 22), placeToday: today), isFalse, reason: 'plus 11');
+      expect(isNightRated(frameDate: DateTime.utc(2026, 10, 18), placeToday: today), isTrue, reason: 'plus 7');
+      expect(isNightRated(frameDate: DateTime.utc(2026, 10), placeToday: today), isTrue, reason: 'minus 10');
+    });
+
+    test('the horizon counts from the civil date, the day the selectable bounds count from', () {
+      // The calendar's last selectable night for a place whose civil date is 11 October.
+      final DateTime placeToday = DateTime(2026, 10, 11, 3, 30);
+      expect(isNightRated(frameDate: observingNightBounds(placeToday).last, placeToday: placeToday), isTrue);
+      expect(isNightRated(frameDate: DateTime.utc(2026, 10, 22), placeToday: placeToday), isFalse);
     });
 
     test('nights plus 8 to plus 10 with usable weather are rated like the earlier ones', () async {
@@ -411,6 +422,36 @@ void main() {
       expect(beyond.weatherUsable, isTrue);
       expect(beyond.weatherLimit, isNull);
       expect(beyond.verdict.state, isNot(SkyState.cloudy));
+    });
+  });
+
+  group('the horizon counts from the place civil date (IN-05)', () {
+    // Auckland is on NZDT (UTC+13) in October: 12:00 UTC on 11 October is 01:00 on 12 October there.
+    const GeoLocation tAuckland = GeoLocation(latitude: -36.85, longitude: 174.76);
+
+    test('between local midnight and noon plus 10 is rated and plus 11 is not', () async {
+      // London is on BST: 05:00 UTC is 06:00 on 11 October, before noon, so the frame of 11 October has not
+      // begun; the civil date is still 11 October and the calendar offers 21 October as plus 10.
+      final ProviderContainer container = await settled(clock: DateTime.utc(2026, 10, 11, 5));
+      final NightSkyState plusTen = await stateOf(container, DateTime.utc(2026, 10, 21));
+      final NightSkyState plusEleven = await stateOf(container, DateTime.utc(2026, 10, 22));
+      expect(plusTen.cloudFree, isFalse, reason: 'plus 10 counted from the civil date is rated');
+      expect(plusTen.weatherUsable, isTrue);
+      expect(plusEleven.cloudFree, isTrue, reason: 'plus 11 is beyond the horizon');
+      expect(plusEleven.weatherUsable, isTrue);
+    });
+
+    test('in a zone far from UTC, where the UTC date and the local date differ, plus 10 is rated and plus 11 is not', () async {
+      final ProviderContainer container = await settled(
+          clock: DateTime.utc(2026, 10, 11, 12),
+          context: FixedContext(AstrContext(selectedDate: DateTime.utc(2026, 10, 11, 12), location: tAuckland)));
+      // The place's civil date is 12 October, so plus 10 is 22 October and plus 11 is 23 October.
+      final NightSkyState plusTen = await stateOf(container, DateTime.utc(2026, 10, 22));
+      final NightSkyState plusEleven = await stateOf(container, DateTime.utc(2026, 10, 23));
+      expect(plusTen.cloudFree, isFalse, reason: 'plus 10 counted from the place civil date is rated');
+      expect(plusTen.weatherUsable, isTrue);
+      expect(plusEleven.cloudFree, isTrue, reason: 'plus 11 is beyond the horizon');
+      expect(plusEleven.weatherUsable, isTrue);
     });
   });
 

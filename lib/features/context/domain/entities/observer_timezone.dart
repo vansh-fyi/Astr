@@ -10,12 +10,15 @@ tz.Location observerTimezone(GeoLocation location) => tz.getLocation(
 tz.TZDateTime observerTime(GeoLocation location, DateTime instant) =>
     tz.TZDateTime.from(instant, observerTimezone(location));
 
-/// The retained weather window: today plus or minus [kObservingNightRangeDays]
-/// local days, so the 21 observing nights the calendar offers are all covered.
+/// The retained weather window: the 21 observing nights from today minus
+/// [kObservingNightRangeDays] to today plus it, whole.
 ///
-/// The start is the local midnight of day minus the range and the end (exclusive)
-/// is the local midnight of day plus the range plus one. Calendar boundaries,
-/// rather than fixed 24-hour arithmetic, preserve DST days.
+/// The start is the local midnight of day minus the range. The end (exclusive)
+/// is the local noon of the day after the last selectable night, because an
+/// observing frame runs from noon to noon: the frame of day plus the range ends
+/// at the noon that opens day plus the range plus one, so the whole night of
+/// the last selectable date is inside the window. Calendar boundaries, rather
+/// than fixed 24-hour arithmetic, preserve DST days.
 (DateTime, DateTime) weatherWindow(GeoLocation location, DateTime now) {
   final tz.TZDateTime local = observerTime(location, now);
   return (
@@ -23,7 +26,7 @@ tz.TZDateTime observerTime(GeoLocation location, DateTime instant) =>
             local.day - kObservingNightRangeDays)
         .toUtc(),
     tz.TZDateTime(local.location, local.year, local.month,
-            local.day + kObservingNightRangeDays + 1)
+            local.day + kObservingNightRangeDays + 1, 12)
         .toUtc(),
   );
 }

@@ -270,20 +270,22 @@ final ProviderFamily<CurrentInput<SkySampleSet>, DateTime> skySamplesStateFamily
     Provider.family<CurrentInput<SkySampleSet>, DateTime>((Ref ref, DateTime frameDate) =>
         settledForKey(ref.watch(skySamplesResultFamily(frameDate)), ref.watch(skySamplesInputKeyFamily(frameDate))));
 
-/// The first night after today (counting nights from today's frame) that is not rated from its
-/// weather: a night this many nights after today or earlier is rated like Home when its weather is
+/// The first night after today (counting nights from the place's civil date) that is not rated from
+/// its weather: a night this many nights after today or earlier is rated like Home when its weather is
 /// usable. The owner answered OQ-3 as "rate every covered night" (19-OWNER-DECISIONS.md), so this is
-/// the whole selectable range, [kObservingNightRangeDays] (10), the same limit as the retained weather
-/// window; a covered night at plus 8 to plus 10 is rated, and no forecast skill by lead time is
-/// claimed (that claim is unverified, see docs/astr_sky_synthesis.md). To rate fewer nights, change
-/// this one number and nothing else; [isNightRated] is the only reader.
+/// the whole selectable range, [kObservingNightRangeDays] (10), the last night the retained weather
+/// window holds whole; a covered night at plus 8 to plus 10 is rated, and no forecast skill by lead
+/// time is claimed (that claim is unverified, see docs/astr_sky_synthesis.md). To rate fewer nights,
+/// change this one number and nothing else; [isNightRated] is the only reader.
 const int kRatedNightHorizon = kObservingNightRangeDays;
 
-/// Whether the night of [frameDate] is inside the rating horizon on [todayFrame]: not more than
-/// [kRatedNightHorizon] nights after today. Nights before today are never beyond the horizon.
-bool isNightRated({required DateTime frameDate, required DateTime todayFrame}) =>
+/// Whether the night of [frameDate] is inside the rating horizon from [placeToday]: not more than
+/// [kRatedNightHorizon] nights after today. [placeToday] is the civil date of the observing place, the
+/// day [observingNightBounds] counts the selectable nights from, so a night the calendar offers is never
+/// beyond the horizon. Nights before today are never beyond the horizon.
+bool isNightRated({required DateTime frameDate, required DateTime placeToday}) =>
     DateTime.utc(frameDate.year, frameDate.month, frameDate.day)
-        .difference(DateTime.utc(todayFrame.year, todayFrame.month, todayFrame.day))
+        .difference(DateTime.utc(placeToday.year, placeToday.month, placeToday.day))
         .inDays <=
     kRatedNightHorizon;
 
@@ -367,7 +369,7 @@ final FutureProviderFamily<CurrentInput<NightSkyState>, DateTime> skyNightStateF
 
   final WeatherGuidanceEligibility weatherGuidance = inputs.weatherGuidance!;
   final bool rated = weatherGuidance.usable &&
-      isNightRated(frameDate: frameDate, todayFrame: _todayFrame(ref, inputs.selection!.location));
+      isNightRated(frameDate: frameDate, placeToday: _placeToday(ref, inputs.selection!.location));
   final CurrentInput<SkyVerdict> verdict = _verdictFromInputs(ref, key, inputs, cloudFree: !rated);
   final SkyVerdict? value = verdict.value;
   if (value == null) {
@@ -394,15 +396,18 @@ final ProviderFamily<CurrentInput<NightSkyState>, DateTime> skyNightStateStateFa
     Provider.family<CurrentInput<NightSkyState>, DateTime>((Ref ref, DateTime frameDate) =>
         settledForKey(ref.watch(skyNightStateFamily(frameDate)), ref.watch(skyNightStateInputKeyFamily(frameDate))));
 
-/// Today's frame in the observing place: the civil date of the place's current local time, as the UTC
-/// midnight [observingFrameOf] gives. A key must never throw, so an unresolvable zone uses the UTC clock,
-/// as [observingFrameDate] does.
-DateTime _todayFrame(Ref ref, GeoLocation location) {
+/// Today's civil date in the observing place: the year, month and day of the place's current local
+/// time, as a UTC midnight. This is the day the selectable bounds count from, whatever the hour: between
+/// local midnight and noon it is still the new date, although the frame of that date has not begun. A key
+/// must never throw, so an unresolvable zone uses the UTC clock, as [observingFrameDate] does.
+DateTime _placeToday(Ref ref, GeoLocation location) {
   final DateTime now = ref.read(observerClockProvider)();
   try {
-    return observingFrameOf(observerTime(location, now));
+    final DateTime local = observerTime(location, now);
+    return DateTime.utc(local.year, local.month, local.day);
   } on Object {
-    return observingFrameOf(now.toUtc());
+    final DateTime utc = now.toUtc();
+    return DateTime.utc(utc.year, utc.month, utc.day);
   }
 }
 
