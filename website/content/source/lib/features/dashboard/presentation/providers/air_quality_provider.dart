@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 import '../../../../core/data/data_envelope.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/providers/observer_input_provider.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/domain/entities/geo_location.dart';
+import '../../../context/domain/entities/observer_timezone.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../data/datasources/open_meteo_air_quality_service.dart';
 import '../../data/models/weather_cache_entry.dart';
@@ -131,22 +133,53 @@ class AirQualityUnavailableFailure extends CacheFailure {
 class AirQualityEligibility {
   const AirQualityEligibility._();
 
+  /// The first instant a request can no longer return: the local midnight, in UTC, that closes the last
+  /// of the [OpenMeteoAirQualityService.forecastDays] days the request asks for, counting the place's
+  /// civil date at [now] as the first. Null when the zone of [location] cannot be resolved.
+  ///
+  /// Built from calendar fields, so a day that gains or loses an hour still ends at a local midnight.
+  static DateTime? requestableEnd({required GeoLocation location, required DateTime now}) {
+    try {
+      final tz.TZDateTime local = observerTime(location, now);
+      return tz.TZDateTime(local.location, local.year, local.month, local.day + OpenMeteoAirQualityService.forecastDays)
+          .toUtc();
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Whether [instant] is at or after a known [requestableEnd]. The one comparison [evaluate] and the
+  /// provider's error arm share, so a missing hour and a thrown error end at the same place.
+  static bool _beyond(DateTime instant, DateTime? requestableEnd) =>
+      requestableEnd != null && !instant.toUtc().isBefore(requestableEnd);
+
+  /// The failure for an hour no request can bring: the same kind as a hole, but not retryable. It is not
+  /// `unsupported`, which would change the words to a date the source does not cover.
+  static const AirQualityUnavailableFailure _neverReturned = AirQualityUnavailableFailure(
+    retryable: false,
+    message: 'Air quality is not available for this hour.',
+  );
+
   /// The reading for [instant], or the reason there is none (exactly one of the two is non-null).
+  ///
+  /// A missing hour at or after [requestableEnd] (a hole, no forecast at all, or both values null) is not
+  /// retryable, because the request never reaches it. An hour the cache holds is always used.
   static (AirQualityReading?, AirQualityUnavailableFailure?) evaluate({
     required DataEnvelope<AirQualityForecast> envelope,
     required DateTime instant,
     required DateTime now,
     (DateTime, DateTime)? supported,
+    DateTime? requestableEnd,
   }) {
     const AirQualityUnavailableFailure unsupported = AirQualityUnavailableFailure(
       unsupported: true,
       retryable: false,
       message: 'Air quality is not available for this time or place.',
     );
-    const AirQualityUnavailableFailure recoverable = AirQualityUnavailableFailure(
-      message: 'Air quality is not available for this hour yet.',
-    );
     final DateTime t = instant.toUtc();
+    final AirQualityUnavailableFailure recoverable = _beyond(t, requestableEnd)
+        ? _neverReturned
+        : const AirQualityUnavailableFailure(message: 'Air quality is not available for this hour yet.');
     if (supported != null && (t.isBefore(supported.$1) || !t.isBefore(supported.$2))) {
       return (null, unsupported);
     }
@@ -197,13 +230,17 @@ final FutureProvider<CurrentInput<AirQualityReading>> airQualityInputResultProvi
   final ObserverInputKey? key = ref.watch(airQualityInputKeyProvider);
   final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
   if (key == null || observer == null) return const CurrentInput<AirQualityReading>.pending(null);
+  // Worked out once, before any await, for this key's place and the clock the sheet reads.
+  final DateTime now = ref.read(observerClockProvider)();
+  final DateTime? end = AirQualityEligibility.requestableEnd(location: observer.location, now: now);
   try {
     final DataEnvelope<AirQualityForecast> envelope = await ref.watch(airQualityForecastProvider.future);
     final (AirQualityReading? reading, AirQualityUnavailableFailure? failure) = AirQualityEligibility.evaluate(
       envelope: envelope,
       instant: observer.selectedDate,
-      now: ref.read(observerClockProvider)(),
+      now: now,
       supported: ref.read(weatherSupportedWindowProvider)(observer.location),
+      requestableEnd: end,
     );
     if (reading != null) {
       return CurrentInput<AirQualityReading>.ready(key, reading,
@@ -212,7 +249,9 @@ final FutureProvider<CurrentInput<AirQualityReading>> airQualityInputResultProvi
     return CurrentInput<AirQualityReading>.failed(key, failure,
         availability: envelope.availability, reason: envelope.reason, provenance: envelope.provenance);
   } on Object catch (error) {
-    return CurrentInput<AirQualityReading>.failed(key, error);
+    // An error for an hour no request can bring is that same failure: Retry could only fail again.
+    return CurrentInput<AirQualityReading>.failed(
+        key, AirQualityEligibility._beyond(observer.selectedDate, end) ? AirQualityEligibility._neverReturned : error);
   }
 });
 

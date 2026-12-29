@@ -29,6 +29,12 @@ class OpenMeteoAirQualityService {
   /// the aerosol line shows `--:--` with one short pill (D-19, unchanged by the wider window).
   static const int maxHours = 400;
 
+  /// The forecast days the request asks for. Today counts as the first of them, so the last hour a
+  /// request can return is before the local midnight that opens the day after today plus
+  /// `forecastDays - 1`; a later hour is never fetched and a Retry cannot bring it. The horizon of
+  /// `AirQualityEligibility.requestableEnd` reads this same constant.
+  static const int forecastDays = 5;
+
   /// Fetches the hourly forecast for [location]. Returns the provider `grid`, UTC ISO `time` strings
   /// and the parallel nullable lists `usAqi` (`List<int?>`) and `aod550` (`List<double?>`).
   ///
@@ -42,7 +48,7 @@ class OpenMeteoAirQualityService {
         'longitude': location.longitude,
         'hourly': 'us_aqi,aerosol_optical_depth',
         'domains': domain,
-        'forecast_days': 5,
+        'forecast_days': forecastDays,
         'past_days': 11,
         'timezone': 'auto',
         'timeformat': 'unixtime',
