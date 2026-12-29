@@ -152,6 +152,7 @@ Answers are the rows of `19-OWNER-DECISIONS.md` unless stated. "Open" means no o
 | OQ-10 | 19-29 | Answered 2026-12-29: report-only (Tier B stays). **Open** as dead code |
 | OQ-11 | 19-29 | Answered 2026-12-29: report-only (Sky Map line stays). **Open** as one token-guard hit |
 | D-18 | 19-29 | Answered 2026-12-29: report-only (types stay out). **Open** as unbuilt types |
+| OQ-7 (meteor table rights, research question) | 19-22 | Answered through D-03-SOURCE below; it has no row of its own |
 | D-03-SOURCE | 19-22 | Answered: not cleared. **Open** until a source is cleared; no meteor shower ships |
 | F1 (+10 night) | 19-24 | Owner: leave open, report. **Open**, not a decisions-table row |
 | Sun minimum altitude (solar eclipse) | 19-34 | **Open**: never confirmed by the owner (finding 3.13) |
