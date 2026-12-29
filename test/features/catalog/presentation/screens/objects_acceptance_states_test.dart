@@ -18,6 +18,7 @@ import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_guidance.dart';
 import 'package:astr/core/design/astr_list.dart';
+import 'package:astr/core/design/astr_nav.dart' show AstrNavBar;
 import 'package:astr/core/design/astr_theme.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/error/failure.dart';
@@ -480,18 +481,122 @@ void main() {
       expect(find.byType(AstrStatus), findsOneWidget);
     });
 
+
     testWidgets('both outcomes wrap inside 320 wide at 200 percent text', (WidgetTester tester) async {
       final _Clock clock = _Clock();
       await mount(tester,
           repository: _Catalog(const <CelestialObject>[mars]),
           clock: clock,
-          // As every other 200 percent test: tall enough that the free space under the field is not the subject (see
-          // the evidence file: at some heights between 568 and 844 the status has less room than its own height).
+          // Tall, so this case is about the wrapping alone; the heights where the free space is short are the next test.
           size: const Size(320, 2400),
           scale: 2,
           remotes: services(FailureReason.offline, CatalogueSourceState.unavailable));
       await ask(tester, clock, 'zzzzq');
       expect(find.text('No connection'), findsOneWidget);
+    });
+
+    // Plan 19-39, finding 3.5 (UX-02). The one status under the field and the spinner sit in the middle of the free
+    // space between the field and the top edge of the nav bar (Phase 18 amendments). Where that space is shorter than
+    // the status itself, it scrolls instead of overflowing.
+    final List<Size> heights = <Size>[for (final double h in <double>[568, 700, 844, 1000, 1200]) Size(320, h)];
+
+    /// The three single statuses and the spinner, each with the services that cause it.
+    final List<({String name, String words, List<CatalogueRemoteSource> Function() remotes})> cases =
+        <({String name, String words, List<CatalogueRemoteSource> Function() remotes})>[
+      (name: 'No results found', words: 'No results found', remotes: () => const <CatalogueRemoteSource>[]),
+      (
+        name: 'No connection',
+        words: 'No connection',
+        remotes: () => services(FailureReason.offline, CatalogueSourceState.unavailable)
+      ),
+      (
+        name: "Couldn't search right now",
+        words: "Couldn't search right now",
+        remotes: () => services(FailureReason.providerUnavailable, CatalogueSourceState.unavailable)
+      ),
+      (
+        name: 'the spinner',
+        words: '',
+        remotes: () => <CatalogueRemoteSource>[for (final String id in <String>['sesame', 'jpl_sbdb', 'celestrak_satcat']) _Hang(id)]
+      ),
+    ];
+
+    for (final Size size in heights) {
+      for (final ({String name, String words, List<CatalogueRemoteSource> Function() remotes}) c in cases) {
+        testWidgets('${c.name} at 320 by ${size.height.toInt()} and 200 percent text overflows nothing', (WidgetTester tester) async {
+          final _Clock clock = _Clock();
+          await mount(tester, repository: _Catalog(const <CelestialObject>[mars]), clock: clock, size: size, scale: 2, remotes: c.remotes());
+          // The first frames are the screen's own "Loading objects" body, a different body that this plan does not
+          // touch; what is asked here is the body the search answer draws, so the loading frames are set aside.
+          tester.takeException();
+          await ask(tester, clock, 'zzzzq');
+          expect(tester.takeException(), isNull, reason: 'no overflow');
+          if (c.words.isEmpty) {
+            expect(find.byType(AstrSpinner), findsOneWidget);
+            expect(find.byType(AstrStatus), findsNothing);
+          } else {
+            expect(find.text(c.words), findsOneWidget);
+            expect(find.byType(AstrStatus), findsOneWidget);
+          }
+          // The service that never answers is cut off by the repository after 8 seconds: let that timer run out. What
+          // the screen then says is the status cases above, so anything it raises there is not this case's subject.
+          await tester.pump(const Duration(seconds: 9));
+          tester.takeException();
+          await tester.pumpWidget(const SizedBox.shrink());
+        });
+      }
+    }
+
+    testWidgets('where the status does not fit, scrolling brings its last line above the nav bar', (WidgetTester tester) async {
+      final _Clock clock = _Clock();
+      await mount(tester,
+          repository: _Catalog(const <CelestialObject>[mars]),
+          clock: clock,
+          size: const Size(320, 700),
+          scale: 2,
+          remotes: services(FailureReason.offline, CatalogueSourceState.unavailable));
+      tester.takeException(); // the loading frames, see above
+      await ask(tester, clock, 'zzzzq');
+      expect(tester.takeException(), isNull);
+      // The nav bar's top edge: the screen's height less the bar, its gap and the bottom safe area (none here).
+      final double navTop = 700 - (AstrNavBar.height + AstrNavBar.bottomGap);
+      await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -2000));
+      await tester.pump();
+      expect(tester.getBottomLeft(find.text('No connection')).dy, lessThanOrEqualTo(navTop),
+          reason: 'the last line ends above the nav bar once scrolled to the end');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('where the status fits it does not scroll and sits where it sat: the middle of the free space',
+        (WidgetTester tester) async {
+      final _Clock clock = _Clock();
+      await mount(tester,
+          repository: _Catalog(const <CelestialObject>[mars]),
+          clock: clock,
+          remotes: services(FailureReason.offline, CatalogueSourceState.unavailable));
+      await ask(tester, clock, 'zzzzq');
+      // Measured on the code before plan 19-39, at 390 by 844 and normal text: the body runs from the field's bottom at
+      // 276 to the top of the nav bar at 747, so the middle is 511.5.
+      expect(tester.getCenter(find.byType(AstrStatus)).dy, closeTo(511.5, 0.5));
+      expect(tester.getCenter(find.text('No connection')).dx, closeTo(195, 0.5));
+      final Finder scroll = find.byType(SingleChildScrollView);
+      if (scroll.evaluate().isNotEmpty) {
+        final ScrollableState state = tester.state<ScrollableState>(find.descendant(of: scroll, matching: find.byType(Scrollable)).first);
+        expect(state.position.maxScrollExtent, 0, reason: 'nothing to scroll when it fits');
+      }
+    });
+
+    testWidgets('where the spinner fits it sits where it sat: the middle of the free space', (WidgetTester tester) async {
+      final _Clock clock = _Clock();
+      await mount(tester,
+          repository: _Catalog(const <CelestialObject>[mars]),
+          clock: clock,
+          remotes: <CatalogueRemoteSource>[for (final String id in <String>['sesame', 'jpl_sbdb', 'celestrak_satcat']) _Hang(id)]);
+      await ask(tester, clock, 'zzzzq');
+      expect(tester.getCenter(find.byType(AstrSpinner)).dy, closeTo(511.5, 0.5));
+      expect(tester.getCenter(find.byType(AstrSpinner)).dx, closeTo(195, 0.5));
+      await tester.pump(const Duration(seconds: 9));
+      await tester.pumpWidget(const SizedBox.shrink());
     });
   });
 
@@ -1011,6 +1116,23 @@ final class _Remote implements CatalogueRemoteSource {
   Future<CatalogueSearchSourceResult> search(CatalogueSearchQuery query,
           {required CatalogueCancelToken cancel, String? cursorToken}) async =>
       answer!(query);
+}
+
+/// A service that never answers, so the search stays "searching" and the spinner stays on screen.
+final class _Hang implements CatalogueRemoteSource {
+  _Hang(this.id);
+
+  @override
+  final String id;
+  final Completer<CatalogueSearchSourceResult> never = Completer<CatalogueSearchSourceResult>();
+
+  @override
+  bool handles(CatalogueSearchQuery query) => true;
+
+  @override
+  Future<CatalogueSearchSourceResult> search(CatalogueSearchQuery query,
+          {required CatalogueCancelToken cancel, String? cursorToken}) =>
+      never.future;
 }
 
 CatalogueSearchSourceResult _failed(String id, CatalogueSearchQuery query, CatalogueSourceState state, FailureReason reason) =>
