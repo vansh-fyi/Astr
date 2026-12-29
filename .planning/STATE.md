@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 19
 current_phase_name: Forecast and migrated-screen acceptance
-current_plan: 4
+current_plan: 5
 status: executing
-stopped_at: Completed 19-38-PLAN.md
-last_updated: "2026-12-29T07:33:21.202Z"
+stopped_at: Completed 19-39-PLAN.md
+last_updated: "2026-12-29T07:49:32.638Z"
 last_activity: 2026-12-29
 last_activity_desc: Phase 19 execution started
-state_head: f6866a482fcc5fe7c19f0a582ea7b84d219509ef
+state_head: 544a7f4bb2912e22cf8a6e43f1f3e35b25c0d4ba
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 191
-  completed_plans: 188
+  completed_plans: 189
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 4
+Current Plan: 5
 Total Plans in Phase: 41
 Phase: 19 (Forecast and migrated-screen acceptance) — EXECUTING
-Plan: 4 of 41
+Plan: 5 of 41
 Status: Ready to execute
 Last activity: 2026-12-29 — Phase 19 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
@@ -241,6 +241,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 19 P37 | 40 min | 3 tasks | 11 files |
 | Phase 19 P36 | 16 min | 3 tasks | 25 files |
 | Phase 19 P38 | 50min | 3 tasks | 15 files |
+| Phase 19 P39 | 55 min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -532,6 +533,7 @@ Recent decisions affecting current work:
 - [Phase 19]: 19-37: Add location uses Objects' two sentences for no match and failed search (GAP2-3.6); Terms shows error toast on a failed write, Splash stays as documented (GAP2-3.8A/B)
 - [Phase 19]: 19-36: the retained weather window ends at local noon of day plus 11, so plus 10 is rated and pressable; the horizon counts from the place's civil date (IN-05); old 504-hour entries read partial and refill
 - [Phase 19]: 19-38: a missing air-quality hour at or after the end of the requested days (today plus 4) is a non-retryable failure with unchanged words; hours between the model's end and that end keep Retry (flagged assumption)
+- [Phase 19]: 19-39: a failed read of the saved places is an error (no Retry offered, as before); the Objects one-status body scrolls with the nav-bar room as scroll padding
 
 ### Pending Todos
 
@@ -596,8 +598,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-29T07:33:21.010Z
-Stopped at: Completed 19-38-PLAN.md
+Last session: 2026-12-29T07:49:32.454Z
+Stopped at: Completed 19-39-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
