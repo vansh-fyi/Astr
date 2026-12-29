@@ -266,6 +266,7 @@ No call to action is added. The only actions are the Show on Sky Map icon and th
 | Forecast cloud value | `Cloud n%`, or `--:--` | EXISTING pattern and standing rule |
 | Forecast header subtitle | undecided; `7-Day Outlook` is stale | OPEN 1 |
 | Destructive confirmation | none | n/a |
+| Terms, the answer could not be saved | `Couldn’t save your answer. Try again.` in the error toast | OWNER-APPROVED proposal, GAP2-3.8A, 2026-12-29 |
 
 ---
 
@@ -319,8 +320,10 @@ Applicable states by screen (Y = a widget test is required; n/a = recorded with 
 | Forecast (day rows, Upcoming events) | Y | Y | Y | Y | Y (empty period) | Y |
 | Settings | n/a | Y | n/a | Y | n/a | n/a |
 | Locations and add location | Y | Y | Y | Y | Y (no saved places) | n/a |
-| Splash | Y | n/a | Y | Y | n/a | n/a |
+| Splash | Y | n/a | n/a | Y | n/a | n/a |
 | Terms | n/a | Y | n/a | Y | n/a | n/a |
+
+Splash and the stale or offline cell: Splash names only the step that is running; an optional failure is explained by the section it affects (website/content/components/startup.mdx). The cell is therefore n/a, confirmed by the owner on 2026-12-29 (row GAP2-3.8B of 19-OWNER-DECISIONS.md). Terms: a failed write of the answer shows the error toast with the sentence in the Copywriting Contract (row GAP2-3.8A, 2026-12-29), consent stays not given and the person stays on Terms.
 
 Event tests (CONTEXT specifics): event after midnight owned by its night; a passed occurrence with a window remaining; disjoint windows for two targets; a window blocked entirely by clouds (Too cloudy, distinct from Not visible and from weather missing); weather outside coverage; a daylight or unobservable event; an informational event; chronological date groups across a DST change; observer and date change with no stale rows; a complete empty period versus a source failure; a no-night place; the map button for a supported object (navigates), an unsupported object (toast, no navigation) and an objectless event (no button).
 
