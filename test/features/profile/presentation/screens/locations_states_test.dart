@@ -22,9 +22,12 @@ import 'package:astr/features/profile/presentation/profile_screen.dart';
 import 'package:astr/features/profile/presentation/providers/settings_provider.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/error/failure.dart';
+import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/domain/repositories/i_geocoding_repository.dart';
+import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:astr/features/context/presentation/providers/geocoding_provider.dart';
+import 'package:astr/features/profile/data/repositories/location_repository_impl.dart';
 import 'package:astr/features/profile/domain/entities/user_location.dart';
 import 'package:astr/features/profile/presentation/providers/user_locations_provider.dart';
 import 'package:astr/features/profile/presentation/screens/add_location_screen.dart';
@@ -36,6 +39,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../widgets/location_options_sheet_test.dart' show LocationsSpy, place;
@@ -69,6 +73,40 @@ class ScriptedGeocoding implements IGeocodingRepository {
   @override
   Future<Either<Failure, String>> getPlaceName(double lat, double lon) async => const Right('Hill');
 }
+
+/// The real repository's contract with a scripted read: what getAllLocations answers is set by the test, and every
+/// save is counted. Used with the real [UserLocationsNotifier] (plan 19-39, finding 3.7), because the fakes above
+/// override the notifier itself and so never proved the path from a failed read to the screens.
+class ScriptedLocationRepository implements LocationRepositoryImpl {
+  ScriptedLocationRepository(this.read);
+  Either<Failure, List<UserLocation>> read;
+  final List<UserLocation> saved = <UserLocation>[];
+  @override
+  Future<Either<Failure, List<UserLocation>>> getAllLocations() async => read;
+  @override
+  Future<Either<Failure, void>> saveLocation(UserLocation location) async {
+    saved.add(location);
+    return const Right<Failure, void>(null);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A selected place that is only recorded: no GPS, no disk.
+class RecordingObserver extends AstrContextNotifier {
+  final List<GeoLocation> chosen = <GeoLocation>[];
+  @override
+  Future<AstrContext> build() async => AstrContext(
+      selectedDate: DateTime(2025), location: const GeoLocation(latitude: 3, longitude: 4), origin: SelectionOrigin.manual);
+  @override
+  Future<void> updateLocation(GeoLocation location,
+      {DateTime? recordedAt, SelectionOrigin origin = SelectionOrigin.manual}) async {
+    chosen.add(location);
+  }
+}
+
+const Failure unreadable = DatabaseFailure('the database could not be read');
 
 final List<UserLocation> _longNames = <UserLocation>[
   place.copyWith(id: 'one', name: 'A Very Long Observing Site Name Beyond Any Town', isPinned: true),
@@ -493,6 +531,82 @@ void main() {
       expect(find.text('Unpin'), findsOneWidget);
       expect(find.text('Delete'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
+    });
+  });
+
+  // Plan 19-39, finding 3.7 (UX-02): a failed read of the saved places is an error, not an empty list. These use the
+  // real notifier over a scripted repository.
+  group('A failed read of the saved places', () {
+    testWidgets('Locations says "Locations unavailable" and not "No saved locations"', (WidgetTester tester) async {
+      final ScriptedLocationRepository repository = ScriptedLocationRepository(const Left<Failure, List<UserLocation>>(unreadable));
+      await pump(tester, const LocationsScreen(), <Override>[locationRepositoryProvider.overrideWithValue(repository)]);
+      await tester.pumpAndSettle();
+      expect(find.text('Locations unavailable'), findsOneWidget);
+      expect(find.text('No saved locations'), findsNothing);
+      expect(find.byType(AstrPill), findsNothing);
+      expect(words(tester), <String>['Locations', '!', 'Locations unavailable']);
+    });
+
+    testWidgets('an empty read is still "No saved locations"', (WidgetTester tester) async {
+      final ScriptedLocationRepository repository = ScriptedLocationRepository(const Right<Failure, List<UserLocation>>(<UserLocation>[]));
+      await pump(tester, const LocationsScreen(), <Override>[locationRepositoryProvider.overrideWithValue(repository)]);
+      await tester.pumpAndSettle();
+      expect(find.text('No saved locations'), findsOneWidget);
+      expect(find.text('Locations unavailable'), findsNothing);
+    });
+
+    testWidgets('reading again after the failure brings the list back', (WidgetTester tester) async {
+      final ScriptedLocationRepository repository = ScriptedLocationRepository(const Left<Failure, List<UserLocation>>(unreadable));
+      await pump(tester, const LocationsScreen(), <Override>[locationRepositoryProvider.overrideWithValue(repository)]);
+      await tester.pumpAndSettle();
+      expect(find.text('Locations unavailable'), findsOneWidget);
+      repository.read = Right<Failure, List<UserLocation>>(<UserLocation>[place]);
+      ProviderScope.containerOf(tester.element(find.byType(LocationsScreen))).invalidate(userLocationsNotifierProvider);
+      await tester.pumpAndSettle();
+      expect(find.text('Locations unavailable'), findsNothing);
+      expect(find.text('Hill'), findsOneWidget);
+    });
+
+    testWidgets('Add location still saves a place by manual entry, once, while the read fails', (WidgetTester tester) async {
+      final ScriptedLocationRepository repository = ScriptedLocationRepository(const Left<Failure, List<UserLocation>>(unreadable));
+      final GoRouter router = GoRouter(initialLocation: '/start', routes: <RouteBase>[
+        GoRoute(
+            path: '/start',
+            builder: (BuildContext context, GoRouterState state) => Scaffold(
+                body: TextButton(onPressed: () => context.push('/add'), child: const Text('Open add')))),
+        GoRoute(path: '/add', builder: (BuildContext context, GoRouterState state) => const AddLocationScreen()),
+      ]);
+      addTearDown(router.dispose);
+      tester.view.physicalSize = const Size(390, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final RecordingObserver observer = RecordingObserver();
+      await tester.pumpWidget(ProviderScope(
+          overrides: <Override>[
+            locationRepositoryProvider.overrideWithValue(repository),
+            astrContextProvider.overrideWith(() => observer),
+            geocodingRepositoryProvider.overrideWithValue(ScriptedGeocoding((_) async => const Right(<GeoLocation>[]))),
+          ],
+          child: MaterialApp.router(routerConfig: router)));
+      await tester.tap(find.text('Open add'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Enter coordinates manually'));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('Name'), 'Dark Ridge');
+      await tester.enterText(field('Latitude'), '12.5');
+      await tester.enterText(field('Longitude'), '20.25');
+      await tester.ensureVisible(find.text('Save Location'));
+      await tester.tap(find.text('Save Location'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Invalid coordinates'), findsNothing);
+      expect(find.text('Location added successfully'), findsOneWidget);
+      expect(repository.saved, hasLength(1));
+      expect(repository.saved.single.name, 'Dark Ridge');
+      expect(repository.saved.single.latitude, 12.5);
+      expect(repository.saved.single.longitude, 20.25);
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
     });
   });
 

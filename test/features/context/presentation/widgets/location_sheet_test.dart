@@ -13,6 +13,7 @@ import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:astr/features/context/presentation/widgets/location_sheet.dart';
+import 'package:astr/features/profile/data/repositories/location_repository_impl.dart';
 import 'package:astr/features/profile/domain/entities/user_location.dart';
 import 'package:astr/features/profile/presentation/providers/user_locations_provider.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +23,8 @@ import 'package:fpdart/fpdart.dart';
 import 'package:go_router/go_router.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 
+import '../../../profile/presentation/screens/locations_states_test.dart'
+    show ScriptedLocationRepository, unreadable;
 import '../../../profile/presentation/widgets/location_options_sheet_test.dart'
     show LocationsSpy, place;
 
@@ -77,7 +80,8 @@ void main() {
       double width = 390,
       double height = 844,
       double textScale = 1,
-      List<UserLocation>? places}) async {
+      List<UserLocation>? places,
+      LocationRepositoryImpl? repository}) async {
     tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -104,8 +108,12 @@ void main() {
           observerClockProvider.overrideWithValue(() => tNow),
           lastLocationStoreProvider.overrideWithValue(
               last == null ? EmptyLastLocationStore() : StoredFix(last)),
-          userLocationsNotifierProvider.overrideWith(
-              () => LocationsSpy(locations: places ?? <UserLocation>[place])),
+          // With a repository the real notifier reads it; otherwise a spy answers.
+          if (repository != null)
+            locationRepositoryProvider.overrideWithValue(repository)
+          else
+            userLocationsNotifierProvider.overrideWith(
+                () => LocationsSpy(locations: places ?? <UserLocation>[place])),
         ],
         child: MaterialApp.router(
             routerConfig: router,
@@ -272,6 +280,35 @@ void main() {
     expect(selected.location, newFix);
     expect(selected.isCurrentTime, isFalse);
     expect(selected.selectedDate.isAtSameMomentAs(manual.selectedDate), isTrue);
+  });
+
+  testWidgets(
+      'a failed read of the saved places says so, and the device position row still works (finding 3.7)',
+      (WidgetTester tester) async {
+    tzdata.initializeTimeZones();
+    final DeviceLocationStub gps = DeviceLocationStub();
+    await open(tester, null,
+        gps: gps,
+        repository: ScriptedLocationRepository(
+            const Left<Failure, List<UserLocation>>(unreadable)));
+    gps.attempts.single.complete(const Right<Failure, GeoLocation>(
+        GeoLocation(latitude: 10, longitude: 20, name: 'First fix')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Saved locations unavailable'), findsOneWidget);
+    expect(find.text('No saved locations'), findsNothing);
+    expect(find.text('Current Location'), findsOneWidget);
+    expect(find.text('10.0000, 20.0000'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an empty read of the saved places is still "No saved locations"',
+      (WidgetTester tester) async {
+    await open(tester, manualAtHill(),
+        repository: ScriptedLocationRepository(
+            const Right<Failure, List<UserLocation>>(<UserLocation>[])));
+    expect(find.text('No saved locations'), findsOneWidget);
+    expect(find.text('Saved locations unavailable'), findsNothing);
   });
 
   testWidgets('the sheet offers one action, Select Location, whether or not a fix is stored',
