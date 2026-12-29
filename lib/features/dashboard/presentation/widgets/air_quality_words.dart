@@ -132,13 +132,19 @@ abstract final class AirQualityWords {
   /// selected hour (assuming the model's clear-air reference); some other dark
   /// hours had no haze value ([defaultedDarkHours], from the verdict). A Retry
   /// is offered only when a new attempt can help: never for an unsupported
-  /// date, and not for a stale reading that is otherwise complete.
+  /// date, not for a stale reading that is otherwise complete, and not for
+  /// defaulted dark hours whose first one ([firstDefaulted], from the verdict)
+  /// is at or after [requestableEnd], the instant no request reaches (see
+  /// `AirQualityEligibility.requestableEnd`): the sentence is the same, only
+  /// the Retry goes. Without those two the Retry is offered as before.
   static AirQualityStatement? statement(
     CurrentInput<AirQualityReading> input, {
     required GeoLocation location,
     required DateTime now,
     int defaultedDarkHours = 0,
     bool airglowEstimated = false,
+    DateTime? firstDefaulted,
+    DateTime? requestableEnd,
   }) {
     if (input.isLoading) return null;
     final List<String> parts = <String>[];
@@ -160,7 +166,10 @@ abstract final class AirQualityWords {
         retry = retry || refreshable;
       } else if (defaultedDarkHours > 0) {
         parts.add('Haze unavailable for some hours, assuming clear air');
-        retry = retry || refreshable;
+        // The hours past the request's end are the last of the night, so the first one decides.
+        final bool fillable =
+            firstDefaulted == null || requestableEnd == null || firstDefaulted.toUtc().isBefore(requestableEnd);
+        retry = retry || (refreshable && fillable);
       }
     } else if (input.hasError) {
       final Object? error = input.error;

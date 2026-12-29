@@ -74,6 +74,7 @@ class SkyVerdict {
     required this.darkHours,
     required this.moonUpHours,
     this.aerosolDefaultedHours = 0,
+    this.firstAerosolDefaulted,
     this.naturalMean = 1,
     this.naturalProvenance = SolarFluxProvenance.reference,
     this.airglowEstimated = false,
@@ -111,6 +112,11 @@ class SkyVerdict {
   /// measured; equal to [darkHours] means none was. Twilight hours are never counted, and the
   /// provider reports the verdict as partial when this is above 0.
   final int aerosolDefaultedHours;
+
+  /// The start, in UTC, of the earliest dark hour counted in [aerosolDefaultedHours]; null when there is
+  /// none. It says only where the default haze begins, so a screen can tell whether a request for new
+  /// data could still reach that hour. It never enters the score, the state, the cause or the window.
+  final DateTime? firstAerosolDefaulted;
 
   /// The mean natural term over the dark hours: 1.0 is the 22.0 mag/arcsec² convention and any other
   /// value is the deviation from it that the 30-day solar flux gave (see [AstrSkyModel.naturalTerm]).
@@ -339,8 +345,13 @@ abstract final class SkyVerdictCalculator {
         _modelHour(h, cloud: h.cloudPercent!.clamp(0, 100) / 100, rArt: rArt, phaseAngleDeg: phase, elevationM: elevationM, natural: natural),
     ];
     int aerosolDefaulted = 0;
+    DateTime? firstDefaulted;
     for (int i = 0; i < hours.length; i++) {
-      if (model[i].dark && _aodMissing(hours[i])) aerosolDefaulted++;
+      if (model[i].dark && _aodMissing(hours[i])) {
+        aerosolDefaulted++;
+        final DateTime start = hours[i].time.toUtc();
+        if (firstDefaulted == null || start.isBefore(firstDefaulted)) firstDefaulted = start;
+      }
     }
 
     final NightSky? night = AstrSkyModel.nightState(model);
@@ -396,6 +407,7 @@ abstract final class SkyVerdictCalculator {
         darkHours: model.where((SkyHour h) => h.dark).length,
         moonUpHours: moonUp,
         aerosolDefaultedHours: aerosolDefaulted,
+        firstAerosolDefaulted: firstDefaulted,
         naturalMean: naturalMean,
         naturalProvenance: applied.provenance,
         airglowEstimated: SolarFluxResolver.airglowDisclosable(applied),

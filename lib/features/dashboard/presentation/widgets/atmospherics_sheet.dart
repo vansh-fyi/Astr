@@ -104,6 +104,7 @@ class AtmosphericsSheet extends ConsumerWidget {
     final bool airRetrying = ref.watch(airQualityRetryingProvider);
     // How many dark hours the verdict took on the default haze: read, never recomputed.
     final int defaultedHours = ref.watch(skyVerdictStateProvider).value?.aerosolDefaultedHours ?? 0;
+    final DateTime? firstDefaulted = ref.watch(skyVerdictStateProvider).value?.firstAerosolDefaulted;
     // Whether the verdict ran on an estimated solar flux that moves the result by more than the model
     // resolves (D-36): the only words about the natural sky, joined to the statement below.
     final bool airglowEstimated = ref.watch(skyVerdictStateProvider).value?.airglowEstimated ?? false;
@@ -229,7 +230,9 @@ class AtmosphericsSheet extends ConsumerWidget {
             location: observer.location,
             now: clock,
             defaultedDarkHours: defaultedHours,
-            airglowEstimated: airglowEstimated);
+            airglowEstimated: airglowEstimated,
+            firstDefaulted: firstDefaulted,
+            requestableEnd: AirQualityEligibility.requestableEnd(location: observer.location, now: clock));
     final bool airBusy = observer == null || air.isLoading || airRetrying || ((said?.canRetry ?? false) && airResultLoading);
     final AirQualityReading? aq = airBusy ? null : air.value;
     final int? aqi = aq?.usAqi;

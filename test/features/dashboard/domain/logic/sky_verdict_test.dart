@@ -335,6 +335,34 @@ void main() {
         expect(v.windowEnd, reference.windowEnd);
       });
 
+      test('firstAerosolDefaulted is null with no defaulted dark hour', () {
+        expect(run(night(aod: 0.2)).$1!.firstAerosolDefaulted, isNull);
+      });
+
+      test('firstAerosolDefaulted is the start of the earliest defaulted dark hour', () {
+        final SkyVerdict v = run(night(aodAt: (int i) => i == 4 || i == 5 || i == 6 ? null : 0.2)).$1!;
+        expect(v.firstAerosolDefaulted, t0.add(const Duration(hours: 4)));
+        expect(v.firstAerosolDefaulted!.isUtc, isTrue);
+        expect(run(night()).$1!.firstAerosolDefaulted, t0.add(const Duration(hours: 2)), reason: 'all defaulted: the first dark hour');
+      });
+
+      test('a twilight hour without a value is never the first defaulted hour', () {
+        // Hours 0, 1, 10 and 11 are twilight and lack a value; hour 7 is the one dark hour without.
+        final SkyVerdict v = run(night(aodAt: (int i) => i == 7 || (i >= 2 && i < 10) ? (i == 7 ? null : 0.2) : null)).$1!;
+        expect(v.aerosolDefaultedHours, 1);
+        expect(v.firstAerosolDefaulted, t0.add(const Duration(hours: 7)));
+        expect(run(night(aodAt: (int i) => i >= 2 && i < 10 ? 0.2 : null)).$1!.firstAerosolDefaulted, isNull);
+      });
+
+      test('the field changes no score, state, cause or window', () {
+        final SkyVerdict a = run(night(aodAt: (int i) => i >= 6 ? null : 0.05)).$1!;
+        final SkyVerdict b = run(night(aod: AstrSkyModel.aodReference)).$1!;
+        expect(a.state, b.state);
+        expect(a.cause!.primary, b.cause!.primary);
+        expect(a.windowStart, b.windowStart);
+        expect(a.windowEnd, b.windowEnd);
+      });
+
       test('with no astronomical night nothing is defaulted', () {
         final List<SkyHourInput> summer = <SkyHourInput>[
           for (int i = 0; i < 6; i++)

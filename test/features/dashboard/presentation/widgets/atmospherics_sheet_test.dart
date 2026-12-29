@@ -311,6 +311,7 @@ void main() {
     JplObservingEphemeris? adapter,
     CurrentInput<AirQualityReading>? aq,
     int defaultedHours = 0,
+    DateTime? firstDefaulted,
     bool airglowEstimated = false,
     Future<bool> Function(Uri)? opener,
     bool realAirQuality = false,
@@ -357,6 +358,7 @@ void main() {
                 darkHours: 8,
                 moonUpHours: 3,
                 aerosolDefaultedHours: defaultedHours,
+                firstAerosolDefaulted: firstDefaulted,
                 airglowEstimated: airglowEstimated))),
         ...extra,
         weatherForecastProvider.overrideWith((Ref ref) async {
@@ -1482,6 +1484,7 @@ void main() {
       bool realAirQuality = false,
       List<Override> extra = const <Override>[],
       int defaulted = 0,
+      DateTime? firstDefaulted,
       double scale = 1,
       Size? size,
     }) async {
@@ -1494,6 +1497,7 @@ void main() {
           realAirQuality: realAirQuality,
           extra: extra,
           defaultedHours: defaulted,
+          firstDefaulted: firstDefaulted,
           textScale: scale);
       if (size != null) tester.view.physicalSize = size;
       weather.requests[london.latitude]!.complete(goodWeather);
@@ -1504,12 +1508,12 @@ void main() {
     final Finder statementPill = find.byWidgetPredicate((Widget w) => w is AstrPill && w.info && w.quiet);
 
     /// A repository that holds [heldAirQuality] and nothing else.
-    _MockAirQualityRepository holding({bool Function(DateTime)? keep}) {
+    _MockAirQualityRepository holding({bool Function(DateTime)? keep, DateTime? fetchedAt}) {
       final _MockAirQualityRepository repository = _MockAirQualityRepository();
       when(() => repository.changes).thenAnswer((_) => const Stream<void>.empty());
       when(() => repository.getForecast(london)).thenAnswer((_) async => DataEnvelope<AirQualityForecast>(
             availability: Availability.available,
-            provenance: Provenance(provider: 'test', schemaVersion: 1, fetchedAt: DateTime.utc(2025, 1, 1, 9)),
+            provenance: Provenance(provider: 'test', schemaVersion: 1, fetchedAt: fetchedAt ?? DateTime.utc(2025, 1, 1, 9)),
             payload: heldAirQuality(keep: keep),
           ));
       return repository;
@@ -1629,6 +1633,34 @@ void main() {
           ]);
       expect(tester.widget<AstrPill>(statementPill).text, missingWords);
       expect(find.byType(AstrBusyAction), findsOneWidget, reason: 'a request can fill an hour inside the requested days');
+    });
+
+    // The night of plus 4 crosses the end of the request: the evening is held, the hours after midnight are not.
+    // The data was fetched 5 hours before the clock, so a request could run (the 3 hour fresh window is over).
+    final DateTime fiveHoursAgo = DateTime.utc(2025, 1, 1, 5);
+    const String someHours = 'Haze unavailable for some hours, assuming clear air';
+
+    testWidgets('plus 4, the night crosses the end: the disclosure is drawn and no Retry for hours that can never come',
+        (WidgetTester tester) async {
+      await openAt(tester, 4,
+          realAirQuality: true,
+          defaulted: 7,
+          firstDefaulted: DateTime.utc(2025, 1, 6),
+          extra: <Override>[airQualityRepositoryProvider.overrideWithValue(holding(fetchedAt: fiveHoursAgo))]);
+      expect(readout(tester, 'AIR QUALITY').value, '42', reason: 'the selected evening hour is held');
+      expect(statementPill, findsOneWidget);
+      expect(tester.widget<AstrPill>(statementPill).text, someHours);
+      expect(find.byType(AstrBusyAction), findsNothing);
+    });
+
+    testWidgets('plus 3 with defaulted hours that a request can fill keeps the same words and its Retry', (WidgetTester tester) async {
+      await openAt(tester, 3,
+          realAirQuality: true,
+          defaulted: 2,
+          firstDefaulted: DateTime.utc(2025, 1, 5, 22),
+          extra: <Override>[airQualityRepositoryProvider.overrideWithValue(holding(fetchedAt: fiveHoursAgo))]);
+      expect(tester.widget<AstrPill>(statementPill).text, someHours);
+      expect(find.byType(AstrBusyAction), findsOneWidget);
     });
 
     testWidgets('plus 3, inside the air quality: both cells keep their values and no pill is drawn', (WidgetTester tester) async {

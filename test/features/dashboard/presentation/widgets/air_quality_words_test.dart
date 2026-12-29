@@ -244,6 +244,42 @@ void main() {
       expect(s.canRetry, isTrue);
     });
 
+    // Plan 19-38 (finding 3.2): the defaulted dark hours offer a Retry only when a request can fill the first.
+    test('defaulted dark hours whose first one is before the end offer Retry, at or after it the same words do not', () {
+      final DateTime end = DateTime.utc(2025, 1, 6);
+      AirQualityStatement? at(DateTime first) => AirQualityWords.statement(ready(reading(fetchedAt: old)),
+          location: london, now: now, defaultedDarkHours: 4, firstDefaulted: first, requestableEnd: end);
+      final AirQualityStatement before = at(DateTime.utc(2025, 1, 5, 23))!;
+      final AirQualityStatement atEnd = at(end)!;
+      final AirQualityStatement after = at(DateTime.utc(2025, 1, 6, 3))!;
+      expect(before.text, 'Haze unavailable for some hours, assuming clear air');
+      expect(atEnd.text, before.text);
+      expect(after.text, before.text);
+      expect(before.canRetry, isTrue);
+      expect(atEnd.canRetry, isFalse);
+      expect(after.canRetry, isFalse);
+    });
+
+    test('without the two new arguments, or with only one, the statement is as before', () {
+      final CurrentInput<AirQualityReading> input = ready(reading(fetchedAt: old));
+      expect(say(input, defaulted: 2)!.canRetry, isTrue);
+      final AirQualityStatement onlyFirst = AirQualityWords.statement(input,
+          location: london, now: now, defaultedDarkHours: 2, firstDefaulted: DateTime.utc(2030))!;
+      final AirQualityStatement onlyEnd = AirQualityWords.statement(input,
+          location: london, now: now, defaultedDarkHours: 2, requestableEnd: DateTime.utc(2020))!;
+      expect((onlyFirst.canRetry, onlyEnd.canRetry), (true, true));
+    });
+
+    test('a missing AOD for the selected hour keeps its Retry whatever the end of the request says', () {
+      final AirQualityStatement s = AirQualityWords.statement(ready(reading(aod: null, fetchedAt: old)),
+          location: london,
+          now: now,
+          defaultedDarkHours: 2,
+          firstDefaulted: DateTime.utc(2025, 1, 7),
+          requestableEnd: DateTime.utc(2025, 1, 6))!;
+      expect(s.canRetry, isTrue, reason: 'the rule concerns the later defaulted hours, not a missing value for the selected hour');
+    });
+
     test('the parts join in order with a middle dot', () {
       final AirQualityStatement s = say(ready(reading(stale: true, aqi: null, aod: null)))!;
       expect(
