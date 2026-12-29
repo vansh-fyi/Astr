@@ -51,7 +51,8 @@ enum SkyCloudOmission {
   /// The forecast has no hour for this instant.
   notCovered,
 
-  /// The instant is outside the weather window the app retains (today plus or minus two local days).
+  /// The instant is outside the weather window the app retains: the 21 observing nights from today minus 10
+  /// to today plus 10, from local midnight of day minus 10 to local noon of day plus 11, end excluded.
   unsupported,
 
   /// The forecast hour holds a value outside its valid range.

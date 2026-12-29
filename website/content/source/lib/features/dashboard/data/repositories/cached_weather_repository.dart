@@ -31,7 +31,9 @@ class _Stored {
   final Provenance provenance;
 }
 
-/// Owns the cache of today plus or minus 10 local days for the selected place and two recent places.
+/// Owns the cache of the 21 observing nights from today minus 10 to today plus 10 for the selected place
+/// and two recent places: from local midnight of day minus 10 to local noon of day plus 11, end excluded
+/// (see `weatherWindow`).
 class CachedWeatherRepository implements IWeatherRepository {
   CachedWeatherRepository({
     required IWeatherSource innerRepository,
