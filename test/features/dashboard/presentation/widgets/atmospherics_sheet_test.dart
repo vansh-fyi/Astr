@@ -1464,11 +1464,12 @@ void main() {
           ),
         );
 
-    /// The air quality the provider holds on [clock]: every hour from the 22nd to the end of the 5th.
-    AirQualityForecast heldAirQuality() => AirQualityForecast(
+    /// The air quality the provider holds on [clock]: every hour from the 22nd to the end of the 5th, less the
+    /// hours [keep] refuses.
+    AirQualityForecast heldAirQuality({bool Function(DateTime)? keep}) => AirQualityForecast(
           hours: <AirQualityHour>[
             for (DateTime h = DateTime.utc(2024, 12, 22); h.isBefore(DateTime.utc(2025, 1, 6)); h = h.add(const Duration(hours: 1)))
-              AirQualityHour(time: h, usAqi: 42, aod550: 0.12),
+              if (keep == null || keep(h)) AirQualityHour(time: h, usAqi: 42, aod550: 0.12),
           ],
           grid: const AirQualityGrid(latitude: 51.5, longitude: 0),
         );
@@ -1503,16 +1504,29 @@ void main() {
     final Finder statementPill = find.byWidgetPredicate((Widget w) => w is AstrPill && w.info && w.quiet);
 
     /// A repository that holds [heldAirQuality] and nothing else.
-    _MockAirQualityRepository holding() {
+    _MockAirQualityRepository holding({bool Function(DateTime)? keep}) {
       final _MockAirQualityRepository repository = _MockAirQualityRepository();
       when(() => repository.changes).thenAnswer((_) => const Stream<void>.empty());
       when(() => repository.getForecast(london)).thenAnswer((_) async => DataEnvelope<AirQualityForecast>(
             availability: Availability.available,
             provenance: Provenance(provider: 'test', schemaVersion: 1, fetchedAt: DateTime.utc(2025, 1, 1, 9)),
-            payload: heldAirQuality(),
+            payload: heldAirQuality(keep: keep),
           ));
       return repository;
     }
+
+    /// A repository whose forecast read throws.
+    _MockAirQualityRepository throwing() {
+      final _MockAirQualityRepository repository = _MockAirQualityRepository();
+      when(() => repository.changes).thenAnswer((_) => const Stream<void>.empty());
+      when(() => repository.getForecast(london)).thenAnswer((_) async => throw StateError('the read failed'));
+      return repository;
+    }
+
+    // Plan 19-38 (finding 3.2): the request asks for today and four more days, so no Retry is offered for a
+    // night it can never return. The words are the ones a recoverable failure has.
+    const String missingWords =
+        'Air quality unavailable · Haze unavailable, assuming clear air (AOD 0.05) for the selected hour';
 
     testWidgets("plus 10: the sheet and its graph read that night's weather, and nothing says it is missing",
         (WidgetTester tester) async {
@@ -1568,10 +1582,12 @@ void main() {
       expect(
           said,
           AirQualityWords.statement(
-                  const CurrentInput<AirQualityReading>.failed(null, AirQualityUnavailableFailure()),
+                  const CurrentInput<AirQualityReading>.failed(null, AirQualityUnavailableFailure(retryable: false)),
                   location: london,
                   now: clock)!
               .text);
+      expect(said, missingWords, reason: 'the same words as a hole the Retry could fill');
+      expect(find.byType(AstrBusyAction), findsNothing, reason: 'no new request can bring a night past the requested days');
       // No aerosol value of the held data (AOD 0.12, AQI 42) is drawn for a night it does not cover.
       expect(find.text('0.12'), findsNothing);
       expect(find.text('42'), findsNothing);
@@ -1579,6 +1595,40 @@ void main() {
       // The weather of that night is still the sheet's.
       expect(readout(tester, 'HUMIDITY').value, '60%');
       expect(tester.widget<ConditionsGraph>(find.byType(ConditionsGraph)).cloudCoverData, isNotEmpty);
+    });
+
+    testWidgets('plus 6 with the forecast read throwing: the same pill, the same words, and no Retry', (WidgetTester tester) async {
+      await openAt(tester, 6,
+          realAirQuality: true,
+          defaulted: 8,
+          extra: <Override>[airQualityRepositoryProvider.overrideWithValue(throwing())]);
+      expect(statementPill, findsOneWidget);
+      expect(tester.widget<AstrPill>(statementPill).text, missingWords);
+      expect(find.byType(AstrBusyAction), findsNothing);
+      for (final String label in <String>['AIR QUALITY', 'HAZE']) {
+        expect(readout(tester, label).state, AstrDataState.unavailable, reason: label);
+      }
+    });
+
+    testWidgets('plus 3 with the forecast read throwing: the same words and a Retry', (WidgetTester tester) async {
+      await openAt(tester, 3,
+          realAirQuality: true,
+          defaulted: 8,
+          extra: <Override>[airQualityRepositoryProvider.overrideWithValue(throwing())]);
+      expect(tester.widget<AstrPill>(statementPill).text, missingWords);
+      expect(find.byType(AstrBusyAction), findsOneWidget);
+    });
+
+    testWidgets('plus 3 with a hole in the held data keeps its Retry and the same words', (WidgetTester tester) async {
+      final DateTime hole = DateTime.utc(2025, 1, 4, 20);
+      await openAt(tester, 3,
+          realAirQuality: true,
+          defaulted: 1,
+          extra: <Override>[
+            airQualityRepositoryProvider.overrideWithValue(holding(keep: (DateTime t) => t != hole)),
+          ]);
+      expect(tester.widget<AstrPill>(statementPill).text, missingWords);
+      expect(find.byType(AstrBusyAction), findsOneWidget, reason: 'a request can fill an hour inside the requested days');
     });
 
     testWidgets('plus 3, inside the air quality: both cells keep their values and no pill is drawn', (WidgetTester tester) async {

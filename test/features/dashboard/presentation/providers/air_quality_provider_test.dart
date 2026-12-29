@@ -137,8 +137,9 @@ void main() {
         );
     final (DateTime, DateTime) window = (DateTime.utc(2026, 10, 9), DateTime.utc(2026, 10, 14));
     (AirQualityReading?, AirQualityUnavailableFailure?) decide(DataEnvelope<AirQualityForecast> e,
-            {DateTime? at, (DateTime, DateTime)? supported}) =>
-        AirQualityEligibility.evaluate(envelope: e, instant: at ?? selected, now: now, supported: supported ?? window);
+            {DateTime? at, (DateTime, DateTime)? supported, DateTime? end}) =>
+        AirQualityEligibility.evaluate(
+            envelope: e, instant: at ?? selected, now: now, supported: supported ?? window, requestableEnd: end);
 
     test('a covered hour carries AQI and AOD, the hour start, the fetch time and not stale', () {
       final (AirQualityReading? r, AirQualityUnavailableFailure? f) = decide(withHours(<AirQualityHour>[hour(hourStart)]));
@@ -221,6 +222,76 @@ void main() {
       expect(AirQualityEligibility.aod550At(f, last.add(const Duration(hours: 1))), isNull);
       expect(AirQualityEligibility.aod550At(f, last.add(const Duration(days: 3, hours: 6))), isNull);
     });
+
+    // Plan 19-38 (finding 3.2): the request asks for today and four more days, so an hour at or after the
+    // local midnight that closes them can never be returned by a Retry.
+    group('the end of the requestable hours', () {
+      final DateTime end = DateTime.utc(2026, 10, 14);
+      final DateTime beyond = DateTime.utc(2026, 10, 14, 3);
+      final DateTime inside = DateTime.utc(2026, 10, 13, 20);
+      const Duration hourStep = Duration(hours: 1);
+      // The weather window reaches past the end, so only the end decides here.
+      final (DateTime, DateTime) wide = (DateTime.utc(2026, 10, 9), DateTime.utc(2026, 10, 30));
+      (AirQualityReading?, AirQualityUnavailableFailure?) decideAt(DataEnvelope<AirQualityForecast> e, DateTime at,
+              {DateTime? end}) =>
+          decide(e, at: at, end: end, supported: wide);
+
+      test('the request asks for five days and the end is the midnight after the fifth', () {
+        expect(OpenMeteoAirQualityService.forecastDays, 5);
+        expect(
+            AirQualityEligibility.requestableEnd(location: b, now: DateTime.utc(2025, 1, 1, 10)), DateTime.utc(2025, 1, 6));
+      });
+      test('the end is a local midnight when the zone changes its clock inside the five days', () {
+        // London goes to summer time on 30 March 2025: 1 April 00:00 local is 31 March 23:00 UTC.
+        expect(AirQualityEligibility.requestableEnd(location: b, now: DateTime.utc(2025, 3, 27, 12)),
+            DateTime.utc(2025, 3, 31, 23));
+        // New York: the local date, not the UTC date, counts. 03:00 UTC on the 2nd is still the 1st there.
+        expect(AirQualityEligibility.requestableEnd(location: a, now: DateTime.utc(2025, 1, 2, 3)),
+            DateTime.utc(2025, 1, 6, 5));
+      });
+      test('a missing hour at or after the end is not retryable and is not unsupported', () {
+        for (final DateTime at in <DateTime>[end, beyond]) {
+          final AirQualityUnavailableFailure f =
+              decideAt(withHours(<AirQualityHour>[hour(hourStart)]), at, end: end).$2!;
+          expect(f.retryable, isFalse, reason: '$at');
+          expect(f.unsupported, isFalse, reason: '$at: unsupported would change the words');
+        }
+      });
+      test('a missing hour before the end is retryable, as without an end', () {
+        final DataEnvelope<AirQualityForecast> held = withHours(<AirQualityHour>[hour(hourStart)]);
+        expect(decideAt(held, inside, end: end).$2!.retryable, isTrue);
+        expect(decideAt(held, end.subtract(hourStep), end: end).$2!.retryable, isTrue);
+        expect(decideAt(held, beyond).$2!.retryable, isTrue, reason: 'no end known: as today');
+      });
+      test('no forecast at all: not retryable at the end, retryable before it', () {
+        for (final DataEnvelope<AirQualityForecast> e in <DataEnvelope<AirQualityForecast>>[
+          failed(FailureReason.offline),
+          failed(FailureReason.timeout),
+        ]) {
+          expect(decideAt(e, beyond, end: end).$2!.retryable, isFalse);
+          expect(decideAt(e, inside, end: end).$2!.retryable, isTrue);
+        }
+      });
+      test('an hour whose two values are both null counts as missing', () {
+        final DataEnvelope<AirQualityForecast> e =
+            withHours(<AirQualityHour>[hour(beyond, aqi: null, aod: null), hour(inside, aqi: null, aod: null)]);
+        expect(decideAt(e, beyond, end: end).$2!.retryable, isFalse);
+        expect(decideAt(e, inside, end: end).$2!.retryable, isTrue);
+      });
+      test('an hour the cache holds is used whatever the end says', () {
+        final (AirQualityReading? r, AirQualityUnavailableFailure? f) =
+            decideAt(withHours(<AirQualityHour>[hour(beyond)]), beyond, end: end);
+        expect(f, isNull);
+        expect(r!.usAqi, 55);
+      });
+      test('an hour outside the weather window is unsupported, as today', () {
+        final AirQualityUnavailableFailure f = decide(withHours(<AirQualityHour>[hour(hourStart)]),
+                at: DateTime.utc(2026, 10, 20), end: end, supported: window)
+            .$2!;
+        expect(f.unsupported, isTrue);
+        expect(f.retryable, isFalse);
+      });
+    });
   });
 
   group('airQualityCanRetry', () {
@@ -275,6 +346,65 @@ void main() {
       expect(input.hasValue, isFalse);
       expect((input.error! as AirQualityUnavailableFailure).unsupported, isFalse);
       expect(airQualityCanRetry(input), isTrue);
+    });
+
+    // Plan 19-38 (finding 3.2). The place is New York and the clock 11 October 2026 12:40 UTC, so the five
+    // requested days end at 16 October 00:00 local, 04:00 UTC.
+    group('the end of the requestable hours', () {
+      final DateTime end = DateTime.utc(2026, 10, 16, 4);
+      AstrContext at(DateTime selectedDate) => AstrContext(selectedDate: selectedDate, location: a);
+      final DateTime plus3 = DateTime.utc(2026, 10, 14, 12, 30);
+      final DateTime plus6 = DateTime.utc(2026, 10, 17, 12, 30);
+      // The provider's data stops where the request does.
+      bool requested(DateTime t) => t.isBefore(end);
+
+      test('the end is the one the request reads', () {
+        expect(AirQualityEligibility.requestableEnd(location: a, now: now), end);
+      });
+
+      test('a night after the end is missing with no Retry, a night before it with Retry', () async {
+        answer(a, () => ok(hoursFor(a, keep: requested)));
+        final CurrentInput<AirQualityReading> late = await settled(containerFor(context: FixedContext(at(plus6))));
+        expect(late.hasValue, isFalse);
+        final AirQualityUnavailableFailure failure = late.error! as AirQualityUnavailableFailure;
+        expect((failure.unsupported, failure.retryable), (false, false));
+        expect(airQualityCanRetry(late), isFalse);
+        final CurrentInput<AirQualityReading> early = await settled(containerFor(context: FixedContext(at(plus3))));
+        expect(early.value!.usAqi, 55);
+      });
+
+      test('a hole before the end keeps its Retry', () async {
+        answer(a, () => ok(hoursFor(a, keep: (DateTime t) => requested(t) && !t.isAtSameMomentAs(DateTime.utc(2026, 10, 14, 12)))));
+        final CurrentInput<AirQualityReading> input = await settled(containerFor(context: FixedContext(at(plus3))));
+        expect(input.hasValue, isFalse);
+        expect(airQualityCanRetry(input), isTrue);
+      });
+
+      test('an outage with no data: Retry before the end, none after it', () async {
+        answer(a, () => failed(FailureReason.offline));
+        expect(airQualityCanRetry(await settled(containerFor(context: FixedContext(at(plus3))))), isTrue);
+        final CurrentInput<AirQualityReading> late = await settled(containerFor(context: FixedContext(at(plus6))));
+        expect(late.reason, FailureReason.offline);
+        expect(airQualityCanRetry(late), isFalse);
+      });
+
+      test('an hour the cache holds after the end is a reading', () async {
+        final CurrentInput<AirQualityReading> input = await settled(containerFor(context: FixedContext(at(plus6))));
+        expect(input.value!.usAqi, 55);
+      });
+
+      test('an error thrown for an hour after the end is a failure with no Retry; before it, the error as today', () async {
+        final Override throws = airQualityForecastProvider.overrideWith((Ref ref) async => throw StateError('boom'));
+        final CurrentInput<AirQualityReading> late =
+            await settled(containerFor(context: FixedContext(at(plus6)), extra: <Override>[throws]));
+        final AirQualityUnavailableFailure failure = late.error! as AirQualityUnavailableFailure;
+        expect((failure.unsupported, failure.retryable), (false, false));
+        expect(airQualityCanRetry(late), isFalse);
+        final CurrentInput<AirQualityReading> early =
+            await settled(containerFor(context: FixedContext(at(plus3)), extra: <Override>[throws]));
+        expect(early.error, isA<StateError>());
+        expect(airQualityCanRetry(early), isTrue);
+      });
     });
 
     test('an outage with no data is recoverable and keeps its reason', () async {
