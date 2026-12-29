@@ -46,6 +46,39 @@ instant (see "Lunar eclipses" and "Solar eclipses" below). A solar eclipse is re
 contacts and the rule that rates it, so none is listed unrated. Meteor showers are built but not offered: no cleared
 table ships, so the type is not in the declared coverage (see "Meteor showers" below).
 
+### Status at the end of Phase 19 (2026-12-29)
+
+What is built, what each type was qualified against, and what the owner decided. The detail and the numbers are in
+the reference sections below. Every comparison is model comparison against another program's computation of the same
+quantity, not observation of the sky, and none is an accuracy claim.
+
+| Type | Built | Qualified against | Coverage | Owner conventions and decisions |
+| --- | --- | --- | --- | --- |
+| Moon phases | yes, informational (time only, no rating) | USNO Astronomical Applications API, 74 phases compared, largest 41.3 s of 90 s | 2000-01-01 to 2027-07-01 | OQ-4A: informational |
+| Equinoxes, solstices | yes, informational | USNO, 3 and 3 compared, largest 18.8 s and 30.4 s of 90 s | same | OQ-4A: informational |
+| Oppositions, greatest elongations | yes, rateable | CSPICE on the same DE442s (7 and 11 compared; 15.6 s of 60 s and 0.2 s of 120 s); Horizons spot check of two each | same | none beyond the shared 12 hour window |
+| Conjunctions | yes, rateable | CSPICE (85 Moon pairs, 23 planet pairs; 2.1 s of 60 s and 53.0 s of 600 s); Horizons spot check of two | same | OQ-5: equal ecliptic longitude, geocentric; 5 degrees (Moon with a planet), 3 degrees (two planets); Mercury to Neptune and the Moon (proposals the owner accepted) |
+| Lunar eclipses | yes, rateable, bounded window | CSPICE (8 eclipses, 0.07 s of 10 s) and the NASA catalogue (2.6 s of 120 s on greatest eclipse) | same | OQ-6: NASA convention, Moon minimum altitude 5 degrees, shares 90, 60, 30, 10 percent; OQ-4C: greatest night only |
+| Solar eclipses | yes, global event plus the place's local contacts, rateable | CSPICE and the NASA catalogue globally (20 eclipses); 13 local cases against CSPICE (0.045 s of 10 s); USNO list by date and type | same (a local window past 2027-05-20 is Date not supported; no solar eclipse falls there) | OQ-6 constants reused; OQ-4C applied by plan 19-34 as written. **Unconfirmed:** the Sun's minimum altitude is the same 5 degrees (`kEclipseMinAltitudeDegrees`), because the owner recorded one value for the Moon only |
+| Meteor showers | engine built, **not offered** | the engine is tested on a synthetic table only; no real value was compared with anything | none: `meteorShower` is not in the declared coverage | D-03-SOURCE: Arlt and Rendtel (2006) not cleared, no table ships; OQ-4B (peak night only, 20 degrees, magnitude 5.0, 75/50/25/10 percent) is recorded for the day a source is cleared |
+
+Rating is by the shared composite object rule for oppositions, elongations and conjunctions, the eclipse rule for
+eclipses and the meteor rule for showers; equinoxes, solstices and Moon phases are informational and carry no rating.
+Topocentric visibility ends at the Earth-rotation limit of `JplOperationCoverage` (2027-05-20, a stated bound, not a
+comparison); event times in the declared coverage end at `LeapSeconds.verifiedUntil` (2027-07-01). Both reopen: IERS
+Bulletin C 73 is expected about January 2027.
+
+**Event types that are open (D-18, owner answer report-only on 2026-12-29).** These are not built and are not in the
+declared coverage; the owner kept them out of Phase 19: Algol minima, Moon apogee and perigee, Moon greatest
+declination, planet retrograde starts, and Earth at perihelion and aphelion. Adding any of them changes the event
+set, its glyph (`eventGlyph`), its kind and its map rule, so it needs its own plan, finder, reference and decision.
+
+**Open findings about the event rows (not decided by the owner).** Moon phase, equinox and solstice rows carry a map
+button (plan 19-18) because their events carry a Moon or Sun target; if that is not wanted, the rule is
+`eventMapTarget`, not the finders. The day-offset words on Upcoming events rows repeat the date column. The Sun
+minimum altitude above is unconfirmed. The cost of a local solar eclipse calculation and of event scans on a phone is
+unmeasured (Phase 20).
+
 ### Coverage and the three non-answers
 
 The coverage is declared in code, never inferred from results: the union of the registered finders' types, from

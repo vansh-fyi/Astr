@@ -140,9 +140,9 @@ path of the evidence script is **unverified** and affects no shipped result.
   `r_eq = max(0, r + b_moon + (n - 1))` (without an aerosol loss; with one, `r_eq` already carries it through
   `SQM_eff`), so a night near a ladder edge can move by one state. The three losses in §8 are measured against the
   hour's own natural sky.
-- **Stated limit.** The Atmospherics DARKNESS value does not use this model, so the natural term cannot reach it
-  until Phase 19, and nothing legacy is patched here. The Home verdict and the Atmospherics reading can therefore
-  differ by a few tenths of a magnitude in the meantime. (The Forecast star rating that shared this limit was removed
+- **Stated limit.** The Atmospherics DARKNESS value does not use this model, so the natural term cannot reach it.
+  Phase 19 did not change it (still open at the end of Phase 19), and nothing legacy is patched here. The Home verdict
+  and the Atmospherics reading can therefore differ by a few tenths of a magnitude. (The Forecast star rating that shared this limit was removed
   in Phase 19 plan 19-19: the Forecast rows now read the night's state from this model.)
 - **No new readout.** The natural term is folded into the verdict. The sheet's MPSAS value and its bars are the
   zone's and are unchanged by it, and no natural-sky readout or pill is added (D-35).
@@ -708,8 +708,8 @@ Seeing and transparency are separate (the weather spec). This layer uses only cl
   moon-free hours. This is the existing window design acting on the new unusable hours (measured in plan 13-04); it is
   an open question for the owner whether an hour made unusable by haze should drag the state.
 - The legacy Darkness readout (`DarknessCalculator`) and Prime View (`PrimeViewCalculator`) do not include aerosols.
-  They are marked Replace in §12 and are replaced in Phase 19; until then the verdict's window and Best time carry the
-  aerosol effect and those two do not.
+  They are marked Replace in §12. Phase 19 did not replace them: both are still read by the Atmospherics sheet at the
+  end of Phase 19 (open). The verdict's window and Best time carry the aerosol effect and those two do not.
 - A missing AOD is computed on the default and disclosed as a partial verdict; whether the disclosure is shown while
   the first forecast for a place is still loading is a presentation choice, not settled here.
 - US AQI is shown for information and is not used in the calculation.
@@ -743,7 +743,7 @@ Seeing and transparency are separate (the weather spec). This layer uses only cl
   gate and agrees far less well; the reason was not isolated. The validation run used the Open-Meteo non-commercial
   free tier for research. The app's own use of that tier in a store release is a pre-existing licensing question for
   the owner (RESEARCH OQ10), flagged here and not solved. See `docs/verdict_validation.md`.
-- **Legacy readouts.** The Atmospherics DARKNESS value does not receive the natural term until Phase 19. The forecast
+- **Legacy readouts.** The Atmospherics DARKNESS value does not receive the natural term; Phase 19 did not change that (open). The forecast
   star rating was a second legacy readout in Phase 14.1; it was removed in Phase 19 plan 19-19. No legacy code was
   changed in Phase 14.1.
 

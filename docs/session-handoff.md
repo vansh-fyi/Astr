@@ -1,5 +1,62 @@
 # Session handoff — 2026-10-11
 
+## Phase 19 acceptance record — 2026-12-29 (plan 19-29)
+
+Phase 19 is executed and awaits the phase verifier. **UX-01, UX-02 and UX-03 are not marked complete in this record**; the verifier decides. Nothing below claims a device result: no physical Android or iOS device ran any of it. Screens were seen only in test-engine renders and, for some plans, on the iPhone 17 Pro simulator from fixtures.
+
+**What changed.**
+
+| Area | Result |
+| --- | --- |
+| Observing nights | One night range for every reader (19-01); the prediction range is today plus or minus 10 days (19-05); the night is a place plus a frame date and Home is its selected member (19-10, 19-13 adds the astronomical state of a night: the sky model with cloud left out, never worded as clear). |
+| Coverage ends | Earth rotation to 2027-05-20 by a stated bound (19-09, owner EPH-MECHANISM); time scale to 2027-07-01 (no IERS Bulletin C newer than 72); derived from the constants (19-31); narrative documents reconciled (19-32). |
+| Event engine | Moon phases, seasons, oppositions, greatest elongations, conjunctions, lunar and solar eclipses, with their rules and references (19-07, 19-11, 19-14, 19-17, 19-20, 19-21, 19-34); the shared geometry and scan helper (19-30). Meteor showers are built and not offered (19-22, 19-35). |
+| Screens | Events of today on Home (19-16) and Upcoming events on Forecast (19-23), with a map control and a not-supported toast (19-18); Forecast day rows on the night-keyed state (19-12, 19-19); the star rating, `ForecastLogic`, the highlights stack and the qualitative condition service deleted after zero-caller checks (19-16, 19-19). |
+| Acceptance | State matrices, narrow-width and large-text checks and simulator captures for Home, graphs and Atmospherics (19-24), Objects and detail (19-25), Forecast (19-26), Settings, Locations and Add location (19-27), Splash and Terms (19-28). Evidence: `.planning/ui-reviews/phase-19/astr-19-NN-evidence.md`. |
+| Website | Component and science pages reconciled with the finished phase (19-33); `docs/celestial-events.md` carries the final status table. |
+
+**Verification run on 2026-12-29 (real results; the commands and output are in `.planning/ui-reviews/phase-19/astr-19-29-evidence.md`).**
+
+| Check | Result |
+| --- | --- |
+| `flutter test --no-pub` (whole suite) | All passed: 4555 passed, 121 skipped, 0 failed (one run) |
+| `flutter analyze` (whole repository) | exit 1: 6293 findings, of which 4458 errors, all under `website/` (mostly the app mirror in `website/content/source`, analysed out of context: 4454) or `archive/` (4); 0 errors in `lib`, `test` and `scripts`; not a useful baseline |
+| `flutter analyze lib` | exit 1: 572 findings, 0 errors, 22 warnings, 550 infos. The 2026-12-21 record above was 516 findings, 21 warnings. `git blame` of every finding: none is on a line a Phase 19 commit wrote |
+| `flutter analyze` of `test` | 966 findings, 0 errors, 17 warnings; 24 are info-level style lints on lines Phase 19 plans wrote (`astr_context_test`, `night_keyed_inputs_test`, `locations_states_test`, `splash_terms_states_test`); none is a warning |
+| Token guard over `lib/features`, `lib/app`, `lib/main.dart`, `lib/my_app.dart` | one hit: `lib/features/sky_map/sky_map_screen.dart` line 1624, `fontWeight: FontWeight.bold` (open, OQ-11) |
+| Mirrors | the 22 `website/content/flutter/astr_*.dart` files are byte-identical to `lib/core/design` |
+| Event validators | `validate_events_astronomical`, `validate_events_geometry`, `validate_events_eclipse`: all exit 0, differences inside their limits |
+| Website `npx tsc --noEmit`, `npm run lint`, `npm run build`, `npm run build:turbo`, `npm run check`, `sync-source --check` | no error from any; `tsc`, `check` and `sync-source --check` exit 0 with the status captured; the exit status of `lint` and the two builds was not captured (output only, no error); `npm run check -- --http prod` was **not run** (it requests the production site) |
+| Three-port visibility and sky checks | **not run**: no scorer or model changed |
+
+**Open gates and findings (none is decided; none is silently dropped).**
+
+| Item | State |
+| --- | --- |
+| D-03-SOURCE meteor showers | not cleared by the owner; no table ships; engine ready on a synthetic table |
+| D-18 event types (Algol minima, Moon apogee and perigee, Moon greatest declination, planet retrograde starts, Earth perihelion and aphelion) | owner: report-only, not built |
+| OQ-10 Tier B legacy code (Meeus `AstroEngine`, `EngineIsolateManager`, unwired `WeatherBackgroundSyncService`, `WeatherCachePruningService`, `LocationPrefetchService`, `getDailyForecast` with `DailyWeatherData`) | owner: report-only; not deleted; any deletion is a separate quick task the owner asks for |
+| OQ-11 the Sky Map font weight at `sky_map_screen.dart` line 1624 | owner: report-only; unchanged |
+| Legacy `DarknessCalculator` and `PrimeViewCalculator` | still feed the Atmospherics DARKNESS readout and Prime View; no aerosol or natural term; Phase 19 did not replace them |
+| F1: the +10 night | only partly inside the retained weather window (the window ends at 00:00 of day +11), so Forecast shows it static with its astronomical state and the pill Weather unavailable, and the last night a row can select is +9; contradicts the D-19 wording for +10; owner: leave open, report. `.planning/WINDOWS.md` 36 |
+| F2 | a Retry beside the air-quality pill at +6, where it can never succeed. `.planning/WINDOWS.md` 37 |
+| F3, F4 | Home at 320 wide: MOONRISE and MOONSET break mid-word and the visibility card label truncates; text at 150 percent or more overflows the Home card pair |
+| Objects at 320 and 200 percent | overflow in `catalog_screen.dart` `_inView` (19-25) |
+| Add location | says nothing for a failed or empty search; a failed read of the saved places is shown as empty (19-27) |
+| Terms | a failure to accept is not shown; Splash has no stale or offline presentation (19-28) |
+| Red Mode | the dimmer controls (the filled `AstrGlassButton` and the outline button) are hard to read |
+| Upcoming events rows | the day-offset words repeat the date column |
+| Map button on rows | Moon phase, equinox and solstice rows carry one (19-18); the owner may not want it |
+| ISS pass list and disclosure row | built, drawn by no screen |
+| Sun minimum altitude for solar eclipses | reuses the 5 degree lunar constant; the owner never confirmed it (19-34) |
+| Rotation coverage | ends 2027-05-20 as a stated bound; IERS Bulletin C 73 is expected about January 2027, when `LeapSeconds.verifiedUntil`, its ledger and tests move together |
+| Weather payload | about four times larger (504 hourly rows per retained place); cache and Hive sizes unmeasured on a device |
+| Flaky tests | `input_recovery_provider_test`, `iss_objects_route_test` (4 tests) and `sky_path_test` (1 test) each failed once in a full run during Phase 19 and passed alone; the full run of 2026-12-29 passed them all. Cause not found |
+| `docs/stellarium-map-research.md` line 21 | still says the topocentric window ends 2027-02-27; the file is git-ignored and was not edited |
+| Earlier gates | Phase 17 ISS acceptance and the CelesTrak permission stay open (above); the other 31 open entries of `.planning/WINDOWS.md` (33 are open in total; two of them are F1 and F2) |
+
+**Phase 20 inputs.** Physical Android and iOS runs of every screen above; a measured frame budget for event scans and for the local solar eclipse calculation (tens of milliseconds per eclipse and site on the macOS Dart VM, synchronous on the calling isolate); the weather payload and Hive entry sizes; the owner's decisions on the open findings that change a screen; narrow-device (320 wide) and large-text (150 and 200 percent) runs; VoiceOver and TalkBack; Red Mode on a device; and the re-dating of the Earth-rotation and time-scale ends when IERS Bulletin C 73 appears.
+
 ## Forecast on the night-keyed state — 2026-12-28 (plan 19-19)
 
 The Forecast day rows now read the night's state from the same family Home reads, in Home's words, with the cloud at 22:00 or `--:--` and one pill; a night with usable weather selects its night and opens Home, and any other night is a static row. The star rating, the Moon percentage and the stale 7-Day Outlook subtitle are gone, and the legacy rating path (`ForecastLogic`, the Forecast repository, the qualitative condition service, the dead condition-quality provider, the two condition models and the Bortle converter) was deleted in the same plan after a zero-caller check. The owner's answers OPEN-1, OPEN-7, OQ-1 and OQ-9 (no subtitle, seven rows, tap goes to Home with no mark, no aerosol note, no extra staleness bugs) are in the phase decisions. The runtime contract describes the path: [Forecast](runtime-contracts.md). Older sections below that mention the star rating are dated history.
