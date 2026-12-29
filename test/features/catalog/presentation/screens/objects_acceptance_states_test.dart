@@ -552,14 +552,16 @@ void main() {
       await mount(tester,
           repository: _Catalog(const <CelestialObject>[mars]),
           clock: clock,
-          size: const Size(320, 700),
+          size: const Size(320, 568),
           scale: 2,
           remotes: services(FailureReason.offline, CatalogueSourceState.unavailable));
       tester.takeException(); // the loading frames, see above
       await ask(tester, clock, 'zzzzq');
       expect(tester.takeException(), isNull);
       // The nav bar's top edge: the screen's height less the bar, its gap and the bottom safe area (none here).
-      final double navTop = 700 - (AstrNavBar.height + AstrNavBar.bottomGap);
+      final double navTop = 568 - (AstrNavBar.height + AstrNavBar.bottomGap);
+      final ScrollableState scrollable = tester.state<ScrollableState>(find.descendant(of: find.byType(SingleChildScrollView), matching: find.byType(Scrollable)).first);
+      expect(scrollable.position.maxScrollExtent, greaterThan(0), reason: 'at 568 high the status is taller than the free space');
       await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -2000));
       await tester.pump();
       expect(tester.getBottomLeft(find.text('No connection')).dy, lessThanOrEqualTo(navTop),
