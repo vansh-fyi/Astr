@@ -10,6 +10,7 @@
 //      overflow.
 //
 // Every source is a fake: no Hive box, network, plugin or real timer is involved.
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -83,6 +84,32 @@ class _SucceedingSettings extends SettingsRepository {
     writes++;
     return const Right(null);
   }
+}
+
+/// The first write fails, the second is saved.
+class _FlakySettings extends SettingsRepository {
+  _FlakySettings() : super(_NoBox());
+  int writes = 0;
+  int saved = 0;
+  @override
+  bool getTosAccepted() => false;
+  @override
+  Future<Either<Failure, void>> setTosAccepted(bool value) async {
+    writes++;
+    if (writes == 1) return const Left(CacheFailure('the write failed'));
+    saved++;
+    return const Right(null);
+  }
+}
+
+/// The write answers when the test says so.
+class _PendingSettings extends SettingsRepository {
+  _PendingSettings() : super(_NoBox());
+  final Completer<Either<Failure, void>> gate = Completer<Either<Failure, void>>();
+  @override
+  bool getTosAccepted() => false;
+  @override
+  Future<Either<Failure, void>> setTosAccepted(bool value) => gate.future;
 }
 
 class _ConsentSpy extends TosNotifier {
@@ -223,14 +250,9 @@ void main() {
       expect(spy.accepts, 1);
     });
 
-    testWidgets('error: a failed accept neither throws nor navigates and consent stays not given',
-        (WidgetTester tester) async {
-      final _FailingSettings settings = _FailingSettings();
-      final GoRouter router = GoRouter(initialLocation: '/tos', routes: <RouteBase>[
-        GoRoute(path: '/tos', builder: (BuildContext _, GoRouterState __) => const ToSScreen()),
-        GoRoute(path: '/', builder: (BuildContext _, GoRouterState __) => const Text('the app')),
-      ]);
-      addTearDown(router.dispose);
+    const String kNotSaved = 'Couldn’t save your answer. Try again.';
+
+    Future<ProviderContainer> showTerms(WidgetTester tester, SettingsRepository settings, GoRouter router) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -244,17 +266,75 @@ void main() {
       await tester.pumpWidget(UncontrolledProviderScope(
           container: container,
           child: MaterialApp.router(theme: AstrTheme.dark, routerConfig: router)));
+      return container;
+    }
+
+    GoRouter termsRouter() {
+      final GoRouter router = GoRouter(initialLocation: '/tos', routes: <RouteBase>[
+        GoRoute(path: '/tos', builder: (BuildContext _, GoRouterState __) => const ToSScreen()),
+        GoRoute(path: '/', builder: (BuildContext _, GoRouterState __) => const Text('the app')),
+      ]);
+      addTearDown(router.dispose);
+      return router;
+    }
+
+    // Owner row GAP2-3.8A (19-OWNER-DECISIONS.md, 2026-12-29): a failed write of the answer shows the error toast with
+    // the owner's sentence; consent stays not given and the person stays on Terms.
+    testWidgets('error: a failed write shows the one error toast, consent stays not given, nobody is moved',
+        (WidgetTester tester) async {
+      final _FailingSettings settings = _FailingSettings();
+      final ProviderContainer container = await showTerms(tester, settings, termsRouter());
       await tester.tap(find.text('I Agree'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
       expect(tester.takeException(), isNull);
       expect(settings.writes, 1, reason: 'the write was attempted once');
       expect(container.read(tosNotifierProvider), isFalse, reason: 'a failed write does not record consent');
       expect(find.text('Terms of Service'), findsOneWidget, reason: 'still on Terms');
       expect(find.text('the app'), findsNothing);
-      // No error presentation exists (finding for the owner): nothing new is drawn.
+      expect(find.text(kNotSaved), findsOneWidget, reason: 'the owner sentence, once');
+      expect(find.byType(AstrToast), findsOneWidget);
+      expect(tester.widget<AstrToast>(find.byType(AstrToast)).kind, AstrToastKind.error);
+      expect(find.text('the write failed'), findsNothing, reason: 'the failure text is never shown');
       expect(find.byType(AstrStatus), findsNothing);
       expect(find.byType(AstrPill), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
+      // The toast goes after its time.
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pump();
+      expect(find.text(kNotSaved), findsNothing);
+      expect(find.text('Terms of Service'), findsOneWidget);
+    });
+
+    testWidgets('a second tap that succeeds records consent once and the app goes on', (WidgetTester tester) async {
+      final _FlakySettings settings = _FlakySettings();
+      final ProviderContainer container = await showTerms(tester, settings, termsRouter());
+      await tester.tap(find.text('I Agree'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(kNotSaved), findsOneWidget);
+      expect(container.read(tosNotifierProvider), isFalse);
+      await tester.tap(find.text('I Agree'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 6));
+      expect(settings.writes, 2);
+      expect(settings.saved, 1, reason: 'consent is recorded once');
+      expect(container.read(tosNotifierProvider), isTrue);
+      expect(find.text(kNotSaved), findsNothing);
+    });
+
+    testWidgets('the screen is gone before the write answers: no error and no toast', (WidgetTester tester) async {
+      final _PendingSettings settings = _PendingSettings();
+      final ProviderContainer container = await showTerms(tester, settings, termsRouter());
+      await tester.tap(find.text('I Agree'));
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox.shrink());
+      settings.gate.complete(const Left(CacheFailure('the write failed')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 6));
+      expect(tester.takeException(), isNull);
+      expect(find.text(kNotSaved), findsNothing);
+      expect(container.read(tosNotifierProvider), isFalse);
     });
 
     testWidgets('the contrast: a successful accept records consent once through the notifier',
@@ -275,6 +355,7 @@ void main() {
       await tester.pump();
       expect(settings.writes, 1);
       expect(container.read(tosNotifierProvider), isTrue);
+      expect(find.byType(AstrToast), findsNothing, reason: 'a successful write shows no toast');
     });
 
     for (final double scale in <double>[1.0, 2.0]) {
