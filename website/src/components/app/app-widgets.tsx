@@ -131,7 +131,7 @@ export const activeBars = (zone: number): number => Math.min(5, Math.max(0, 5 - 
  */
 export type AppDataState = "data" | "stale" | "loading" | "unavailable";
 
-/** VisibilityMiniCard: a 144 by 165 card with the zone pill, sky label, SQM figure and rating bars. */
+/** VisibilityMiniCard: a card 144 by 165 alone (165 at least, as tall as its words need) with the zone pill, sky label, SQM figure and rating bars. */
 export function AppVisibilityCard({
   zone,
   mpsas,
@@ -368,7 +368,11 @@ export function AppMoonCard({
   );
 }
 
-/** Two mini cards sharing a row, as on Home: equal halves of the free width, 13 apart, up to 377. */
+/**
+ * Two mini cards sharing a row, as on Home: equal halves of the free width, 13 apart, up to 377, at least 165 tall and equally
+ * high. Each card is at least 144 wide: when two and the 13 between do not fit, the second stands under the first, each the full
+ * width of the pair and as tall as its words need.
+ */
 export function AppCardPair({ children }: { children: ReactNode }) {
   return <div className="app-ui app-card-pair">{children}</div>;
 }
@@ -427,7 +431,9 @@ export type AppEventTime = { label: string; value?: AppTimeValue };
  * object detail screen shows an object's RISES and SETS this way. Each cell takes its own value, so a known time stays
  * beside an absent, pending or unavailable sibling. Loading shows the shared spinner in every cell and no note. The
  * cells are described by the pill, and so is the Retry. The pill and the Retry are centred together, 13 apart, and the
- * Retry wraps under the pill when the two do not fit on one line.
+ * Retry wraps under the pill when the two do not fit on one line. The four cells share one row; when a quarter of the row
+ * cannot hold the label MOONRISE on one line they stand in two rows of two (the `.app-event-times` container rule), in the
+ * same order. A row of two cells never changes form.
  */
 export function AppEventTimes({
   times = SAMPLE_TIMES,

@@ -718,7 +718,11 @@ class _AstrCloudRetry extends StatelessWidget {
       );
 }
 
-/// The mini card frame: 144 by 144 + 21, glass, blurred behind. No glow.
+/// The mini card frame: 144 wide and at least 144 + 21 tall, glass, blurred
+/// behind. No glow. Alone it is 144 by 165 at normal text; 165 is its least
+/// height, so it grows with its words instead of clipping them, and in an
+/// [AstrCardPair] it takes the width the pair gives it. Its children may use
+/// [Expanded]: an [IntrinsicHeight] bounds them.
 class _AstrMiniCard extends StatelessWidget {
   const _AstrMiniCard({required this.children});
 
@@ -733,10 +737,12 @@ class _AstrMiniCard extends StatelessWidget {
           filter: ImageFilter.blur(sigmaX: AstrSpace.f13, sigmaY: AstrSpace.f13),
           child: Container(
             width: AstrSpace.f144,
-            height: AstrSpace.f144 + AstrSpace.f21,
+            constraints: const BoxConstraints(minHeight: AstrSpace.f144 + AstrSpace.f21),
             padding: const EdgeInsets.all(AstrSpace.f13),
             decoration: astrGlassSurface(radius: AstrRadius.f21),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+            child: IntrinsicHeight(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+            ),
           ),
         ),
       ),
@@ -1154,8 +1160,15 @@ class _AstrMoonPulseState extends State<AstrMoonPulse> with SingleTickerProvider
 }
 
 /// Two mini cards sharing a row (`AppCardPair`), as on Home: each takes an
-/// equal half of the free width, 13 apart, up to 377, and keeps its 165
-/// height. Sizes stay fixed; the layout is liquid.
+/// equal half of the free width, 13 apart, up to 377, at least 165 tall and
+/// equally high, the taller one's content deciding. Sizes stay fixed; the
+/// layout is liquid.
+///
+/// Each card is at least 144 wide, at the person's text size. When two such
+/// cards and the 13 between them do not fit, on a phone 320 wide or with
+/// enlarged text, the first stands above the second, 13 apart, each the full
+/// width of the pair and as tall as its words need. A pair that fits is
+/// exactly as it was.
 class AstrCardPair extends StatelessWidget {
   const AstrCardPair({super.key, required this.first, required this.second});
 
@@ -1164,11 +1177,26 @@ class AstrCardPair extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A card is never narrower than 144 at the person's text size, so its
+    // label and pill keep whole words.
+    final double least = MediaQuery.textScalerOf(context).scale(AstrSpace.f144);
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: AstrLayout.w377),
-      child: Row(
-        spacing: AstrSpace.f13,
-        children: <Widget>[Expanded(child: first), Expanded(child: second)],
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) =>
+            !constraints.maxWidth.isFinite || 2 * least + AstrSpace.f13 <= constraints.maxWidth
+                ? IntrinsicHeight(
+                    child: Row(
+                      spacing: AstrSpace.f13,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[Expanded(child: first), Expanded(child: second)],
+                    ),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: AstrSpace.f13,
+                    children: <Widget>[first, second],
+                  ),
       ),
     );
   }
@@ -1271,6 +1299,13 @@ class AstrEventTime {
 /// under it, still centred, when the two do not fit on one line. While it
 /// runs ([retryBusy]) the cells are exactly their Loading variant: the shared
 /// spinner in every cell, no note and no Retry, until the answer arrives.
+///
+/// The four cells share one row. When a quarter of the row, less the cell's
+/// padding and hairline, cannot hold the widest label (MOONRISE) on one line,
+/// at a narrow width or with enlarged text, they stand in two rows of two,
+/// sunrise and sunset above moonrise and moonset, f8 apart both ways and in
+/// the same order. The cell and its type never change, and a row of two cells
+/// never changes form.
 class AstrEventTimes extends StatelessWidget {
   const AstrEventTimes({
     super.key,
@@ -1311,6 +1346,29 @@ class AstrEventTimes extends StatelessWidget {
   /// The Retry is running: the cells draw their Loading variant.
   final bool retryBusy;
 
+  /// Whether a row of four must stand two by two: a quarter of [width] (less
+  /// the three f8 gaps), less the cell's own padding (f3) and hairline (f1) on
+  /// both sides, cannot hold the widest label on one line. The label is
+  /// measured in its own style with the person's text size, so enlarged text
+  /// changes the form at a wider row. Nothing is made smaller to fit.
+  static bool _needsTwoRows(BuildContext context, List<AstrEventTime> list, double width) {
+    if (list.length != 4 || !width.isFinite) return false;
+    final TextPainter painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    );
+    double widest = 0;
+    for (final AstrEventTime e in list) {
+      painter
+        ..text = TextSpan(text: e.label, style: AstrText.labelSm)
+        ..layout();
+      widest = math.max(widest, painter.width);
+    }
+    painter.dispose();
+    final double quarter = (width - 3 * AstrSpace.f8) / 4;
+    return widest > quarter - 2 * (AstrSpace.f3 + AstrSpace.f1);
+  }
+
   @override
   Widget build(BuildContext context) {
     // A running Retry is the Loading variant, exactly: no second busy look.
@@ -1319,27 +1377,39 @@ class AstrEventTimes extends StatelessWidget {
         ? AstrTimeCell(label: label, state: AstrDataState.loading)
         : AstrTimeCell.value(label: label, value: value ?? const AstrTimeValue.none());
     final String? shown = loading ? null : note;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AstrSpace.f13,
-      children: <Widget>[
-        // The cells share the tallest one's height, as the web row's
-        // stretched flex items do, when a long answer wraps.
-        IntrinsicHeight(
+    final List<AstrEventTime> list = events ??
+        <AstrEventTime>[
+          AstrEventTime('SUNRISE', sunrise),
+          AstrEventTime('SUNSET', sunset),
+          AstrEventTime('MOONRISE', moonrise),
+          AstrEventTime('MOONSET', moonset),
+        ];
+    // The cells of one row share the tallest one's height, as the web row's
+    // stretched flex items do, when a long answer wraps.
+    Widget row(List<AstrEventTime> cells) => IntrinsicHeight(
           child: Row(
             spacing: AstrSpace.f8,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              for (final AstrEventTime e in events ??
-                  <AstrEventTime>[
-                    AstrEventTime('SUNRISE', sunrise),
-                    AstrEventTime('SUNSET', sunset),
-                    AstrEventTime('MOONRISE', moonrise),
-                    AstrEventTime('MOONSET', moonset),
-                  ])
-                Expanded(child: cell(e.label, e.value)),
+              for (final AstrEventTime e in cells) Expanded(child: cell(e.label, e.value)),
             ],
           ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AstrSpace.f13,
+      children: <Widget>[
+        // One row of four; when a quarter of it cannot hold MOONRISE on one
+        // line, two rows of two, sun above moon, f8 apart both ways, in the
+        // same order. A row of two never changes.
+        LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) => _needsTwoRows(context, list, constraints.maxWidth)
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AstrSpace.f8,
+                  children: <Widget>[row(list.sublist(0, 2)), row(list.sublist(2))],
+                )
+              : row(list),
         ),
         // The note, and a Retry beside it, centred under the cells; at large
         // text or in a narrow card the Retry wraps under the pill.

@@ -88,7 +88,7 @@ The Flutter tab starts with <code>AstrMoonCard</code> from <code>astr_widgets.da
 
 **Retry.** Only a failure that a new attempt can fix, such as an ephemeris kernel that could not be read, offers a Retry. It is the shared [busy action](/components/status) in its icon form (`AppBusyAction icon="replay"`, `AstrBusyAction(icon:)`): a very small space-grey icon tile (34) with the replay glyph, named Retry, inside the 55 hit target (owner decision, 4 December 2026). It is described by the pill on the web, and it sits on the dimmed new moon, centred in the moon's place. That is the only room the fixed card has: the pill's line is too narrow at 144 for the pill and a 55 hit target side by side. Retry runs the same hour's phase again, and only it. The boundary drops the failed kernel attempt, so the new run reads the kernel again. While it runs, the card is exactly its Loading variant: the spinner, which announces Loading, the pulsing waning crescent and Loading… on the name's line, with no pill and no Retry, so there is nothing to press twice and no separate busy look (owner decision, 4 December 2026). The moon replaces it quietly; if the attempt fails again the dimmed moon, the pill and the Retry return. An unsupported date and a calculation that would fail the same way again have no Retry. The card keeps this Retry because nothing else on Home reruns a failed phase in every case. Home's pull-to-refresh reruns it only when it re-acquires a current or last-known place, because the place goes pending and the phase key is read again; for a place chosen by hand it refreshes only the weather. The celestial sheet's Retry reruns the rise and set times, not the phase. A new date or hour runs the phase again, but that is a new selection, not a recovery.
 
-The card is a fixed 144 by 165, like the visibility card: at large text its words are not given more room, an open question for the owner. The app's widget tests drive loading, the unsupported date, the recoverable failure with Retry and the phase kept beside an unsupported, height-limited or failed Moon day through Home's real providers and the production JPL engine. Every preview and playground state on this page is a controlled example.
+The card is 144 by 165 alone, like the visibility card, and 165 is its least height: with enlarged text it grows with its words instead of clipping them, and in the card pair on Home it stands side by side with the visibility card while two cards at least 144 wide (at the person's text size) and the 13 between them fit, otherwise below it, the full width of the pair (owner decision, 29 December 2026). The artwork and its stand-ins keep the same place in the card in every state. The app's widget tests drive loading, the unsupported date, the recoverable failure with Retry and the phase kept beside an unsupported, height-limited or failed Moon day through Home's real providers and the production JPL engine. Every preview and playground state on this page is a controlled example.
 
 </DocNote>
 
@@ -162,7 +162,7 @@ The card is a fixed 144 by 165, like the visibility card: at large text its word
     "Size",
     "--spacing-f144 by 144 + --spacing-f21",
     "AstrSpace.f144",
-    "AstrMoonCard, 144 by 165 alone; on Home an equal half of the row in AstrCardPair, still 165 tall"
+    "AstrMoonCard, 144 by 165 alone, 165 at least and as tall as its words need; on Home an equal half of the row in AstrCardPair, or the full width below the visibility card when two do not fit"
   ],
   [
     "Artwork",

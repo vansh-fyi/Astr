@@ -57,13 +57,17 @@
   backdrop-filter: blur(var(--spacing-f13));
   overflow: hidden;
 }
-.app-card.is-mini { width: var(--spacing-f144); height: calc(var(--spacing-f144) + var(--spacing-f21)); flex: none; }
-/* Two mini cards sharing a row (Home): equal halves of the free width, 13 apart, up to 377. */
-.app-card-pair { display: flex; gap: var(--spacing-f13); width: min(100%, var(--container-f377)); }
-.app-card-pair > .app-card.is-mini { flex: 1 1 0; width: auto; min-width: 0; }
+.app-card.is-mini { width: var(--spacing-f144); min-height: calc(var(--spacing-f144) + var(--spacing-f21)); flex: none; }
+/* Two mini cards sharing a row (Home): equal halves of the free width, 13 apart, up to 377, at least 165 tall and equally high. Each card is at least 144 wide: when two of them and the 13 between do not fit, the second wraps under the first and each takes the full width, as tall as its words need. */
+.app-card-pair { display: flex; flex-wrap: wrap; gap: var(--spacing-f13); width: min(100%, var(--container-f377)); }
+.app-card-pair > .app-card.is-mini { flex: 1 1 var(--spacing-f144); width: auto; min-width: var(--spacing-f144); }
 .app-card.is-conditions { width: min(100%, var(--container-f377)); gap: var(--spacing-f13); }
 /* The event times (AppEventTimes): the four cells and, under them, the note, one card gap (f13) apart, in the conditions card or alone in a sheet. */
-.app-event-times { display: grid; gap: var(--spacing-f13); }
+.app-event-times { container-type: inline-size; display: grid; gap: var(--spacing-f13); }
+/* The four cells share one row until a quarter of it cannot hold MOONRISE on one line. A quarter cell needs the label (52.64 in Satoshi Medium at --text-s-2, measured in the browser) plus its padding (f3) and hairline (f1) on both sides: 60.64. Four of them and three f8 gaps need 266.56, so under 267 (--container-f233 + --spacing-f34, a literal because a container query needs one) the cells stand two by two, f8 apart both ways, in the same order. The cell does not change, and a row of two (RISES and SETS) is left out by its number of cells. */
+@container (width < 267px) {
+  .app-cells:has(> .app-cell:nth-child(4):last-child) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 /* The note row: a quiet info pill, centred, under the four cells. A Retry for a recoverable failure sits beside the pill, one card gap (f13) away, and wraps under it, still centred, when the two do not fit on one line (large text, a narrow card). */
 .app-times-note { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--spacing-f13); min-width: 0; }
 /* The object detail's rise and set: its two event-time cells with their note, then the place's UTC offset as a quiet pill, centred, one f8 under them (the screen's Column spacing). */

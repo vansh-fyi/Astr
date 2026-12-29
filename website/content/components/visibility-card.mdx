@@ -30,7 +30,7 @@ export const meta = {
   <AppVisibilityCard zone={1} mpsas={0} state="unavailable" note="Offline" />
 </Gallery>
 
-On Home the visibility card shares a row with the [moon card](/components/moon-card) in a card pair: each takes an equal half of the free width, 13 apart, up to 377, and keeps its 165 height. Sizes stay fixed and the layout is liquid, so the pair closes the gap a fixed 144 left at phone widths.
+On Home the visibility card shares a row with the [moon card](/components/moon-card) in a card pair: each takes an equal half of the free width, 13 apart, up to 377, and is at least 165 tall; the two stand equally high, the taller one's content deciding. Sizes stay fixed and the layout is liquid, so the pair closes the gap a fixed 144 left at phone widths. Each card is at least 144 wide (the width of a card alone, at the person's text size when the text is enlarged), so when two of them and the 13 between do not fit, on a phone 320 wide or with enlarged text, the visibility card stands above the moon card, 13 apart, each the full width of the pair, and as tall as its words need (owner decision, 29 December 2026). The words are never made smaller, tighter or shorter, and the text size is never capped. A card alone is still 144 by 165 at normal text, and a phone 360 wide or wider at normal text keeps the pair side by side.
 
 <Gallery column>
   <AppCardPair>
@@ -123,7 +123,7 @@ AstrCardPair(
     "Size",
     "--spacing-f144 by 144 + --spacing-f21",
     "AstrSpace.f144",
-    "AstrVisibilityCard, 144 by 165 alone; on Home an equal half of the row in AstrCardPair, still 165 tall"
+    "AstrVisibilityCard, 144 by 165 alone, 165 at least and as tall as its words need; on Home an equal half of the row in AstrCardPair, or the full width under the moon card when two do not fit"
   ],
   [
     "Radius, padding",
