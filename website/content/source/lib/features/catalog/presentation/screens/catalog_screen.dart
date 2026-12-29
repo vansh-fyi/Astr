@@ -256,10 +256,18 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
   }
 
   /// Centres [child] in the free space between the search field and the top edge of the nav bar: the body runs
-  /// under the bar, so a plain Center would sit lower than the middle of what the person can see.
-  Widget _inView(BuildContext context, Widget child) => Padding(
-      padding: EdgeInsets.only(bottom: AstrNavBar.height + AstrNavBar.bottomGap + MediaQuery.paddingOf(context).bottom),
-      child: Center(child: child));
+  /// under the bar, so a plain Center would sit lower than the middle of what the person can see. Where that space is
+  /// shorter than [child] (a small screen with enlarged text) the child scrolls instead of overflowing; the room under
+  /// the bar is the scroll view's own padding, so at the end of the scroll the last line stops above the bar.
+  Widget _inView(BuildContext context, Widget child) {
+    final double room = AstrNavBar.height + AstrNavBar.bottomGap + MediaQuery.paddingOf(context).bottom;
+    return LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints box) => SingleChildScrollView(
+            padding: EdgeInsets.only(bottom: room),
+            child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: box.maxHeight > room ? box.maxHeight - room : 0),
+                child: Center(child: child))));
+  }
 
   /// The Astr mark turning, alone on the screen, while nothing has been found yet.
   Widget _searching(BuildContext context) => _inView(
