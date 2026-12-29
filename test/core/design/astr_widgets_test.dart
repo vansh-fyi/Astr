@@ -20,8 +20,12 @@ import 'package:astr/core/design/astr_type.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/widgets/red_mode_overlay.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
+
+import '../../helpers/real_fonts.dart';
 
 Widget _host(Widget child, {bool still = false, double textScale = 1}) =>
     MaterialApp(
@@ -1263,6 +1267,9 @@ void main() {
   group('AstrEventTimes (conditions-card.mdx, alone in a sheet)', () {
     testWidgets('the four cells keep a known time beside --:--, with one note and a Retry beside it',
         (WidgetTester tester) async {
+      // The real faces: in the default test font MOONRISE is about 80 wide, so
+      // this 377 row would stand in two rows, which the phone's row does not.
+      await loadRealFonts(tester);
       int presses = 0;
       Widget times({bool busy = false, AstrDataState state = AstrDataState.data}) => SizedBox(
             width: AstrLayout.w377,
@@ -2301,6 +2308,341 @@ void main() {
           find.text(
               'Air quality is unavailable, so the sky is read assuming clear air.'),
           findsOneWidget);
+    });
+  });
+
+  // The last group of this file, on purpose: the app's real Satoshi and Inter
+  // files are loaded by its tests and stay loaded for the rest of the file.
+  // The default test font draws MOONRISE about half as wide again as Satoshi
+  // Medium, so a form asserted with it would not be the phone's (plan 19-40).
+  group('with the real faces (plan 19-40)', () {
+    // How the rise and set cells and the card pair adapt, measured with the
+    // faces the phone draws.
+    Widget fourTimes({
+      required double width,
+      double scale = 1,
+      AstrDataState state = AstrDataState.data,
+      String? note,
+      VoidCallback? onRetry,
+      bool busy = false,
+    }) =>
+        _host(
+          Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              child: AstrEventTimes(
+                state: state,
+                sunrise: const AstrTimeValue.time('06:12'),
+                sunset: const AstrTimeValue.time('18:47'),
+                moonrise: const AstrTimeValue.time('21:30'),
+                moonset: const AstrTimeValue.time('08:02'),
+                note: note,
+                onRetry: onRetry,
+                retryBusy: busy,
+              ),
+            ),
+          ),
+          textScale: scale,
+        );
+
+    List<Rect> cellRects(WidgetTester tester) => tester
+        .widgetList<AstrTimeCell>(find.byType(AstrTimeCell))
+        .map((AstrTimeCell c) => tester.getRect(find.byWidget(c)))
+        .toList();
+
+    // Whether every label sits on one line: its paragraph is as high as one
+    // line of the label style.
+    void expectLabelsWhole(WidgetTester tester, List<String> labels, double scale) {
+      final TextPainter one = TextPainter(
+          text: TextSpan(text: 'A', style: AstrText.labelSm),
+          textDirection: TextDirection.ltr,
+          textScaler: TextScaler.linear(scale))
+        ..layout();
+      final double line = one.height;
+      one.dispose();
+      for (final String label in labels) {
+        expect(tester.getSize(find.text(label)).height, closeTo(line, 0.5), reason: '$label is on one line');
+      }
+    }
+
+    testWidgets('MOONRISE in AstrText.labelSm is narrower than 60 with the real faces',
+        (WidgetTester tester) async {
+      await loadRealFonts(tester);
+      final TextPainter painter = TextPainter(
+          text: TextSpan(text: 'MOONRISE', style: AstrText.labelSm), textDirection: TextDirection.ltr)
+        ..layout();
+      final double width = painter.width;
+      painter.dispose();
+      // About 80 in the default test font, 52.64 in Satoshi Medium.
+      expect(width, lessThan(60));
+      expect(width, closeTo(52.64, 0.2));
+    });
+
+    testWidgets('a row of four that fits stays one row, with the rectangles it had', (WidgetTester tester) async {
+      await loadRealFonts(tester);
+      await tester.pumpWidget(fourTimes(width: 390));
+      // Measured before the change.
+      expect(cellRects(tester), const <Rect>[
+        Rect.fromLTRB(0, 0, 91.5, 55),
+        Rect.fromLTRB(99.5, 0, 191, 55),
+        Rect.fromLTRB(199, 0, 290.5, 55),
+        Rect.fromLTRB(298.5, 0, 390, 55),
+      ].map((Rect r) => r.shift(tester.getTopLeft(find.byType(AstrEventTimes)))).toList());
+      expectLabelsWhole(tester, const <String>['SUNRISE', 'SUNSET', 'MOONRISE', 'MOONSET'], 1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a quarter cell that cannot hold MOONRISE stands the cells two by two, f8 apart',
+        (WidgetTester tester) async {
+      await loadRealFonts(tester);
+      // About the row of the conditions card on a phone 320 wide.
+      await tester.pumpWidget(fourTimes(width: 250));
+      final Offset origin = tester.getTopLeft(find.byType(AstrEventTimes));
+      expect(
+          cellRects(tester),
+          const <Rect>[
+            Rect.fromLTRB(0, 0, 121, 55),
+            Rect.fromLTRB(129, 0, 250, 55),
+            Rect.fromLTRB(0, 63, 121, 118),
+            Rect.fromLTRB(129, 63, 250, 118),
+          ].map((Rect r) => r.shift(origin)).toList(),
+          reason: 'sun above moon, f8 between cells and between rows');
+      expectLabelsWhole(tester, const <String>['SUNRISE', 'SUNSET', 'MOONRISE', 'MOONSET'], 1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the cell and its hairline count: two rows just below the switch, one row at it',
+        (WidgetTester tester) async {
+      await loadRealFonts(tester);
+      // The label is 52.64 wide: a quarter cell needs it plus 2 * (3 + 1), and
+      // four of them and three gaps of 8 need 266.56.
+      await tester.pumpWidget(fourTimes(width: 266.5));
+      expect(cellRects(tester).map((Rect r) => r.top).toSet().length, 2, reason: 'two rows');
+      await tester.pumpWidget(fourTimes(width: 267));
+      expect(cellRects(tester).map((Rect r) => r.top).toSet().length, 1, reason: 'one row');
+      expectLabelsWhole(tester, const <String>['MOONRISE'], 1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('enlarged text takes two rows and does not overflow', (WidgetTester tester) async {
+      await loadRealFonts(tester);
+      await tester.pumpWidget(fourTimes(width: 330, scale: 2));
+      final List<Rect> rects = cellRects(tester);
+      expect(rects.map((Rect r) => r.top).toSet().length, 2);
+      expect(rects[0].top, rects[1].top);
+      expect(rects[2].top, rects[3].top);
+      expect(rects[0].bottom + AstrSpace.f8, rects[2].top);
+      expectLabelsWhole(tester, const <String>['SUNRISE', 'SUNSET', 'MOONRISE', 'MOONSET'], 2);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('loading, --:-- and Retry take the same form as the times at the same width',
+        (WidgetTester tester) async {
+      await loadRealFonts(tester);
+      // The form is the columns and the number of rows: a spinner is taller
+      // than a time, so heights differ, but never the structure.
+      List<List<double>> form() => <List<double>>[
+            cellRects(tester).map((Rect r) => r.left).toList(),
+            cellRects(tester).map((Rect r) => r.right).toList(),
+            <double>[cellRects(tester).map((Rect r) => r.top).toSet().length.toDouble()],
+          ];
+      await tester.pumpWidget(fourTimes(width: 250));
+      final List<List<double>> data = form();
+      expect(data[2], <double>[2]);
+      await tester.pumpWidget(fourTimes(width: 250, state: AstrDataState.loading));
+      expect(form(), data, reason: 'loading');
+      await tester.pumpWidget(fourTimes(width: 250, note: 'Rise and set times unavailable today', onRetry: () {}));
+      expect(form(), data, reason: 'a note and its Retry');
+      expect(find.byType(AstrBusyAction), findsOneWidget);
+      await tester.pumpWidget(fourTimes(width: 250, note: 'Rise and set times unavailable today', onRetry: () {}, busy: true));
+      expect(form(), data, reason: 'a running Retry is the loading form');
+      expect(find.byType(AstrSpinner), findsNWidgets(4));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a row of two cells stays one row at every width and text size', (WidgetTester tester) async {
+      await loadRealFonts(tester);
+      for (final (double width, double scale) in <(double, double)>[(250, 1), (330, 2), (167, 2)]) {
+        await tester.pumpWidget(_host(
+          Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              child: const AstrEventTimes(events: <AstrEventTime>[
+                AstrEventTime('RISES', AstrTimeValue.time('21:04')),
+                AstrEventTime('SETS', AstrTimeValue.time('04:10')),
+              ]),
+            ),
+          ),
+          textScale: scale,
+        ));
+        expect(tester.widgetList<AstrTimeCell>(find.byType(AstrTimeCell)).length, 2);
+        expect(cellRects(tester).map((Rect r) => r.top).toSet().length, 1, reason: '$width wide at $scale');
+        expect(tester.takeException(), isNull);
+      }
+    });
+
+    testWidgets('a screen reader reads the four cells in the same order', (WidgetTester tester) async {
+      await loadRealFonts(tester);
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      List<String> order() {
+        final List<String> labels = <String>[];
+        void walk(SemanticsNode node) {
+          if (node.label.isNotEmpty) labels.add(node.label);
+          node.debugListChildrenInOrder(DebugSemanticsDumpOrder.traversalOrder).forEach(walk);
+        }
+
+        // ignore: deprecated_member_use
+        walk(tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!);
+        return labels
+            .where((String l) => <String>['SUNRISE', 'SUNSET', 'MOONRISE', 'MOONSET'].any(l.contains))
+            .map((String l) => l.split(RegExp(r'\s+')).first)
+            .toList();
+      }
+
+      await tester.pumpWidget(fourTimes(width: 390));
+      final List<String> one = order();
+      await tester.pumpWidget(fourTimes(width: 250));
+      expect(order(), one);
+      expect(one, <String>['SUNRISE', 'SUNSET', 'MOONRISE', 'MOONSET']);
+      semantics.dispose();
+    });
+
+    // The VISIBILITY and MOON cards in a pair (GAP2-3.4, plan 19-40): side by
+    // side while each half holds a card at the person's text size, otherwise
+    // one above the other, each the full width of the pair.
+    Widget pairHost({required double width, double scale = 1, required Widget first, required Widget second}) => _host(
+          SingleChildScrollView(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(width: width, child: AstrCardPair(first: first, second: second)),
+            ),
+          ),
+          textScale: scale,
+        );
+
+    const List<AstrVisibilityCard> visibilityStates = <AstrVisibilityCard>[
+      AstrVisibilityCard(zone: 7, mpsas: 18.35),
+      AstrVisibilityCard(zone: 3, mpsas: 20.8, state: AstrDataState.stale, note: 'Updated 3 days ago'),
+      AstrVisibilityCard(zone: 3, mpsas: 0, state: AstrDataState.loading),
+      AstrVisibilityCard(zone: 3, mpsas: 0, state: AstrDataState.unavailable, note: 'Offline'),
+    ];
+    final List<AstrMoonCard> moonStates = <AstrMoonCard>[
+      const AstrMoonCard(angle: 100, illumination: 0.7),
+      const AstrMoonCard(angle: 0, state: AstrDataState.loading),
+      const AstrMoonCard(angle: 0, state: AstrDataState.unavailable),
+      AstrMoonCard(angle: 0, state: AstrDataState.unavailable, onRetry: () {}),
+      const AstrMoonCard(angle: 0, state: AstrDataState.unavailable, note: 'Not supported', spoken: 'Moon phase not supported for this date'),
+    ];
+
+    Rect rectOf(WidgetTester tester, Type type, int i) => tester.getRect(find.byType(type).at(i));
+
+    testWidgets('on a phone 360 or 390 wide at normal text the pair is side by side, equal halves, 165 high',
+        (WidgetTester tester) async {
+      await loadRealFonts(tester);
+      // The pair's width on Home: the screen less its 21 gutters, up to 377.
+      for (final double width in <double>[318, 348, 377]) {
+        await tester.pumpWidget(pairHost(
+            width: width, first: const AstrVisibilityCard(zone: 7, mpsas: 18.35), second: const AstrMoonCard(angle: 100)));
+        final Offset o = tester.getTopLeft(find.byType(AstrCardPair));
+        final double half = (width - AstrSpace.f13) / 2;
+        expect(rectOf(tester, AstrVisibilityCard, 0), Rect.fromLTWH(o.dx, o.dy, half, 165), reason: '$width wide: first');
+        expect(rectOf(tester, AstrMoonCard, 0), Rect.fromLTWH(o.dx + half + AstrSpace.f13, o.dy, half, 165),
+            reason: '$width wide: second');
+        expect(tester.takeException(), isNull);
+      }
+    });
+
+    testWidgets('a card alone at normal text is 144 by 165', (WidgetTester tester) async {
+      await loadRealFonts(tester);
+      await tester.pumpWidget(_host(const AstrVisibilityCard(zone: 7, mpsas: 18.35)));
+      expect(tester.getSize(find.byType(AstrVisibilityCard)), const Size(144, 165));
+      await tester.pumpWidget(_host(const AstrMoonCard(angle: 100)));
+      expect(tester.getSize(find.byType(AstrMoonCard)), const Size(144, 165));
+    });
+
+    testWidgets('VISIBILITY and the widest pill fit the head of a card 144 wide', (WidgetTester tester) async {
+      await loadRealFonts(tester);
+      for (final AstrVisibilityCard card in <AstrVisibilityCard>[
+        const AstrVisibilityCard(zone: 7, mpsas: 18.35),
+        const AstrVisibilityCard(zone: 3, mpsas: 0, state: AstrDataState.unavailable),
+      ]) {
+        await tester.pumpWidget(_host(card));
+        expect(tester.renderObject<RenderParagraph>(find.text('VISIBILITY')).didExceedMaxLines, isFalse);
+        // The label's slot, beside the pill, holds the whole word (47.02).
+        expect(tester.getSize(find.text('VISIBILITY')).width, greaterThanOrEqualTo(47.1), reason: 'the whole word');
+      }
+    });
+
+    testWidgets('on a phone 320 wide at normal text VISIBILITY stands above MOON, f13 apart, each the pair\'s width',
+        (WidgetTester tester) async {
+      await loadRealFonts(tester);
+      await tester.pumpWidget(pairHost(
+          width: 278, first: const AstrVisibilityCard(zone: 7, mpsas: 18.35), second: const AstrMoonCard(angle: 100)));
+      final Offset o = tester.getTopLeft(find.byType(AstrCardPair));
+      final Rect first = rectOf(tester, AstrVisibilityCard, 0);
+      final Rect second = rectOf(tester, AstrMoonCard, 0);
+      expect(first, Rect.fromLTWH(o.dx, o.dy, 278, 165));
+      expect(second, Rect.fromLTWH(o.dx, first.bottom + AstrSpace.f13, 278, 165));
+      expect(tester.renderObject<RenderParagraph>(find.text('VISIBILITY')).didExceedMaxLines, isFalse,
+          reason: 'the label VISIBILITY is not cut');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('at 390 wide and 150 percent, and at 320 wide and 200 percent, no card overflows in any state',
+        (WidgetTester tester) async {
+      await loadRealFonts(tester);
+      for (final (double width, double scale) in <(double, double)>[(348, 1.5), (278, 2)]) {
+        for (final AstrVisibilityCard vis in visibilityStates) {
+          for (final AstrMoonCard moon in moonStates) {
+            await tester.pumpWidget(pairHost(width: width, scale: scale, first: vis, second: moon));
+            final Rect first = rectOf(tester, AstrVisibilityCard, 0);
+            final Rect second = rectOf(tester, AstrMoonCard, 0);
+            final String where = '$width wide at $scale: ${vis.state.name} / ${moon.state.name}';
+            expect(tester.takeException(), isNull, reason: where);
+            expect(first.width, width, reason: where);
+            expect(second.width, width, reason: where);
+            expect(first.height, greaterThanOrEqualTo(165), reason: where);
+            expect(second.height, greaterThanOrEqualTo(165), reason: where);
+            expect(second.top, first.bottom + AstrSpace.f13, reason: where);
+            expect(tester.renderObject<RenderParagraph>(find.text('VISIBILITY')).didExceedMaxLines, isFalse, reason: where);
+          }
+        }
+      }
+    });
+
+    testWidgets('cards that stand side by side are equally high, the taller content deciding',
+        (WidgetTester tester) async {
+      await loadRealFonts(tester);
+      await tester.pumpWidget(pairHost(
+          width: 377,
+          first: const AstrVisibilityCard(
+              zone: 3,
+              mpsas: 20.8,
+              state: AstrDataState.stale,
+              note: 'Updated three days ago because the connection was lost while you were away from any signal'),
+          second: const AstrMoonCard(angle: 100)));
+      final Rect first = rectOf(tester, AstrVisibilityCard, 0);
+      final Rect second = rectOf(tester, AstrMoonCard, 0);
+      expect(first.top, second.top, reason: 'side by side');
+      expect(first.height, greaterThan(165), reason: 'the long note grew the card');
+      expect(second.height, first.height);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the moon and its stand-ins sit in the same place at every size', (WidgetTester tester) async {
+      await loadRealFonts(tester);
+      for (final (double width, double scale) in <(double, double)>[(318, 1), (348, 1.5), (278, 2)]) {
+        final List<Offset> centres = <Offset>[];
+        for (final AstrMoonCard moon in moonStates.take(3)) {
+          await tester.pumpWidget(pairHost(width: width, scale: scale, first: const AstrVisibilityCard(zone: 7, mpsas: 18.35), second: moon));
+          final Rect card = rectOf(tester, AstrMoonCard, 0);
+          centres.add(tester.getCenter(find.byType(Image)) - card.topLeft);
+        }
+        expect(centres[1], centres[0], reason: '$width wide at $scale: loading');
+        expect(centres[2], centres[0], reason: '$width wide at $scale: unavailable');
+      }
     });
   });
 }
