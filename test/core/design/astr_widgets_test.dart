@@ -21,7 +21,6 @@ import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/widgets/red_mode_overlay.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
@@ -2575,7 +2574,7 @@ void main() {
       }
     });
 
-    testWidgets('on a phone 320 wide at normal text VISIBILITY stands above MOON, f13 apart, each the pair\'s width',
+    testWidgets('on a phone 320 wide at normal text VISIBILITY stands above MOON, f13 apart, each the width of the pair',
         (WidgetTester tester) async {
       await loadRealFonts(tester);
       await tester.pumpWidget(pairHost(
