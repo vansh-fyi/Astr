@@ -68,7 +68,7 @@ Current-baseline scope confirmed in conversation; these requirements supersede t
 ### Screens and forecast acceptance
 
 - [ ] **UX-01**: Forecast uses the same nightly sky-state and cause model as Home, rather than the legacy qualitative star-rating logic, and date selection updates the shared context truthfully within actual forecast coverage. Upcoming events covers the seven observing nights after Home’s selected night, grouped by local observing date and rendered with the same rows as Home.
-- [ ] **UX-02**: Home, graphs, Atmospherics, object details, Forecast, settings, locations, Splash and Terms meet their documented real-data, loading, stale/offline, error, empty, polar/no-night and responsive contracts using existing Astr components. Home replaces Tonight’s highlights with Events of today for the selected observing night, including events after midnight within that night.
+- [x] **UX-02**: Home, graphs, Atmospherics, object details, Forecast, settings, locations, Splash and Terms meet their documented real-data, loading, stale/offline, error, empty, polar/no-night and responsive contracts using existing Astr components. Home replaces Tonight’s highlights with Events of today for the selected observing night, including events after midnight within that night.
 - [ ] **UX-03**: Legacy verdict/calculation paths are removed only after callers migrate and regression checks pass; interface/source excerpts and narrative documentation match the active paths.
 
 ### Device and release qualification
@@ -152,7 +152,7 @@ Requirements approved 2026-10-31. Approved roadmap maps every requirement to exa
 | ISS-03 | Phase 17 | Pending |
 | ISS-04 | Phase 17 | Pending |
 | UX-01 | Phase 19 | Pending |
-| UX-02 | Phase 19 | Pending |
+| UX-02 | Phase 19 | Complete |
 | UX-03 | Phase 19 | Pending |
 | QUAL-01 | Phase 20 | Pending |
 | QUAL-02 | Phase 20 | Pending |
