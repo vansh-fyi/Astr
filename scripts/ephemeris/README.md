@@ -271,3 +271,27 @@ The JPL elements page is republished; its pinned hash will change with updates.
 Result (2026-10-12): largest offset seen from Earth is Pluto, measured 0.1025
 arcsec; Jupiter's estimate with margin is 0.088 arcsec. The display target is
 60 arcsec.
+
+## Celestial events (Phase 19)
+
+The event engine (`lib/features/events/`) has its own references and validators. The conventions, limits, results and
+the reproduction commands are written in [celestial events](../../docs/celestial-events.md); this list only names the
+files.
+
+| File | Purpose |
+| --- | --- |
+| `fetch_usno_event_reference.py` | Moon phases and seasons from the USNO API for 2026 to 2028 into `docs/data/events-usno-moon-seasons.json`; `--check` re-verifies the stored bodies offline |
+| `generate_event_geometry_reference.py` | Oppositions, greatest elongations and conjunctions with CSPICE into `docs/data/events-geometry-reference.json` |
+| `generate_event_eclipse_reference.py` | Lunar and solar eclipses with CSPICE (and the NASA catalogue values) into `docs/data/events-eclipse-reference.json`; `--local-only` rewrites only the local solar block |
+| `validate_events_astronomical.dart` | Compares the finders with the USNO fixture |
+| `validate_events_geometry.dart` | Compares oppositions, elongations and conjunctions with the geometry fixture |
+| `validate_events_eclipse.dart` | Compares lunar and solar eclipses, global and local, with the eclipse fixture |
+
+```sh
+dart run scripts/ephemeris/validate_events_astronomical.dart assets/ephemeris/de442s.bsp docs/data/events-usno-moon-seasons.json
+dart run scripts/ephemeris/validate_events_geometry.dart assets/ephemeris/de442s.bsp docs/data/events-geometry-reference.json
+dart run scripts/ephemeris/validate_events_eclipse.dart assets/ephemeris/de442s.bsp docs/data/events-eclipse-reference.json
+```
+
+Each validator exits non-zero when a difference exceeds a limit that was written into its fixture before any
+comparison, or when an event is missing or extra. The generators need the pinned Python wheels of the section above.
