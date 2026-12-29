@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 19
 current_phase_name: Forecast and migrated-screen acceptance
-current_plan: 2
+current_plan: 3
 status: executing
-stopped_at: Completed 19-37-PLAN.md
-last_updated: "2026-12-29T07:02:09.567Z"
+stopped_at: Completed 19-36-PLAN.md
+last_updated: "2026-12-29T07:18:44.699Z"
 last_activity: 2026-12-29
 last_activity_desc: Phase 19 execution started
-state_head: 24d28f97fd7d323680683cbdc53db9198d28f8d0
+state_head: 8cc55728c67593261c9f7a7be4bb3acf8f2bca63
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 191
-  completed_plans: 186
+  completed_plans: 187
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 2
+Current Plan: 3
 Total Plans in Phase: 41
 Phase: 19 (Forecast and migrated-screen acceptance) — EXECUTING
-Plan: 2 of 41
+Plan: 3 of 41
 Status: Ready to execute
 Last activity: 2026-12-29 — Phase 19 execution started
 Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
@@ -239,6 +239,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 19 P33 | 55 min | 1 tasks | 9 files |
 | Phase 19 P29 | under 30 min | 3 tasks | 8 files |
 | Phase 19 P37 | 40 min | 3 tasks | 11 files |
+| Phase 19 P36 | 16 min | 3 tasks | 25 files |
 
 ## Accumulated Context
 
@@ -528,6 +529,7 @@ Recent decisions affecting current work:
 - [Phase 19]: 19-35: D-03-SOURCE not cleared, no meteor shower table ships; flag, asset, NOTICE and docs agree
 - [Phase 19]: 19-26: Forecast accepted on final code; plus 10 asserted static (F1), no design defect found, no lib change
 - [Phase 19]: 19-37: Add location uses Objects' two sentences for no match and failed search (GAP2-3.6); Terms shows error toast on a failed write, Splash stays as documented (GAP2-3.8A/B)
+- [Phase 19]: 19-36: the retained weather window ends at local noon of day plus 11, so plus 10 is rated and pressable; the horizon counts from the place's civil date (IN-05); old 504-hour entries read partial and refill
 
 ### Pending Todos
 
@@ -592,8 +594,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-29T07:02:09.379Z
-Stopped at: Completed 19-37-PLAN.md
+Last session: 2026-12-29T07:18:44.511Z
+Stopped at: Completed 19-36-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
