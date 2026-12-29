@@ -13,6 +13,7 @@ import 'dart:ui' as ui;
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_event.dart';
 import 'package:astr/core/design/astr_feedback.dart';
+import 'package:astr/core/design/astr_roles.dart';
 import 'package:astr/core/design/astr_theme.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/engine/models/sky_state.dart';
@@ -44,12 +45,13 @@ import 'package:astr/features/events/index.dart';
 import 'package:astr/features/splash/domain/entities/launch_result.dart';
 import 'package:astr/features/splash/presentation/providers/smart_launch_provider.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/rendering.dart' show RenderParagraph, RenderRepaintBoundary;
 import 'package:flutter/services.dart' show ByteData, FontLoader, rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 
+import '../../../../helpers/real_fonts.dart';
 import 'home_screen_test.dart' show FakeAstronomyNotifier, FixedHomeContext, FixedZone, HomeSky, RecordingWeather;
 
 /// A weather source that never answers: the cloud cell is loading and stays so.
@@ -381,6 +383,83 @@ void main() {
     }
   });
 
+  // ---- Narrow and enlarged (plan 19-40, GAP2-3.3 and GAP2-3.4) ----------------------------------------------------------
+  //
+  // The whole of Home at 320 wide and 200 percent text and at 390 wide and 150 percent, in the scenes data, no events,
+  // weather and events failing, and no night, with the app's own Satoshi and Inter files loaded (the default test font
+  // draws MOONRISE about half as wide again). The viewport is tall so that every region is laid out. The owner chose
+  // two rows of two for the time cells and the card pair stacked (GAP2-3.3 and GAP2-3.4, both recommended), so nothing
+  // is excluded: no overflow is reported, the four time labels are each on one line and VISIBILITY is whole. A layout
+  // error is never caught or filtered here: takeException is read only inside an expect.
+  final List<(String, _Scene)> enlargedScenes = <(String, _Scene)>[
+    ('data', dataScene()),
+    ('no events', dataScene(events: _ready(EventNight.computed(frameDate: _frame, rows: const <EvaluatedEvent>[])))),
+    (
+      'weather and events failing',
+      _Scene(
+        verdict: (ObserverInputKey key) => _withheld(key, const <InputLimit>[_weatherTime]),
+        events: _ready(EventNight.sourceFailure(frameDate: _frame, failure: const CalculationFailure('x'), recoverable: true)),
+        weather: _FailedWeather.new,
+      ),
+    ),
+    (
+      'no night',
+      _Scene(
+        verdict: (ObserverInputKey key) => CurrentInput<SkyVerdict>.ready(key,
+            const SkyVerdict(state: null, cause: null, windowStart: null, windowEnd: null, now: null, darkHours: 0, moonUpHours: 0)),
+        events: _ready(EventNight.computed(frameDate: _frame, noNight: true, rows: <EvaluatedEvent>[
+          _informational('Solstice', DateTime.utc(2026, 10, 11, 22)),
+          _conjunction(noNight: true),
+        ])),
+        weather: () => RecordingWeather(null),
+        night: _polar,
+      ),
+    ),
+  ];
+  for (final (double width, double scale) in const <(double, double)>[(320, 1), (320, 2), (390, 1.5)]) {
+    for (final (String name, _Scene scene) in enlargedScenes) {
+      testWidgets('Home at $width wide and ${(scale * 100).round()} percent text, $name: nothing overflows, the time labels and VISIBILITY are whole',
+          (WidgetTester tester) async {
+        await loadRealFonts(tester);
+        await pumpHome(tester, scene, width: width, scale: scale, height: 4000);
+        expect(tester.takeException(), isNull);
+        // Each label is on one line: its paragraph is as high as one line of its style.
+        final TextPainter one = TextPainter(
+            text: TextSpan(text: 'A', style: AstrText.labelSm),
+            textDirection: TextDirection.ltr,
+            textScaler: TextScaler.linear(scale))
+          ..layout();
+        final double line = one.height;
+        one.dispose();
+        for (final String label in const <String>['SUNRISE', 'SUNSET', 'MOONRISE', 'MOONSET']) {
+          expect(find.text(label), findsOneWidget, reason: label);
+          expect(tester.getSize(find.text(label)).height, closeTo(line, 0.5), reason: '$label is on one line');
+        }
+        expect(find.text('VISIBILITY'), findsOneWidget);
+        expect(tester.renderObject<RenderParagraph>(find.text('VISIBILITY')).didExceedMaxLines, isFalse,
+            reason: 'VISIBILITY is not cut');
+        await leave(tester);
+      });
+    }
+  }
+
+  testWidgets('Home at normal text: 360 and 390 wide keep the pair side by side and the times in one row; 320 wide stacks the pair and stands the times two by two',
+      (WidgetTester tester) async {
+    await loadRealFonts(tester);
+    for (final (double width, bool wide) in const <(double, bool)>[(360, true), (390, true), (320, false)]) {
+      await pumpHome(tester, dataScene(), width: width, height: 2000);
+      expect(tester.takeException(), isNull);
+      final Rect vis = tester.getRect(find.byType(AstrVisibilityCard));
+      final Rect moon = tester.getRect(find.byType(AstrMoonCard));
+      final Set<double> cellTops = tester.widgetList<AstrTimeCell>(find.byType(AstrTimeCell)).map((AstrTimeCell c) => tester.getTopLeft(find.byWidget(c)).dy).toSet();
+      expect(vis.top == moon.top, wide, reason: '$width wide: the pair is side by side only on a wide phone');
+      expect(vis.height, 165, reason: '$width wide');
+      expect(moon.height, 165, reason: '$width wide');
+      expect(cellTops.length, wide ? 1 : 2, reason: '$width wide: one row of four, or two rows of two');
+      await leave(tester);
+    }
+  });
+
   // ---- Evidence captures (opt-in) ------------------------------------------------------------------------------
   //
   // Not a check. With ASTR_CAPTURE_DIR set, the real Home is drawn in each state at the phone width (390) and the 320
@@ -388,7 +467,7 @@ void main() {
   // 1500 high so that Events of today, below the fold on a phone, is in the picture. They are widget-rendered fixtures,
   // not a device and not the running app.
   final String? captureDir = Platform.environment['ASTR_CAPTURE_DIR'];
-  group('evidence captures (plan 19-24)', skip: captureDir == null ? 'set ASTR_CAPTURE_DIR to write the screenshots' : false, () {
+  group('evidence captures (plans 19-24 and 19-40)', skip: captureDir == null ? 'set ASTR_CAPTURE_DIR to write the screenshots' : false, () {
     final GlobalKey frame = GlobalKey();
 
     Future<void> fonts(WidgetTester tester) async {
@@ -413,7 +492,7 @@ void main() {
       });
     }
 
-    Future<void> shot(WidgetTester tester, String name) async {
+    Future<void> shot(WidgetTester tester, String name, {String plan = '19-24'}) async {
       await tester.pump(const Duration(milliseconds: 600));
       tester.takeException();
       final RenderRepaintBoundary boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(frame));
@@ -421,7 +500,7 @@ void main() {
         final ui.Image image = await boundary.toImage(pixelRatio: 2);
         final ByteData? bytes = await image.toByteData(format: ui.ImageByteFormat.png);
         Directory(captureDir!).createSync(recursive: true);
-        File('$captureDir/astr-19-24-$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+        File('$captureDir/astr-$plan-$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
       });
     }
 
@@ -459,6 +538,22 @@ void main() {
             await shot(tester, 'home-${scene.key}-$width${red ? '-red' : ''}');
           });
         }
+      }
+    }
+
+    // Plan 19-40: the data state at the sizes the owner's two answers are about (the time cells two by two and the
+    // card pair stacked), plain and under Red Mode, written as astr-19-40-*.
+    for (final (String name, double w, double scale) in const <(String, double, double)>[
+      ('narrow', 320, 1),
+      ('narrow-200', 320, 2),
+      ('phone-150', 390, 1.5),
+    ]) {
+      for (final bool red in <bool>[false, true]) {
+        testWidgets('plan 19-40: data at $name${red ? ' under Red Mode' : ''}', (WidgetTester tester) async {
+          await fonts(tester);
+          await pumpHome(tester, dataScene(), width: w, scale: scale, height: 2400, frame: frame, red: red);
+          await shot(tester, 'home-data-$name${red ? '-red' : ''}', plan: '19-40');
+        });
       }
     }
   });
