@@ -30,9 +30,12 @@ class OpenMeteoWeatherService {
     throw Exception('Failed to fetch weather data');
   }
 
-  /// Requests 11 past and 12 forecast days: one guard day each side of the
-  /// retained today plus or minus 10 local days (see `weatherWindow`), within the
-  /// provider's 16-day forecast maximum, so DST and zone offsets cannot leave a gap.
+  /// Requests 11 past and 12 forecast days, within the provider's 16-day forecast
+  /// maximum, so DST and zone offsets cannot leave a gap. The retained window
+  /// (see `weatherWindow`) holds the 21 observing nights from today minus 10 to
+  /// today plus 10, from local midnight of day minus 10 to local noon of day
+  /// plus 11, end excluded; the last of the 12 forecast days is the day that
+  /// closes the night of plus 10.
   Future<Map<String, dynamic>> getHourlyForecast(GeoLocation location) async {
     final Response<dynamic> response = await _dio.get<dynamic>(
       '${ApiConfig.weatherBaseUrl}/forecast',

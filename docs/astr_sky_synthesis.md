@@ -626,7 +626,7 @@ D-04 requires such a night to show its astronomical state, with weather as `--:-
   nothing about weather" is a **proposal** for owner review.
 - **Horizon (owner, OQ-3, 2026-12-28).** Every night that has usable weather is rated like the nights before it,
   including nights plus 8 to plus 10, whose cloud comes from a coarser model interpolated to hourly. The horizon is
-  one constant, `kRatedNightHorizon`, equal to the selectable range of 10 nights, read by `isNightRated` alone.
+  one constant, `kRatedNightHorizon`, equal to the selectable range of 10 nights, read by `isNightRated` alone and counted from the place's civil date, the day the calendar's bounds count from.
   Whether a cloud rating at plus 10 deserves the same confidence as one at plus 2 is **unverified**: Open-Meteo
   publishes no cloud accuracy by lead time, so no skill is claimed and the rule is a proposal.
 
