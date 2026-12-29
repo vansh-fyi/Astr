@@ -1,11 +1,11 @@
 // Phase 19 acceptance (plan 19-27, D-09, UX-02) of Locations and Add location: the state cells that the audit in
-// .planning/ui-reviews/phase-19/astr-19-27-evidence.md found uncovered by the earlier tests. Nothing here changes a
-// screen; these tests pin what the screens already say and that no state invents a sentence, a status line or a pill.
+// .planning/ui-reviews/phase-19/astr-19-27-evidence.md found uncovered by the earlier tests. These tests pin what the
+// screens say and that no state invents a sentence, a status line or a pill beyond the owner's rows.
 //
 //   1. Locations: loading as its own named test, the words of every state, the repository-read failure, narrow width
 //      (320, OPEN-10) and 200 percent text.
-//   2. Add location: loading while searching ("Searching"), a failed or empty search (the screen has no words for
-//      either; the test pins that nothing is invented), and narrow width with 200 percent text.
+//   2. Add location: loading while searching ("Searching"), a failed or empty search (the owner's row GAP2-3.6 in
+//      19-OWNER-DECISIONS.md: the two sentences Objects uses), a late older answer, and narrow width with 200 percent text.
 //   3. The options sheet at 320 wide and 200 percent text.
 //
 // Every source is a fake: no network, disk, plugin or real timer is involved.
@@ -218,9 +218,8 @@ void main() {
       expect(find.text('Hill, Country'), findsOneWidget);
     });
 
-    // The two outcomes below have no words on this screen: a failed search and a search with no match both end on the
-    // screen's starting words. That is the finding recorded for the owner in the evidence file; no UI is invented, so
-    // the test pins that nothing was added (the inventory of drawn words is the starting one).
+    // Owner row GAP2-3.6 (19-OWNER-DECISIONS.md, 2026-12-29): a search with no match says "No results found" and a
+    // failed search says "Couldn't search right now", the words Objects already uses; manual entry stays offered.
     final List<String> startWords = <String>[];
     testWidgets('data: the starting screen is the heading, the search field and "Enter coordinates manually"',
         (WidgetTester tester) async {
@@ -237,30 +236,189 @@ void main() {
       expect(find.byType(AstrPill), findsNothing);
     });
 
-    final Map<String, Future<Either<Failure, List<GeoLocation>>> Function(String)> outcomes =
-        <String, Future<Either<Failure, List<GeoLocation>>> Function(String)>{
-      'offline or server failure': (_) async => const Left(ServerFailure('no connection')),
-      'a search with no match': (_) async => const Right(<GeoLocation>[]),
-      'a repository that throws': (_) async => throw Exception('socket closed'),
+    final Map<String, (Future<Either<Failure, List<GeoLocation>>> Function(String), String, AstrStatusKind)> outcomes =
+        <String, (Future<Either<Failure, List<GeoLocation>>> Function(String), String, AstrStatusKind)>{
+      'offline or server failure': (
+        (_) async => const Left(ServerFailure('no connection')),
+        "Couldn't search right now",
+        AstrStatusKind.unavailable
+      ),
+      'a repository that throws': (
+        (_) async => throw Exception('socket closed'),
+        "Couldn't search right now",
+        AstrStatusKind.unavailable
+      ),
+      'a search with no match': (
+        (_) async => const Right(<GeoLocation>[]),
+        'No results found',
+        AstrStatusKind.empty
+      ),
     };
-    outcomes.forEach((String name, Future<Either<Failure, List<GeoLocation>>> Function(String) answer) {
-      testWidgets('error and empty: $name shows no sentence, status line or pill, and manual entry stays offered',
+    outcomes.forEach((String name, (Future<Either<Failure, List<GeoLocation>>> Function(String), String, AstrStatusKind) o) {
+      testWidgets('error and empty: $name shows the one status "${o.$2}", no rows, no pill, and manual entry stays offered',
           (WidgetTester tester) async {
         await pump(tester, const AddLocationScreen(),
-            <Override>[geocodingRepositoryProvider.overrideWithValue(ScriptedGeocoding(answer))]);
+            <Override>[geocodingRepositoryProvider.overrideWithValue(ScriptedGeocoding(o.$1))]);
         await tester.pump();
-        final List<String> before = words(tester);
         await search(tester, 'Nowhere');
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.text('Searching'), findsNothing);
-        expect(find.byType(AstrStatus), findsNothing);
+        expect(find.byType(AstrStatus), findsOneWidget);
+        expect(tester.widget<AstrStatus>(find.byType(AstrStatus)).kind, o.$3);
+        expect(tester.widget<AstrStatus>(find.byType(AstrStatus)).title, o.$2);
+        expect(tester.widget<AstrStatus>(find.byType(AstrStatus)).detail, isNull);
+        expect(tester.widget<AstrStatus>(find.byType(AstrStatus)).actionLabel, isNull);
+        expect(find.text(o.$2), findsOneWidget);
         expect(find.byType(AstrPill), findsNothing);
         expect(find.byType(AstrListRow), findsNothing);
         expect(find.text('Enter coordinates manually'), findsOneWidget);
-        expect(words(tester), before, reason: 'the screen drew no new word for this outcome');
       });
     });
+
+    testWidgets('a failed search drops the rows of the previous search', (WidgetTester tester) async {
+      int call = 0;
+      await pump(tester, const AddLocationScreen(), <Override>[
+        geocodingRepositoryProvider.overrideWithValue(ScriptedGeocoding((_) async {
+          call++;
+          return call == 1
+              ? const Right(<GeoLocation>[GeoLocation(latitude: -12, longitude: 20, name: 'Hill, Country')])
+              : const Left(ServerFailure('no connection'));
+        }))
+      ]);
+      await search(tester, 'Hill');
+      await tester.pumpAndSettle();
+      expect(find.byType(AstrListRow), findsOneWidget);
+      await search(tester, 'Hillx');
+      await tester.pumpAndSettle();
+      expect(find.byType(AstrListRow), findsNothing);
+      expect(find.text("Couldn't search right now"), findsOneWidget);
+      expect(find.text('Enter coordinates manually'), findsOneWidget);
+    });
+
+    testWidgets('two searches where the first answers after the second keep the second outcome and its status',
+        (WidgetTester tester) async {
+      final Completer<Either<Failure, List<GeoLocation>>> first = Completer<Either<Failure, List<GeoLocation>>>();
+      final Completer<Either<Failure, List<GeoLocation>>> second = Completer<Either<Failure, List<GeoLocation>>>();
+      final List<Completer<Either<Failure, List<GeoLocation>>>> gates =
+          <Completer<Either<Failure, List<GeoLocation>>>>[first, second];
+      int call = 0;
+      await pump(tester, const AddLocationScreen(), <Override>[
+        geocodingRepositoryProvider.overrideWithValue(ScriptedGeocoding((_) => gates[call++].future))
+      ]);
+      await search(tester, 'Hi');
+      await search(tester, 'Hill');
+      expect(call, 2);
+      expect(find.text('Searching'), findsOneWidget);
+      // The newer search answers first, with no match.
+      second.complete(const Right(<GeoLocation>[]));
+      await tester.pumpAndSettle();
+      expect(find.text('No results found'), findsOneWidget);
+      expect(find.text('Searching'), findsNothing);
+      // The older search answers last, with a failure; it changes nothing.
+      first.complete(const Left(ServerFailure('late')));
+      await tester.pumpAndSettle();
+      expect(find.text('No results found'), findsOneWidget);
+      expect(find.text("Couldn't search right now"), findsNothing);
+      expect(find.byType(AstrListRow), findsNothing);
+    });
+
+    testWidgets('a late older answer does not end the Searching status of the newer search', (WidgetTester tester) async {
+      final Completer<Either<Failure, List<GeoLocation>>> first = Completer<Either<Failure, List<GeoLocation>>>();
+      final Completer<Either<Failure, List<GeoLocation>>> second = Completer<Either<Failure, List<GeoLocation>>>();
+      final List<Completer<Either<Failure, List<GeoLocation>>>> gates =
+          <Completer<Either<Failure, List<GeoLocation>>>>[first, second];
+      int call = 0;
+      await pump(tester, const AddLocationScreen(), <Override>[
+        geocodingRepositoryProvider.overrideWithValue(ScriptedGeocoding((_) => gates[call++].future))
+      ]);
+      await search(tester, 'Hi');
+      await search(tester, 'Hill');
+      first.complete(const Right(<GeoLocation>[GeoLocation(latitude: 1, longitude: 2, name: 'Hit, Country')]));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Searching'), findsOneWidget, reason: 'the newer search is still out');
+      expect(find.byType(AstrListRow), findsNothing, reason: 'the older rows are dropped');
+      second.complete(const Right(<GeoLocation>[GeoLocation(latitude: 3, longitude: 4, name: 'Hill, Country')]));
+      await tester.pumpAndSettle();
+      expect(find.text('Searching'), findsNothing);
+      expect(find.text('Hill, Country'), findsOneWidget);
+    });
+
+    testWidgets('typing after an outcome removes its status at once', (WidgetTester tester) async {
+      await pump(tester, const AddLocationScreen(), <Override>[
+        geocodingRepositoryProvider.overrideWithValue(ScriptedGeocoding((_) async => const Right(<GeoLocation>[])))
+      ]);
+      await search(tester, 'Nowhere');
+      await tester.pumpAndSettle();
+      expect(find.text('No results found'), findsOneWidget);
+      await tester.enterText(field('Search'), 'Nowhere2');
+      await tester.pump();
+      expect(find.text('No results found'), findsNothing);
+      expect(find.byType(AstrStatus), findsNothing);
+      await tester.pump(const Duration(milliseconds: 501));
+      await tester.pumpAndSettle();
+      expect(find.text('No results found'), findsOneWidget);
+    });
+
+    testWidgets('clearing the field clears results, status and the running search at once, and a later answer changes nothing',
+        (WidgetTester tester) async {
+      final Completer<Either<Failure, List<GeoLocation>>> gate = Completer<Either<Failure, List<GeoLocation>>>();
+      await pump(tester, const AddLocationScreen(),
+          <Override>[geocodingRepositoryProvider.overrideWithValue(ScriptedGeocoding((_) => gate.future))]);
+      await search(tester, 'Hill');
+      expect(find.text('Searching'), findsOneWidget);
+      await tester.enterText(field('Search'), '');
+      await tester.pump();
+      expect(find.text('Searching'), findsNothing, reason: 'cleared at once, not after the debounce');
+      gate.complete(const Right(<GeoLocation>[GeoLocation(latitude: 3, longitude: 4, name: 'Hill, Country')]));
+      await tester.pumpAndSettle();
+      expect(find.byType(AstrListRow), findsNothing);
+      expect(find.byType(AstrStatus), findsNothing);
+      expect(find.text('Enter coordinates manually'), findsOneWidget);
+    });
+
+    testWidgets('clearing the field after an outcome removes the status and the rows', (WidgetTester tester) async {
+      await pump(tester, const AddLocationScreen(), <Override>[
+        geocodingRepositoryProvider.overrideWithValue(ScriptedGeocoding((_) async => const Left(ServerFailure('x'))))
+      ]);
+      await search(tester, 'Hill');
+      await tester.pumpAndSettle();
+      expect(find.text("Couldn't search right now"), findsOneWidget);
+      await tester.enterText(field('Search'), '');
+      await tester.pump();
+      expect(find.byType(AstrStatus), findsNothing);
+    });
+
+    testWidgets('selecting a result leaves no status behind', (WidgetTester tester) async {
+      await pump(tester, const AddLocationScreen(), <Override>[
+        geocodingRepositoryProvider.overrideWithValue(ScriptedGeocoding((_) async => const Right(<GeoLocation>[
+              GeoLocation(latitude: -12, longitude: 20, name: 'Hill, Country')
+            ])))
+      ]);
+      await search(tester, 'Hill');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hill, Country').last);
+      await tester.pumpAndSettle();
+      expect(find.byType(AstrStatus), findsNothing);
+      expect(find.byType(AstrListRow), findsNothing);
+    });
+
+    for (final (String, Future<Either<Failure, List<GeoLocation>>> Function(String)) o in <(String, Future<Either<Failure, List<GeoLocation>>> Function(String))>[
+      ('No results found', (_) async => const Right(<GeoLocation>[])),
+      ("Couldn't search right now", (_) async => const Left(ServerFailure('x'))),
+    ]) {
+      testWidgets('at 320 wide and 200 percent text "${o.$1}" wraps with no overflow', (WidgetTester tester) async {
+        await pump(tester, const AddLocationScreen(),
+            <Override>[geocodingRepositoryProvider.overrideWithValue(ScriptedGeocoding(o.$2))],
+            size: narrow, scale: 2);
+        await search(tester, 'Nowhere');
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text(o.$1), findsOneWidget);
+        expect(find.text('Enter coordinates manually'), findsOneWidget);
+      });
+    }
 
     testWidgets('at 320 wide and 200 percent text the results, the manual fields and the N S E W choices wrap with no overflow',
         (WidgetTester tester) async {

@@ -32,6 +32,10 @@ class AddLocationScreen extends ConsumerStatefulWidget {
   ConsumerState<AddLocationScreen> createState() => _AddLocationScreenState();
 }
 
+/// What the last search ended with. A failed search is never worded as a search
+/// that found nothing (GAP2-3.6).
+enum _SearchOutcome { none, noMatch, failed }
+
 class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
   final TextEditingController _searchController = TextEditingController();
   final TextEditingController _latController = TextEditingController();
@@ -40,6 +44,11 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
 
   List<dynamic> _searchResults = <dynamic>[];
   bool _isSearching = false;
+  _SearchOutcome _outcome = _SearchOutcome.none;
+
+  /// Raised by every new search and every clearing of the field, so a late
+  /// answer of an older search changes nothing.
+  int _generation = 0;
   Timer? _debounce;
   bool _showManualEntry = false;
   bool _isNorth = true;
@@ -71,20 +80,30 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
 
   void _onSearchChanged(String query) {
     if (_debounce?.isActive ?? false) _debounce!.cancel();
+    if (query.isEmpty) {
+      // Clearing the field clears results, outcome and the running search at
+      // once; an answer that arrives afterwards changes nothing.
+      _generation++;
+      setState(() {
+        _searchResults = <dynamic>[];
+        _outcome = _SearchOutcome.none;
+        _isSearching = false;
+      });
+      return;
+    }
+    if (_outcome != _SearchOutcome.none) {
+      setState(() => _outcome = _SearchOutcome.none);
+    }
     _debounce = Timer(const Duration(milliseconds: 500), () {
-      if (query.isNotEmpty) {
-        _searchOSM(query);
-      } else {
-        setState(() {
-          _searchResults = <dynamic>[];
-        });
-      }
+      _searchOSM(query);
     });
   }
 
   Future<void> _searchOSM(String query) async {
+    final int generation = ++_generation;
     setState(() {
       _isSearching = true;
+      _outcome = _SearchOutcome.none;
     });
 
     try {
@@ -93,12 +112,13 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
       final Either<Failure, List<GeoLocation>> result =
           await repository.searchLocations(query);
 
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       result.fold(
         (Failure failure) {
           debugPrint('Error searching locations: ${failure.message}');
           setState(() {
             _searchResults = <dynamic>[];
+            _outcome = _SearchOutcome.failed;
           });
         },
         (List<GeoLocation> locations) {
@@ -112,13 +132,21 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
                           dynamic>{}, // Open-Meteo doesn't return detailed address structure like OSM
                     })
                 .toList();
+            _outcome = locations.isEmpty
+                ? _SearchOutcome.noMatch
+                : _SearchOutcome.none;
           });
         },
       );
     } catch (e) {
       debugPrint('Error searching locations: $e');
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _searchResults = <dynamic>[];
+        _outcome = _SearchOutcome.failed;
+      });
     } finally {
-      if (mounted) {
+      if (mounted && generation == _generation) {
         setState(() {
           _isSearching = false;
         });
@@ -143,9 +171,13 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
 
     _nameController.text = name;
 
+    // A search still out must not draw a status or results behind the choice.
+    _generation++;
     setState(() {
       _showManualEntry = true;
       _searchResults = <dynamic>[]; // Clear results
+      _outcome = _SearchOutcome.none;
+      _isSearching = false;
     });
   }
 
@@ -272,6 +304,13 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
                 if (_isSearching)
                   const AstrStatus(
                       kind: AstrStatusKind.loading, title: 'Searching'),
+                if (_outcome == _SearchOutcome.noMatch)
+                  const AstrStatus(
+                      kind: AstrStatusKind.empty, title: 'No results found'),
+                if (_outcome == _SearchOutcome.failed)
+                  const AstrStatus(
+                      kind: AstrStatusKind.unavailable,
+                      title: "Couldn't search right now"),
                 if (_searchResults.isNotEmpty)
                   Column(
                       spacing: AstrSpace.f8,
