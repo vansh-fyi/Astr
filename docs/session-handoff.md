@@ -1,5 +1,33 @@
 # Session handoff — 2026-10-11
 
+## Phase 19 gap closure — 2026-12-29 (plans 19-36 to 19-41)
+
+The verifier's two gaps (`19-VERIFICATION.md`, gaps_found) were closed in the code by plans 19-36 to 19-40 and checked together by plan 19-41. UX-01, UX-02 and UX-03 are not marked complete here; the phase verifier decides. No owner answer in the GAP2 rows says accept, so `19-VERIFICATION.md` carries no override.
+
+| Plan | What it did |
+| --- | --- |
+| 19-36 | The retained weather window ends at local noon of day plus 11; the night of plus 10 is rated and pressable; the horizon counts from the place's civil date (IN-05); WR-02 fixed |
+| 19-37 | Owner gate (rows GAP2-3.3, 3.4, 3.6, 3.8A, 3.8B, all the recommended answers); Add location says "No results found" or "Couldn't search right now"; Terms shows the error toast for a failed write; Splash unchanged |
+| 19-38 | No Retry for air-quality hours the request can never return (plus 6 and later); the late hours of plus 4 keep theirs |
+| 19-39 | A failed read of the saved places is an error on Locations and in the sheet; the Objects one-status body scrolls instead of overflowing |
+| 19-40 | The rise and set cells stand two by two and the VISIBILITY and MOON cards stack when a narrow phone or larger text leaves no room for whole words, on the website first and then in the app |
+| 19-41 | Final-tree checks, the look at the running app, and these ledgers |
+
+**Final-tree run (plan 19-41, real results in `.planning/ui-reviews/phase-19/astr-19-41-evidence.md`).** `flutter test --no-pub`: 4656 passed, 126 skipped, 0 failed, one run (the skip count is 121 less the un-skipped plus 10 test plus six opt-in capture tests added by 19-40). `flutter analyze lib`: 573 findings, 0 errors, 22 warnings, 551 infos; two new infos on one line of 19-39 (`user_locations_provider.dart` line 36). The 22 mirrors are identical, `sync-source --check` matches 145 copies, and the six website commands exit 0 (the HTTP check serves the local build; no production service was called). The flaky tests (`input_recovery_provider_test`, `iss_objects_route_test`, `sky_path_test`) all passed in this run; the orchestrator saw `sky_path_test` fail once in a wave-2 full run and `input_recovery_provider_test` fail in a parallel run of 19-40, each passing alone; neither reproduced, the cause is not found and they stay listed.
+
+**Seen in the running app (iPhone 17 Pro simulator, 402 wide, fake sources, plain and Red Mode).** Forecast rows plus 5 to plus 11 (plus 10 rated and opening Home on that night, plus 11 static with one pill), Atmospherics at plus 6 (note, no Retry) and plus 4 (note and Retry), Add location with no match and a failed search, Terms after a failed write, Locations and the sheet with a failed read, Objects "No connection" at normal and 200 percent text, Home at normal and 150 percent text. 320 wide is plan 19-40's rendered pictures only; nothing here is a device result.
+
+**New or carried findings from plans 19-36 to 19-41 (not decided, not fixed).**
+
+| # | Finding |
+| --- | --- |
+| 3.25 | Two info-level analyzer findings (`always_specify_types`, `only_throw_errors`) on the `throw` of the read failure in `user_locations_provider.dart` line 36 (19-39) |
+| 3.26 | At 320 wide and 200 percent text the conditions card's compact Explore button is clipped at the bottom (fixed 34 high) and "Cloud Cover" wraps; no layout error is reported (19-40, seen in a rendered picture) |
+| 3.27 | At 320 wide, 200 percent text and height 700 the "Loading objects" status placed directly in the Objects body overflows by 114 px in the first frames (19-39) |
+| 3.28 | Assumption of 19-38: the air-quality hours between the model's real end (about today plus 4) and the end of the requested days keep their Retry, on the reasoning that a later model run can fill them; not shown to hold |
+
+Findings 3.9 to 3.24 below are unchanged and still open.
+
 ## Phase 19 acceptance record — 2026-12-29 (plan 19-29)
 
 Phase 19 is executed and awaits the phase verifier. **UX-01, UX-02 and UX-03 are not marked complete in this record**; the verifier decides. Nothing below claims a device result: no physical Android or iOS device ran any of it. Screens were seen only in test-engine renders and, for some plans, on the iPhone 17 Pro simulator from fixtures.
@@ -38,22 +66,22 @@ Phase 19 is executed and awaits the phase verifier. **UX-01, UX-02 and UX-03 are
 | OQ-10 Tier B legacy code (Meeus `AstroEngine`, `EngineIsolateManager`, unwired `WeatherBackgroundSyncService`, `WeatherCachePruningService`, `LocationPrefetchService`, `getDailyForecast` with `DailyWeatherData`) | owner: report-only; not deleted; any deletion is a separate quick task the owner asks for |
 | OQ-11 the Sky Map font weight at `sky_map_screen.dart` line 1624 | owner: report-only; unchanged |
 | Legacy `DarknessCalculator` and `PrimeViewCalculator` | still feed the Atmospherics DARKNESS readout and Prime View; no aerosol or natural term; Phase 19 did not replace them |
-| F1: the +10 night | only partly inside the retained weather window (the window ends at 00:00 of day +11), so Forecast shows it static with its astronomical state and the pill Weather unavailable, and the last night a row can select is +9; contradicts the D-19 wording for +10; owner: leave open, report. `.planning/WINDOWS.md` 36 |
-| F2 | a Retry beside the air-quality pill at +6, where it can never succeed. `.planning/WINDOWS.md` 37 |
-| F3, F4 | Home at 320 wide: MOONRISE and MOONSET break mid-word and the visibility card label truncates; text at 150 percent or more overflows the Home card pair |
-| Objects at 320 and 200 percent | overflow in `catalog_screen.dart` `_inView` (19-25) |
-| Add location | says nothing for a failed or empty search; a failed read of the saved places is shown as empty (19-27) |
-| Terms | a failure to accept is not shown; Splash has no stale or offline presentation (19-28) |
+| F1: the +10 night (finding 3.1, WR-02, IN-05) | **Closed by plan 19-36 (2026-12-29).** The retained weather window ends at local noon of day +11, so +10 is rated and its Forecast row opens Home; the plus 11 row stays static with one pill. `.planning/WINDOWS.md` 36 is fixed |
+| F2 (finding 3.2) | **Closed by plan 19-38.** A missing air-quality hour at or after the end of the requested days (today plus 4) is a failure without Retry, with the same words; the late hours of +4 keep their Retry (a flagged assumption of 19-38). `.planning/WINDOWS.md` 37 is fixed |
+| F3, F4 (findings 3.3 and 3.4) | **Closed by plan 19-40 on the owner's answers GAP2-3.3 (two rows of two) and GAP2-3.4 (stack the cards), 2026-12-29.** The four rise and set cells stand two by two and the card pair stacks when a label or a 144-wide card does not fit; 165 stays the least card height. Seen on the simulator at 402 wide and 150 percent; 320 wide is rendered pictures only. Carried: finding 3.26 below |
+| Objects at 320 and 200 percent (finding 3.5) | **Closed by plan 19-39** for the one status and the spinner (the body scrolls, nav-bar room as padding). Carried: finding 3.27 below, the "Loading objects" body at 320 wide, 200 percent and height 700 |
+| Add location (findings 3.6 and 3.7) | **Closed by plan 19-37 (GAP2-3.6) and plan 19-39.** A search with no match says "No results found" and a failed search says "Couldn't search right now" (Objects' sentences), manual entry stays offered; a failed read of the saved places says "Locations unavailable" and the sheet says "Saved locations unavailable" |
+| Terms and Splash (finding 3.8) | **Closed by plan 19-37 (GAP2-3.8A and 3.8B).** A failed write of the answer shows the error toast "Couldn’t save your answer. Try again." and consent stays not given; Splash keeps naming only the running step and the Splash row of the UI contract is corrected to n/a |
 | Red Mode | the dimmer controls (the filled `AstrGlassButton` and the outline button) are hard to read |
 | Upcoming events rows | the day-offset words repeat the date column |
 | Map button on rows | Moon phase, equinox and solstice rows carry one (19-18); the owner may not want it |
 | ISS pass list and disclosure row | built, drawn by no screen |
 | Sun minimum altitude for solar eclipses | reuses the 5 degree lunar constant; the owner never confirmed it (19-34) |
 | Rotation coverage | ends 2027-05-20 as a stated bound; IERS Bulletin C 73 is expected about January 2027, when `LeapSeconds.verifiedUntil`, its ledger and tests move together |
-| Weather payload | about four times larger (504 hourly rows per retained place); cache and Hive sizes unmeasured on a device |
+| Weather payload | about four times larger (516 hourly rows per retained place, 517 across the end of summer time); cache and Hive sizes unmeasured on a device |
 | Flaky tests | `input_recovery_provider_test`, `iss_objects_route_test` (4 tests) and `sky_path_test` (1 test) each failed once in a full run during Phase 19 and passed alone; the full run of 2026-12-29 passed them all. Cause not found |
 | `docs/stellarium-map-research.md` line 21 | still says the topocentric window ends 2027-02-27; the file is git-ignored and was not edited |
-| Earlier gates | Phase 17 ISS acceptance and the CelesTrak permission stay open (above); the other 31 open entries of `.planning/WINDOWS.md` (33 are open in total; two of them are F1 and F2) |
+| Earlier gates | Phase 17 ISS acceptance and the CelesTrak permission stay open (above); the 31 open entries of `.planning/WINDOWS.md` (31 are open in total since entries 36 and 37 were marked fixed on 2026-12-29; neither F1 nor F2 is among them) |
 
 **Phase 20 inputs.** Physical Android and iOS runs of every screen above; a measured frame budget for event scans and for the local solar eclipse calculation (tens of milliseconds per eclipse and site on the macOS Dart VM, synchronous on the calling isolate); the weather payload and Hive entry sizes; the owner's decisions on the open findings that change a screen; narrow-device (320 wide) and large-text (150 and 200 percent) runs; VoiceOver and TalkBack; Red Mode on a device; and the re-dating of the Earth-rotation and time-scale ends when IERS Bulletin C 73 appears.
 
@@ -65,7 +93,7 @@ The Forecast day rows now read the night's state from the same family Home reads
 
 **Earth rotation and time scale.** The Earth-rotation end moved from 2027-02-27 to 2027-05-20 UTC (end excluded) by a stated bound, not by a new comparison against a kernel: until continuous UTC takes effect on that date, |UT1 − UTC| stays below 0.9 s, which limits the hour-angle error to 13.54″ (19.6″ with the height budget). The UTC–TAI end, 2027-07-01, did not move because no IERS Bulletin C newer than number 72 existed on 2026-12-28. The mechanism cannot carry a later end, so the limit reopens on 2027-05-20. Sources, hashes and limits are in [the extension ledger](data/astronomy-phase-19-extension.json). The dated Phase 11 and Phase 16 records below keep the 2027-02-27 end as measured history, including the `until_exclusive` domains in the observing acceptance claims, which describe what was compared on 2026-12-20.
 
-**Weather range.** Weather and aerosol are retained for today minus 10 to today plus 10 local days (21 nights, plus or minus 10). The weather request asks 11 past and 12 forecast days; the air-quality request asks 11 past and 5 forecast days, at most 400 hours. Aerosol data reaches only about today plus 4 days, so later hours take the default optical depth and the verdict says so. The normative statements are in [the runtime contract](runtime-contracts.md); the earlier plus or minus 2 retention below is history.
+**Weather range.** Weather and aerosol are retained from local midnight of today minus 10 to local noon of day plus 11, the end of the observing frame of day plus 10, with the end excluded (21 nights, plus or minus 10; 516 hourly rows). The weather request asks 11 past and 12 forecast days; the air-quality request asks 11 past and 5 forecast days, at most 400 hours. Aerosol data reaches only about today plus 4 days, so later hours take the default optical depth and the verdict says so. The normative statements are in [the runtime contract](runtime-contracts.md); the earlier plus or minus 2 retention below is history.
 
 ## Sky Map paths and observing nights — 2026-12-25
 
@@ -493,7 +521,7 @@ Wrapped up as a verified checkpoint at the owner's request. Resume implementatio
 - Follow the design system in `website/` strictly, including proportions, scale, materials and interactions. Website component documentation precedes component migration. Satoshi headings/component labels, Inter body text, mini cards 144 × 165. Existing application code is not an alternative authority.
 - Rebuild and validate the zone database before launch. Missing coverage must never imply pristine sky (superseded 2026-11-07 for the zone table: an absent cell is implicit Zone 1; a failed or unreadable lookup still never implies pristine sky). Legacy rollback does not waive launch validation.
 - Shared location/time defaults to fresh current context on genuine open/resume; fallback to a stored location requires explicit selection. Manual selection wins over late asynchronous results.
-- Weather retains today ±10 local days (plus or minus 10, 21 nights; was ±2 until Phase 19) for the selected location and two recent other locations; extras expire after six days without a visit. Foreground refresh is every 30 minutes.
+- Weather retains today ±10 local days (plus or minus 10, 21 nights, the window ending at local noon of day plus 11; was ±2 until Phase 19) for the selected location and two recent other locations; extras expire after six days without a visit. Foreground refresh is every 30 minutes.
 - Catalogue scope, 40-object Recents, source-rights and zero-operating-cost gates remain as documented. Do not reopen settled product decisions. No GSD workflow was requested.
 
 ## Initial checkpoint history (superseded by later implementation below)
