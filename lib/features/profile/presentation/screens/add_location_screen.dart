@@ -210,8 +210,10 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
       }
 
       // Check for duplicates (exclude current location if editing)
+      // valueOrNull, not value: a failed read must not stop a save.
       final List<UserLocation> currentLocations =
-          ref.read(userLocationsNotifierProvider).value ?? <UserLocation>[];
+          ref.read(userLocationsNotifierProvider).valueOrNull ??
+              <UserLocation>[];
 
       // When editing, only check if we're trying to use another location's exact coordinates
       if (widget.locationToEdit != null) {

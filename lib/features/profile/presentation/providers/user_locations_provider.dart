@@ -30,8 +30,10 @@ class UserLocationsNotifier extends _$UserLocationsNotifier {
   Future<List<UserLocation>> _loadLocations() async {
     final repository = ref.read(locationRepositoryProvider);
     final result = await repository.getAllLocations();
+    // A failed read is an error, not an empty list: the screens say the places
+    // are unavailable instead of telling a person that they have none.
     return result.fold(
-      (failure) => <UserLocation>[],
+      (failure) => throw failure,
       (locations) => locations,
     );
   }
