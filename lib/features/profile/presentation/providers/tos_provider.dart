@@ -12,15 +12,16 @@ class TosNotifier extends _$TosNotifier {
     return ref.read(settingsRepositoryProvider).getTosAccepted();
   }
 
-  Future<void> accept() async {
-    final Either<Failure, void> result = await ref.read(settingsRepositoryProvider).setTosAccepted(true);
+  /// Saves the answer. Consent is given only for a [Right]; a [Left] is
+  /// returned to the caller, which tells the person (GAP2-3.8A), and the state
+  /// stays false.
+  Future<Either<Failure, void>> accept() async {
+    final Either<Failure, void> result =
+        await ref.read(settingsRepositoryProvider).setTosAccepted(true);
     result.fold(
-      (Failure failure) {
-        // Ideally log error or show snackbar, but for now just don't update state
-        // or maybe throw to let UI handle it?
-        // Given the simplicity, we'll just log it if we had a logger.
-      },
+      (Failure failure) {},
       (_) => state = true,
     );
+    return result;
   }
 }

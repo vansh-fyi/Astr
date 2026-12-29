@@ -1,13 +1,13 @@
 // Phase 19 acceptance (plan 19-28, D-09, UX-02) of Splash and Terms: the state cells that the audit in
-// .planning/ui-reviews/phase-19/astr-19-28-evidence.md found uncovered by the earlier tests. Nothing here changes a
-// screen; these tests pin what the screens already say and that no state invents a sentence, a pill or a timer.
+// .planning/ui-reviews/phase-19/astr-19-28-evidence.md found uncovered by the earlier tests. These tests pin what the
+// screens say and that no state invents a sentence, a pill or a timer beyond the owner's rows.
 //
 //   1. Splash: names only the stage that is really running (or nothing), a critical failure shows the shared error
 //      status with the existing message and Retry only when onRetry is given, an optional failure (a limitation)
 //      names nothing here, and the 320 wide (OPEN-10) / 200 percent text frames show their status with no overflow.
 //   2. Terms: the consent text and "I Agree", accept goes through tosNotifierProvider.accept once per tap and only
-//      by that action, a failed accept neither throws nor navigates, and 320 wide / 200 percent text scrolls with no
-//      overflow.
+//      by that action, a failed accept shows the error toast with the owner's sentence (GAP2-3.8A), never records
+//      consent and never navigates, and 320 wide / 200 percent text scrolls with no overflow.
 //
 // Every source is a fake: no Hive box, network, plugin or real timer is involved.
 import 'dart:async';
@@ -117,8 +117,9 @@ class _ConsentSpy extends TosNotifier {
   @override
   bool build() => false;
   @override
-  Future<void> accept() async {
+  Future<Either<Failure, void>> accept() async {
     accepts++;
+    return const Right(null);
   }
 }
 
@@ -161,8 +162,9 @@ void main() {
     testWidgets(
         'stale or offline: an optional failure (a limitation) names nothing on Splash, it opens without it',
         (WidgetTester tester) async {
-      // Splash has no stale or offline presentation: offline only changes which stage is running. The affected
-      // sections explain their own limitation, so Splash with a limitation reads exactly as without one.
+      // Splash has no stale or offline presentation, on purpose (owner row GAP2-3.8B, 2026-12-29; startup.mdx): offline
+      // only changes which stage is running. The affected sections explain their own limitation, so Splash with a
+      // limitation reads exactly as without one.
       const StartupState limited = StartupState(
           stage: StartupStage.findingLocation, limitations: <StartupLimitation>{StartupLimitation.skyData});
       await _show(tester, const SplashScreen(state: limited));

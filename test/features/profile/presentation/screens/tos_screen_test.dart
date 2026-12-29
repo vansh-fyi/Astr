@@ -1,3 +1,5 @@
+import 'package:astr/core/error/failure.dart';
+import 'package:fpdart/fpdart.dart';
 import 'package:astr/features/profile/presentation/screens/tos_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,7 +37,8 @@ class ConsentSpy extends TosNotifier {
   @override
   bool build() => false;
   @override
-  Future<void> accept() async {
+  Future<Either<Failure, void>> accept() async {
     accepts++;
+    return const Right(null);
   }
 }

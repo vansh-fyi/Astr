@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fpdart/fpdart.dart';
+import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_glass.dart';
 import '../../../../core/design/astr_layout.dart';
 import '../../../../core/design/astr_roles.dart';
 import '../../../../core/design/astr_screen.dart';
 import '../../../../core/design/astr_spacing.dart';
+import '../../../../core/error/failure.dart';
 import '../providers/tos_provider.dart';
 
 class ToSScreen extends ConsumerWidget {
@@ -33,8 +36,18 @@ class ToSScreen extends ConsumerWidget {
                             textAlign: TextAlign.center),
                         AstrGlassButton(
                             label: 'I Agree',
-                            onPressed: () => ref
-                                .read(tosNotifierProvider.notifier)
-                                .accept()),
+                            onPressed: () async {
+                              final Either<Failure, void> result = await ref
+                                  .read(tosNotifierProvider.notifier)
+                                  .accept();
+                              // A failed write is told in the owner's words,
+                              // never with the failure's own text; consent
+                              // stays not given and nobody is moved.
+                              if (result.isLeft() && context.mounted) {
+                                showAstrToast(
+                                    context, 'Couldn’t save your answer. Try again.',
+                                    kind: AstrToastKind.error);
+                              }
+                            }),
                       ]))))));
 }

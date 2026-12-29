@@ -77,7 +77,10 @@ class _Terms extends TosNotifier {
   bool build() => accepted;
 
   @override
-  Future<void> accept() async => state = true;
+  Future<Either<Failure, void>> accept() async {
+    state = true;
+    return const Right(null);
+  }
 }
 
 class _DeniedGps implements ILocationService {
