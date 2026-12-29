@@ -3,7 +3,7 @@
 // ForecastScreen at the phone width (390; the viewport is made tall so every lazily built row is laid out):
 // loading, data, stale or offline, error, empty (a complete empty events period) and polar or no night.
 // Then the coverage and selection rules through the real night-keyed chain (the plus 9, plus 10 and plus 11
-// nights), and the narrow width (320) at text scale 2.0: the day rows, the Upcoming events date column, a long
+// nights; the retained weather runs to noon of plus 11, so plus 10 is rated and selectable and plus 11 is static), and the narrow width (320) at text scale 2.0: the day rows, the Upcoming events date column, a long
 // name, the date order across a daylight-saving change and a screen that scrolls vertically only.
 //
 // The day rows' nights are scripted through skyNightStateStateFamily and the Upcoming events through
@@ -488,8 +488,8 @@ void main() {
             payload: ObserverElevation(metres: 30, source: ElevationSource.weatherGrid, provenance: prov))),
         visibilityProvider.overrideWith((Ref ref) => seams.FixedVisibility(
             VisibilityState(lightPollution: dark, availability: Availability.available, location: _london))),
-        // 348 hours from 7 October 12:00 UTC end at 00:00 UTC on 22 October.
-        weatherForecastProvider.overrideWith((Ref ref) async => weather(348)),
+        // 360 hours from 7 October 12:00 UTC end, excluded, at 12:00 UTC on 22 October: the whole night of plus 10.
+        weatherForecastProvider.overrideWith((Ref ref) async => weather(360)),
         weatherSupportedWindowProvider.overrideWithValue((GeoLocation _) => (DateTime.utc(2026, 10), weatherEnd)),
         observerClockProvider.overrideWithValue(() => selected),
         airQualityForecastProvider.overrideWith((Ref ref) async => DataEnvelope<AirQualityForecast>(
@@ -534,32 +534,31 @@ void main() {
     // Today is 11 October, so the rows below start at plus 5 (16 October) and end at plus 11 (22 October).
     Future<List<AstrForecastDayRow>> pumpPlusFiveToEleven(WidgetTester tester) async {
       surface(tester, height: 3200);
-      await boot(weatherEnd: DateTime.utc(2026, 10, 22));
+      await boot(weatherEnd: DateTime.utc(2026, 10, 22, 12));
       chainContext.updateDate(DateTime.utc(2026, 10, 16, 21));
       await tester.pumpWidget(host());
       await realSettle(tester);
       return rows(tester);
     }
 
-    testWidgets('plus 5 to plus 9 are covered and selectable; plus 10 is only partly covered and plus 11 is outside, both static with one pill',
+    testWidgets('plus 5 to plus 10 are covered, rated and selectable; plus 11 is outside, static with one pill',
         (WidgetTester tester) async {
       final List<AstrForecastDayRow> all = await pumpPlusFiveToEleven(tester);
       expect(all.map((AstrForecastDayRow r) => r.date), <String>['16 Oct', '17 Oct', '18 Oct', '19 Oct', '20 Oct', '21 Oct', '22 Oct']);
-      for (final AstrForecastDayRow r in all.take(5)) {
+      for (final AstrForecastDayRow r in all.take(6)) {
         expect(r.state, 'Cloudy', reason: r.date);
         expect(r.cloud, 'Cloud 100%', reason: r.date);
         expect(r.note, isNull, reason: r.date);
-        expect(r.onPressed, isNotNull, reason: '${r.date} (plus 5 to plus 9) is covered');
+        expect(r.onPressed, isNotNull, reason: '${r.date} (plus 5 to plus 10) is covered');
       }
-      // Plus 10 (21 October): the retained weather ends at 00:00 of plus 11, inside the night. Finding F1 (19-24):
-      // the night is cloud-free with --:-- and one pill and cannot be selected. Weather windows are unchanged here.
+      // Plus 10 (21 October): the retained weather runs to 12:00 of plus 11, so the whole night is covered,
+      // rated like the nights before it and can be selected (gap 1, D-19).
       final AstrForecastDayRow plusTen = all[5];
       expect(plusTen.date, '21 Oct');
-      expect(plusTen.state, isNotNull, reason: 'the astronomical state is still computed');
-      expect(plusTen.state, isNot('Cloudy'), reason: 'never rated from absent cloud');
-      expect(plusTen.cloud, isNull);
-      expect(plusTen.note, 'Weather unavailable');
-      expect(plusTen.onPressed, isNull);
+      expect(plusTen.state, 'Cloudy');
+      expect(plusTen.cloud, 'Cloud 100%');
+      expect(plusTen.note, isNull);
+      expect(plusTen.onPressed, isNotNull);
       // Plus 11 (22 October): wholly past the weather.
       final AstrForecastDayRow plusEleven = all[6];
       expect(plusEleven.date, '22 Oct');
@@ -568,26 +567,23 @@ void main() {
       expect(plusEleven.cloud, isNull);
       expect(plusEleven.note, isNotNull);
       expect(plusEleven.onPressed, isNull);
-      expect(find.byType(AstrPill), findsNWidgets(2), reason: 'the two uncovered nights have one pill each and nothing else does');
+      expect(find.byType(AstrPill), findsOneWidget, reason: 'the one uncovered night has one pill and nothing else does');
     });
 
     testWidgets('tapping a static night does nothing; tapping a covered night selects its 22:00 once and goes to Home',
         (WidgetTester tester) async {
       await pumpPlusFiveToEleven(tester);
       final DateTime before = chainContext.state.value!.selectedDate;
-      await tester.tap(find.text('--:--').first, warnIfMissed: false);
-      await realSettle(tester);
-      expect(find.text('HOME'), findsNothing, reason: 'plus 10 goes nowhere');
-      expect(chainContext.state.value!.selectedDate, before);
-      await tester.tap(find.text('--:--').last, warnIfMissed: false);
+      expect(find.text('--:--'), findsOneWidget, reason: 'only plus 11 has no weather');
+      await tester.tap(find.text('--:--'), warnIfMissed: false);
       await realSettle(tester);
       expect(find.text('HOME'), findsNothing, reason: 'plus 11 goes nowhere');
       expect(chainContext.state.value!.selectedDate, before);
 
-      await tester.tap(find.text('Tuesday')); // 20 October 2026 is a Tuesday and plus 9
+      await tester.tap(find.text('Wednesday')); // 21 October 2026 is a Wednesday and plus 10
       await realSettle(tester);
-      expect(find.text('HOME'), findsOneWidget);
-      expect(chainContext.state.value!.selectedDate.toUtc(), DateTime.utc(2026, 10, 20, 21), reason: '22:00 BST of the night it names');
+      expect(find.text('HOME'), findsOneWidget, reason: 'plus 10 opens that night on Home');
+      expect(chainContext.state.value!.selectedDate.toUtc(), DateTime.utc(2026, 10, 21, 21), reason: '22:00 BST of the night it names');
     });
   });
 

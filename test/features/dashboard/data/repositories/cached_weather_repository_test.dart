@@ -56,9 +56,18 @@ void main() {
   });
   tearDown(() async { repo.dispose(); await box.close(); await directory.delete(recursive: true); });
 
-  test('first fetch retains exactly today ±10 local days; derives current by timestamp', () async {
+  test('first fetch retains exactly local midnight of day minus 10 to local noon of day plus 11; derives current by timestamp', () async {
+    // The provider answers with two hours past the window; New York is on EDT (UTC-4): 11:00 local of 22 October
+    // is 15:00 UTC, kept; 12:00 local is 16:00 UTC, the excluded end, and is dropped.
+    final (DateTime windowStart, DateTime windowEnd) = weatherWindow(a, now);
+    expect(windowEnd, DateTime.utc(2026, 10, 22, 16));
+    when(() => source.fetchForecast(a)).thenAnswer((_) async => ok(<HourlyForecast>[
+      ...allHours(a), hour(windowEnd), hour(windowEnd.add(const Duration(hours: 1))),
+      hour(windowStart.subtract(const Duration(hours: 1)))]));
     final List<HourlyForecast> h = unwrap(await repo.getHourlyForecast(a));
-    expect(h.length, 504); expect(h.first.time, DateTime.utc(2026, 10, 1, 4));
+    expect(h.length, 516); expect(h.first.time, DateTime.utc(2026, 10, 1, 4));
+    expect(h.last.time, DateTime.utc(2026, 10, 22, 15), reason: '11:00 local of day plus 11 is the last kept hour');
+    expect(h.any((HourlyForecast x) => x.time == windowEnd), isFalse, reason: '12:00 local of day plus 11 is not kept');
     final weather = await repo.getWeather(a);
     expect(weather.isRight(), isTrue);
     verify(() => source.fetchForecast(a)).called(1);
@@ -66,7 +75,7 @@ void main() {
   test('a fetch covering the whole 21-night window reads available and never re-fires a refresh', () async {
     final DataEnvelope<WeatherForecast> first = await repo.getForecast(a);
     expect(first.availability, Availability.available);
-    expect(first.payload!.hours, hasLength(504));
+    expect(first.payload!.hours, hasLength(516));
     // Inside the due interval a second read is served from the cache alone.
     now = now.add(const Duration(minutes: 5));
     final DataEnvelope<WeatherForecast> second = await repo.getForecast(a);
@@ -99,11 +108,47 @@ void main() {
     verify(() => source.fetchForecast(a)).called(1);
     final DataEnvelope<WeatherForecast> refilled = repo.cachedForecast(a)!;
     expect(refilled.availability, Availability.available);
-    expect(refilled.payload!.hours, hasLength(504));
+    expect(refilled.payload!.hours, hasLength(516));
     expect(refilled.payload!.grid, grid);
     // The old hours survived the merge with their own fetch time; the new ones carry the new one.
     expect(refilled.payload!.hours.firstWhere(inNarrow).lastUpdated, narrowFetched);
     expect(refilled.payload!.hours.first.lastUpdated, now);
+    await repo.getForecast(a);
+    verifyNever(() => source.fetchForecast(a));
+  });
+  test('an entry of the previous window (504 hours to local midnight of plus 11) reads partial and one refresh fills the 12 new hours under the same key', () async {
+    final (DateTime start, DateTime end) = weatherWindow(a, now);
+    final DateTime previousEnd = end.subtract(const Duration(hours: 12));
+    expect(previousEnd, DateTime.utc(2026, 10, 22, 4), reason: 'local midnight that opens day plus 11');
+    bool inPrevious(HourlyForecast h) => h.time.isBefore(previousEnd);
+    final List<HourlyForecast> previous = allHours(a).where(inPrevious).toList();
+    expect(previous, hasLength(504));
+    expect(previous.first.time, start);
+    // What the previous app version stored: 504 hours under the very key the new version reads.
+    when(() => source.fetchForecast(a)).thenAnswer((_) async => ok(previous));
+    await repo.getForecast(a);
+    final DateTime previousFetched = now;
+    final Set<dynamic> keysBefore = box.keys.toSet();
+    clearInteractions(source);
+    repo.dispose();
+    now = now.add(const Duration(minutes: 5));
+    repo = CachedWeatherRepository(innerRepository: source, cacheBox: box, now: () => now);
+    // The entry is served as it was, and reads partial: no migration, no purge, its 504 hours are all there.
+    final DataEnvelope<WeatherForecast> served = repo.cachedForecast(a)!;
+    expect(served.availability, Availability.partial);
+    expect(served.payload!.hours, hasLength(504));
+    // The provider answers the 12 missing hours; the next read triggers exactly one refresh.
+    when(() => source.fetchForecast(a)).thenAnswer((_) async => ok(allHours(a).where((HourlyForecast h) => !inPrevious(h)).toList()));
+    await repo.getForecast(a);
+    await repo.refreshForecast(a);
+    verify(() => source.fetchForecast(a)).called(1);
+    final DataEnvelope<WeatherForecast> refilled = repo.cachedForecast(a)!;
+    expect(refilled.availability, Availability.available);
+    expect(refilled.payload!.hours, hasLength(516));
+    expect(refilled.payload!.grid, grid, reason: 'merged on the same grid');
+    expect(refilled.payload!.hours.first.lastUpdated, previousFetched, reason: 'the old hours keep their own fetch time');
+    expect(refilled.payload!.hours.last.lastUpdated, now);
+    expect(box.keys.toSet(), keysBefore, reason: 'the same cache key, no new entry');
     await repo.getForecast(a);
     verifyNever(() => source.fetchForecast(a));
   });
@@ -128,7 +173,7 @@ void main() {
     now = now.add(const Duration(minutes: 31));
     when(() => source.fetchForecast(a)).thenAnswer((_) async => ok(<HourlyForecast>[hour(initial[1].time, 80)]));
     final List<HourlyForecast> merged = unwrap(await repo.refreshLocation(a));
-    expect(merged.length, 504); expect(merged.first.lastUpdated, fetched);
+    expect(merged.length, 516); expect(merged.first.lastUpdated, fetched);
     expect(merged.first.isStale, isTrue); expect(merged[1].cloudCover, 80);
     expect(merged[1].lastUpdated, now);
   });
@@ -164,13 +209,14 @@ void main() {
     final dynamic key = box.keys.firstWhere((dynamic k) => k.toString().startsWith('weather_v3_hours_'));
     await box.put(key, WeatherCacheEntry(h3Index: '', date: now, jsonData: 'broken', fetchedAt: now, cacheKey: key as String));
     now = now.add(const Duration(minutes: 31));
-    expect(unwrap(await repo.getHourlyForecast(a)).length, 504);
+    expect(unwrap(await repo.getHourlyForecast(a)).length, 516);
   });
   test('calendar boundaries include DST and fractional timezones', () {
+    // 21 civil days to local noon is 516 hours; the clocks going back on 1 November add one.
     final (DateTime start, DateTime end) = weatherWindow(a, DateTime.utc(2026, 11, 1, 12));
-    expect(end.difference(start).inHours, 505);
+    expect(end.difference(start).inHours, 517);
     final (DateTime indiaStart, DateTime indiaEnd) = weatherWindow(b, now);
-    expect(indiaStart.minute, 30); expect(indiaEnd.difference(indiaStart).inHours, 504);
+    expect(indiaStart.minute, 30); expect(indiaEnd.difference(indiaStart).inHours, 516);
   });
   test('a fetch time in the future is stale and triggers a refresh', () async {
     await repo.getHourlyForecast(a);
@@ -230,7 +276,7 @@ void main() {
       final DataEnvelope<WeatherForecast> result = await repo.refreshForecast(a);
       expect(result.availability, Availability.stale);
       expect(result.reason, FailureReason.offline);
-      expect(result.payload!.hours, hasLength(504));
+      expect(result.payload!.hours, hasLength(516));
     });
     test('without retained data a failure is unavailable with its reason', () async {
       when(() => source.fetchForecast(a)).thenAnswer((_) async => offline);
@@ -259,7 +305,7 @@ void main() {
     test('validated data that cannot be persisted is usable but flagged', () async {
       await box.close();
       final DataEnvelope<WeatherForecast> result = await repo.refreshForecast(a);
-      expect(result.payload!.hours, hasLength(504));
+      expect(result.payload!.hours, hasLength(516));
       expect(result.reason, FailureReason.persistenceFailure);
       box = await Hive.openBox<WeatherCacheEntry>('weather');
     });

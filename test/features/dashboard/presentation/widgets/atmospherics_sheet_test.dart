@@ -1527,24 +1527,21 @@ void main() {
       expect(tester.widget<AstrHourlyList>(find.byType(AstrHourlyList)).hours, hasLength(12));
     });
 
-    test('the retained weather window holds the whole night of minus 10 and the evening of plus 10, and offers no plus 11', () {
+    test('the retained weather window holds the whole night of minus 10 and the whole night of plus 10, and offers no plus 11', () {
       final (DateTime start, DateTime end) = weatherWindow(london, clock);
-      // The calendar offers 21 nights (night_picker_sheet_test.dart); the window starts at the local midnight of minus 10.
+      // The calendar offers 21 nights (night_picker_sheet_test.dart); the window starts at the local midnight of minus 10
+      // and ends, excluded, at the local noon that closes the frame of plus 10.
       expect(start, DateTime.utc(2024, 12, 22));
+      expect(end, DateTime.utc(2025, 1, 12, 12));
       bool covered(DateTime t) => !t.isBefore(start) && t.isBefore(end);
       expect(covered(scriptedNight(DateTime.utc(2024, 12, 22)).start), isTrue, reason: 'minus 10, 18:00');
       expect(covered(scriptedNight(DateTime.utc(2024, 12, 22)).end.subtract(const Duration(hours: 1))), isTrue, reason: 'minus 10, 05:00');
       expect(covered(DateTime.utc(2025, 1, 11, 18)), isTrue, reason: 'plus 10, 18:00');
+      expect(covered(DateTime.utc(2025, 1, 12, 5)), isTrue, reason: 'plus 10, 05:00, after the local midnight that opens plus 11');
       expect(covered(DateTime.utc(2025, 1, 12, 20)), isFalse, reason: 'plus 11 is outside, and the calendar offers no such night');
     });
 
-    // OPEN FINDING (plan 19-24, reported to the owner): the retained window ends at the local midnight that opens
-    // day plus 11, so the hours of the night of plus 10 after that midnight (00:00 to about 06:00) are "not
-    // supported" and the verdict for that night is rated from the evening only or is cloud-free with Weather
-    // unavailable. The test states what OQ-3 and D-19 ask for and is skipped until the owner chooses between
-    // widening the window by one day and rating the covered hours only. It fails when un-skipped.
-    test('plus 10: every hour of the night is inside the retained weather window',
-        skip: 'open finding 19-24-F1: the window ends at 00:00 of day plus 11, before the night of plus 10 ends', () {
+    test('plus 10: every hour of the night is inside the retained weather window', () {
       final (DateTime start, DateTime end) = weatherWindow(london, clock);
       final NightInterval night = scriptedNight(DateTime.utc(2025, 1, 11));
       for (DateTime h = night.start; h.isBefore(night.end); h = h.add(const Duration(hours: 1))) {
