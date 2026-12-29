@@ -608,7 +608,7 @@ Plans:
 **Existing-plan mapping:** B5 remaining legacy cleanup; C2/C3/C5–C7 acceptance
 **Depends on:** Phases 10–18 for final integrated acceptance
 **Requirements:** UX-01, UX-02, UX-03
-**Plans:** 40/41 plans executed: 35 in 12 waves, then six gap closure plans (19-36 to 19-41, three waves, for the two gaps of 19-VERIFICATION.md) still to run. Owner gates (checkpoint decisions, the Python tool install and the meteor-source clearance) sit inside the plans they affect and are recorded in 19-OWNER-DECISIONS.md.
+**Plans:** 41/41 plans executed: 35 in 12 waves, then six gap closure plans (19-36 to 19-41, three waves, for the two gaps of 19-VERIFICATION.md) still to run. Owner gates (checkpoint decisions, the Python tool install and the meteor-source clearance) sit inside the plans they affect and are recorded in 19-OWNER-DECISIONS.md.
 
 Plans:
 **Wave 1**
@@ -680,7 +680,7 @@ Plans:
 - [x] 19-40-PLAN.md — Time cells and the card pair on a narrow phone and with enlarged text, website first (gap 2, wave 2)
 
 **Gap closure, Wave 3** *(blocked on gap closure Wave 2 completion)*
-- [ ] 19-41-PLAN.md — Full verification, the look at the running app and the shared ledgers (gaps 1 and 2, wave 3)
+- [x] 19-41-PLAN.md — Full verification, the look at the running app and the shared ledgers (gaps 1 and 2, wave 3)
 
 **Cross-cutting constraints:**
 - The agreement is model comparison on one kernel, not an observation, and eclipse safety is not in scope: the app states no eye-safety advice here and adds no copy beyond the existing words.
