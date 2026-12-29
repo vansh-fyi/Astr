@@ -608,7 +608,7 @@ Plans:
 **Existing-plan mapping:** B5 remaining legacy cleanup; C2/C3/C5–C7 acceptance
 **Depends on:** Phases 10–18 for final integrated acceptance
 **Requirements:** UX-01, UX-02, UX-03
-**Plans:** 39/41 plans executed: 35 in 12 waves, then six gap closure plans (19-36 to 19-41, three waves, for the two gaps of 19-VERIFICATION.md) still to run. Owner gates (checkpoint decisions, the Python tool install and the meteor-source clearance) sit inside the plans they affect and are recorded in 19-OWNER-DECISIONS.md.
+**Plans:** 40/41 plans executed: 35 in 12 waves, then six gap closure plans (19-36 to 19-41, three waves, for the two gaps of 19-VERIFICATION.md) still to run. Owner gates (checkpoint decisions, the Python tool install and the meteor-source clearance) sit inside the plans they affect and are recorded in 19-OWNER-DECISIONS.md.
 
 Plans:
 **Wave 1**
@@ -677,7 +677,7 @@ Plans:
 **Gap closure, Wave 2** *(blocked on gap closure Wave 1 completion)*
 - [x] 19-38-PLAN.md — No air-quality Retry where a request can never help (gap 2, wave 2)
 - [x] 19-39-PLAN.md — A failed read of the saved places and the Objects status on a small screen (gap 2, wave 2)
-- [ ] 19-40-PLAN.md — Time cells and the card pair on a narrow phone and with enlarged text, website first (gap 2, wave 2)
+- [x] 19-40-PLAN.md — Time cells and the card pair on a narrow phone and with enlarged text, website first (gap 2, wave 2)
 
 **Gap closure, Wave 3** *(blocked on gap closure Wave 2 completion)*
 - [ ] 19-41-PLAN.md — Full verification, the look at the running app and the shared ledgers (gaps 1 and 2, wave 3)
