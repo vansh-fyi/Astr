@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 33
+open_count: 31
 waived_count: 0
-fixed_count: 4
+fixed_count: 6
 total_count: 37
-last_updated: 2026-12-28T12:56:00.166Z
+last_updated: 2026-12-29T08:43:18.890Z
 ---
 
 # Broken Windows Ledger
@@ -50,8 +50,8 @@ last_updated: 2026-12-28T12:56:00.166Z
 | 33 | 18 | stub | lib/features/catalog/presentation/providers/catalogue_detail_sections_provider.dart |  | Naked-eye verdict is not computed: the guidance cell reads --:-- with No naked-eye verdict yet until the shared observing-window verdict (18-11, 18-12) replaces CatalogueGuidanceState.verdictPending | open |  | 2026-12-25T21:05:10.604Z |  |
 | 34 | 18 | unrun-verify | lib/features/catalog/presentation/screens/object_detail_screen.dart |  | 18-10 detail page: no device run, no TalkBack or VoiceOver pass, no lowest-device timing; fixture screenshots only | open |  | 2026-12-25T21:05:10.721Z |  |
 | 35 | 18 | deviation | lib/features/catalog/presentation/providers/object_detail_notifier.dart |  | 18-10: comet and asteroid orbit position is not wired on the detail page; search candidates carry a designation, not the SBDB SPK ID an exact orbit needs | open |  | 2026-12-25T21:05:10.839Z |  |
-| 36 | 19 | skipped-test | test/features/dashboard/presentation/widgets/atmospherics_sheet_test.dart |  | plus 10: every hour of the night is inside the retained weather window (finding 19-24-F1: the window ends at 00:00 of day plus 11, so the night of plus 10 loses its hours after midnight) | open |  | 2026-12-28T12:56:00.049Z |  |
-| 37 | 19 | deviation | lib/features/dashboard/presentation/widgets/atmospherics_sheet.dart |  | finding 19-24-F2: a Retry is offered beside the air-quality pill for a night beyond the provider's data (about plus 4), where it can never succeed | open |  | 2026-12-28T12:56:00.166Z |  |
+| 36 | 19 | skipped-test | test/features/dashboard/presentation/widgets/atmospherics_sheet_test.dart |  | plus 10: every hour of the night is inside the retained weather window (finding 19-24-F1: the window ends at 00:00 of day plus 11, so the night of plus 10 loses its hours after midnight) | fixed |  | 2026-12-28T12:56:00.049Z | 2026-12-29T08:43:18.775Z |
+| 37 | 19 | deviation | lib/features/dashboard/presentation/widgets/atmospherics_sheet.dart |  | finding 19-24-F2: a Retry is offered beside the air-quality pill for a night beyond the provider's data (about plus 4), where it can never succeed | fixed |  | 2026-12-28T12:56:00.166Z | 2026-12-29T08:43:18.890Z |
 
 ````json
 [
@@ -517,10 +517,10 @@ last_updated: 2026-12-28T12:56:00.166Z
     "file": "test/features/dashboard/presentation/widgets/atmospherics_sheet_test.dart",
     "line": null,
     "description": "plus 10: every hour of the night is inside the retained weather window (finding 19-24-F1: the window ends at 00:00 of day plus 11, so the night of plus 10 loses its hours after midnight)",
-    "status": "open",
+    "status": "fixed",
     "reason": "",
     "recorded_at": "2026-12-28T12:56:00.049Z",
-    "resolved_at": null,
+    "resolved_at": "2026-12-29T08:43:18.775Z",
     "milestone": "v1.1"
   },
   {
@@ -530,10 +530,10 @@ last_updated: 2026-12-28T12:56:00.166Z
     "file": "lib/features/dashboard/presentation/widgets/atmospherics_sheet.dart",
     "line": null,
     "description": "finding 19-24-F2: a Retry is offered beside the air-quality pill for a night beyond the provider's data (about plus 4), where it can never succeed",
-    "status": "open",
+    "status": "fixed",
     "reason": "",
     "recorded_at": "2026-12-28T12:56:00.166Z",
-    "resolved_at": null,
+    "resolved_at": "2026-12-29T08:43:18.890Z",
     "milestone": "v1.1"
   }
 ]

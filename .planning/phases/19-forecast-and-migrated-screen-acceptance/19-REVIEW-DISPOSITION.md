@@ -6,7 +6,7 @@ source: 19-REVIEW.md
 | ID | Severity | Disposition |
 | --- | --- | --- |
 | WR-01 | warning | open |
-| WR-02 | warning | open |
+| WR-02 | warning | fixed |
 | WR-03 | warning | open |
 | WR-04 | warning | open |
 | WR-05 | warning | open |
@@ -17,4 +17,4 @@ source: 19-REVIEW.md
 | IN-02 | info | open |
 | IN-03 | info | open |
 | IN-04 | info | open |
-| IN-05 | info | open |
+| IN-05 | info | fixed |
