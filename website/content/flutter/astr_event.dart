@@ -10,7 +10,6 @@ import 'package:flutter/widgets.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import 'astr_glass.dart';
-import 'astr_layout.dart';
 import 'astr_list.dart';
 import 'astr_roles.dart';
 import 'astr_screen.dart';
@@ -21,7 +20,7 @@ import 'astr_widgets.dart';
 /// Forecast's Upcoming events.
 ///
 /// The row is static: no hover, no press, not a button. Left to right it holds
-/// the decorative round [glyph] mark at the tile's default 55 (the event type, told apart by the shape of
+/// the decorative round [glyph] mark at the small tile's 34 (the event type, told apart by the shape of
 /// the glyph and by [name], never by hue), the [name] wrapping in full, then
 /// exactly one line:
 ///
@@ -41,7 +40,10 @@ import 'astr_widgets.dart';
 /// A non-null [onShowOnMap] adds the one control, the trailing map button: a
 /// small [AstrGlassTile] drawn at 34 inside an [AstrHitTarget] with its 55 hit
 /// area, named "[mapLabel], [name]" ("Show on Sky Map, Equinox"). An event with
-/// no associated object passes null and draws no button and no placeholder.
+/// no associated object, or a list that offers no map (Forecast's Upcoming
+/// events), passes null and draws no button and no placeholder: the tag of a
+/// rateable event then takes that place at the end of the row, and its window and
+/// note are the row's one line.
 ///
 /// The button keeps its own semantics node (a container), so the row is never
 /// merged into a button: a screen reader hears the row's words once, then one
@@ -79,20 +81,37 @@ class AstrEventRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final VoidCallback? onMap = onShowOnMap;
+    final AstrRowVisibility? tag = onMap == null ? visibility : null;
+    final String? line = tag == null
+        ? time
+        : (tag.window ?? tag.note) == null
+            ? null
+            : <String>[if (tag.window != null) tag.window!, if (tag.note != null) tag.note!].join(' · ');
     return AstrListRow(
       title: name,
       titleMaxLines: null,
-      subtitle: time,
+      text: AstrRowText.medium,
+      subtitle: line,
+      // The tag and its line are heard once, together.
+      spokenSubtitle: tag != null && line != null ? tag.heard : null,
       subtitleMaxLines: null,
-      visibility: visibility,
+      visibility: onMap == null ? null : visibility,
+      leadingSize: AstrSpace.f34,
       leading: AstrGlassTile(
         icon: glyph,
         label: name,
+        size: AstrTileSize.sm,
         round: true,
         decorative: true,
       ),
       trailing: onMap == null
-          ? null
+          ? tag == null
+              ? null
+              : Semantics(
+                  label: line == null ? tag.heard : null,
+                  excludeSemantics: true,
+                  child: AstrPill(tag.label, quiet: tag.quiet, info: tag.quiet, tone: tag.tone),
+                )
           : Semantics(
               container: true,
               child: AstrHitTarget(
@@ -137,17 +156,13 @@ enum AstrEventListState {
 }
 
 /// One date group of the events section (`AppEventGroup`): the [rows] of one
-/// observing date, in order, with the date column.
+/// observing date, in order.
 ///
-/// [label], [weekday], [day] and [month] are given together or not at all. A
-/// group with no date is Home's flat Events of today and has no column and no
-/// region. A dated group is a labelled region named by [label], the full date
-/// ("Wednesday 28 December"), which a screen reader hears once; the column's
-/// own words are drawn and hidden from assistive technology so the date is
-/// never heard per row. The caller words the date in the observer's local
-/// calendar and sets its case: the column draws [weekday], [day] and [month]
-/// exactly as given (the page proposes sentence case, "Wed 28 Dec") and never
-/// changes their case.
+/// A group with a [label], the full date ("Wednesday 28 December"), is a plain
+/// glass card of its own: the date as its subheader, then the rows. It is a
+/// labelled region named by the date, which a screen reader hears once. A group
+/// with no label is Home's flat Events of today: no card, no date, no region.
+/// The caller words the date in the observer's local calendar.
 ///
 /// [note] is the group's one quiet info pill, drawn before the rows (the
 /// Forecast no-night caption). [unsupported] replaces the rows with the one
@@ -155,22 +170,13 @@ enum AstrEventListState {
 class AstrEventGroup {
   const AstrEventGroup({
     this.label,
-    this.weekday,
-    this.day,
-    this.month,
     this.rows = const <Widget>[],
     this.note,
     this.unsupported = false,
-  })  : assert(
-            (label == null) == (weekday == null) &&
-                (label == null) == (day == null) &&
-                (label == null) == (month == null),
-            'a date group gives its label, weekday, day and month together');
+  });
 
+  /// The full date, drawn as the card's subheader; null for a flat group.
   final String? label;
-  final String? weekday;
-  final String? day;
-  final String? month;
 
   /// The [AstrEventRow]s of this date, in time order.
   final List<Widget> rows;
@@ -181,26 +187,21 @@ class AstrEventGroup {
   /// The date is not supported: one info pill and no rows.
   final bool unsupported;
 
-  /// Whether this group draws the date column.
+  /// Whether this group is a date card.
   bool get dated => label != null;
 }
 
 /// The events section (`AppEventList`), shared by Home's Events of today and
 /// Forecast's Upcoming events so both show the same states in the same words.
 ///
-/// It is the [AstrSectionHeader] named [title] (its trailing slot holds an
+/// It is the large, centred [AstrSectionHeader] named [title] (its trailing slot holds an
 /// [AstrSpinner] while [AstrEventListState.loading]), then one of the states
 /// above under it, [AstrSpace.f8] apart:
 ///
 /// * [AstrEventListState.events] and [AstrEventListState.noNight] draw the
-///   [groups], [AstrSpace.f13] apart, their rows [AstrSpace.f8] apart. A
-///   dated group draws the date column once at its first row and keeps the
-///   rows of the group on one left edge, so the later rows of a date are
-///   aligned under an empty cell of the same width. Where the column of rows
-///   would be narrower than [AstrLayout.w233] (the narrowest column the row
-///   is documented at) the date moves above its group as one line instead,
-///   so the narrow form is never a squeezed name.
-/// * [AstrEventListState.empty] draws [caption] as one muted line.
+///   [groups], [AstrSpace.f13] apart, their rows [AstrSpace.f8] apart. A dated
+///   group is its own card with the date as its subheader.
+/// * [AstrEventListState.empty] draws [caption] as one centred muted line.
 /// * [AstrEventListState.failure] draws [failureWords] as one quiet info pill
 ///   and, only when [onRetry] is given, the small replay [AstrBusyAction]
 ///   beside it. Pressing it is the screen's cue to show the loading state.
@@ -212,6 +213,9 @@ class AstrEventGroup {
 /// `noNight`. Each night's missing weather is the row's own note (Clouds not
 /// included, per row); the list adds nothing for it. A settled state is a live
 /// region, so it is heard once when it appears.
+///
+/// The whole section, header included, sits in one plain glass card, with each
+/// date a card inside it.
 class AstrEventList extends StatelessWidget {
   const AstrEventList({
     super.key,
@@ -250,12 +254,8 @@ class AstrEventList extends StatelessWidget {
   /// The words of an unsupported date, the same as the Moon card's pill.
   static const String unsupportedWords = 'Date not supported';
 
-  // The date goes beside its rows only while the rows keep at least the
-  // narrow column (w233) after the date column (the mark's 55) and its gap.
-  static const double _besideWidth = AstrSize.mark + AstrSpace.f13 + AstrLayout.w233;
-
-  Widget _pill(String words) => Align(
-        alignment: AlignmentDirectional.centerStart,
+  Widget _pill(String words, {bool centred = false}) => Align(
+        alignment: centred ? Alignment.center : AlignmentDirectional.centerStart,
         child: Semantics(
           liveRegion: true,
           child: AstrPill(words, quiet: true, info: true),
@@ -286,53 +286,19 @@ class AstrEventList extends StatelessWidget {
       container: true,
       explicitChildNodes: true,
       label: group.label,
-      child: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) {
-          final bool beside = constraints.maxWidth >= _besideWidth;
-          if (beside) {
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AstrSpace.f13,
-              children: <Widget>[
-                ExcludeSemantics(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: AstrSize.mark),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(group.weekday!, maxLines: 1, softWrap: false, style: AstrText.labelSm),
-                        Text(group.day!, maxLines: 1, softWrap: false, style: AstrText.title),
-                        Text(group.month!, maxLines: 1, softWrap: false, style: AstrText.labelSm),
-                      ],
-                    ),
-                  ),
-                ),
-                Expanded(child: rows),
-              ],
-            );
-          }
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AstrSpace.f8,
-            children: <Widget>[
-              ExcludeSemantics(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  spacing: AstrSpace.f5,
-                  children: <Widget>[
-                    Text(group.weekday!, maxLines: 1, style: AstrText.labelSm),
-                    Text(group.day!, maxLines: 1, style: AstrText.title),
-                    Text(group.month!, maxLines: 1, style: AstrText.labelSm),
-                  ],
-                ),
-              ),
-              rows,
-            ],
-          );
-        },
+      child: AstrGlassCard(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AstrSpace.f8,
+          children: <Widget>[
+            // Heard once, as the region's name.
+            ExcludeSemantics(
+              child: Text(group.label!, textAlign: TextAlign.center, style: AstrText.heading),
+            ),
+            rows,
+          ],
+        ),
       ),
     );
   }
@@ -343,22 +309,27 @@ class AstrEventList extends StatelessWidget {
         state == AstrEventListState.events || state == AstrEventListState.noNight;
     // Not a constructor assert: a list's length cannot be read in a const expression.
     assert(drawsGroups || groups.isEmpty, 'only the events and noNight states draw rows');
-    return Column(
+    return AstrGlassCard(
+        child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AstrSpace.f8,
       children: <Widget>[
         AstrSectionHeader(
           title,
+          large: true,
           trailing: state == AstrEventListState.loading ? const AstrSpinner() : null,
         ),
-        switch (state) {
+        if (state != AstrEventListState.loading && state != AstrEventListState.events) switch (state) {
           AstrEventListState.loading || AstrEventListState.events => const SizedBox.shrink(),
           AstrEventListState.empty => Semantics(
               liveRegion: true,
-              child: Text(caption!, style: AstrText.labelSm),
+              child: Text(caption!,
+                  textAlign: TextAlign.center,
+                  style: AstrText.heading.copyWith(color: AstrRoles.muted)),
             ),
           AstrEventListState.failure => Wrap(
+              alignment: WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: AstrSpace.f13,
               runSpacing: AstrSpace.f8,
@@ -371,8 +342,8 @@ class AstrEventList extends StatelessWidget {
                   AstrBusyAction(label: retryLabel, icon: TablerIcons.rotate, onPressed: onRetry!),
               ],
             ),
-          AstrEventListState.unsupported => _pill(unsupportedWords),
-          AstrEventListState.noNight => _pill(caption!),
+          AstrEventListState.unsupported => _pill(unsupportedWords, centred: true),
+          AstrEventListState.noNight => _pill(caption!, centred: true),
         },
         if (drawsGroups && groups.isNotEmpty)
           Column(
@@ -382,6 +353,6 @@ class AstrEventList extends StatelessWidget {
             children: <Widget>[for (final AstrEventGroup group in groups) _groupOf(group)],
           ),
       ],
-    );
+    ));
   }
 }

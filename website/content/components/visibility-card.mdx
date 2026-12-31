@@ -108,6 +108,13 @@ AstrCardPair(
     "string / String?",
     "Stale or No zone data",
     "Stale: the age. Unavailable: the reason, such as Offline or Timed out."
+  ],
+  [
+    "onClick",
+    "onPressed",
+    "() => void / VoidCallback?",
+    "none",
+    "Makes the whole card pressable; on Home it opens the Atmospherics sheet, as Explore does. Pressed squeezes to ninety-seven percent and lights the edge in the accent; hover lifts and lights it; focus shows the ring; reduced motion keeps only the edge. It never glows. Omitted, the card is plain. A Retry keeps its own press."
   ]
 ]}
 />
@@ -168,6 +175,12 @@ AstrCardPair(
 
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes, or that nothing moves.">
 
-<DocTiming none="The Visibility card does not move. It is plain glass and carries no glow and no motion of its own, and its rating bars are static. Its loading state shows the [Spinner](/components/spinner), which has its own timing." />
+<DocTiming
+  note="The card is plain glass and carries no glow, and its rating bars are static. It moves only when it is pressable. Its loading state shows the [Spinner](/components/spinner), which has its own timing."
+  rows={[
+    { moves: "A pressable card squeezes when pressed and lifts on hover", step: "f13", curve: "orbit-out" },
+  ]}
+  reduced="Reduced motion removes the lift and the squeeze and keeps the lit edge."
+/>
 
 </DocSection>

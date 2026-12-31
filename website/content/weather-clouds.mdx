@@ -33,9 +33,10 @@ One request returns an hourly series for 11 past days and 12 forecast days in th
   head={["Quantity", "Open-Meteo variable", "Unit", "Used for"]}
   rows={[
     ["Air temperature at 2 m", "`temperature_2m`", "°C", "temperature, and the seeing estimate"],
-    ["Relative humidity at 2 m", "`relative_humidity_2m`", "%", "humidity, and the seeing estimate"],
+    ["Relative humidity at 2 m", "`relative_humidity_2m`", "%", "humidity"],
     ["Total cloud cover", "`cloud_cover`", "% of sky", "cloud cover"],
     ["Wind speed at 10 m", "`wind_speed_10m`", "km/h", "wind, and the seeing estimate"],
+    ["Wind speed at 250 hPa, about 10 km up", "`wind_speed_250hPa`", "km/h", "the jet stream column of the hourly rows, and the seeing estimate; an hour without it is kept"],
     ["Weather code", "`weather_code`", "WMO code", "weather icon"],
   ]}
 />
@@ -81,25 +82,27 @@ Age alone withholds nothing. No scientific limit on how old a forecast hour may 
 
 <DocSection id="seeing" title="Seeing">
 
-Seeing is how much the air blurs a star's image, which matters for planets and double stars. The true Pickering scale is an observer's judgement of a star's diffraction pattern through a telescope. The app does not have that, so it uses a **proxy** built from ground weather and labels it with the Pickering name.
+Seeing is how much the air blurs a star's image, which matters for planets and double stars. The true Pickering scale is an observer's judgement of a star's diffraction pattern through a telescope. The app does not have that, so it uses a **proxy** built from forecast weather and labels it with the Pickering name. For each hour:
 
 $$
-\text{score} = 10 - p_T - p_w + b_h, \qquad \text{clamped to } 1\ldots 10
+\text{score} = 10 - p_T - p_w - p_u, \qquad \text{clamped to } 1\ldots 10
 $$
 
 <DocTable
   head={["Symbol", "Meaning", "Rule"]}
   rows={[
-    ["$p_T$", "penalty for the temperature range $\\Delta T$ over the next 3 hours", "2 if $\\Delta T > 5\\,^\\circ\\text{C}$, 1 if $\\Delta T > 3\\,^\\circ\\text{C}$"],
-    ["$p_w$", "penalty for the wind speed $w$ now", "3 if $w > 30$ km/h, 2 if $w > 20$, 1 if $w > 10$"],
-    ["$b_h$", "bonus for stable humid air", "1 if humidity is over 70% and $\\Delta T < 3\\,^\\circ\\text{C}$"],
+    ["$p_T$", "penalty for the temperature range $\\Delta T$ of the hour and the two before it", "2 if $\\Delta T > 5\\,^\\circ\\text{C}$, 1 if $\\Delta T > 3\\,^\\circ\\text{C}$"],
+    ["$p_w$", "penalty for the ground wind speed $w$ in the hour", "3 if $w > 30$ km/h, 2 if $w > 20$, 1 if $w > 10$"],
+    ["$p_u$", "penalty for the wind speed $u$ at 250 hPa, near the jet stream, in the hour", "4 if $u > 180$ km/h, 3 if $u > 140$, 2 if $u > 100$, 1 if $u > 60$"],
     ["score", "the result, 1 to 10, and its label", "9 to 10 Excellent, 7 to 8 Good, 5 to 6 Fair, 3 to 4 Poor, 1 to 2 Extremely Poor"],
   ]}
 />
 
-In the hourly rows of the Atmospherics sheet the seeing word is tinted by these label bands: a score of 9 to 10 and 7 to 8 aurora green, 5 to 6 sodium airglow, 1 to 4 oxygen airglow. The score's word always stays as text, so a tint never carries the meaning alone. The tints are the owner's accepted proposal; oxygen airglow is also the colour of errors, an open question for the owner.
+When the forecast has no wind at 250 hPa for an hour, the score is at most 8, so Excellent is never claimed from ground weather alone. A missing hour is left out of the temperature range and is never replaced by an older one.
 
-This is a heuristic, not a measurement, and its thresholds are not validated against observations (**unverified**). The physics suggests a better proxy: turbulence in the free atmosphere follows the wind shear near the jet stream (200 to 300 hPa), and the lowest kilometre follows heat flux from the ground (SPIE, "Using meteorological forecasts to predict astronomical seeing"). Open-Meteo provides wind at 250 and 300 hPa and the boundary-layer height. A replacement built on those is a **proposal**, to be compared against an independent seeing source before it ships.
+In the hourly rows of the Atmospherics sheet the seeing word is tinted by these label bands: a score of 9 to 10 and 7 to 8 aurora green, 5 to 6 sodium airglow, 1 to 4 oxygen airglow. An hour whose cloud is above the sky model's usable limit, the same cut-off that tints its cloud value oxygen airglow, shows -- instead of a word: steady air is no use behind solid cloud. The score itself never includes cloud. The score's word always stays as text, so a tint never carries the meaning alone. The tints are the owner's accepted proposal; oxygen airglow is also the colour of errors, an open question for the owner.
+
+This is a heuristic, not a measurement. Its thresholds, including those for the upper wind, are a **proposal** and are not validated against observations or an independent seeing source (**unverified**). The upper wind is there because turbulence in the free atmosphere follows the wind shear near the jet stream (200 to 300 hPa), and the lowest kilometre follows heat flux from the ground (SPIE, "Using meteorological forecasts to predict astronomical seeing"). The wind speed at one level stands in for that shear, and the heat flux is not modelled: Open-Meteo also provides the boundary-layer height, which the app does not use.
 
 </DocSection>
 
@@ -150,7 +153,7 @@ The unit strings are checked exactly. A different or absent unit rejects that fi
   rows={[
     ["Cloud cover by height", "`cloud_cover_low`, `_mid`, `_high`", "low under 3 km, mid 3 to 8 km, high above 8 km", "telling thin high cirrus from thick low cloud"],
     ["Visibility", "`visibility`", "horizontal viewing distance in metres, affected by low cloud, humidity and aerosols", "transparency"],
-    ["Wind near the jet stream", "`wind_speed_250hpa`, `wind_speed_300hpa`", "wind speed at those pressure levels", "seeing"],
+    ["Wind at 300 hPa", "`wind_speed_300hPa`", "wind speed at that pressure level", "seeing"],
     ["Boundary layer depth", "`boundary_layer_height`", "depth of the turbulent layer next to the ground", "seeing"],
     ["Precipitable water", "`total_column_integrated_water_vapour`", "water vapour in the whole column of air", "transparency"],
     ["Dust", "`dust` (Air Quality API)", "airborne mineral dust such as Saharan dust. The aerosol optical depth, which the app does fetch, is described under [Air quality](#air-quality)", "extinction, by naming the kind of aerosol"],

@@ -12,7 +12,7 @@ The startup composition, the screen that plays the brand introduction and hands 
 <DocSection id="implementation" title="Implementation" description="The React tab is this site's own component, the same source that draws the preview, styled by the CSS below it. The Flutter tab is the Dart a screen builds it with, from the app's tokens.">
 <CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_screen.dart" symbols={["AstrScreen", "AstrScreenHeader", "AstrSectionHeader"]} />}>
 <ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppScreen", "AppScreenHeader", "AppSectionHeader"]} />
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-screen", ".app-screen-body", ".app-screen-header", ".app-section-header"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-screen", ".app-screen-body", ".app-screen-header", ".app-section-header", ".app-section-header.is-large", ".app-section-header.is-large h4"]} />
 </CodeTabs>
 
 The screen header has 34 above it, under the top bar, and 21 below it before the body, so the title has room on both sides. A tab screen (Objects, Forecast, Settings) lets its header scroll away with the body (`scrollHeader: true`), so the content gets the room once you scroll; a strip such as the Objects category chips can be `pinned`: it scrolls up with the header, then stays at the top on the page ground, 13 above and below it, and the list starts 8 under it. A pushed screen keeps its header fixed so Back stays in reach. The screen header centres its title, and any subtitle, on the screen. The back tile sits at the start and the actions at the end, and both sides reserve the same width, so a back tile alone does not push the title off centre. Every header control is a 34 tile in a 55 hit area; the tile's visible edge sits on the body's 21 margin, so the cards under the header and the controls in it share one left and right edge, and the extra hit area reaches into the gutter (owner decision, 6 December 2026). Flutter puts the header below the safe inset and leaves the body under the navigation bar. A scrolling body uses `AstrScreen.scrollPadding(context)`. Set `underNavBar: false` on that helper for screens outside the shell. The browser example sits inside the documentation and does not simulate device safe areas or pull-to-refresh.
@@ -22,7 +22,7 @@ The screen header has 34 above it, under the top bar, and 21 below it before the
   ["AstrScreen", "background, underNavBar, onRefresh", "Optional sky backdrop, shell flag and real asynchronous refresh callback."],
   ["AstrScreen.scrollPadding", "context, underNavBar = true", "21 sides/top; nav height plus 55 and bottom inset, or 34 plus inset."],
   ["AppScreenHeader / AstrScreenHeader", "title, subtitle, onBack, actions; wrapTitle (Flutter)", "Title and optional subtitle/back/action controls. Flutter also takes backIcon and backLabel. The web title always wraps. Flutter shows two lines with an ellipsis unless wrapTitle is set, which shows every line and breaks inside a word that is wider than the space beside the back tile; the ISS details route sets it so the station's name is never cut at large text."],
-  ["AppSectionHeader / AstrSectionHeader", "label, trailing; wrap (Flutter)", "Small semantic heading with an optional trailing control. The web heading always wraps. Flutter keeps one line with an ellipsis unless wrap is set, which shows every line; the ISS tracking sections set it so no heading is cut at large text."],
+  ["AppSectionHeader / AstrSectionHeader", "label, trailing, large; wrap (Flutter)", "Small semantic heading with an optional trailing control. Large is centred at type step 1, for the heading of a section of its own, such as Upcoming events; the trailing control never moves it. The web heading always wraps. Flutter keeps one line with an ellipsis unless wrap is set, which shows every line; the ISS tracking sections set it so no heading is cut at large text."],
 ]} /></DocSection>
 <DocSection id="tokens" title="Design tokens" description="The frame and its headers take these tokens. The startup's tokens are on the Startup page."><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
   ["Ground", "--color-space-grey-950", "AstrColors.spaceGrey[950]", "Home and rebuilt screens"],
@@ -30,7 +30,7 @@ The screen header has 34 above it, under the top bar, and 21 below it before the
   ["Header padding/gap", "--spacing-f34 top, --spacing-f21 bottom, --spacing-f8 gap", "AstrSpace.f34, f21, f8", "Pushed and tab screen headers"],
   ["Pinned strip", "--spacing-f13 above and below, --spacing-f8 to the list", "AstrSpace.f13, f8", "Objects category chips"],
   ["Header side inset", "--spacing-f21 less half of (--spacing-f55 - --spacing-f34)", "AstrSpace.f21 - (AstrSize.touchTarget - AstrSpace.f34) / 2", "Puts the 34 header tiles on the 21 body margin"],
-  ["Title and section type", "--text-s3; --text-s-2", "AstrText.display(3), labelSm", "Screens and sheet sections"],
+  ["Title and section type", "--text-s3; --text-s-2, or --text-s1 when large", "AstrText.display(3), labelSm, or title when large", "Screens and sheet sections"],
 ]} /></DocSection>
 
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">

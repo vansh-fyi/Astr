@@ -1,6 +1,6 @@
 export const meta = {
   title: "Event list", group: "Components",
-  description: "The events section shared by Home's Events of today and Forecast's Upcoming events: the section header, the event rows under it, one date column per date group, and six states that never share words: loading, events, empty, failure, unsupported and no night.",
+  description: "The events section shared by Home's Events of today and Forecast's Upcoming events: the section header, the event rows under it, one card per date, and six states that never share words: loading, events, empty, failure, unsupported and no night.",
   sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
 };
 
@@ -9,11 +9,11 @@ export const meta = {
 <DocSection id="implementation" title="Implementation">
 <CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_event.dart" symbols={["AstrEventListState", "AstrEventGroup", "AstrEventList"]} />}>
 <ReactExcerpt file="src/components/app/app-event.tsx" symbols={["AppEventList"]} />
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-event-list", ".app-event-groups", ".app-event-group", ".app-event-group.is-dated", ".app-event-rows", ".app-event-date", ".app-event-status", ".app-event-pill"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-event-list", ".app-event-groups", ".app-event-group", ".app-event-rows", ".app-event-date", ".app-event-status", ".app-event-pill"]} />
 </CodeTabs>
 Every event, date, time and window in the previews is made up to show the layout. Nothing is observed: no ephemeris, forecast or place is behind a row and no event is being judged. The list draws what the screen gives it. The screen builds the rows (each an [Event row](/components/event-row)), words the dates and the captions, and decides which of the six states the section is in; the list never computes, compares, sorts or rounds anything, and it holds no event data of its own.
 
-The list is the [Section header](/components/screen) named by the screen, such as Events of today or Upcoming events, with the event rows under it, 8 apart. While it loads, the header's trailing slot holds the [Spinner](/components/spinner). There is no outer card, no count and no See all: the rows are the cards. Home shows one flat group, the selected night's events in time order, with no date column. Forecast shows the seven nights after the selected night as date groups in date order, 13 apart, each with its date column. Home and Forecast are the same component, so a state reads the same on both.
+The list is the large, centred [Section header](/components/screen) named by the screen, such as Events of today or Upcoming events, with the event rows under it, 8 apart. While it loads, the header's trailing slot holds the [Spinner](/components/spinner). The whole section, header included, sits in one plain glass card, the surface of the [conditions card](/components/conditions-card), with the rows inside it. On Forecast each date is a card inside it. There is no count and no See all. Home shows one flat group, the selected night's events in time order, with no date. Forecast shows the seven nights after the selected night as date groups in date order, 13 apart, each a card with its date as the subheader. Home and Forecast are the same component, so a state reads the same on both.
 
 The six states are separate, and each has its own words so that one is never mistaken for another. An outage is never worded as an empty period, and a night with no darkness is never worded as an unsupported date.
 
@@ -32,13 +32,13 @@ Rows only appear in the events and no-night states, and a list given rows in any
 
 A night with no usable weather keeps its clear-sky tags, and each row carries its own note, Clouds not included, exactly as the Objects rows do (the owner chose the per-row note, OPEN 8). The list adds no section pill for it and no word of its own, so a date with weather and a date without it sit in the same list and each row says what it knows. A rateable event that is blocked entirely by cloud still shows Too cloudy from its row, distinct from Not visible and from weather being missing.
 
-The date column belongs to the date group. It shows the weekday, the day number and the month once, at the first row of the group, and the group's other rows sit under an empty cell of the same width, so every row of a group keeps one left edge. One event or many reads the same. The weekday and month are the label step in the muted role and the day number is the title step. The caller words the date in the observer's local calendar and sets its case; the column draws it as given and never changes case. Proposal, for the owner's OPEN 10, which the owner answered as the default (this page authors the column's width, letter case and narrow form, as a design choice and not a measurement): the column is at least 55 wide (the mark's width), grows if the text needs more so a word is never wrapped or cut, and the words are in sentence case such as Thu 14 Jan, because the design system sets no label in capitals. The reference's capitals are not used.
+The date is the subheader of its card. It shows the full date once, centred over the group's rows, such as Thursday 14 January, and one event or many reads the same. The caller words it in the observer's local calendar and in sentence case, because the design system sets no label in capitals; the card draws it as given. This is the owner's decision of 31 December 2026 and replaces the Proposal of OPEN 10, a date column beside the rows that moved above them where the group was under 301 wide.
 
-Each date group is one labelled region named by its full date, such as Thursday 14 January. A screen reader hears the date once, as the region's name, and not at every row: the column's own words are drawn and hidden from assistive technology. A flat group with no date has no region, since the section header already names it.
+Each date group is one labelled region named by its full date, such as Thursday 14 January. A screen reader hears the date once, as the region's name, and not at every row: the subheader's own words are drawn and hidden from assistive technology. A flat group with no date has no region, since the section header already names it.
 
-The narrow form follows the arithmetic. The column (55) and its gap (13) leave very little for a name on a narrow phone, so the list only puts the date beside its rows while the rows keep at least 233, the narrow column the [Event row](/components/event-row) is documented at, which is under 301 wide for the whole group. Under that width the date moves above its group as one line, the weekday, the day number and the month side by side, and the rows take the full width. Proposal, for the owner's OPEN 10, answered as the default: acceptance is judged at 320 logical pixels, which is the stacked form, and at a wider phone for the side-by-side form. Large text grows the column and the rows and never scrolls sideways.
+There is one form at every width: the rows always take the full width of the card, so nothing changes at 320 logical pixels. Large text grows the subheader and the rows and never scrolls sideways.
 
-On Forecast each row's window words count local days from the selected night, so the rows of the first date, the night after the selected one, read `from 21:40 tomorrow` and a later date reads `in 3 days`; the date column beside them gives the calendar date and the words give the distance from the selected night. These are the words of the Objects rows, built by the same projection Home uses, and the list adds none of its own. Rows are the [Event row](/components/event-row), so a Moon phase or an equinox or solstice row carries the map button for the Moon or the Sun.
+On Forecast each row's window words count local days from the selected night, so the rows of the first date, the night after the selected one, read `from 21:40 tomorrow` and a later date reads `in 3 days`; the subheader over them gives the calendar date and the words give the distance from the selected night. These are the words of the Objects rows, built by the same projection Home uses, and the list adds none of its own. Rows are the [Event row](/components/event-row). No row offers a map, on Home or on Forecast (the owner's decision of 31 December 2026): the visibility tag stands at the end of the row.
 
 The events listed are those of the registered finders: Moon phases, seasons, oppositions, greatest elongations, conjunctions, lunar eclipses and solar eclipses. **Meteor showers are not offered**: no table ships because its source is not cleared for redistribution (owner gate D-03), so no night lists a shower and the declared coverage does not claim the type.
 
@@ -51,22 +51,20 @@ On Forecast a failure belongs to one date and never hides another: that date's g
   ["caption", "caption", "The caption line of the empty state, or the pill words of the no-night state. Required for those two states; the screen words it."],
   ["onRetry", "onRetry", "Called by the Retry of the failure state. Omitted when the failure cannot recover, so no Retry is drawn."],
   ["retryLabel = Retry", "retryLabel = 'Retry'", "The Retry's accessible name."],
-  ["group.label, weekday, day, month", "label, weekday, day, month", "The full date that names the region and the three words of the date column, given together or not at all. A group with none is the flat Home group."],
+  ["group.label", "label", "The full date: the card's subheader and the region's name. A group with none is the flat Home group."],
   ["group.rows", "rows", "The event rows of the date, in time order (each an Event row). Empty for an unsupported date."],
   ["group.note", "note", "One quiet info pill before the rows, such as the Forecast no-night words for that date."],
   ["group.unsupported", "unsupported", "The date is not supported: the pill Date not supported replaces the rows."],
 ]} /></DocSection>
 <DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
-  ["Section header", ".app-section-header (type step -2, muted)", "AstrSectionHeader", "Home, Events of today; Forecast, Upcoming events"],
+  ["Outer card", ".app-card: sheen, fill, --hair-strong edge, --radius-f21, --spacing-f13 padding, no glow", "AstrGlassCard (AstrRadius.f21, AstrSpace.f13)", "Home, Events of today; Forecast, Upcoming events"],
+  ["Section header", ".app-section-header.is-large (--text-s1)", "AstrSectionHeader(large: true), AstrText.title", "Home, Events of today; Forecast, Upcoming events"],
   ["Loading spinner", ".app-spinner in the header's trailing slot", "AstrSpinner", "Home, Events of today; Forecast, Upcoming events"],
   ["Gap between header and content, and between rows", "--spacing-f8", "AstrSpace.f8", "Home, Events of today; Forecast, Upcoming events"],
-  ["Gap between date groups, and between the date column and its rows", "--spacing-f13", "AstrSpace.f13", "Forecast, Upcoming events (one date column per date group)"],
-  ["Date column width", ".app-event-date, at least --spacing-f55", "AstrSize.mark (55) as the least width", "Forecast, Upcoming events (one date column per date group)"],
-  ["Weekday and month", ".app-label-sm", "AstrText.labelSm", "Forecast, Upcoming events (one date column per date group)"],
-  ["Day number", ".app-title", "AstrText.title", "Forecast, Upcoming events (one date column per date group)"],
-  ["Narrow form: date above the group", "container width under 301, the column (55), its gap (13) and the narrow column (233)", "AstrSize.mark plus AstrSpace.f13 plus AstrLayout.w233", "Forecast, Upcoming events (one date column per date group)"],
-  ["Gap in the stacked date line", "--spacing-f5", "AstrSpace.f5", "Forecast, Upcoming events (one date column per date group)"],
-  ["Caption of an empty period", ".app-label-sm", "AstrText.labelSm", "Home, Events of today; Forecast, Upcoming events"],
+  ["Gap between date cards", "--spacing-f13", "AstrSpace.f13", "Forecast, Upcoming events (one card per date)"],
+  ["Date card", ".app-card", "AstrGlassCard", "Forecast, Upcoming events (one card per date)"],
+  ["Date subheader", ".app-heading, centred", "AstrText.heading", "Forecast, Upcoming events (one card per date)"],
+  ["Caption of an empty period", ".app-heading, muted and centred", "AstrText.heading in AstrRoles.muted", "Home, Events of today; Forecast, Upcoming events"],
   ["Failure, unsupported and no-night pill", "the quiet info pill", "AstrPill(quiet: true, info: true)", "Home, Events of today; Forecast, Upcoming events"],
   ["Retry", "the small replay tile in a 55 hit area", "AstrBusyAction with TablerIcons.rotate", "The Atmospherics graph and the moon card use the same Retry; Forecast, Upcoming events, under the pill of a date that can recover"],
   ["The row", "the Event row", "AstrEventRow", "Home, Events of today; Forecast, Upcoming events"],
@@ -81,7 +79,7 @@ On Forecast a failure belongs to one date and never hides another: that date's g
     { moves: "Hover lift and press squeeze of a row's map button, and their release", step: "f13", curve: "orbit-out" },
     { moves: "Glow of a row's map button on hover and press", step: "f21", curve: "orbit-out" },
   ]}
-  reduced="Reduced motion removes the map button's lift and squeeze and keeps its glow, and stills the spinner. The rows, the date column and the pills never move."
+  reduced="Reduced motion removes the map button's lift and squeeze and keeps its glow, and stills the spinner. The rows, the date cards and the pills never move."
 />
 
 A state replaces the one before it in place and never animates in, so nothing moves under a finger.

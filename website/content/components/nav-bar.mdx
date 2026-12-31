@@ -214,14 +214,14 @@ AstrTopBar(
   ],
   [
     "Date button",
-    "a fixed --spacing-f55 wide, one scale below the earlier --spacing-f89, with --spacing-f5 side padding (snug) so the date still fits; the stepper never shifts as the date changes",
-    "AstrSpace.f55, AstrGlassButton(snug: true, rounded: true)",
+    "at least --spacing-f55 plus --spacing-f13 wide (68), with --spacing-f5 side padding (snug), so the longest date shows whole and the stepper does not shift as the date changes. A date is never cut: at large text the button widens, and in the app the group scales down to its flank",
+    "AstrSpace.f55 + AstrSpace.f13 as the least width, AstrGlassButton(snug: true, rounded: true)",
     "same, through AstrTopBar"
   ],
   [
     "Group width",
-    "one custom property: --spacing-f34 twice, plus --spacing-f55, plus --spacing-f3 twice (129); the gap inside the group is --spacing-f3, one step below the earlier --spacing-f5",
-    "AstrSize.controlCompact * 2 + AstrSpace.f55 + AstrSpace.f3 * 2, as a private const in astr_nav.dart",
+    "one custom property: --spacing-f34 twice, plus --spacing-f55 and --spacing-f13, plus --spacing-f3 twice (142); the gap inside the group is --spacing-f3, one step below the earlier --spacing-f5",
+    "AstrSize.controlCompact * 2 + AstrSpace.f55 + AstrSpace.f13 + AstrSpace.f3 * 2, as a private const in astr_nav.dart",
     "same, through AstrTopBar"
   ],
   [

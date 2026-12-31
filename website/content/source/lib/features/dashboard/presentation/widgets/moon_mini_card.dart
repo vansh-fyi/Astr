@@ -1,18 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_widgets.dart';
 import '../../../../core/providers/observer_input_provider.dart';
+import '../../../astronomy/domain/entities/celestial_body.dart';
 import '../../../astronomy/domain/entities/moon_phase_info.dart';
 import '../../../astronomy/domain/repositories/i_astro_engine.dart';
 import '../providers/home_facts_provider.dart';
+import 'celestial_detail_sheet.dart';
 
 /// Home's moon card: maps the calculated moon phase to the documented
 /// [AstrMoonCard]. The phase is keyed by the selected hour only
 /// (`moonPhaseStateProvider`), so a new place keeps it and a new date shows
 /// loading at once. While it is calculated or after it failed, no moon is
-/// drawn. Not pressable: cards cannot glow; Moon details open from highlights
-/// and Objects.
+/// drawn. A press opens the Moon's [CelestialDetailSheet], as its highlight did.
 ///
 /// The phase is geocentric, so it never waits for the place's typed rise and
 /// set times or its observer height: an unsupported, indeterminate or failed
@@ -38,7 +42,9 @@ class MoonMiniCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final MoonPhaseInfo? phase = moon.value;
     if (phase == null) {
-      if (moon.isLoading) return const AstrMoonCard(angle: 0, state: AstrDataState.loading);
+      if (moon.isLoading) {
+        return AstrMoonCard(angle: 0, state: AstrDataState.loading, onPressed: () => _open(context, null));
+      }
       // A same-key Retry keeps the settled failure and its pill; the reload
       // is the busy state, so the Retry stays in place, disabled, until the
       // reply.
@@ -51,10 +57,21 @@ class MoonMiniCard extends ConsumerWidget {
         spoken: why.spoken,
         onRetry: retryable ? () => retryPhase(ref) : null,
         retryBusy: retryable && ref.watch(moonPhaseResultProvider).isLoading,
+        onPressed: () => _open(context, null),
       );
     }
-    return AstrMoonCard(angle: phase.phaseAngle, illumination: phase.illumination);
+    return AstrMoonCard(
+        angle: phase.phaseAngle, illumination: phase.illumination, onPressed: () => _open(context, phase));
   }
+
+  /// The Moon's sheet, under its phase name when that is known.
+  static void _open(BuildContext context, MoonPhaseInfo? phase) => unawaited(showAstrSheet<void>(
+      context: context,
+      builder: (_) => CelestialDetailSheet(
+          objectId: CelestialBody.moon.name,
+          title: CelestialBody.moon.displayName,
+          showTrivia: false,
+          subtitle: phase == null ? null : AstrMoonCard.phase(phase.phaseAngle).label)));
 
   /// Why the phase is missing, in the card's pill: short words, and what a
   /// screen reader hears in full. A date outside the qualified range (D-03,

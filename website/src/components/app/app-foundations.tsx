@@ -77,8 +77,9 @@ export function AppScreenHeader({ title, subtitle, onBack, actions }: { title: s
   </header>;
 }
 
-export function AppSectionHeader({ label, trailing }: { label: string; trailing?: ReactNode }) {
-  return <div className="app-section-header"><h4>{label}</h4>{trailing}</div>;
+/** `large` is centred at the title step, for the heading of a card that is a section of its own; `trailing` sits at the end and never moves it. */
+export function AppSectionHeader({ label, trailing, large = false }: { label: string; trailing?: ReactNode; large?: boolean }) {
+  return <div className={`app-section-header${large ? " is-large" : ""}`}><h4>{label}</h4>{trailing}</div>;
 }
 
 /** The fields of the visibility slot of a list row (see RowVisibilityTag). */
@@ -88,14 +89,15 @@ export type RowVisibility = { label: string; window?: string; note?: string; qui
  * List row. A selected row is marked by the tone edge and wash and reported as selected (aria-pressed); `selectedLabel` is an optional pill, none by default.
  * The title shows up to `titleMaxLines` lines, one by default; null shows every line, for a name that must never be cut (an event name).
  * The subtitle shows up to `subtitleMaxLines` lines, two by default; null shows every line, for a sentence that must never be cut at large text.
+ * `text` is how large the words are: the detail (the subtitle, and the window and note of the slot) is one step up when medium.
  * `spokenSubtitle` is heard in place of the subtitle, for units and compass points in full.
  * `leading` is a mark at the start in place of `glyph`, held in a 55 square (a decorative round icon tile, as the event row draws); `glyph` wins when both are given.
  * `visibility` is the optional visibility slot under the identity (see RowVisibilityTag): one tag pill and a separate local window on a line as wide as the row, indented past the glyph, so the row keeps its trailing magnitude and chevron without narrowing it.
  * A defined `expanded` makes the row a disclosure: it reports aria-expanded, draws its own chevron, shows the whole subtitle, and is
  * named `label` with its own words as the description. `detailsId` names the element it controls while that element is drawn.
  */
-export function AppListRow({ title, titleMaxLines = 1, subtitle, subtitleMaxLines = 2, spokenSubtitle, visibility, glyph, leading, trailing, selected, selectedLabel, disabled, tone = "deep-space", expanded, label, detailsId, onClick }: {
-  title: string; titleMaxLines?: number | null; subtitle?: string; subtitleMaxLines?: number | null; spokenSubtitle?: string; visibility?: RowVisibility; glyph?: GlyphName; leading?: ReactNode; trailing?: ReactNode; selected?: boolean; selectedLabel?: string; disabled?: boolean; tone?: Tone; expanded?: boolean; label?: string; detailsId?: string; onClick?: () => void;
+export function AppListRow({ title, titleMaxLines = 1, subtitle, subtitleMaxLines = 2, spokenSubtitle, visibility, glyph, leading, trailing, selected, selectedLabel, disabled, tone = "deep-space", expanded, label, detailsId, text = "regular", onClick }: {
+  text?: "regular" | "medium"; title: string; titleMaxLines?: number | null; subtitle?: string; subtitleMaxLines?: number | null; spokenSubtitle?: string; visibility?: RowVisibility; glyph?: GlyphName; leading?: ReactNode; trailing?: ReactNode; selected?: boolean; selectedLabel?: string; disabled?: boolean; tone?: Tone; expanded?: boolean; label?: string; detailsId?: string; onClick?: () => void;
 }) {
   const copyId = useId();
   const disclosure = expanded !== undefined;
@@ -110,7 +112,7 @@ export function AppListRow({ title, titleMaxLines = 1, subtitle, subtitleMaxLine
   // A --:-- in the title moves to the next line whole, never split at its hyphens.
   const heading = title.split("--:--").flatMap((part, index) => index ? [<span key={index} className="app-nowrap">--:--</span>, part] : [part]);
   const body = <>{glyph ? <span className="app-row-mark"><Glyph name={glyph} /></span> : leading && <span className="app-row-lead">{leading}</span>}<span id={copyId} className="app-row-copy"><span className={headingClass} style={headingStyle}>{heading}</span>{subtitle && <span className={subtitleClass} style={subtitleStyle}>{words}</span>}</span>{end && <span className="app-row-end">{trailing}{selected && selectedLabel && <AppPill text={selectedLabel} />}{disclosure && <Glyph name={expanded ? "chevron-up" : "chevron-down"} />}</span>}{visibility && <RowVisibilityTag {...visibility} indented={Boolean(glyph || leading)} />}</>;
-  const rowClass = visibility ? "app-list-row has-visibility" : "app-list-row";
+  const rowClass = `app-list-row${visibility ? " has-visibility" : ""}${text === "regular" ? "" : ` is-text-${text}`}`;
   return onClick
     ? <AppPressable className={rowClass} tone={tone} aria-pressed={selected} aria-expanded={expanded} aria-controls={detailsId} aria-label={label} aria-describedby={label ? copyId : undefined} disabled={disabled} onClick={onClick}>{body}</AppPressable>
     : <div className={`app-ui ${rowClass}`} style={{ ["--tone" as string]: `var(--color-${TONE_STOP[tone]})` }} data-selected={selected || undefined} aria-disabled={disabled || undefined}>{body}</div>;
@@ -186,15 +188,15 @@ export function AppReadoutGrid({ children }: { children: ReactNode }) {
   return <div className="app-ui app-readout-grid">{children}</div>;
 }
 
-/** One hourly row. `cloudTone` and `seeingTone` tint those two values (the web names a tone where Flutter passes a colour); absent keeps the text colour. */
-export type AppHour = { time: string; cloud: string; temperature: string; wind: string; seeing: string; cloudTone?: Tone; seeingTone?: Tone; now?: boolean };
+/** One hourly row. `jetStream` is the wind about 10 km up, `--` when absent. `cloudTone`, `jetStreamTone` and `seeingTone` tint those three values (the web names a tone where Flutter passes a colour); absent keeps the text colour. */
+export type AppHour = { time: string; cloud: string; temperature: string; wind: string; jetStream?: string; seeing: string; cloudTone?: Tone; jetStreamTone?: Tone; seeingTone?: Tone; now?: boolean };
 
 const tint = (tone?: Tone) => tone ? { className: "is-tinted", style: { ["--tone" as string]: `var(--color-${TONE_STOP[tone]})` } } : {};
 
 export function AppHourlyList({ title, note, hours }: { title: string; note?: string; hours: AppHour[] }) {
   return <div className="app-ui app-hourly-list"><div className="app-hourly-head"><AppSectionHeader label={title} />{note && <p className="app-label-sm">{note}</p>}</div>
-    <table aria-label={title}><thead><tr>{["Time", "Cloud", "Temp.", "Wind", "Seeing"].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead><tbody>
-      {hours.length ? hours.map((hour, index) => <tr key={`${hour.time}-${index}`} aria-current={hour.now ? "time" : undefined}><th scope="row">{hour.time}</th><td {...tint(hour.cloudTone)}>{hour.cloud}</td><td>{hour.temperature}</td><td>{hour.wind}</td><td {...tint(hour.seeingTone)}>{hour.seeing}</td></tr>) : <tr><td colSpan={5}>No hourly forecast</td></tr>}
+    <table aria-label={title}><thead><tr>{["Time", "Cloud", "Temp.", "Wind", "Jet stream", "Seeing"].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead><tbody>
+      {hours.length ? hours.map((hour, index) => <tr key={`${hour.time}-${index}`} aria-current={hour.now ? "time" : undefined}><th scope="row">{hour.time}</th><td {...tint(hour.cloudTone)}>{hour.cloud}</td><td>{hour.temperature}</td><td>{hour.wind}</td><td {...tint(hour.jetStreamTone)}>{hour.jetStream ?? "--"}</td><td {...tint(hour.seeingTone)}>{hour.seeing}</td></tr>) : <tr><td colSpan={6}>No hourly forecast</td></tr>}
     </tbody></table>
   </div>;
 }

@@ -87,7 +87,7 @@ function AppCloudAqiFoot({ aqi }: { aqi: AppCloudAqi }) {
  * In the error state Retry is drawn only when `onRetry` is supplied: without a callback the message stands alone.
  * `aqi` adds the air-quality foot under the track, leading-aligned, in its own states; without it the bar is unchanged.
  */
-export function AppCloudBar({ value, state = "data", message, onRetry, compact = false, aqi }: {
+export function AppCloudBar({ value, state = "data", message, onRetry, compact = false, aqi, onClick }: {
   value: number | null;
   state?: "data" | "loading" | "error";
   message?: string;
@@ -96,11 +96,15 @@ export function AppCloudBar({ value, state = "data", message, onRetry, compact =
   compact?: boolean;
   /** The US AQI foot (`AstrCloudAqi`). It reads the same in every cloud state; the cloud percentage and track keep their meaning. */
   aqi?: AppCloudAqi;
+  /** Makes the whole bar pressable, with its pressed state. A Retry keeps its own press. */
+  onClick?: () => void;
 }) {
+  const labelId = useId();
   return (
-    <div className={`app-ui app-cloudbar${compact ? " is-compact" : ""}`}>
+    <div className={`app-ui app-cloudbar${compact ? " is-compact" : ""}${onClick ? " is-pressable" : ""}`}>
+      {onClick && <CardPress labelledBy={labelId} onClick={onClick} />}
       <div className="app-cloudbar-head">
-        <span className="app-label-md">Cloud Cover</span>
+        <span id={labelId} className="app-label-md">Cloud Cover</span>
         {state === "loading" || (state === "data" && value === null) ? <AppSpinner /> : state === "error" ? (
           <span className="app-cloudbar-problem">
             <span className="app-cloudbar-message"><Glyph name="info-circle" /><span className="app-cloudbar-error">{compact ? "Unavailable" : message ?? "Weather unavailable"}</span></span>
@@ -116,6 +120,14 @@ export function AppCloudBar({ value, state = "data", message, onRetry, compact =
       {aqi && <AppCloudAqiFoot aqi={aqi} />}
     </div>
   );
+}
+
+/**
+ * The press of a whole card or panel (`.is-pressable`): one button over the card, named by the card's own label, so a Retry inside stays
+ * its own control. A card never glows: a press squeezes it and lights its edge in the accent.
+ */
+function CardPress({ labelledBy, onClick }: { labelledBy: string; onClick: () => void }) {
+  return <button type="button" className="app-card-press" aria-labelledby={labelledBy} onClick={onClick} />;
 }
 
 /** Sky type label as the visibility card words it. */
@@ -137,19 +149,24 @@ export function AppVisibilityCard({
   mpsas,
   state = "data",
   note,
+  onClick,
 }: {
   zone: number;
   mpsas: number;
   state?: AppDataState;
   /** Stale: the age, such as "Updated 3 days ago". Unavailable: the reason, such as "Offline". */
   note?: string;
+  /** Makes the whole card pressable, with its pressed state. */
+  onClick?: () => void;
 }) {
+  const labelId = useId();
   const known = state === "data" || state === "stale";
   const bars = known ? activeBars(zone) : 0;
   return (
-    <div className="app-ui app-card is-mini">
+    <div className={`app-ui app-card is-mini${onClick ? " is-pressable" : ""}`}>
+      {onClick && <CardPress labelledBy={labelId} onClick={onClick} />}
       <div className="app-card-head">
-        <span className="app-label-sm">VISIBILITY</span>
+        <span id={labelId} className="app-label-sm">VISIBILITY</span>
         {state === "loading" ? (
           <AppSpinner />
         ) : (
@@ -313,6 +330,7 @@ export function AppMoonCard({
   onRetry,
   retryBusy = false,
   state: requested = "data",
+  onClick,
 }: {
   angle: number;
   illumination?: number;
@@ -325,16 +343,20 @@ export function AppMoonCard({
   onRetry?: () => void;
   /** The Retry is running: the card draws its Loading variant until the answer arrives. */
   retryBusy?: boolean;
+  /** Makes the whole card pressable, with its pressed state. A Retry keeps its own press. */
+  onClick?: () => void;
 }) {
+  const labelId = useId();
   // A running Retry is the Loading variant, exactly: no second busy look.
   const state = requested === "unavailable" && retryBusy ? "loading" : requested;
   const noteId = useId();
   const { asset, label } = moonPhase(angle);
   const lit = Math.round((illumination ?? (1 - Math.cos((angle * Math.PI) / 180)) / 2) * 100);
   return (
-    <div className="app-ui app-card is-mini">
+    <div className={`app-ui app-card is-mini${onClick ? " is-pressable" : ""}`}>
+      {onClick && <CardPress labelledBy={labelId} onClick={onClick} />}
       <div className="app-card-head">
-        <span className="app-label-sm">MOON</span>
+        <span id={labelId} className="app-label-sm">MOON</span>
         {state === "loading" ? (
           <AppSpinner />
         ) : state === "data" ? (
@@ -495,12 +517,13 @@ export function AppEventTimes({
  * note, no Retry); the answer replaces them quietly. The cells, note and Retry are `AppEventTimes`.
  */
 export function AppConditionsCard({
-  title = "Tonight",
+  title = "Today",
   subtitle = "8 dark hours, moon down",
   cloud = 12,
   cloudState = "data",
   cloudMessage,
   onCloudRetry,
+  onCloudClick,
   aqi,
   times = SAMPLE_TIMES,
   timesState = "data",
@@ -514,6 +537,8 @@ export function AppConditionsCard({
   cloudState?: "data" | "loading" | "error";
   cloudMessage?: string;
   onCloudRetry?: () => void;
+  /** Makes the cloud bar pressable, with its pressed state. */
+  onCloudClick?: () => void;
   /** The US AQI foot, passed to the cloud bar as is (`AstrCloudAqi`). Null or absent draws none. */
   aqi?: AppCloudAqi;
   times?: AppEventTimesValues;
@@ -535,7 +560,7 @@ export function AppConditionsCard({
         </div>
         <AppButton size="sm">Explore</AppButton>
       </div>
-      <AppCloudBar value={cloud} state={cloudState} message={cloudMessage} onRetry={onCloudRetry} aqi={aqi} />
+      <AppCloudBar value={cloud} state={cloudState} message={cloudMessage} onRetry={onCloudRetry} aqi={aqi} onClick={onCloudClick} />
       <AppEventTimes times={times} state={timesState} note={timesNote} onRetry={onTimesRetry} retryBusy={timesRetryBusy} />
     </div>
   );

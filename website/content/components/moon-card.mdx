@@ -147,6 +147,13 @@ The card is 144 by 165 alone, like the visibility card, and 165 is its least hei
     "boolean / bool",
     "false",
     "The Retry is running: the card draws its Loading variant. The app sets it while the same hour's phase reloads."
+  ],
+  [
+    "onClick",
+    "onPressed",
+    "() => void / VoidCallback?",
+    "none",
+    "Makes the whole card pressable; on Home it opens the Moon's sheet. Pressed squeezes to ninety-seven percent and lights the edge in the accent; hover lifts and lights it; focus shows the ring; reduced motion keeps only the edge. It never glows. Omitted, the card is plain. A Retry keeps its own press."
   ]
 ]}
 />
@@ -226,11 +233,12 @@ The card is 144 by 165 alone, like the visibility card, and 165 is its least hei
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes, or that nothing moves.">
 
 <DocTiming
-  note="The card itself does not move: it is plain glass and carries no glow and no motion of its own, and the painted moon, the dimmed new moon and the pill are still. The spinner turns as on the [Spinner](/components/spinner) page, and the Retry tile's press follows the [Icon tile](/components/icon-tile) page."
+  note="The card is plain glass and carries no glow, and it moves only when it is pressable. The painted moon, the dimmed new moon and the pill are still. The spinner turns as on the [Spinner](/components/spinner) page, and the Retry tile's press follows the [Icon tile](/components/icon-tile) page."
   rows={[
     { moves: "While loading, the waning crescent's opacity rises from Mag 3 to Mag 1, then falls back, and starts again", step: "f144", curve: "orbit-in-out" },
+    { moves: "A pressable card squeezes when pressed and lifts on hover", step: "f13", curve: "orbit-out" },
   ]}
-  reduced="Reduced motion holds the crescent still at Mag 2."
+  reduced="Reduced motion holds the crescent still at Mag 2, and removes the lift and the squeeze but keeps the lit edge."
 />
 
 </DocSection>

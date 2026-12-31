@@ -219,6 +219,13 @@ AQI_STANDARD {/* US AQI */}`} />
     "string / const String",
     "US AQI",
     "The one place the standard's name lives, read by the badge, the cells and the docs."
+  ],
+  [
+    "onClick",
+    "onPressed",
+    "() => void / VoidCallback?",
+    "none",
+    "Makes the whole bar pressable; on Home it opens the Atmospherics sheet, as Explore does. Pressed squeezes to ninety-seven percent and lights the edge in the accent; hover lifts and lights it; focus shows the ring; reduced motion keeps only the edge. It never glows. Omitted, the card is plain. A Retry keeps its own press."
   ]
 ]}
 />
@@ -337,8 +344,9 @@ AQI_STANDARD {/* US AQI */}`} />
   note="Step f55 is the ceiling for a surface the user waits for. The compact variant moves nothing extra. The Flutter bar uses it too: its fill grows over `AstrTime.f55` on `AstrCurves.orbitOut`."
   rows={[
     { moves: "The fill grows or shrinks to a new value", step: "f55", curve: "orbit-out" },
+    { moves: "A pressable bar squeezes when pressed and lifts on hover", step: "f13", curve: "orbit-out" },
   ]}
-  reduced="Reduced motion shows the new value at once."
+  reduced="Reduced motion shows the new value at once, and removes the lift and the squeeze but keeps the lit edge."
 />
 
 </DocSection>

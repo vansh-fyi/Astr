@@ -36,7 +36,7 @@ export const meta = {
 
 <CodeTabs labels={["React", "Flutter"]} second={<>
 <CodeBlock lang="dart" filename="Usage" code={`AstrConditionsCard(
-  title: 'Tonight',
+  title: 'Today',
   subtitle: '8 dark hours, moon down',
   cloud: 12,
   sunrise: AstrTimeValue.time('07:41'),
@@ -48,7 +48,7 @@ export const meta = {
 )
 // A recoverable failure: one Retry beside the note; while it runs, the Loading variant.
 AstrConditionsCard(
-  title: 'Tonight',
+  title: 'Today',
   subtitle: '8 dark hours, moon down',
   cloud: 12,
   sunrise: AstrTimeValue.none(),
@@ -61,7 +61,7 @@ AstrConditionsCard(
 )
 // The US AQI foot under the cloud track: the card passes aqi straight to its cloud bar (see the Cloud bar page).
 AstrConditionsCard(
-  title: 'Tonight',
+  title: 'Today',
   subtitle: '8 dark hours, moon down',
   cloud: 12,
   aqi: AstrCloudAqi(state: AstrDataState.data, value: 42),
@@ -76,7 +76,7 @@ AstrConditionsCard(
 </>}>
 <CodeBlock lang="javascript" filename="Usage" code={`<AppConditionsCard
   cloud={12}
-  title="Tonight"
+  title="Today"
   subtitle="8 dark hours, moon down"
   times={{
     sunrise: { time: "07:41" },
@@ -118,8 +118,8 @@ AstrConditionsCard(
     "title, subtitle",
     "title, subtitle",
     "string / String",
-    "Tonight, 8 dark hours, moon down",
-    "Tonight or the selected night, with the dark hours and moon time from the Sun's and Moon's altitudes (nightFactsStateProvider), with the sky model's thresholds. Reading the sky while they are calculated."
+    "Today, 8 dark hours, moon down",
+    "Today, Tomorrow, Yesterday or the date (3 Jan) in the place's own calendar, with the dark hours and moon time from the Sun's and Moon's altitudes (nightFactsStateProvider), with the sky model's thresholds. Reading the sky while they are calculated."
   ],
   [
     "cloud",
@@ -134,6 +134,13 @@ AstrConditionsCard(
     "state, string, callback",
     "data, none, none",
     "Pass the cloud loading/error state, factual cause and Retry action to the shared cloud bar."
+  ],
+  [
+    "onCloudClick",
+    "onCloudPressed",
+    "() => void / VoidCallback?",
+    "none",
+    "Makes the cloud bar pressable, with the Cloud bar's own pressed state; on Home it opens the Atmospherics sheet, as Explore does. Omitted, the bar is plain."
   ],
   [
     "aqi",
@@ -213,7 +220,7 @@ AstrConditionsCard(
   [
     "Confirmed absence of one event",
     "--:-- in that cell, heard as No rise today or No set today; the certified sibling keeps its time.",
-    "The Moon doesn't set today when the selected date is the place's own current civil date (read in its IANA zone, never UTC); The Moon doesn't set on this date otherwise. Both absent: The Moon doesn't rise or set today.",
+    "A Moon that only does not rise adds no words: --:-- stands alone. The Moon doesn't set today when the selected date is the place's own current civil date (read in its IANA zone, never UTC); The Moon doesn't set on this date otherwise. Both absent: The Moon doesn't rise or set today.",
     "No"
   ],
   [

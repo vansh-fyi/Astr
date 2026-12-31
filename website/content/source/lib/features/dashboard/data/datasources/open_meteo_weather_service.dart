@@ -7,6 +7,9 @@ class OpenMeteoWeatherService {
   OpenMeteoWeatherService(this._dio);
   final Dio _dio;
 
+  /// Wind near the jet stream, about 10 km up, for the seeing estimate only.
+  static const String _upperWind = 'wind_speed_250hPa';
+
   /// Fetches current weather data (cloud cover only for backward compatibility)
   /// AC#3: This method is now deprecated in favor of getHourlyForecast
   Future<double> getCloudCover(GeoLocation location) async {
@@ -43,7 +46,7 @@ class OpenMeteoWeatherService {
       queryParameters: <String, dynamic>{
         'latitude': location.latitude,
         'longitude': location.longitude,
-        'hourly': 'temperature_2m,relative_humidity_2m,cloud_cover,wind_speed_10m,weather_code',
+        'hourly': 'temperature_2m,relative_humidity_2m,cloud_cover,wind_speed_10m,weather_code,$_upperWind',
         'forecast_days': 12,
         'past_days': 11,
         'timezone': 'auto',
@@ -77,7 +80,10 @@ class OpenMeteoWeatherService {
             ? elevation.toDouble() : null,
       },
       'time': <String>[], for (final String key in fields.keys) key: <double>[],
+      // Optional: an hour without it is still a weather hour, so it is null, never a gap.
+      'upperWind': <double?>[],
     };
+    final Object? upper = hourly[_upperWind];
     for (final String field in fields.values) {
       if (hourly[field] is! List<dynamic> || (hourly[field] as List<dynamic>).length != times.length) {
         throw const FormatException('Weather arrays have different lengths');
@@ -103,6 +109,9 @@ class OpenMeteoWeatherService {
       for (final MapEntry<String, double> value in values.entries) {
         (result[value.key] as List<double>).add(value.value);
       }
+      final Object? aloft = upper is List<dynamic> && upper.length == times.length ? upper[i] : null;
+      (result['upperWind'] as List<double?>)
+          .add(aloft is num && aloft.isFinite && aloft >= 0 ? aloft.toDouble() : null);
     }
     return result;
   }

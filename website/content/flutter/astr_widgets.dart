@@ -345,6 +345,7 @@ class AstrCloudBar extends StatelessWidget {
     this.onRetry,
     this.compact = false,
     this.aqi,
+    this.onPressed,
   });
 
   /// Cloud cover in percent, 0 to 100.
@@ -367,6 +368,10 @@ class AstrCloudBar extends StatelessWidget {
   /// was. The percentage, the track, the head and the error group keep their
   /// meaning in every case.
   final AstrCloudAqi? aqi;
+
+  /// Makes the whole bar pressable, with its pressed state; null is a plain
+  /// bar. A Retry keeps its own press.
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -404,12 +409,12 @@ class AstrCloudBar extends StatelessWidget {
         Text('${value!.round()}%', style: AstrText.labelMd),
     };
 
-    return Container(
+    return _AstrCardPress(radius: AstrRadius.f13, onPressed: onPressed, builder: (Color? edge) => Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(
           AstrSpace.f21, AstrSpace.f13, AstrSpace.f21, AstrSpace.f21),
       decoration:
-          astrGlassSurface(radius: AstrRadius.f13, edge: AstrRoles.hair),
+          astrGlassSurface(radius: AstrRadius.f13, edge: edge ?? AstrRoles.hair),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -454,7 +459,7 @@ class AstrCloudBar extends StatelessWidget {
           ],
         ],
       ),
-    );
+    ));
   }
 }
 
@@ -718,30 +723,76 @@ class _AstrCloudRetry extends StatelessWidget {
       );
 }
 
+/// A card or panel that can be pressed (`.is-pressable`). A card never glows, so
+/// a press answers with the squeeze and the accent edge, a hover with the lift
+/// and the same edge, and the keyboard focus with the ring; reduced motion keeps
+/// the edge alone. With no [onPressed] the card is plain, not a disabled button.
+/// [builder] draws the card with the edge it is given (null is its own edge).
+class _AstrCardPress extends StatelessWidget {
+  const _AstrCardPress({required this.radius, required this.onPressed, required this.builder});
+
+  final double radius;
+  final VoidCallback? onPressed;
+  final Widget Function(Color? edge) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    if (onPressed == null) return builder(null);
+    return AstrPressable(
+      onPressed: onPressed,
+      builder: (BuildContext context, AstrPressState state) => TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: state.lift(AstrSpace.f2)),
+        duration: state.moveDuration,
+        curve: AstrCurves.orbitOut,
+        builder: (BuildContext context, double dy, Widget? child) =>
+            Transform.translate(offset: Offset(0, dy), child: child),
+        child: AnimatedScale(
+          scale: state.scale,
+          duration: state.moveDuration,
+          curve: AstrCurves.orbitOut,
+          child: AstrFocusRing(
+            visible: state.focused,
+            color: AstrRoles.accent,
+            radius: BorderRadius.circular(radius),
+            child: builder(state.active ? AstrRoles.accent : null),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The mini card frame: 144 wide and at least 144 + 21 tall, glass, blurred
 /// behind. No glow. Alone it is 144 by 165 at normal text; 165 is its least
 /// height, so it grows with its words instead of clipping them, and in an
 /// [AstrCardPair] it takes the width the pair gives it. Its children may use
 /// [Expanded]: an [IntrinsicHeight] bounds them.
 class _AstrMiniCard extends StatelessWidget {
-  const _AstrMiniCard({required this.children});
+  const _AstrMiniCard({required this.children, this.onPressed});
 
   final List<Widget> children;
 
+  /// Makes the whole card pressable; null is a plain card.
+  final VoidCallback? onPressed;
+
   @override
   Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AstrRadius.f21),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: AstrSpace.f13, sigmaY: AstrSpace.f13),
-          child: Container(
-            width: AstrSpace.f144,
-            constraints: const BoxConstraints(minHeight: AstrSpace.f144 + AstrSpace.f21),
-            padding: const EdgeInsets.all(AstrSpace.f13),
-            decoration: astrGlassSurface(radius: AstrRadius.f21),
-            child: IntrinsicHeight(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    return _AstrCardPress(
+      radius: AstrRadius.f21,
+      onPressed: onPressed,
+      builder: (Color? edge) => RepaintBoundary(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AstrRadius.f21),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: AstrSpace.f13, sigmaY: AstrSpace.f13),
+            child: Container(
+              width: AstrSpace.f144,
+              constraints: const BoxConstraints(minHeight: AstrSpace.f144 + AstrSpace.f21),
+              padding: const EdgeInsets.all(AstrSpace.f13),
+              decoration: astrGlassSurface(radius: AstrRadius.f21, edge: edge),
+              child: IntrinsicHeight(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+              ),
             ),
           ),
         ),
@@ -915,6 +966,7 @@ class AstrVisibilityCard extends StatelessWidget {
     required this.mpsas,
     this.state = AstrDataState.data,
     this.note,
+    this.onPressed,
   });
 
   /// The Astr zone, 1 to 9. Ignored unless [state] is data or stale.
@@ -928,6 +980,9 @@ class AstrVisibilityCard extends StatelessWidget {
   /// such as "Offline".
   final String? note;
 
+  /// Makes the whole card pressable, with its pressed state; null is a plain card.
+  final VoidCallback? onPressed;
+
   /// Sky label as the card words it.
   static String skyLabel(int zone) =>
       zone <= 2 ? 'Dark Sky' : zone <= 4 ? 'Rural Sky' : zone <= 6 ? 'Suburban Sky' : 'Urban Sky';
@@ -939,6 +994,7 @@ class AstrVisibilityCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool known = state == AstrDataState.data || state == AstrDataState.stale;
     return _AstrMiniCard(
+      onPressed: onPressed,
       children: <Widget>[
         _AstrCardHead(
           label: 'VISIBILITY',
@@ -994,6 +1050,7 @@ class AstrMoonCard extends StatelessWidget {
     this.onRetry,
     this.retryBusy = false,
     this.assetDirectory = 'assets/img/',
+    this.onPressed,
   }) : assert(state != AstrDataState.stale, 'The moon is calculated, never stale');
 
   /// Phase angle in degrees: 0 new, 180 full.
@@ -1021,6 +1078,10 @@ class AstrMoonCard extends StatelessWidget {
 
   /// Folder holding the `moon_*.webp` artwork.
   final String assetDirectory;
+
+  /// Makes the whole card pressable, with its pressed state; null is a plain
+  /// card. A Retry keeps its own press.
+  final VoidCallback? onPressed;
 
   /// Artwork name and label for [angle], with the app's phase bands.
   static ({String asset, String label}) phase(double angle) {
@@ -1051,6 +1112,7 @@ class AstrMoonCard extends StatelessWidget {
           excludeFromSemantics: true,
         );
     return _AstrMiniCard(
+      onPressed: onPressed,
       children: <Widget>[
         _AstrCardHead(
           label: 'MOON',
@@ -1455,6 +1517,7 @@ class AstrConditionsCard extends StatelessWidget {
     this.cloudState = AstrCloudBarState.data,
     this.cloudMessage,
     this.onCloudRetry,
+    this.onCloudPressed,
     this.aqi,
     this.sunrise,
     this.sunset,
@@ -1475,6 +1538,9 @@ class AstrConditionsCard extends StatelessWidget {
   final AstrCloudBarState cloudState;
   final String? cloudMessage;
   final VoidCallback? onCloudRetry;
+
+  /// Makes the cloud bar pressable, with its pressed state; null is a plain bar.
+  final VoidCallback? onCloudPressed;
 
   /// The US AQI foot, passed to the cloud bar as is; null draws none.
   final AstrCloudAqi? aqi;
@@ -1520,7 +1586,7 @@ class AstrConditionsCard extends StatelessWidget {
             AstrGlassButton(label: 'Explore', compact: true, onPressed: onExplore),
           ],
         ),
-        AstrCloudBar(value: cloud, state: cloudState, message: cloudMessage, onRetry: onCloudRetry, aqi: aqi),
+        AstrCloudBar(value: cloud, state: cloudState, message: cloudMessage, onRetry: onCloudRetry, aqi: aqi, onPressed: onCloudPressed),
         AstrEventTimes(
           sunrise: sunrise,
           sunset: sunset,

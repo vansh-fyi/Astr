@@ -61,6 +61,14 @@
 /* Two mini cards sharing a row (Home): equal halves of the free width, 13 apart, up to 377, at least 165 tall and equally high. Each card is at least 144 wide: when two of them and the 13 between do not fit, the second wraps under the first and each takes the full width, as tall as its words need. */
 .app-card-pair { display: flex; flex-wrap: wrap; gap: var(--spacing-f13); width: min(100%, var(--container-f377)); }
 .app-card-pair > .app-card.is-mini { flex: 1 1 var(--spacing-f144); width: auto; min-width: var(--spacing-f144); }
+/* A pressable card or panel (the visibility and moon cards, the cloud bar): one button covers it and a Retry stays above that button. A card never glows, so the press squeezes and lights the edge, a hover lifts and lights it, and the focus is the ring. */
+.is-pressable { position: relative; transition: transform var(--time-f13) var(--ease-orbit-out), border-color var(--time-f21) var(--ease-orbit-out); }
+.app-card-press { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; background: none; border-radius: inherit; cursor: pointer; outline: none; }
+.is-pressable .app-busy-action, .is-pressable .app-cloudbar-retry { position: relative; z-index: 1; }
+.is-pressable:has(> .app-card-press:focus-visible) { outline: var(--spacing-f2) solid var(--c-accent); outline-offset: var(--spacing-f3); }
+@media (hover: hover) and (pointer: fine) { .is-pressable:has(> .app-card-press:hover) { transform: translateY(calc(var(--spacing-f2) * -1)); border-color: var(--c-accent); } }
+.is-pressable:has(> .app-card-press:active) { transform: scale(0.97); border-color: var(--c-accent); }
+@media (prefers-reduced-motion: reduce) { .is-pressable:has(> .app-card-press:hover), .is-pressable:has(> .app-card-press:active) { transform: none; } }
 .app-card.is-conditions { width: min(100%, var(--container-f377)); gap: var(--spacing-f13); }
 /* The event times (AppEventTimes): the four cells and, under them, the note, one card gap (f13) apart, in the conditions card or alone in a sheet. */
 .app-event-times { container-type: inline-size; display: grid; gap: var(--spacing-f13); }
@@ -593,7 +601,10 @@
 .app-screen-header h3 { margin: 0; font-size: var(--text-s3); line-height: var(--text-s3--line-height); letter-spacing: var(--text-s3--letter-spacing); font-weight: 700; }
 .app-screen-header p { margin: 0; color: var(--c-muted); }
 .app-section-header { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-f8); margin: 0; }
+.app-section-header.is-large { position: relative; justify-content: center; text-align: center; }
+.app-section-header.is-large > :not(h4) { position: absolute; inset-inline-end: 0; }
 .app-section-header h4 { margin: 0; font-size: var(--text-s-2); line-height: var(--text-s-2--line-height); letter-spacing: var(--text-s-2--letter-spacing); font-weight: 500; color: var(--c-muted); }
+.app-section-header.is-large h4 { font-size: var(--text-s1); line-height: var(--text-s1--line-height); letter-spacing: var(--text-s1--letter-spacing); color: var(--c-text); }
 .app-hit-target { display: inline-flex; align-items: center; justify-content: center; min-width: var(--spacing-f55); min-height: var(--spacing-f55); }
 .app-focus-ring { display: inline-flex; border-radius: var(--radius-f13); }
 .app-focus-ring.is-visible { outline: var(--spacing-f2) solid var(--c-accent); outline-offset: var(--spacing-f3); }
@@ -605,6 +616,8 @@
   .app-pressable:enabled:hover { transform: translateY(calc(var(--spacing-f2) * -1)); box-shadow: 0 var(--spacing-f8) var(--spacing-f21) calc(var(--spacing-f8) * -1) var(--tone); }
   .app-pressable:enabled:active { transform: scale(0.97); }
 }
+/* Larger rows (AstrRowText). The detail is the subtitle and the slot's window and note: medium lifts it one step. */
+.app-list-row.is-text-medium .app-label-sm { font-size: var(--text-s-1); line-height: var(--text-s-1--line-height); letter-spacing: var(--text-s-1--letter-spacing); }
 .app-list-row { display: flex; align-items: center; gap: var(--spacing-f13); width: 100%; box-sizing: border-box; text-align: start; min-height: var(--spacing-f55); padding: var(--spacing-f8) var(--spacing-f13); border: var(--spacing-f1) solid var(--hair); border-radius: var(--radius-f13); background: var(--sheen), var(--fill); }
 .app-list-row[aria-pressed="true"], .app-list-row[data-selected="true"] { border-color: var(--tone); background: linear-gradient(color-mix(in srgb, var(--tone) var(--mag-4), transparent), color-mix(in srgb, var(--tone) var(--mag-4), transparent)), var(--sheen), var(--fill); }
 .app-list-row[aria-disabled="true"] { opacity: var(--mag-2); }
@@ -657,28 +670,26 @@
 .app-guidance > .app-body { color: var(--c-text); overflow-wrap: break-word; }
 .app-guidance-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-f8) var(--spacing-f13); min-width: 0; }
 .app-guidance-note > .app-zone-pill { min-width: 0; max-width: 100%; }
-/* The event row (AstrEventRow): a static list row whose leading mark is a decorative icon tile made fully round, as the nav bar's centre action is. Everything else is the list row, the tag pill and the tile's own roles. */
+/* The event row (AstrEventRow): a static list row whose leading mark is a small decorative icon tile (34) made fully round, as the nav bar's centre action is. Everything else is the list row, the tag pill and the tile's own roles. */
 .app-event-row { width: 100%; min-width: 0; }
+.app-event-row .app-row-lead { width: var(--spacing-f34); height: var(--spacing-f34); }
+.app-event-row .app-row-visibility.is-indented { padding-inline-start: calc(var(--spacing-f34) + var(--spacing-f13)); }
 .app-event-row .app-row-lead > .app-tile { border-radius: var(--radius-full); }
-/* The events section (AstrEventList): the section header, then one state, f8 apart. A date group is a labelled region of rows f8 apart; with a date it is the date column (weekday, day number and month, once per group, nowrap, at least the 55 mark wide) then the rows, f13 apart. Where the rows would be narrower than the narrow column (233) after the column and its gap (55 and 13, so under 301) the date moves above its group as one line. */
+/* The events section (AstrEventList): the large section header, then one state. The whole is one plain glass card (.app-card), f8 apart. A dated group is a labelled region and a glass card of its own: the date as its subheader, then the rows f8 apart. */
 .app-event-list { container-type: inline-size; display: grid; gap: var(--spacing-f8); width: 100%; min-width: 0; }
 .app-event-groups { display: grid; gap: var(--spacing-f13); min-width: 0; }
 .app-event-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacing-f8); min-width: 0; }
-.app-event-group.is-dated { grid-template-columns: auto minmax(0, 1fr); column-gap: var(--spacing-f13); }
 .app-event-rows { display: grid; gap: var(--spacing-f8); min-width: 0; }
-.app-event-date { display: grid; align-content: start; justify-items: start; min-width: var(--spacing-f55); white-space: nowrap; }
-.app-event-date > * { margin: 0; }
-.app-event-caption { margin: 0; }
-.app-event-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-f8) var(--spacing-f13); min-width: 0; }
+.app-event-date { margin: 0; text-align: center; }
+.app-event-caption { margin: 0; text-align: center; color: var(--c-muted); }
+.app-event-status { justify-content: center; display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-f8) var(--spacing-f13); min-width: 0; }
 .app-event-pill { justify-self: start; min-width: 0; max-width: 100%; }
-@container (max-width: 300px) {
-  .app-event-group.is-dated { grid-template-columns: minmax(0, 1fr); }
-  .app-event-date { display: flex; align-items: baseline; gap: var(--spacing-f5); min-width: 0; }
-}
-/* The Forecast day row (AstrForecastDayRow): a list row whose subtitle keeps the line break between the date and state line and the cause line, and whose trailing column (the cloud value, or --:--, then at most one info pill) is capped at f144 and wraps at large text. Everything else is the list row and the pill. */
+.app-event-list > .app-event-pill { justify-self: center; }
+/* The Forecast day row (AstrForecastDayRow): a list row with medium text, whose trailing column (the sky state, its five bars, then at most one info pill) is capped at f144 and wraps at large text. Everything else is the list row and the pill. */
 .app-forecast-row { width: 100%; min-width: 0; }
-.app-forecast-row .app-row-copy > .app-label-sm { white-space: pre-line; }
-.app-forecast-end { display: flex; flex-direction: column; align-items: flex-end; gap: var(--spacing-f5); min-width: 0; max-width: var(--spacing-f144); text-align: end; }
+.app-forecast-row > .app-list-row:has(.app-forecast-end) { align-items: flex-start; }
+.app-forecast-end { display: flex; flex-direction: column; align-items: flex-end; gap: var(--spacing-f8); min-width: 0; max-width: var(--spacing-f144); text-align: end; }
+.app-forecast-end > .app-rating { width: calc(var(--spacing-f89) + var(--spacing-f34)); max-width: 100%; }
 .app-forecast-end > .app-zone-pill { min-width: 0; max-width: 100%; }
 .app-choice-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-f8); max-width: 100%; }
 .app-choice-group.is-scroll { flex-wrap: nowrap; overflow-x: auto; }
@@ -789,11 +800,11 @@
 .app-navbar-action:hover { transform: translate(-50%, calc(var(--spacing-f3) * -1)); }
 /* The header has no bar of its own: each control is its own glass and sits on the sky, at the column's edges. */
 /* Two equal fixed flanks around the logo, so the logo sits on the exact centre of the column. A flank is two 34 arrow tiles,
-   the date button (--spacing-f55) and two --spacing-f3 gaps, whatever the place name or the date says. */
-.app-navbar.is-top { --flank: calc(var(--spacing-f34) * 2 + var(--spacing-f55) + var(--spacing-f3) * 2); display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-f8); }
+   the date button (at least --spacing-f55 and --spacing-f13, which holds the longest date) and two --spacing-f3 gaps. A date is never cut. */
+.app-navbar.is-top { --flank: calc(var(--spacing-f34) * 2 + var(--spacing-f55) + var(--spacing-f13) + var(--spacing-f3) * 2); display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-f8); }
 .app-navbar-logo { flex: none; width: var(--spacing-f34); height: var(--spacing-f34); }
 .app-navbar-date { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-f3); flex: 0 1 var(--flank); min-width: 0; }
-.app-navbar-date > .app-button { width: var(--spacing-f55); }
+.app-navbar-date > .app-button { flex: none; min-width: calc(var(--spacing-f55) + var(--spacing-f13)); white-space: nowrap; }
 /* A long place name ends in an ellipsis on one line; the pill keeps the flank's width. */
 .app-navbar-loc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-navbar.is-top > .app-button { flex: 0 1 var(--flank); width: var(--flank); min-width: 0; }

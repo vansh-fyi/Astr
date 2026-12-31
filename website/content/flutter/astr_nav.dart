@@ -275,18 +275,23 @@ class _AstrNavBarPainter extends CustomPainter {
 }
 
 /// The width of each flank of the top bar: two [AstrSize.controlCompact] arrow
-/// tiles, the date pill at [AstrSpace.f55] and two [AstrSpace.f3] gaps (129).
+/// tiles, the date pill at [_kTopBarDate] and two [AstrSpace.f3] gaps (142).
 /// The location pill and the arrows-and-date group both take it, whatever the
 /// place name or the date says, so the logo between them sits on the exact
 /// centre of the column.
-const double _kTopBarFlank = AstrSize.controlCompact * 2 + AstrSpace.f55 + AstrSpace.f3 * 2;
+const double _kTopBarFlank = AstrSize.controlCompact * 2 + _kTopBarDate + AstrSpace.f3 * 2;
+
+/// The least width of the date pill: [AstrSpace.f55] and [AstrSpace.f13] (68),
+/// which holds the longest date, such as "Mar 30", whole.
+const double _kTopBarDate = AstrSpace.f55 + AstrSpace.f13;
 
 /// The header (`AppNavBar variant="top"`): the location button, the logo and
 /// the date stepper, each its own glass on the sky, at the edges of the 377
 /// column; no bar behind them. The location pill and the stepper group are
 /// the same fixed width, so the logo is centred and the stepper never shifts;
-/// the date pill is [AstrSpace.f55] wide and the gap inside the group
-/// [AstrSpace.f3]. A place name that does not fit ends in an ellipsis on one
+/// the date pill is at least 68 wide ([AstrSpace.f55] and [AstrSpace.f13]) and
+/// the gap inside the group [AstrSpace.f3]. A date is never cut: at large text
+/// the pill widens and the group scales down to its flank. A place name that does not fit ends in an ellipsis on one
 /// line, and the button's accessible label keeps the full name. Control
 /// height is unchanged ([AstrSize.controlCompact]). The words say whether the
 /// place and date are current, never the hue alone.
@@ -362,8 +367,8 @@ class AstrTopBar extends StatelessWidget {
                       children: <Widget>[
                         AstrGlassTile(
                             icon: previousIcon, label: 'Previous day', size: AstrTileSize.sm, onPressed: onPreviousDay),
-                        SizedBox(
-                          width: AstrSpace.f55,
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(minWidth: _kTopBarDate),
                           child: AstrGlassButton(
                               label: date,
                               variant: AstrButtonVariant.glass,
