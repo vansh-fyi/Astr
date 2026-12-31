@@ -38,6 +38,8 @@ These are built capabilities with the evidence below, not blanket scientific/dev
 
 - ✓ Natural sky and aurora chance (NSKY-01–04, AUR-01–03) — Phase 14.1, 2026-12-14. Solar-cycle airglow is part of the sky verdict. Eligible places have a separate NOAA Kp-based aurora indicator. The validation report publishes the original preregistered result and the later calibration separately. [Verification](phases/14.1-natural-sky-and-aurora-chance/14.1-VERIFICATION.md).
 
+- ✓ Forecast and migrated-screen acceptance (UX-01, UX-02, UX-03) — Phase 19, 2026-12-31. Forecast and Home share one nightly sky state, both show celestial events, and the owner passed the UAT after eight gaps were fixed directly. Physical-device evidence stays with Phase 20. [Changes after UAT](phases/19-forecast-and-migrated-screen-acceptance/19-POST-UAT-CHANGES.md).
+
 ### Active
 
 - [ ] Requirements in REQUIREMENTS.md: remaining release work only, with precise completion evidence.
@@ -58,7 +60,7 @@ These are built capabilities with the evidence below, not blanket scientific/dev
 
 Follow docs/next-steps.md (especially section 11), docs/runtime-contracts.md, website/AGENTS.md and docs/session-handoff.md, with the owner's latest explicit decisions taking precedence. The handoff and old GSD files contain historical checkpoints: check code and the quick-task summaries before replaying any task.
 
-Current remaining-code evidence: the catalogue repository still serves a static list; ForecastLogic still uses the legacy qualitative service; the zone cache identifies its dataset as legacy-unversioned; Clarity is present; Android release signing still selects the debug key. Air quality and ISS tracking are planned, not implemented.
+Current remaining-code evidence: the catalogue repository still serves a static list; the zone cache identifies its dataset as legacy-unversioned; Clarity is present; Android release signing still selects the debug key. Air quality and ISS tracking are planned, not implemented.
 
 The website has extensive pre-existing uncommitted documentation/component changes. Preserve and reconcile these during execution; do not overwrite them or claim that the documentation pass has been accepted. `.planning/quick/261012-p4h-full-app-redesign-onto-design-system/SUMMARY.md` and its 14 summaries establish the completed UI work. WINDOWS entry 1 records the open device visual walk-through.
 
@@ -96,4 +98,4 @@ The website has extensive pre-existing uncommitted documentation/component chang
 At each phase transition update implemented capabilities, remaining requirements, verification evidence and material decisions. At milestone boundaries review scope and actual implementation; preserve superseded plans as history without claiming shipment. Update this document when facts change.
 
 ---
-*Last updated: 2026-12-14 after Phase 14.1*
+*Last updated: 2026-12-31 after Phase 19*

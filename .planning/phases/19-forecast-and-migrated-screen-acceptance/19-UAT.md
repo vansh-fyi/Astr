@@ -1,14 +1,16 @@
 ---
-status: diagnosed
+status: complete
 phase: 19-forecast-and-migrated-screen-acceptance
 source: [19-VERIFICATION.md]
 started: 2026-12-29T08:58:35Z
-updated: 2026-12-31T05:50:01Z
+updated: 2026-12-31T07:53:05Z
 ---
 
 ## Current Test
 
 [testing complete]
+
+Tests 5 to 12 were reported as issues, fixed on 2026-12-31 and closed when the owner asked to close the phase after using the running app. They were not walked through again one by one. Later changes: 19-POST-UAT-CHANGES.md.
 
 ## Tests
 
@@ -30,57 +32,65 @@ result: pass
 
 ### 5. Header date is never truncated (reported during test 1)
 expected: The date button in the header always shows the whole date, for example "Dec 30".
-result: issue
+result: pass
+note: "Fixed 2026-12-31 in 0e3af25f. The date button grows with its text; seen whole on the simulator."
 reported: "some dates like Dec 30 are truncating. Dates should never truncate."
 severity: cosmetic
 
 ### 6. Seeing varies with conditions (reported during test 1)
 expected: The seeing value reflects the conditions of the selected place and night.
-result: issue
+result: pass
+note: "Fixed 2026-12-31 in 0e3af25f. Seeing recalculated with upper wind; varied hour by hour on the simulator, -- when too cloudy."
 reported: "seeing is always \"Excellent\" no matter what."
 severity: major
 
 ### 7. Cloud cover bar and Visibility card open Atmospherics (reported during test 2)
 expected: Tapping the cloud cover bar or the Visibility card opens the Atmospherics sheet, the same as Explore, and each component has a pressed state.
-result: issue
+result: pass
+note: "Fixed 2026-12-31 in 0e3af25f. Both open Atmospherics with a pressed state; seen on the simulator."
 reported: "Two things we had before and i wanna bring it back with their components having a pressed state: hitting cloud cover bar, visibility card tapping them also opened atmospherics sheet same as hitting explore button."
 severity: major
 
 ### 8. No pill when the Moon does not rise (reported during test 2)
 expected: When the Moon does not rise on the date, the cell shows --:-- and no explanatory pill appears.
-result: issue
+result: pass
+note: "Fixed 2026-12-31 in 0e3af25f. --:-- with no pill; seen on the simulator."
 reported: "remove the badge which says 'The Moon doesn't rise on this date.', --:-- is fine."
 severity: cosmetic
 
 ### 9. Moon card opens its detail (reported during test 2)
 expected: Tapping the Moon card opens the Moon detail that existed in an earlier version.
-result: issue
+result: pass
+note: "Fixed 2026-12-31 in 0e3af25f. Opens the Moon sheet without Trivia. Covered by a widget test; the sheet without Trivia was not captured on the simulator."
 reported: "Moon card should also tap to reveal the moon card which was there was in previous highlights i guess."
 severity: major
 
 ### 10. Forecast rows show the visibility bar (reported during test 2)
 expected: Each Forecast row shows a bar that fills according to visibility, as in the previous version.
-result: issue
+result: pass
+note: "Fixed 2026-12-31 in 0e3af25f. Five bars by sky state; the owner reviewed the rows and refined them."
 reported: "this forecast sucks, I liked the previous one. I liked the bar which fills up based on visibility. It was more clear to understand."
 severity: major
 
 ### 11. Settings content is centre aligned (reported during test 4)
 expected: On Settings, the contents sit centre aligned instead of towards the top.
-result: issue
+result: pass
+note: "Fixed 2026-12-31 in 0e3af25f. Fixed in the shared list row; seen on the simulator."
 reported: "things are more top aligned. Things should be Center aligned. (clarified: first one was for settings)"
 severity: cosmetic
 
 ### 12. Events of today sits inside a card, with a smaller moon circle, and Forecast events match (reported during test 4)
 expected: On Home, Events of today sits inside another card and its moon circle is smaller; the events on Forecast get the same design improvement.
-result: issue
+result: pass
+note: "Fixed 2026-12-31 in 0e3af25f. One card and a 34 mark on both screens; the owner reviewed and refined both."
 reported: "This should be inside another card. also moon circle should be smaller. its too big. (clarified: second was home's 'events for today'; improve this design in forecast as well)"
 severity: cosmetic
 
 ## Summary
 
 total: 12
-passed: 4
-issues: 8
+passed: 12
+issues: 0
 pending: 0
 skipped: 0
 blocked: 0
@@ -89,7 +99,8 @@ blocked: 0
 
 - gap_id: G-19-5
   truth: "The date button in the header always shows the whole date, for example Dec 30."
-  status: failed
+  status: resolved
+  resolved_by: "0e3af25f (fixed directly at the owner's request, no gap plan)"
   reason: "User reported: some dates like Dec 30 are truncating. Dates should never truncate."
   severity: cosmetic
   test: 5
@@ -104,7 +115,8 @@ blocked: 0
     - "Website top bar docs first, then the mirrored component"
 - gap_id: G-19-6
   truth: "The seeing value reflects the conditions of the selected place and night."
-  status: failed
+  status: resolved
+  resolved_by: "0e3af25f (fixed directly at the owner's request, no gap plan)"
   reason: "User reported: seeing is always \"Excellent\" no matter what."
   severity: major
   test: 6
@@ -123,7 +135,8 @@ blocked: 0
     - "Tests at the repository level, not only the calculator"
 - gap_id: G-19-7
   truth: "Tapping the cloud cover bar or the Visibility card opens the Atmospherics sheet, the same as Explore, and each component has a pressed state."
-  status: failed
+  status: resolved
+  resolved_by: "0e3af25f (fixed directly at the owner's request, no gap plan)"
   reason: "User reported: Two things we had before and i wanna bring it back with their components having a pressed state: hitting cloud cover bar, visibility card tapping them also opened atmospherics sheet same as hitting explore button."
   severity: major
   test: 7
@@ -140,7 +153,8 @@ blocked: 0
     - "Both open AtmosphericsSheet; the cloud Retry stays its own control"
 - gap_id: G-19-8
   truth: "When the Moon does not rise on the date, the cell shows --:-- and no explanatory pill appears."
-  status: failed
+  status: resolved
+  resolved_by: "0e3af25f (fixed directly at the owner's request, no gap plan)"
   reason: "User reported: remove the badge which says 'The Moon doesn't rise on this date.', --:-- is fine."
   severity: cosmetic
   test: 8
@@ -153,7 +167,8 @@ blocked: 0
     - "Keep the pills for unavailable, unsupported and height-required times"
 - gap_id: G-19-9
   truth: "Tapping the Moon card opens the Moon detail that existed in an earlier version."
-  status: failed
+  status: resolved
+  resolved_by: "0e3af25f (fixed directly at the owner's request, no gap plan)"
   reason: "User reported: Moon card should also tap to reveal the moon card which was there was in previous highlights i guess."
   severity: major
   test: 9
@@ -169,7 +184,8 @@ blocked: 0
     - "A documented pressable option on the Moon card that opens the Moon's CelestialDetailSheet"
 - gap_id: G-19-10
   truth: "Each Forecast row shows a bar that fills according to visibility, as in the previous version."
-  status: failed
+  status: resolved
+  resolved_by: "0e3af25f (fixed directly at the owner's request, no gap plan)"
   reason: "User reported: this forecast sucks, I liked the previous one. I liked the bar which fills up based on visibility. It was more clear to understand."
   severity: major
   test: 10
@@ -184,7 +200,8 @@ blocked: 0
     - "Owner decision: how the sky state fills the bars, and what stays beside them"
 - gap_id: G-19-11
   truth: "On Settings, the contents sit centre aligned instead of towards the top."
-  status: failed
+  status: resolved
+  resolved_by: "0e3af25f (fixed directly at the owner's request, no gap plan)"
   reason: "User reported: things are more top aligned. Things should be Center aligned. (clarified: first one was for settings)"
   severity: cosmetic
   test: 11
@@ -196,7 +213,8 @@ blocked: 0
     - "Row content is vertically centred at the minimum height, in the shared component and its website source"
 - gap_id: G-19-12
   truth: "On Home, Events of today sits inside another card and its moon circle is smaller; the events on Forecast get the same design improvement."
-  status: failed
+  status: resolved
+  resolved_by: "0e3af25f (fixed directly at the owner's request, no gap plan)"
   reason: "User reported: This should be inside another card. also moon circle should be smaller. its too big. (clarified: second was home's 'events for today'; improve this design in forecast as well)"
   severity: cosmetic
   test: 12

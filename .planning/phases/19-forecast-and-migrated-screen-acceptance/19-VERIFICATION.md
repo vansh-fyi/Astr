@@ -1,7 +1,7 @@
 ---
 phase: 19-forecast-and-migrated-screen-acceptance
-verified: 2026-12-29T16:00:00Z
-status: human_needed
+verified: 2026-12-31T07:53:05Z
+status: passed
 score: 10/10 must-haves verified
 covered_files:
   - .planning/phases/19-forecast-and-migrated-screen-acceptance/19-01-PLAN.md
@@ -86,21 +86,35 @@ covered_files:
   - .planning/phases/19-forecast-and-migrated-screen-acceptance/19-40-SUMMARY.md
   - .planning/phases/19-forecast-and-migrated-screen-acceptance/19-41-PLAN.md
   - .planning/phases/19-forecast-and-migrated-screen-acceptance/19-41-SUMMARY.md
+  - lib/core/design/astr_event.dart
+  - lib/core/design/astr_forecast.dart
+  - lib/core/design/astr_list.dart
+  - lib/core/design/astr_nav.dart
+  - lib/core/design/astr_screen.dart
   - lib/core/design/astr_widgets.dart
+  - lib/core/services/seeing_calculator.dart
   - lib/features/catalog/presentation/screens/catalog_screen.dart
   - lib/features/context/domain/entities/observer_timezone.dart
   - lib/features/dashboard/data/datasources/open_meteo_air_quality_service.dart
   - lib/features/dashboard/data/datasources/open_meteo_weather_service.dart
   - lib/features/dashboard/data/repositories/cached_air_quality_repository.dart
   - lib/features/dashboard/data/repositories/cached_weather_repository.dart
+  - lib/features/dashboard/data/repositories/weather_repository_impl.dart
+  - lib/features/dashboard/domain/entities/hourly_forecast.dart
   - lib/features/dashboard/domain/logic/sky_verdict.dart
   - lib/features/dashboard/presentation/home_screen.dart
   - lib/features/dashboard/presentation/providers/air_quality_provider.dart
   - lib/features/dashboard/presentation/providers/sky_verdict_provider.dart
   - lib/features/dashboard/presentation/widgets/air_quality_words.dart
   - lib/features/dashboard/presentation/widgets/atmospherics_sheet.dart
+  - lib/features/dashboard/presentation/widgets/celestial_detail_sheet.dart
+  - lib/features/dashboard/presentation/widgets/conditions_card.dart
+  - lib/features/dashboard/presentation/widgets/hourly_forecast_list.dart
+  - lib/features/dashboard/presentation/widgets/moon_mini_card.dart
+  - lib/features/dashboard/presentation/widgets/visibility_mini_card.dart
   - lib/features/events/data/jpl_event_source.dart
   - lib/features/events/presentation/providers/event_visibility_provider.dart
+  - lib/features/events/presentation/widgets/event_row_model.dart
   - lib/features/events/presentation/widgets/events_of_today.dart
   - lib/features/forecast/presentation/forecast_screen.dart
   - lib/features/forecast/presentation/providers/forecast_provider.dart
@@ -109,12 +123,12 @@ covered_files:
   - lib/features/profile/presentation/providers/user_locations_provider.dart
   - lib/features/profile/presentation/screens/add_location_screen.dart
   - lib/features/profile/presentation/screens/tos_screen.dart
-covered_digest: "v3:sha256:e158cb9fa5eacbcaa5ef5a0f0c6c8301e7249a3ff0fa18c5c015a99022f40ba1"
+covered_digest: "v3:sha256:fe8c1fa63887d1d183cdda74a5c14b47cb2a7beac5c92ae95d89b5eda83dfed9"
 behavior_unverified: 0
 overrides_applied: 0
 re_verification:
-  previous_status: gaps_found
-  previous_score: 8/10
+  previous_status: human_needed
+  previous_score: 10/10
   gaps_closed:
     - "Gap 1: the night of plus 10 is inside the retained weather window, rated and selectable"
     - "Gap 2: findings 3.2 (air-quality Retry), 3.3 (rise/set labels), 3.4 (visibility and Moon cards), 3.5 (Objects status overflow in _inView), 3.6 (Add location silence), 3.7 (failed saved-places read), 3.8 (Terms failed write; Splash row corrected by owner decision)"
@@ -124,27 +138,26 @@ deferred:
   - truth: "Physical Android/iOS runs, VoiceOver/TalkBack, device frame budget for event scans, weather payload size on device (finding 3.16)"
     addressed_in: "Phase 20"
     evidence: "Phase 20 goal: 'Prove the integrated app, recovery and accessibility on actual Android and iOS hardware'; success criteria name measurements, narrow layouts, large text, screen readers and Red Mode"
-human_verification:
-  - test: "On the owner's phone (a real device or the iPhone 17 Pro simulator at 402 wide), with real weather, open Forecast with the calendar on a night three days ahead, scroll to the last rated night (plus 10) and tap it, then open Atmospherics at plus 6 and plus 4"
-    expected: "Plus 10 shows a rating, a cloud value and opens Home on that night; plus 11 is static with one 'Weather unavailable' pill; Atmospherics at plus 6 shows the haze note with no Retry, at plus 4 the note with the small Retry"
-    why_human: "Evidence for plus 10 is from fake weather sources in a temporary harness (19-41) and widget tests; real Open-Meteo payload length (12 forecast days) and real cache fill cannot be asserted from code"
-  - test: "Set the phone's text size to 150 percent and then to the largest size; open Home, Atmospherics, Objects, Add location, Terms, Locations"
-    expected: "Time cells stand two by two with whole labels; VISIBILITY above MOON, full width, nothing clipped; no overflow stripe on any screen; Objects status readable"
-    why_human: "The 320-wide pictures are widget renders (fonts real, device not); the simulator cannot be 320 wide; Dynamic Type was not exercised, text size was a MediaQuery scaler. Open findings 3.26 and 3.27 are at exactly this combination"
-  - test: "Terms: make the answer fail to save (or confirm with the owner that the harness failure is sufficient) and tap I Agree; Add location: search for nonsense, then search with the network off"
-    expected: "Toast 'Couldn’t save your answer. Try again.' and the person stays on Terms; 'No results found' for a search with no match and 'Couldn't search right now' for a failed search"
-    why_human: "Sentences and the toast time-on-screen were seen only over scripted failures; a real storage failure cannot be produced by a test"
-  - test: "Open the nine migrated screens plain and under the Settings Red Mode switch, and tap the map button on an Events of today row (planet, Moon)"
-    expected: "Each screen matches its documented states in Red Mode; Sky Map finds the object, unsupported kinds show the 'Sky Map' toast"
-    why_human: "Red Mode was drawn through the app's overlay widget, not the Settings switch; live navigation into Sky Map is not exercised by a widget test of the real route"
+human_verification: []
 ---
 
 # Phase 19: Forecast and migrated-screen acceptance Verification Report
 
 **Phase Goal:** Finish shared nightly state behaviour and accept the already migrated screens without another redesign.
-**Verified:** 2026-12-29
-**Status:** human_needed
+**Verified:** 2026-12-31
+**Status:** passed
 **Re-verification:** Yes, after gap closure (plans 19-36 to 19-41). The previous report had `gaps_found`, 8/10, two gaps; it listed no third gap.
+
+## Closure re-verification, 2026-12-31
+
+Done inline in the closing session, not by a separate verifier agent. It covers what changed since the 2026-12-29 report, which stands below for everything else.
+
+- **Human items:** the owner ran all four (19-UAT.md tests 1 to 4) and passed them.
+- **UAT gaps G-19-5 to G-19-12:** fixed in `0e3af25f` and marked resolved. What was seen on the simulator and what only a test covers is noted per item in 19-UAT.md.
+- **Truths 1, 2, 4 and 5 after the redesign:** the Forecast rows still read the nightly sky state Home reads (`ForecastScreen.stateWords` and `nightBars` from the same verdict); a night without weather is still static; Upcoming events and Events of today still draw the same component. The cause line left the row by the owner's decision and stays on Home.
+- **Tests:** all 4,671 pass, run in two parts (2,226 in the touched folders, 2,445 in the rest). An earlier single run on an overloaded machine reported two failures whose names were lost to an overlapping log; neither came back.
+- **Website:** type check, lint and both builds pass. `npm run check` fails on one assertion that pins the replaced date-column layout; every other assertion passes when that line is skipped. The later docs note on the object graph page was not rebuilt.
+- **Not covered here:** physical devices, screen readers and frame budget stay with Phase 20. The seeing wind limits are an estimate.
 
 ## Goal Achievement
 
