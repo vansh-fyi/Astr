@@ -8,6 +8,7 @@ import '../../../core/design/astr_feedback.dart';
 import '../../../core/design/astr_forecast.dart';
 import '../../../core/design/astr_screen.dart';
 import '../../../core/design/astr_spacing.dart';
+import '../../../core/engine/models/sky_state.dart';
 import '../../../core/providers/observer_input_provider.dart';
 import '../../context/domain/entities/geo_location.dart';
 import '../../context/domain/entities/observer_timezone.dart';
@@ -25,7 +26,8 @@ import 'widgets/upcoming_events_section.dart';
 
 /// The Forecast list: one [AstrForecastDayRow] per observing night, each a member of the night-keyed
 /// state Home reads ([forecastNightRowProvider]). A row says the night's sky state and one cause in
-/// Home's words (`HomeSkyHero.stateLabel`, `causeLabel`), the cloud at 22:00 or `--:--`, and at most
+/// Home's words (`HomeSkyHero.stateLabel`, `causeLabel`) over the bars that state fills
+/// ([ForecastScreen.barsOf]), the cloud at 22:00 or `--:--`, and at most
 /// one short pill that says why a value is missing (`HomeSkyHero.limitLabel`). A night with usable
 /// weather is pressable and selects its night; a night without it keeps its astronomical state, is a
 /// static row and can never select one. A new place or date shows that selection's rows loading in
@@ -44,11 +46,23 @@ class ForecastScreen extends ConsumerStatefulWidget {
     return !verdict.hasAstronomicalNight || verdict.state == null ? noNightState : HomeSkyHero.stateLabel(verdict.state!);
   }
 
-  /// The one cause line, in Home's words; none for a night with no astronomical night.
-  static String? causeWords(ForecastNight night) {
+  /// How many of the five bars [state] fills, best to worst: Milky Way visible fills all five and
+  /// too much light none, so the bars always agree with Home's verdict.
+  static int barsOf(SkyState state) => switch (state) {
+        SkyState.milkyWayVisible => 5,
+        SkyState.starrySkies => 4,
+        SkyState.planetsVisible => 3,
+        SkyState.fewStars => 2,
+        SkyState.cloudy => 1,
+        SkyState.tooMuchLight => 0,
+      };
+
+  /// The bars of [night], or null when its state is not a whole answer: no state, no astronomical
+  /// night, or no usable weather (the state then leaves out the clouds).
+  static int? nightBars(ForecastNight night) {
     final SkyVerdict? verdict = night.sky?.verdict;
-    if (verdict == null || !verdict.hasAstronomicalNight || verdict.state == null || verdict.cause == null) return null;
-    return HomeSkyHero.causeLabel(verdict.cause!.primary);
+    if (!night.selectable || verdict == null || !verdict.hasAstronomicalNight || verdict.state == null) return null;
+    return barsOf(verdict.state!);
   }
 
   /// The one pill's words: the weather limit of a night with no usable weather, or, for a night with
@@ -212,7 +226,7 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen> {
       title: title,
       date: date,
       state: ForecastScreen.stateWords(night),
-      cause: ForecastScreen.causeWords(night),
+      bars: ForecastScreen.nightBars(night),
       cloud: cloud == null ? null : 'Cloud ${cloud.round()}%',
       note: ForecastScreen.noteWords(night),
       // A covered night selects its night and goes to Home (OPEN-7); any other is a static row.

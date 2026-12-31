@@ -113,7 +113,7 @@ void main() {
       final List<String?> opened = <String?>[];
       final EventRowContent content = contentOf(
           _event('Jupiter at opposition', EventType.opposition, const <EventTarget>[BodyEventTarget(CelestialBody.jupiter)]));
-      await tester.pumpWidget(_router((BuildContext context) => eventRowWidget(context, content), opened: opened));
+      await tester.pumpWidget(_router((BuildContext context) => eventRowWidget(context, content, map: true), opened: opened));
 
       await tester.tap(find.bySemanticsLabel('Show on Sky Map, Jupiter at opposition'));
       await tester.pumpAndSettle();
@@ -144,7 +144,7 @@ void main() {
 
     testWidgets('an event with no object draws no map control and no placeholder', (WidgetTester tester) async {
       final EventRowContent content = contentOf(_event('Just a time', EventType.equinox, const <EventTarget>[]));
-      await tester.pumpWidget(_router((BuildContext context) => eventRowWidget(context, content), opened: <String?>[]));
+      await tester.pumpWidget(_router((BuildContext context) => eventRowWidget(context, content, map: true), opened: <String?>[]));
 
       expect(content.mapTarget, isNull);
       expect(find.text('Just a time'), findsOneWidget);
@@ -155,7 +155,7 @@ void main() {
       final SemanticsHandle handle = tester.ensureSemantics();
       final EventRowContent content = contentOf(
           _event('Full Moon', EventType.moonPhase, const <EventTarget>[BodyEventTarget(CelestialBody.moon)]));
-      await tester.pumpWidget(_router((BuildContext context) => eventRowWidget(context, content), opened: <String?>[]));
+      await tester.pumpWidget(_router((BuildContext context) => eventRowWidget(context, content, map: true), opened: <String?>[]));
 
       expect(find.bySemanticsLabel('Show on Sky Map, Full Moon'), findsOneWidget);
       expect(tester.widget<AstrEventRow>(find.byType(AstrEventRow)).mapLabel, 'Show on Sky Map');

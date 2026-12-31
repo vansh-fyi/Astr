@@ -26,10 +26,12 @@ import 'package:astr/features/astronomy/domain/repositories/i_astro_engine.dart'
 import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
 import 'package:astr/features/astronomy/presentation/providers/astro_engine_provider.dart';
 import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
+import 'package:astr/features/catalog/presentation/widgets/celestial_trivia_card.dart';
 import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/home_facts_provider.dart';
+import 'package:astr/features/dashboard/presentation/widgets/celestial_detail_sheet.dart';
 import 'package:astr/features/dashboard/presentation/widgets/moon_mini_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -108,7 +110,7 @@ void main() {
     expect(card.state, AstrDataState.data);
     expect(find.text('85%'), findsOneWidget);
     expect(find.text('Waxing Gibbous'), findsOneWidget);
-    expect(find.descendant(of: find.byType(MoonMiniCard), matching: find.byType(GestureDetector)), findsNothing);
+    expect(card.onPressed, isNotNull, reason: 'a press opens the Moon sheet');
   });
 
   testWidgets('while pending no calculated moon is drawn, only the decorative pulsing crescent',
@@ -129,11 +131,11 @@ void main() {
     final AstrMoonCard card = await pump(tester, CurrentInput<MoonPhaseInfo>.failed(null, Exception('x')));
     expect(card.state, AstrDataState.unavailable);
     expect(pill(tester), 'Not available');
-    expect(find.bySemanticsLabel('Moon phase not available'), findsOneWidget, reason: 'heard in full');
+    expect(find.bySemanticsLabel(RegExp('Moon phase not available')), findsOneWidget, reason: 'heard in full');
     expect(find.text('--%'), findsOneWidget, reason: 'the lit share is a placeholder, not a value');
-    expect(find.bySemanticsLabel('Illumination unavailable'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Illumination unavailable')), findsOneWidget);
     expect(find.text('Unavailable'), findsNothing, reason: 'no status word in place of the moon');
-    final Opacity dim = tester.widget<Opacity>(find.ancestor(of: find.byType(Image), matching: find.byType(Opacity)));
+    final Opacity dim = tester.widget<Opacity>(find.ancestor(of: find.byType(Image), matching: find.byType(Opacity)).first);
     expect(dim.opacity, Mag.m2, reason: 'the new moon at the disabled role');
     expect(tester.widget<Image>(find.byType(Image)).excludeFromSemantics, isTrue);
     expect(find.text('New Moon'), findsNothing);
@@ -145,7 +147,7 @@ void main() {
         const CurrentInput<MoonPhaseInfo>.failed(null, AstroDateUnsupportedFailure(AstronomyCoverageLimit.utcTai),
             availability: Availability.missingCoverage));
     expect(pill(tester), 'Not supported');
-    expect(find.bySemanticsLabel('Moon phase not supported for this date'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Moon phase not supported for this date')), findsOneWidget);
     expect(find.text('Date not supported'), findsNothing);
     expect(retry(), findsNothing, reason: 'a coverage limit is not a transient outage');
   });
@@ -333,6 +335,20 @@ void main() {
       expect(pill(tester), isNull);
     });
 
+    testWidgets('a press opens the Moon sheet under the phase name, without Trivia', (WidgetTester tester) async {
+      await pumpRoute(tester, JplAstroEngine(loadKernel: () async => kernel));
+      for (int i = 0; i < 8; i++) {
+        await tester.pump();
+      }
+      tester.widget<AstrMoonCard>(find.byType(AstrMoonCard)).onPressed!();
+      await tester.pump();
+      final CelestialDetailSheet sheet = tester.widget<CelestialDetailSheet>(find.byType(CelestialDetailSheet));
+      expect(sheet.title, 'Moon');
+      expect(sheet.subtitle, isNotNull);
+      expect(find.byType(CelestialTriviaCard), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('a date past verified time data is not supported, with no Retry, on the production engine',
         (WidgetTester tester) async {
       final ProviderContainer c = await pumpRoute(tester, JplAstroEngine(loadKernel: () async => kernel));
@@ -343,7 +359,7 @@ void main() {
       expect(c.read(moonPhaseStateProvider).availability, Availability.missingCoverage);
       expect(pill(tester), 'Not supported');
       expect(retry(), findsNothing);
-      expect(find.bySemanticsLabel('Moon phase not supported for this date'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Moon phase not supported for this date')), findsOneWidget);
       expect(tester.widget<Image>(find.byType(Image)).excludeFromSemantics, isTrue, reason: 'the dimmed moon is silent');
     });
 

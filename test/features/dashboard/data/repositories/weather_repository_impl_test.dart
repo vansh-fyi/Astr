@@ -28,6 +28,42 @@ void main() {
 
   const GeoLocation tLocation = GeoLocation(latitude: 0, longitude: 0);
 
+  group('seeing', () {
+    Future<List<HourlyForecast>> hours(List<int> at, List<double> temperatures, List<double?>? upper) async {
+      final int n = at.length;
+      final Either<Failure, List<HourlyForecast>> result =
+          await WeatherRepositoryImpl(FakeOpenMeteoWeatherService(hourlyResponse: <String, dynamic>{
+        'grid': <String, double?>{'latitude': 0.0, 'longitude': 0.0, 'elevation': null},
+        'time': <String>[for (final int h in at) DateTime.utc(2026, 1, 1, h).toIso8601String()],
+        'temperature': temperatures,
+        'humidity': List<double>.filled(n, 50),
+        'cloudCover': List<double>.filled(n, 10),
+        'windSpeed': List<double>.filled(n, 5),
+        'weatherCode': List<int>.filled(n, 0),
+        if (upper != null) 'upperWind': upper,
+      })).getHourlyForecast(tLocation);
+      return result.getOrElse((Failure f) => fail(f.message));
+    }
+
+    test('follows the upper wind of each hour and is not the same all night', () async {
+      final List<HourlyForecast> r =
+          await hours(<int>[0, 1, 2, 3], <double>[10, 10, 10, 10], <double?>[30, 120, 200, null]);
+      expect(r.map((HourlyForecast h) => h.seeingLabel), <String>['Excellent', 'Good', 'Fair', 'Good']);
+      expect(r.map((HourlyForecast h) => h.jetStreamKph), <double?>[30, 120, 200, null]);
+    });
+
+    test('counts the temperature change of the last three hours only, never across a gap', () async {
+      final List<HourlyForecast> r =
+          await hours(<int>[0, 1, 2, 3, 9], <double>[20, 18, 16, 16, 2], <double?>[0, 0, 0, 0, 0]);
+      expect(r.map((HourlyForecast h) => h.seeingScore), <int>[10, 10, 9, 10, 10]);
+      expect(r.last.temperatureC, 2);
+    });
+
+    test('is never Excellent without the upper wind', () async {
+      expect((await hours(<int>[0], <double>[10], null)).single.seeingLabel, 'Good');
+    });
+  });
+
   group('getDailyForecast', () {
     test('should return list of DailyWeatherData when service call is successful', () async {
       // Arrange

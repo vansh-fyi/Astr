@@ -147,7 +147,7 @@ void main() {
   });
 
   group('the cloud and seeing tints', () {
-    Future<AstrHour> only(WidgetTester tester, {double cloud = 10, int seeing = 8}) async {
+    Future<AstrHour> only(WidgetTester tester, {double cloud = 10, int seeing = 8, double? jet}) async {
       await tester.pumpWidget(MaterialApp(
           home: Scaffold(
               body: HourlyForecastList(forecasts: <HourlyForecast>[
@@ -158,7 +158,8 @@ void main() {
             humidity: 50,
             windSpeedKph: 5,
             seeingScore: seeing,
-            seeingLabel: 'Label')
+            seeingLabel: 'Label',
+            jetStreamKph: jet)
       ]))));
       return tester.widget<AstrHourlyList>(find.byType(AstrHourlyList)).hours.single;
     }
@@ -192,6 +193,37 @@ void main() {
     testWidgets('the cloud text is unchanged beside the tint', (WidgetTester tester) async {
       final AstrHour h = await only(tester, cloud: 30.4);
       expect(h.cloud, '30%');
+    });
+
+    testWidgets('jet stream up to 100 aurora green, up to 180 sodium airglow, above oxygen airglow; unknown is --',
+        (WidgetTester tester) async {
+      for (final MapEntry<double, AstrTone> e in <double, AstrTone>{
+        100: AstrTone.auroraGreen,
+        101: AstrTone.sodiumAirglow,
+        180: AstrTone.sodiumAirglow,
+        181: AstrTone.oxygenAirglow,
+      }.entries) {
+        final AstrHour h = await only(tester, jet: e.key);
+        expect(h.jetStream, '${e.key.round()} km/h');
+        expect(h.jetStreamColor, e.value.color, reason: '${e.key}');
+      }
+      final AstrHour unknown = await only(tester);
+      expect(unknown.jetStream, '--');
+      expect(unknown.jetStreamColor, isNull);
+    });
+
+    testWidgets('an hour too cloudy to observe has no seeing: -- with no tint, from where the cloud turns very high',
+        (WidgetTester tester) async {
+      const double limit = AstrSkyModel.cloudUsableMax * 100;
+      final AstrHour usable = await only(tester, cloud: limit);
+      expect(usable.seeing, 'Label');
+      expect(usable.seeingColor, isNotNull);
+      for (final double cloud in <double>[limit + 1, 100]) {
+        final AstrHour h = await only(tester, cloud: cloud);
+        expect(h.seeing, '--', reason: '$cloud');
+        expect(h.seeingColor, isNull);
+        expect(h.cloudColor, AstrTone.oxygenAirglow.color);
+      }
     });
 
     testWidgets('seeing 10 to 7 aurora green, 6 and 5 sodium airglow, 4 to 1 oxygen airglow',

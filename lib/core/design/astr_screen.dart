@@ -257,7 +257,7 @@ class AstrScreenHeader extends StatelessWidget {
 /// spaces it. With [wrap] the label takes as many lines as it needs, as the
 /// web heading always does, for a label that must never be cut at large text.
 class AstrSectionHeader extends StatelessWidget {
-  const AstrSectionHeader(this.label, {super.key, this.trailing, this.wrap = false, this.prominent = false});
+  const AstrSectionHeader(this.label, {super.key, this.trailing, this.wrap = false, this.prominent = false, this.large = false});
 
   final String label;
   final Widget? trailing;
@@ -268,8 +268,27 @@ class AstrSectionHeader extends StatelessWidget {
   /// Centred and one type step up ([AstrText.labelMd]), for the headings that open a major part of a page.
   final bool prominent;
 
+  /// Centred at the title step ([AstrText.title]), for the heading of a card that is a section of its own.
+  /// The label is centred on the card itself: [trailing] sits at the end and never moves it.
+  final bool large;
+
   @override
   Widget build(BuildContext context) {
+    if (large) {
+      return Stack(alignment: Alignment.center, children: <Widget>[
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: trailing == null ? 0 : AstrSpace.f34),
+          child: SizedBox(
+            width: double.infinity,
+            child: Semantics(
+              header: true,
+              child: Text(label, textAlign: TextAlign.center, style: AstrText.title),
+            ),
+          ),
+        ),
+        if (trailing != null) PositionedDirectional(end: 0, child: trailing!),
+      ]);
+    }
     return Row(
       spacing: AstrSpace.f8,
       children: <Widget>[

@@ -34,9 +34,10 @@ final class EventRowContent {
 }
 
 /// The row for [content]: the one place a screen turns row content into `AstrEventRow`, so Home and Forecast
-/// draw the same control and the same toast. The map control is passed only for an event with a target.
-Widget eventRowWidget(BuildContext context, EventRowContent content) {
-  final EventMapTarget? target = content.mapTarget;
+/// draw the same row. The map control is passed only for an event with a target, and only where a screen
+/// offers the [map]. Neither Home nor Forecast does: the tag takes the map button's place.
+Widget eventRowWidget(BuildContext context, EventRowContent content, {bool map = false}) {
+  final EventMapTarget? target = map ? content.mapTarget : null;
   return AstrEventRow(
     name: content.name,
     glyph: content.glyph,

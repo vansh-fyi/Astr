@@ -2,7 +2,7 @@
 // two equal fixed flanks around the logo, so the logo sits on the exact centre
 // of the column; a place name that does not fit ends in an ellipsis on one
 // line while the accessible label keeps the full name; the date pill is
-// AstrSpace.f55 wide and the gap inside the group AstrSpace.f3. Control height
+// at least 68 (f55 and f13) wide and the gap inside the group AstrSpace.f3. Control height
 // is unchanged (AstrSize.controlCompact). The compact controls' 55 hit area is
 // an open item (focus-and-hit-targets.mdx) and is not asserted here.
 import 'dart:convert';
@@ -21,7 +21,7 @@ final Uint8List _logoBytes = base64Decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
 
 /// The width a flank must have: two arrow tiles, the date pill and two gaps.
-const double _flank = AstrSize.controlCompact * 2 + AstrSpace.f55 + AstrSpace.f3 * 2;
+const double _flank = AstrSize.controlCompact * 2 + AstrSpace.f55 + AstrSpace.f13 + AstrSpace.f3 * 2;
 
 const String _long = 'Rothera Research Station, Adelaide Island';
 
@@ -112,9 +112,9 @@ void main() {
   });
 
   group('date pill and group gap', () {
-    testWidgets('the date pill is f55 wide and the gap inside the group is f3', (WidgetTester tester) async {
-      await _pump(tester);
-      expect(tester.getSize(_datePill).width, AstrSpace.f55);
+    testWidgets('the date pill is at least f55 and f13 wide and the gap inside the group is f3', (WidgetTester tester) async {
+      await _pump(tester, date: 'M');
+      expect(tester.getSize(_datePill).width, AstrSpace.f55 + AstrSpace.f13);
       expect(tester.getTopLeft(_datePill).dx - tester.getTopRight(_tiles.first).dx, AstrSpace.f3);
       expect(tester.getTopLeft(_tiles.last).dx - tester.getTopRight(_datePill).dx, AstrSpace.f3);
     });
@@ -125,6 +125,21 @@ void main() {
       expect(tester.getSize(_locationPill).height, AstrSize.controlCompact);
       expect(tester.getSize(_tiles.first), const Size.square(AstrSpace.f34));
     });
+  });
+
+  group('a date is never cut (UAT 19, test 5)', () {
+    for (final double scale in <double>[1, 1.3, 2, 3]) {
+      testWidgets('at $scale text', (WidgetTester tester) async {
+        for (final String date in <String>['Dec 30', 'Mar 28', 'Aug 20', 'Nov 26']) {
+          await _pump(tester, date: date, textScale: scale);
+          final RenderParagraph text = tester.renderObject<RenderParagraph>(find.text(date));
+          expect(text.didExceedMaxLines, isFalse, reason: date);
+          expect(text.size.width, greaterThanOrEqualTo(text.getMaxIntrinsicWidth(double.infinity) - 0.5), reason: date);
+          expect(_groupWidth(tester), lessThanOrEqualTo(_flank + 0.5));
+          expect(tester.takeException(), isNull);
+        }
+      });
+    }
   });
 
   group('rounded location and date buttons', () {

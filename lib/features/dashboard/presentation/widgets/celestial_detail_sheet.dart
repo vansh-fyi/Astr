@@ -18,7 +18,7 @@ import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../providers/home_facts_provider.dart';
 import 'conditions_card.dart';
 
-/// An object's sheet from Home's highlights: its visibility graph, the day's
+/// An object's sheet from Home's Moon card and the Sky Map: its visibility graph, the day's
 /// rise and set times of the Sun and the Moon, and its own transit and set,
 /// read in the observed place's time zone, never the phone's.
 ///
@@ -42,16 +42,20 @@ class CelestialDetailSheet extends ConsumerWidget {
     super.key,
     required this.objectId,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     this.details,
     this.footer,
+    this.showTrivia = true,
     this.expandTrivia = false,
   });
   final String objectId;
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final Widget? details;
   final Widget? footer;
+
+  /// Whether the sheet ends with the Trivia card; Home's Moon sheet has none.
+  final bool showTrivia;
   final bool expandTrivia;
 
   @override
@@ -136,12 +140,13 @@ class CelestialDetailSheet extends ConsumerWidget {
                         onPressed: () => retryOwnTimes(ref, object)),
                 ]),
         ]),
-        CelestialTriviaCard(
-          initiallyExpanded: expandTrivia,
-          articleTitles: objectId == 'mercury'
-              ? const <String>['Mercury (planet)']
-              : <String>[title],
-        ),
+        if (showTrivia)
+          CelestialTriviaCard(
+            initiallyExpanded: expandTrivia,
+            articleTitles: objectId == 'mercury'
+                ? const <String>['Mercury (planet)']
+                : <String>[title],
+          ),
       ],
     );
   }

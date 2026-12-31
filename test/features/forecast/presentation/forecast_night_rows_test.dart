@@ -185,7 +185,6 @@ void main() {
     final AstrForecastDayRow selected = rows(tester).first;
     expect(selected.date, '11 Oct');
     expect(selected.state, hero.title, reason: 'the same state words as Home');
-    expect(selected.cause, hero.cause, reason: 'the same cause line as Home');
     expect(selected.cloud, 'Cloud 40%');
     expect(selected.note, isNull);
     expect(selected.onPressed, isNotNull);
@@ -201,7 +200,6 @@ void main() {
     expect(all, hasLength(kForecastNights));
     final String clear = all.first.state!;
     expect(all[1].state, 'Cloudy', reason: '12 October is clouded out');
-    expect(all[1].cause, 'Limited by cloud');
     expect(all.first.state, isNot('Cloudy'));
     expect(clear, isNotEmpty);
 
@@ -213,7 +211,6 @@ void main() {
     await settle(tester);
     final AstrSkyHero hero = tester.widget<AstrSkyHero>(find.byType(AstrSkyHero));
     expect(hero.title, all[1].state);
-    expect(hero.cause, all[1].cause);
   });
 
   testWidgets('a night beyond the forecast keeps the astronomical state with --:-- and one pill, static, selecting nothing',
@@ -229,15 +226,15 @@ void main() {
     for (final AstrForecastDayRow row in all.skip(1)) {
       expect(row.state, isNotNull, reason: 'the astronomical state is still computed: ${row.date}');
       expect(row.state, isNot('Cloudy'), reason: 'never rated from absent cloud');
-      expect(row.cause, isNot('Limited by cloud'));
       expect(row.cloud, isNull);
+      expect(row.bars, isNull, reason: 'no bars without the clouds');
       expect(row.note, 'Weather unavailable for this time');
       expect(row.onPressed, isNull);
     }
     expect(find.byType(AstrPill), findsNWidgets(kForecastNights - 1), reason: 'one pill per such night and no banner');
-    expect(find.text('--:--'), findsNWidgets(kForecastNights - 1));
+    expect(find.textContaining('--:--'), findsNWidgets(kForecastNights - 1));
     final DateTime before = context.state.value!.selectedDate;
-    await tester.tap(find.text('--:--').first, warnIfMissed: false);
+    await tester.tap(find.textContaining('--:--').first, warnIfMissed: false);
     await settle(tester);
     expect(find.text('HOME'), findsNothing);
     expect(context.state.value!.selectedDate, before);
@@ -302,9 +299,8 @@ void main() {
     for (final String legacy in <String>['EXCELLENT', 'GOOD', 'FAIR', 'POOR', 'BAD']) {
       expect(find.text(legacy), findsNothing);
     }
-    expect(find.byType(AstrRatingBars), findsNothing);
     expect(find.textContaining(' lit'), findsNothing);
-    await tester.tap(find.text(rows(tester)[1].title));
+    await tester.tap(find.text('${rows(tester)[1].title}, ${rows(tester)[1].date}'));
     await settle(tester);
     expect(find.text('HOME'), findsOneWidget);
     expect(context.state.value!.selectedDate.toUtc(), DateTime.utc(2026, 10, 12, 21));

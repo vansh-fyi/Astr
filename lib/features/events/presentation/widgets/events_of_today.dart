@@ -14,7 +14,8 @@ import 'event_row_model.dart';
 /// in the shared [AstrEventList] and [AstrEventRow]. It computes nothing: it reads
 /// [eventsOfTodayStateProvider], which is keyed by place and night, and puts each state into the words the
 /// list already owns. A new place or night is loading in the same frame, so the previous rows are never
-/// drawn under it. No count, no see-all, no cap and no outer card.
+/// drawn under it. No count, no see-all and no cap; the list draws the one
+/// outer card.
 ///
 /// The four outcomes stay apart: a valid empty period is one caption, a source failure is the failure pill
 /// with Retry only when it can recover, an unsupported date is its own pill, and a night with no darkness

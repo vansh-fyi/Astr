@@ -392,7 +392,7 @@ class CachedWeatherRepository implements IWeatherRepository {
         'grid': <String, dynamic>{'lat': stored.grid.latitude, 'lon': stored.grid.longitude, 'elevation': stored.grid.elevationM},
         'hours': stored.hours.map((HourlyForecast h) => <String, dynamic>{
           'time': h.time.toUtc().toIso8601String(), 'cloud': h.cloudCover, 'temperature': h.temperatureC,
-          'humidity': h.humidity, 'wind': h.windSpeedKph, 'seeing': h.seeingScore, 'label': h.seeingLabel,
+          'humidity': h.humidity, 'wind': h.windSpeedKph, 'jet': h.jetStreamKph, 'seeing': h.seeingScore, 'label': h.seeingLabel,
           'code': h.weatherCode, 'fetchedAt': h.lastUpdated?.toUtc().toIso8601String(),
         }).toList(),
       })));
@@ -413,7 +413,7 @@ class CachedWeatherRepository implements IWeatherRepository {
       final Map<String, dynamic> h = raw as Map<String, dynamic>;
       return HourlyForecast(time: DateTime.parse(h['time'] as String).toUtc(), cloudCover: (h['cloud'] as num).toDouble(),
         temperatureC: (h['temperature'] as num).toDouble(), humidity: h['humidity'] as int,
-        windSpeedKph: (h['wind'] as num).toDouble(), seeingScore: h['seeing'] as int, seeingLabel: h['label'] as String,
+        windSpeedKph: (h['wind'] as num).toDouble(), jetStreamKph: (h['jet'] as num?)?.toDouble(), seeingScore: h['seeing'] as int, seeingLabel: h['label'] as String,
         weatherCode: h['code'] as int?, lastUpdated: DateTime.tryParse(h['fetchedAt'] as String? ?? ''));
     }).toList();
     return _Stored(hours, cell, Provenance(

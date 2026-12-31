@@ -9,6 +9,7 @@
 // London is the place: UTC+1 until 01:00 UTC on 2026-10-25 and UTC+0 after, so the frame of the 24th is 25
 // hours long. The rig's weather covers 9 to 14 October only, so every upcoming date after the 14th has none.
 import 'package:astr/core/design/astr_event.dart';
+import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_spacing.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/error/failure.dart';
@@ -102,7 +103,7 @@ void main() {
 
     Finder rows() => find.byType(AstrEventRow);
 
-    testWidgets('seven consecutive dates in order across the 2026-10-25 daylight-saving change, one date column each',
+    testWidgets('seven consecutive dates in order across the 2026-10-25 daylight-saving change, one date card each',
         (WidgetTester tester) async {
       final SemanticsHandle handle = tester.ensureSemantics();
       await pumpSection(
@@ -118,17 +119,18 @@ void main() {
 
       expect(find.text('Upcoming events'), findsOneWidget);
       expect(rows(), findsNWidgets(8));
-      // The date column once per date, even for the 24th that holds two rows.
-      for (final String day in <String>['23', '24', '25', '26', '27', '28', '29']) {
-        expect(find.text(day), findsOneWidget, reason: 'the date column of $day');
+      // The date once per date, even for the 24th that holds two rows.
+      for (final String day in <String>[
+        'Friday 23 October', 'Saturday 24 October', 'Sunday 25 October', 'Monday 26 October', 'Tuesday 27 October', 'Wednesday 28 October', 'Thursday 29 October'
+      ]) {
+        expect(find.text(day), findsOneWidget, reason: 'the subheader of $day');
       }
-      expect(find.text('Oct'), findsNWidgets(7));
-      for (final String weekday in <String>['Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu']) {
-        expect(find.text(weekday), findsOneWidget);
-      }
+      expect(find.byType(AstrGlassCard), findsNWidgets(8), reason: 'one card per date inside the section card');
       // Date order, top to bottom.
       final List<double> tops = <double>[
-        for (final String day in <String>['23', '24', '25', '26', '27', '28', '29']) tester.getTopLeft(find.text(day)).dy,
+        for (final String day in <String>[
+        'Friday 23 October', 'Saturday 24 October', 'Sunday 25 October', 'Monday 26 October', 'Tuesday 27 October', 'Wednesday 28 October', 'Thursday 29 October'
+      ]) tester.getTopLeft(find.text(day)).dy,
       ];
       expect(tops, <double>[...tops]..sort(), reason: 'the dates run in date order');
       expect(find.bySemanticsLabel('Sunday 25 October'), findsOneWidget, reason: 'the group is named by its date');
@@ -167,8 +169,8 @@ void main() {
       expect(find.text(AstrEventList.unsupportedWords), findsOneWidget);
       expect(find.text(UpcomingEventsSection.emptyCaption), findsNothing, reason: 'an outage is never an empty period');
       expect(find.byType(AstrBusyAction), findsNothing, reason: 'neither state can recover');
-      expect(find.text('26'), findsOneWidget, reason: 'each state sits in its own dated group');
-      expect(find.text('27'), findsOneWidget);
+      expect(find.text('Monday 26 October'), findsOneWidget, reason: 'each state sits in its own dated group');
+      expect(find.text('Tuesday 27 October'), findsOneWidget);
     });
 
     testWidgets('a recoverable failure offers Retry for that date only and asks that date again',
@@ -252,11 +254,11 @@ void main() {
               _at(10, 11, 20)));
 
       expect(find.text('Mars and Jupiter'), findsOneWidget);
-      expect(find.text('Clouds not included'), findsOneWidget, reason: 'the existing per-row note (OPEN-8)');
+      expect(find.textContaining('Clouds not included'), findsOneWidget, reason: 'the existing per-row note (OPEN-8)');
       expect(find.text(UpcomingEventsSection.emptyCaption), findsNothing);
     });
 
-    testWidgets('the same event on Home and in the Forecast group reads equal words and has the same map control',
+    testWidgets('the same event on Home and in the Forecast group reads equal words, and neither offers the map',
         (WidgetTester tester) async {
       final SemanticsHandle handle = tester.ensureSemantics();
       final List<CelestialEvent> events = <CelestialEvent>[
@@ -276,7 +278,7 @@ void main() {
       await settle(tester);
       final List<AstrEventRow> home = tester.widgetList<AstrEventRow>(find.byType(AstrEventRow)).toList();
       expect(home.length, 2);
-      expect(find.bySemanticsLabel('Show on Sky Map, Mars and Jupiter'), findsOneWidget);
+      expect(find.bySemanticsLabel('Show on Sky Map, Mars and Jupiter'), findsNothing);
       rig.dispose();
 
       // Forecast: the selected night is the 10th, so its first upcoming date is the 11th.
@@ -293,7 +295,7 @@ void main() {
       ));
       await settle(tester);
       final List<AstrEventRow> forecast = tester.widgetList<AstrEventRow>(find.byType(AstrEventRow)).toList();
-      expect(find.bySemanticsLabel('Show on Sky Map, Mars and Jupiter'), findsOneWidget);
+      expect(find.bySemanticsLabel('Show on Sky Map, Mars and Jupiter'), findsNothing);
 
       expect(forecast.length, home.length);
       for (int i = 0; i < home.length; i++) {
@@ -307,7 +309,7 @@ void main() {
             home[i].visibility?.window == null ? isNull : '${home[i].visibility!.window} tomorrow');
         expect(forecast[i].visibility?.note, home[i].visibility?.note);
         expect(forecast[i].visibility?.tone, home[i].visibility?.tone);
-        expect(forecast[i].onShowOnMap != null, home[i].onShowOnMap != null, reason: forecast[i].name);
+        expect(forecast[i].onShowOnMap, isNull, reason: forecast[i].name);
       }
       handle.dispose();
     });
@@ -410,22 +412,6 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(AstrEventRow), findsNWidgets(21));
       expect(find.textContaining('more'), findsNothing, reason: 'no cap and so no words about one');
-    });
-
-    testWidgets('at a wide phone the date sits beside its rows and at 320 it moves above them',
-        (WidgetTester tester) async {
-      final UpcomingEvents state = seven((DateTime day) =>
-          EventNight.computed(frameDate: day, rows: <EvaluatedEvent>[_informationalRow('Equinox ${day.day}', _at(10, day.day))]));
-      await pumpState(tester, state);
-      final Offset wideDay = tester.getTopLeft(find.text('23'));
-      final Offset wideRow = tester.getTopLeft(find.text('Equinox 23'));
-      expect(wideRow.dx, greaterThan(wideDay.dx + 40), reason: 'beside: the row starts after the 55 column');
-
-      await pumpState(tester, state, width: 320);
-      await tester.pump();
-      final Offset narrowDay = tester.getTopLeft(find.text('23'));
-      final Offset narrowRow = tester.getTopLeft(find.text('Equinox 23'));
-      expect(narrowRow.dy, greaterThan(narrowDay.dy), reason: 'stacked: the date line is above the rows');
     });
   });
 }

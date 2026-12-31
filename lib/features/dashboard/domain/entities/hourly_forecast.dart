@@ -17,6 +17,7 @@ class HourlyForecast extends Equatable {
     this.isStale = false,
     this.lastUpdated,
     this.weatherCode,
+    this.jetStreamKph,
   });
   final DateTime time;
   final double cloudCover;
@@ -31,6 +32,9 @@ class HourlyForecast extends Equatable {
   final DateTime? lastUpdated;
   final int? weatherCode;
 
+  /// Wind at 250 hPa, near the jet stream, in km/h; null when not known.
+  final double? jetStreamKph;
+
   /// Creates a copy with optionally modified fields.
   HourlyForecast copyWith({
     DateTime? time,
@@ -43,6 +47,7 @@ class HourlyForecast extends Equatable {
     bool? isStale,
     DateTime? lastUpdated,
     int? weatherCode,
+    double? jetStreamKph,
   }) {
     return HourlyForecast(
       time: time ?? this.time,
@@ -55,9 +60,10 @@ class HourlyForecast extends Equatable {
       isStale: isStale ?? this.isStale,
       lastUpdated: lastUpdated ?? this.lastUpdated,
       weatherCode: weatherCode ?? this.weatherCode,
+      jetStreamKph: jetStreamKph ?? this.jetStreamKph,
     );
   }
 
   @override
-  List<Object?> get props => <Object?>[time, cloudCover, temperatureC, humidity, windSpeedKph, seeingScore, seeingLabel, isStale, lastUpdated, weatherCode];
+  List<Object?> get props => <Object?>[time, cloudCover, temperatureC, humidity, windSpeedKph, seeingScore, seeingLabel, isStale, lastUpdated, weatherCode, jetStreamKph];
 }

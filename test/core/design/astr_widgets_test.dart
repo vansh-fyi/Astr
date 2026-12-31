@@ -52,6 +52,32 @@ int _lit(WidgetTester tester, Finder rating) => _bars(tester, rating)
     .length;
 
 void main() {
+  testWidgets('a pressable card squeezes and lights its edge without a glow; a plain one has no press (UAT 19, test 7)',
+      (WidgetTester tester) async {
+    int presses = 0;
+    Widget host(VoidCallback? onPressed) => MaterialApp(
+        home: Scaffold(body: Center(child: AstrMoonCard(angle: 135, illumination: 0.85, onPressed: onPressed))));
+    BoxDecoration surface() => tester
+        .widget<Container>(find.descendant(of: find.byType(AstrMoonCard), matching: find.byWidgetPredicate((Widget w) =>
+            w is Container && w.decoration is BoxDecoration && w.constraints?.minHeight == AstrSpace.f144 + AstrSpace.f21)))
+        .decoration! as BoxDecoration;
+
+    await tester.pumpWidget(host(null));
+    expect(find.byType(AstrPressable), findsNothing);
+    final BoxDecoration rest = surface();
+
+    await tester.pumpWidget(host(() => presses++));
+    expect(surface().border, rest.border);
+    final TestGesture press = await tester.startGesture(tester.getCenter(find.byType(AstrMoonCard)));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, 0.97);
+    expect(surface().border, isNot(rest.border));
+    expect(surface().boxShadow, rest.boxShadow, reason: 'cards never glow');
+    await press.up();
+    await tester.pump(const Duration(seconds: 1));
+    expect(presses, 1);
+  });
+
   testWidgets('cloud info icon groups the message and separates Retry',
       (WidgetTester tester) async {
     final SemanticsHandle semantics = tester.ensureSemantics();

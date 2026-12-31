@@ -27,6 +27,7 @@ void main() {
     final AstrVisibilityCard card =
         await pump(tester, const VisibilityState(lightPollution: measured, availability: Availability.available, location: here));
     expect(card.state, AstrDataState.data);
+    expect(card.onPressed, isNotNull, reason: 'a press opens the Atmospherics sheet');
     expect(find.text('Zone 4'), findsOneWidget);
     expect(find.text('Rural Sky'), findsOneWidget);
     expect(find.text('21.30 MPSAS'), findsOneWidget);

@@ -1,116 +1,64 @@
-/// SeeingCalculator Service - AC#2, AC#4
-/// Calculates atmospheric seeing quality using Pickering Scale (1-10) heuristic
-/// 
-/// **AC#2: Heuristic Calculation Model**
-/// The true Pickering scale is observational (astronomer visually assesses star diffraction
-/// pattern through telescope). This implementation uses meteorological data as a proxy.
-/// 
-/// **AC#4: Algorithm Logic**
-/// - Base Score: Start at 10 (perfect seeing)
-/// - Temperature Gradient Penalty:
-///   * variance > 5°C over 3 hours: -2 points (high turbulence)
-///   * variance > 3°C over 3 hours: -1 point (moderate turbulence)
-/// - Wind Speed Penalty:
-///   * wind > 30 km/h: -3 points (severe atmospheric mixing)
-///   * wind > 20 km/h: -2 points
-///   * wind > 10 km/h: -1 point
-/// - Humidity Bonus:
-///   * humidity > 70% with stable temp (<3°C variance): +1 point (stable air mass)
-/// - Final Score: Clamp to 1-10 range
-/// 
-/// **Research Citations:**
-/// - Pickering, William H. (Harvard College Observatory) - Original seeing scale definition
-/// - "Atmospheric Seeing" - Wikipedia (https://en.wikipedia.org/wiki/Astronomical_seeing)
-/// - Atmospheric turbulence factors: Temperature gradients, wind shear, humidity
-///   (Sources: SPIE, astrobackyard.com)
+/// Estimates atmospheric seeing on the Pickering names (1 to 10) from forecast
+/// weather.
+///
+/// The true Pickering scale is an observer's judgement of a star's diffraction
+/// pattern through a telescope. This is a proxy, and its steps are a proposal,
+/// not a measurement:
+///
+/// - Start at 10.
+/// - Wind near the jet stream (250 hPa, about 10 km up), the usual cause of poor
+///   seeing on a calm night: above 60 km/h 1 point, above 100 km/h 2, above
+///   140 km/h 3, above 180 km/h 4.
+/// - Wind at the ground (10 m): above 10 km/h 1 point, above 20 km/h 2, above
+///   30 km/h 3.
+/// - Temperature change over the last three hourly values: above 3 °C 1 point,
+///   above 5 °C 2.
+/// - Without the upper wind the score is at most 8, because Excellent cannot be
+///   supported from ground weather alone.
 library;
 
 class SeeingCalculator {
-  /// Calculates Pickering Seeing score (1-10) from hourly weather data
-  /// 
-  /// AC#4: Input requires at least 3 hours of data for temperature variance calculation
-  /// Returns tuple: (score, label)
-  /// 
-  /// Labels (AC#1):
-  /// - 1-2: "Extremely Poor"
-  /// - 3-4: "Poor"
-  /// - 5-6: "Fair"
-  /// - 7-8: "Good"
-  /// - 9-10: "Excellent"
+  /// The most a score can be when the upper wind is not known ("Good").
+  static const int groundOnlyCap = 8;
+
+  /// The rising upper wind limits, in km/h; each one passed costs 1 point.
+  static const List<double> upperWindLimits = <double>[60, 100, 140, 180];
+
+  /// Returns the score (1 to 10) and its label: 9 to 10 Excellent, 7 to 8 Good,
+  /// 5 to 6 Fair, 3 to 4 Poor, 1 to 2 Extremely Poor.
+  ///
+  /// [temperatures] are the hour's own and up to two hours before it, in °C;
+  /// [windSpeed] and [upperWindSpeed] are the hour's, in km/h.
   (int, String) calculateSeeing({
-    required List<double> temperatures, // Hourly temperatures in °C (AC#3)
-    required List<double> windSpeeds,   // Hourly wind speeds in km/h (AC#3)
-    required List<double> humidities,   // Hourly humidity percentages (AC#3)
+    required List<double> temperatures,
+    required double windSpeed,
+    double? upperWindSpeed,
   }) {
-    // Validate input data
-    if (temperatures.isEmpty || windSpeeds.isEmpty || humidities.isEmpty) {
-      return (5, 'Fair'); // Default to middle score if no data
+    int score = 10 - _steps(windSpeed, const <double>[10, 20, 30]) - _steps(_change(temperatures), const <double>[3, 5]);
+    if (upperWindSpeed == null) {
+      if (score > groundOnlyCap) score = groundOnlyCap;
+    } else {
+      score -= _steps(upperWindSpeed, upperWindLimits);
     }
-
-    // Use current hour (index 0) for instant calculations
-    final double currentWind = windSpeeds[0];
-    final double currentHumidity = humidities[0];
-
-    // Calculate temperature variance over 3 hours (AC#4)
-    final double tempVariance = _calculateTemperatureVariance(temperatures);
-
-    // AC#4: Start with base score (perfect seeing)
-    int score = 10;
-
-    // AC#4: Temperature Gradient Penalty
-    if (tempVariance > 5.0) {
-      score -= 2; // High turbulence
-    } else if (tempVariance > 3.0) {
-      score -= 1; // Moderate turbulence
-    }
-
-    // AC#4: Wind Speed Penalty
-    if (currentWind > 30.0) {
-      score -= 3; // Severe atmospheric mixing
-    } else if (currentWind > 20.0) {
-      score -= 2;
-    } else if (currentWind > 10.0) {
-      score -= 1;
-    }
-
-    // AC#4: Humidity Bonus (stable air mass)
-    if (currentHumidity > 70.0 && tempVariance < 3.0) {
-      score += 1;
-    }
-
-    // AC#4: Clamp final score to 1-10 range
     score = score.clamp(1, 10);
-
-    // AC#1: Map score to descriptive label
-    final String label = _getSeeingLabel(score);
-
-    return (score, label);
+    return (score, _label(score));
   }
 
-  /// Calculates temperature variance over 3-hour window
-  /// Returns maximum temperature difference in °C
-  double _calculateTemperatureVariance(List<double> temperatures) {
-    if (temperatures.length < 3) {
-      // Not enough data for 3-hour window, use available data
-      if (temperatures.length == 1) return 0;
-      return (temperatures.reduce((double a, double b) => a > b ? a : b) - 
-              temperatures.reduce((double a, double b) => a < b ? a : b)).abs();
-    }
+  /// How many of the rising [limits] the [value] is above.
+  static int _steps(double value, List<double> limits) => limits.where((double limit) => value > limit).length;
 
-    // Use first 3 hours (indices 0, 1, 2)
-    final List<double> threeHourData = temperatures.take(3).toList();
-    final double maxTemp = threeHourData.reduce((double a, double b) => a > b ? a : b);
-    final double minTemp = threeHourData.reduce((double a, double b) => a < b ? a : b);
-    
-    return (maxTemp - minTemp).abs();
+  /// The largest difference between the [temperatures]; none for fewer than two.
+  static double _change(List<double> temperatures) {
+    if (temperatures.length < 2) return 0;
+    final List<double> sorted = <double>[...temperatures]..sort();
+    return sorted.last - sorted.first;
   }
 
-  /// Maps Pickering score to descriptive label (AC#1)
-  String _getSeeingLabel(int score) {
-    if (score >= 9) return 'Excellent';  // 9-10
-    if (score >= 7) return 'Good';       // 7-8
-    if (score >= 5) return 'Fair';       // 5-6
-    if (score >= 3) return 'Poor';       // 3-4
-    return 'Extremely Poor';              // 1-2
+  static String _label(int score) {
+    if (score >= 9) return 'Excellent';
+    if (score >= 7) return 'Good';
+    if (score >= 5) return 'Fair';
+    if (score >= 3) return 'Poor';
+    return 'Extremely Poor';
   }
 }

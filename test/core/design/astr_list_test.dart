@@ -71,6 +71,12 @@ Iterable<double> _opacities(WidgetTester tester, Finder of) => tester
     .map((Opacity o) => o.opacity);
 
 void main() {
+  testWidgets('a short row sits on the centre of its least height (UAT 19, test 11)', (WidgetTester tester) async {
+    await tester.pumpWidget(_host(const AstrListRow(title: 'Red mode')));
+    expect(tester.getSize(_row).height, greaterThanOrEqualTo(AstrSpace.f55));
+    expect(tester.getCenter(find.text('Red mode')).dy, closeTo(tester.getCenter(_row).dy, 0.5));
+  });
+
   group('AstrHourlyList', () {
     const List<AstrHour> hours = <AstrHour>[
       AstrHour(
@@ -87,7 +93,7 @@ void main() {
           wind: '13 km/h',
           seeing: 'Fair'),
     ];
-    testWidgets('shows five columns and all values, and the current hour has a wash and no word',
+    testWidgets('shows six columns and all values, and the current hour has a wash and no word',
         (WidgetTester tester) async {
       await tester.pumpWidget(_host(const AstrHourlyList(hours: hours)));
       for (final String text in <String>[
@@ -96,6 +102,7 @@ void main() {
         'CLOUD',
         'TEMP',
         'WIND',
+        'JET STREAM',
         'SEEING',
         '21:00',
         '12%',
@@ -108,18 +115,9 @@ void main() {
       }
       expect(find.text('Now'), findsNothing);
       expect(find.byType(AstrPill), findsNothing);
-      final BoxDecoration now = tester
-          .widget<Container>(find
-              .ancestor(
-                  of: find.text('21:00'), matching: find.byType(Container))
-              .first)
-          .decoration! as BoxDecoration;
-      final BoxDecoration later = tester
-          .widget<Container>(find
-              .ancestor(
-                  of: find.text('22:00'), matching: find.byType(Container))
-              .first)
-          .decoration! as BoxDecoration;
+      final List<TableRow> rows = tester.widget<Table>(find.byType(Table)).children;
+      final BoxDecoration now = rows[1].decoration! as BoxDecoration;
+      final BoxDecoration later = rows[2].decoration! as BoxDecoration;
       expect(now.color, AstrRoles.accent.withValues(alpha: Mag.m4));
       expect(later.color, isNull);
       expect((now.border! as Border).top.color, AstrRoles.hair);
@@ -169,14 +167,32 @@ void main() {
           const AstrHourlyList(hours: <AstrHour>[], note: 'No night here')));
       expect(find.text('No night here'), findsOneWidget);
     });
-    testWidgets('at 320 rows stay inside the width and ellipsise',
-        (WidgetTester tester) async {
-      await tester
-          .pumpWidget(_host(const AstrHourlyList(hours: hours), width: 320));
-      expect(find.text('11 km/h'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      expect(tester.widget<Text>(find.text('11 km/h')).overflow,
-          TextOverflow.ellipsis);
+    testWidgets('the longest words are never cut, at 320 and at larger text', (WidgetTester tester) async {
+      const AstrHourlyList longest = AstrHourlyList(hours: <AstrHour>[
+        AstrHour(
+            time: '21:00',
+            cloud: '100%',
+            temperature: '-10°',
+            wind: '113 km/h',
+            jetStream: '292 km/h',
+            seeing: 'Extremely Poor'),
+      ]);
+      for (final (double width, double scale) in <(double, double)>[(377, 1), (320, 1), (377, 2)]) {
+        await tester.pumpWidget(_scaledHost(SizedBox(width: width, child: longest), scale));
+        await tester.drag(find.byType(Table), const Offset(-2000, 0));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        for (final String text in <String>['100%', '292 km/h', 'JET STREAM', 'Extremely Poor']) {
+          expect(tester.renderObject<RenderParagraph>(find.text(text)).didExceedMaxLines, isFalse);
+        }
+        expect(tester.getRect(find.text('Extremely Poor')).right,
+            lessThanOrEqualTo(tester.getRect(find.byType(AstrHourlyList)).right),
+            reason: 'the last column can always be reached');
+      }
+    });
+    testWidgets('an unknown jet stream reads --', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrHourlyList(hours: hours)));
+      expect(find.text('--'), findsNWidgets(2));
     });
   });
   group('AstrListRow', () {

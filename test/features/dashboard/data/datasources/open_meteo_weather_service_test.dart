@@ -25,7 +25,7 @@ void main() {
       expect(options.queryParameters['past_days'], 11);
       expect(options.queryParameters['forecast_days'], 12);
       expect(options.queryParameters['hourly'],
-          'temperature_2m,relative_humidity_2m,cloud_cover,wind_speed_10m,weather_code');
+          'temperature_2m,relative_humidity_2m,cloud_cover,wind_speed_10m,weather_code,wind_speed_250hPa');
       handler.resolve(Response<dynamic>(requestOptions: options, statusCode: 200, data: data));
     }));
     return OpenMeteoWeatherService(dio);
@@ -37,6 +37,16 @@ void main() {
     final Map<String, dynamic> result = await serviceReturning(body()).getHourlyForecast(origin);
     expect(result['time'], <String>['1970-01-01T00:00:00.000Z', '1970-01-01T02:00:00.000Z']);
     expect(result['cloudCover'], <double>[20, 30]);
+  });
+
+  test('the upper wind is optional: an hour without it is kept, with no value', () async {
+    expect((await serviceReturning(body()).getHourlyForecast(origin))['upperWind'], <double?>[null, null]);
+
+    final Map<String, dynamic> data = body();
+    (data['hourly'] as Map<String, dynamic>)['wind_speed_250hPa'] = <num?>[120, 90, null];
+    final Map<String, dynamic> result = await serviceReturning(data).getHourlyForecast(origin);
+    expect(result['cloudCover'], <double>[20, 30]);
+    expect(result['upperWind'], <double?>[120, null], reason: 'aligned with the hours kept');
   });
 
   test('returns the provider grid cell and its elevation', () async {

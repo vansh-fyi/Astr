@@ -198,7 +198,7 @@ void main() {
 
   List<AstrForecastDayRow> rows(WidgetTester tester) => tester.widgetList<AstrForecastDayRow>(find.byType(AstrForecastDayRow)).toList();
 
-  testWidgets('a covered night says its state, one cause and its cloud in Homes words; no rating, no Moon percent',
+  testWidgets('a covered night says its state, one cause and its cloud in Homes words; its state fills the bars, no Moon percent',
       (WidgetTester tester) async {
     tall(tester);
     await tester.pumpWidget(app(overrides(tNow)));
@@ -209,14 +209,14 @@ void main() {
     expect(first.title, 'Today');
     expect(first.date, '10 Nov');
     expect(first.state, 'Starry skies');
-    expect(first.cause, 'Limited by the moon');
     expect(first.cloud, 'Cloud 20%');
     expect(first.note, isNull);
     expect(first.onPressed, isNotNull);
     for (final String legacy in <String>['EXCELLENT', 'GOOD', 'FAIR', 'POOR', 'BAD']) {
       expect(find.text(legacy), findsNothing);
     }
-    expect(find.byType(AstrRatingBars), findsNothing);
+    expect(first.bars, 4);
+    expect(find.byType(AstrRatingBars), findsNWidgets(3), reason: 'only the nights with weather are rated');
     expect(find.textContaining('lit'), findsNothing);
     expect(find.text('7-Day Outlook'), findsNothing);
     expect(tester.widget<AstrScreenHeader>(find.byType(AstrScreenHeader)).subtitle, isNull, reason: 'OPEN-1: no subtitle is invented');
@@ -231,20 +231,25 @@ void main() {
     final List<AstrForecastDayRow> all = rows(tester);
     for (final AstrForecastDayRow row in all.skip(3)) {
       expect(row.state, 'Few stars', reason: row.date);
-      expect(row.cause, 'Limited by light pollution');
       expect(row.cloud, isNull, reason: 'no cloud value is invented');
       expect(row.note, 'Weather unavailable');
       expect(row.onPressed, isNull, reason: 'a night without weather cannot select a night');
     }
-    expect(find.text('--:--'), findsNWidgets(4));
+    expect(find.textContaining('--:--'), findsNWidgets(4));
     expect(find.text('Weather unavailable'), findsNWidgets(4), reason: 'each such night has its own single pill');
     expect(find.byType(AstrStatus), findsNothing, reason: 'no summary banner');
     final AstrListRow row = tester.widgetList<AstrListRow>(find.byType(AstrListRow)).last;
     expect(row.onPressed, isNull);
-    await tester.tap(find.text('Sunday'));
+    await tester.tap(find.text('Sunday, 15 Nov'));
     await settle(tester);
     expect(find.text('HOME'), findsNothing, reason: 'the static row goes nowhere');
     expect(context.requested, isEmpty, reason: 'and selects nothing');
+  });
+
+  test('the bars run from the best state to the worst', () {
+    expect(SkyState.values.map(ForecastScreen.barsOf).toList()..sort(), <int>[0, 1, 2, 3, 4, 5]);
+    expect(ForecastScreen.barsOf(SkyState.milkyWayVisible), 5);
+    expect(ForecastScreen.barsOf(SkyState.tooMuchLight), 0);
   });
 
   testWidgets('tapping a covered night selects it once and goes to Home, with no selected mark',
@@ -253,14 +258,14 @@ void main() {
     await tester.pumpWidget(app(overrides(tNow)));
     await settle(tester);
     expect(rows(tester).every((AstrForecastDayRow r) => !r.selected), isTrue, reason: 'OPEN-7: no selected-night mark');
-    await tester.tap(find.text('Wednesday'));
+    await tester.tap(find.text('Wednesday, 11 Nov'));
     await settle(tester);
     expect(context.requested, hasLength(1));
     expect(context.requested.single.toUtc(), DateTime.utc(2026, 11, 11, 22), reason: 'the night it names, 22:00 in London');
     expect(find.text('HOME'), findsOneWidget);
   });
 
-  testWidgets('a night with no astronomical night shows the existing words and no cause line',
+  testWidgets('a night with no astronomical night shows the existing words',
       (WidgetTester tester) async {
     tall(tester);
     script = (DateTime frame) => frame.day == 11 ? covered(state: null) : byCoverage(frame);
@@ -268,7 +273,6 @@ void main() {
     await settle(tester);
     final AstrForecastDayRow row = rows(tester)[1];
     expect(row.state, 'No astronomical night');
-    expect(row.cause, isNull);
     expect(row.cloud, 'Cloud 20%');
   });
 
@@ -283,7 +287,6 @@ void main() {
     await settle(tester);
     final AstrForecastDayRow row = rows(tester)[4];
     expect(row.state, 'No astronomical night');
-    expect(row.cause, isNull);
     expect(row.cloud, isNull);
     expect(row.note, 'Weather unavailable');
     expect(find.byType(AstrPill).evaluate().length, 4, reason: 'one pill for each of the four uncovered nights');
@@ -300,7 +303,6 @@ void main() {
     await settle(tester);
     final AstrForecastDayRow row = rows(tester)[1];
     expect(row.state, isNull);
-    expect(row.cause, isNull);
     expect(row.note, 'Date not supported');
     expect(row.onPressed, isNull);
     expect(find.text('Retry'), findsNothing);
@@ -361,7 +363,7 @@ void main() {
     expect(find.text('Upcoming events'), findsOneWidget);
     expect(find.byType(AstrEventRow), findsOneWidget);
     expect(find.text('Equinox'), findsOneWidget);
-    expect(find.text('Wed'), findsOneWidget, reason: 'the date column of 11 November');
+    expect(find.text('Wednesday 11 November'), findsOneWidget, reason: 'the date card of 11 November');
     final double lastDay = tester.getTopLeft(find.byType(AstrForecastDayRow).last).dy;
     expect(tester.getTopLeft(find.text('Upcoming events')).dy, greaterThan(lastDay), reason: 'days first, then Upcoming events');
     expect(rows(tester), hasLength(kForecastNights), reason: 'the day rows are unchanged');

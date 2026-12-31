@@ -19,18 +19,24 @@ class AstrHour {
       required this.temperature,
       required this.wind,
       required this.seeing,
+      this.jetStream = '--',
       this.cloudColor,
+      this.jetStreamColor,
       this.seeingColor,
       this.now = false});
   final String time;
   final String cloud;
   final String temperature;
   final String wind;
+
+  /// The wind near the jet stream, about 10 km up; `--` when it is not known.
+  final String jetStream;
   final String seeing;
 
-  /// Optional tint for the cloud and seeing values; null keeps the text colour.
+  /// Optional tint for the cloud, jet stream and seeing values; null keeps the text colour.
   /// The value text stays, so the tint never carries the meaning alone.
   final Color? cloudColor;
+  final Color? jetStreamColor;
   final Color? seeingColor;
 
   /// The current hour: its row keeps a wash of the accent at [Mag.m4]. No word
@@ -38,7 +44,9 @@ class AstrHour {
   final bool now;
 }
 
-/// The hourly forecast as five flexible columns. The current hour keeps an
+/// The hourly forecast as six columns, each as wide as its own words with the
+/// free width shared. When they do not fit, as at very large text, the table
+/// scrolls sideways and no value is cut. The current hour keeps an
 /// accent wash and no word. Empty data is a normal AstrStatus, and numeric
 /// readouts use tabular figures.
 class AstrHourlyList extends StatelessWidget {
@@ -61,9 +69,17 @@ class AstrHourlyList extends StatelessWidget {
         fontFeatures: const <FontFeature>[FontFeature.tabularFigures()]);
     TextStyle tinted(TextStyle style, Color? color) =>
         color == null ? style : style.copyWith(color: color);
-    Widget cell(String value, TextStyle style) => Expanded(
-        child: Text(value,
-            style: style, maxLines: 1, overflow: TextOverflow.ellipsis));
+    // The row's own padding (f8 by f13) sits in its cells, with f5 between two.
+    List<Widget> row(List<(String, TextStyle)> cells) => <Widget>[
+          for (final (int i, (String value, TextStyle style)) in cells.indexed)
+            Padding(
+                padding: EdgeInsetsDirectional.only(
+                    top: AstrSpace.f8,
+                    bottom: AstrSpace.f8,
+                    start: i == 0 ? AstrSpace.f13 : 0,
+                    end: i == cells.length - 1 ? AstrSpace.f13 : AstrSpace.f5),
+                child: Text(value, style: style)),
+        ];
     return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -75,40 +91,44 @@ class AstrHourlyList extends StatelessWidget {
               child: DecoratedBox(
                   decoration: astrGlassSurface(
                       radius: AstrRadius.f13, edge: AstrRoles.hair),
-                  child:
-                      Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
-                    Padding(
-                        padding: const EdgeInsets.symmetric(
-                            vertical: AstrSpace.f8, horizontal: AstrSpace.f13),
-                        child: Row(children: <Widget>[
-                          for (final String name in const <String>[
-                            'TIME',
-                            'CLOUD',
-                            'TEMP',
-                            'WIND',
-                            'SEEING'
-                          ])
-                            cell(name, AstrText.labelSm),
-                        ])),
+                  child: LayoutBuilder(
+                      builder: (BuildContext context, BoxConstraints box) => SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: ConstrainedBox(
+                              constraints: BoxConstraints(minWidth: box.maxWidth),
+                              child: Table(
+                      defaultColumnWidth: const IntrinsicColumnWidth(),
+                      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                      children: <TableRow>[
+                    TableRow(
+                        children: row(<(String, TextStyle)>[
+                      for (final String name in const <String>[
+                        'TIME',
+                        'CLOUD',
+                        'TEMP',
+                        'WIND',
+                        'JET STREAM',
+                        'SEEING'
+                      ])
+                        (name, AstrText.labelSm),
+                    ])),
                     for (final AstrHour hour in hours)
-                      Container(
-                          padding: const EdgeInsets.symmetric(
-                              vertical: AstrSpace.f8,
-                              horizontal: AstrSpace.f13),
+                      TableRow(
                           decoration: BoxDecoration(
                               color: hour.now
                                   ? AstrRoles.accent.withValues(alpha: Mag.m4)
                                   : null,
                               border: Border(
                                   top: BorderSide(color: AstrRoles.hair))),
-                          child: Row(children: <Widget>[
-                            cell(hour.time, values),
-                            cell(hour.cloud, tinted(values, hour.cloudColor)),
-                            cell(hour.temperature, values),
-                            cell(hour.wind, values),
-                            cell(hour.seeing, tinted(values, hour.seeingColor)),
+                          children: row(<(String, TextStyle)>[
+                            (hour.time, values),
+                            (hour.cloud, tinted(values, hour.cloudColor)),
+                            (hour.temperature, values),
+                            (hour.wind, values),
+                            (hour.jetStream, tinted(values, hour.jetStreamColor)),
+                            (hour.seeing, tinted(values, hour.seeingColor)),
                           ])),
-                  ]))),
+                  ])))))),
         ]);
   }
 }
@@ -153,6 +173,22 @@ class AstrRowVisibility {
       spoken ??
       <String>[label, if (window != null) window!, if (note != null) note!]
           .join(', ');
+}
+
+/// How large the words of an [AstrListRow] are (`.is-text-medium`).
+/// The detail is the subtitle and the window and note of the visibility slot.
+enum AstrRowText {
+  /// The title at step 0 and the detail at step -2.
+  regular,
+
+  /// The title at step 0 and the detail at step -1.
+  medium;
+
+  /// The muted small label, one type step up when medium.
+  TextStyle get _detail => switch (this) {
+        regular => AstrText.labelSm,
+        medium => AstrText.labelMd.copyWith(color: AstrRoles.muted),
+      };
 }
 
 /// A row of a list (the `.app-hour` cell roles): plain glass at least
@@ -205,6 +241,7 @@ class AstrListRow extends StatelessWidget {
     this.subtitleMaxLines = 2,
     this.icon,
     this.leading,
+    this.leadingSize = AstrSize.mark,
     this.trailing,
     this.trailingIcon,
     this.selected = false,
@@ -217,6 +254,8 @@ class AstrListRow extends StatelessWidget {
     this.expanded,
     this.spokenSubtitle,
     this.visibility,
+    this.text = AstrRowText.regular,
+    this.trailingAtTop = false,
   })  : assert(expanded == null || onPressed != null,
             'a disclosure row is pressable'),
         assert(expanded == null || trailingIcon == null,
@@ -242,6 +281,10 @@ class AstrListRow extends StatelessWidget {
   /// A mark at the start, held in an [AstrSize.mark] square. Ignored when
   /// [icon] is set.
   final Widget? leading;
+
+  /// The square that holds [leading]: the mark (55) by default, or a smaller
+  /// tile edge such as [AstrSpace.f34].
+  final double leadingSize;
 
   /// A widget at the end, such as a value or a pill.
   final Widget? trailing;
@@ -275,6 +318,13 @@ class AstrListRow extends StatelessWidget {
 
   /// The visibility tag and local window under the identity; null draws none.
   final AstrRowVisibility? visibility;
+
+  /// How large the row's words are.
+  final AstrRowText text;
+
+  /// Whether [trailing] starts on the title's line in place of the row's centre,
+  /// for a trailing column whose first line reads with the title.
+  final bool trailingAtTop;
 
   @override
   Widget build(BuildContext context) {
@@ -322,16 +372,21 @@ class AstrListRow extends StatelessWidget {
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            // Content shorter than the row's least height sits on its centre.
+            mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
           LayoutBuilder(
             builder: (BuildContext context, BoxConstraints box) => Row(
+              crossAxisAlignment: trailingAtTop
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.center,
               spacing: AstrSpace.f13,
               children: <Widget>[
                 if (icon != null)
                   Icon(icon, size: AstrSize.icon, color: c)
                 else if (leading != null)
-                  SizedBox.square(dimension: AstrSize.mark, child: leading),
+                  SizedBox.square(dimension: leadingSize, child: leading),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -350,7 +405,7 @@ class AstrListRow extends StatelessWidget {
                             overflow: disclosure || subtitleMaxLines == null
                                 ? null
                                 : TextOverflow.ellipsis,
-                            style: AstrText.labelSm),
+                            style: text._detail),
                     ],
                   ),
                 ),
@@ -381,8 +436,9 @@ class AstrListRow extends StatelessWidget {
                     icon != null
                         ? AstrSize.icon + AstrSpace.f13
                         : leading != null
-                            ? AstrSize.mark + AstrSpace.f13
-                            : 0),
+                            ? leadingSize + AstrSpace.f13
+                            : 0,
+                    text._detail),
             ],
           ),
         );
@@ -432,7 +488,7 @@ class AstrListRow extends StatelessWidget {
 /// wrapping at large text. It sits under the identity, as wide as the row and
 /// indented past the leading mark ([indent]), so the trailing magnitude and
 /// chevron never narrow it. The words are excluded from semantics and heard once.
-Widget _visibilitySlot(AstrRowVisibility slot, double indent) => Padding(
+Widget _visibilitySlot(AstrRowVisibility slot, double indent, TextStyle detail) => Padding(
       padding: EdgeInsetsDirectional.only(top: AstrSpace.f3, start: indent),
       child: Semantics(
         label: slot.heard,
@@ -444,8 +500,8 @@ Widget _visibilitySlot(AstrRowVisibility slot, double indent) => Padding(
           children: <Widget>[
             AstrPill(slot.label,
                 quiet: slot.quiet, info: slot.quiet, tone: slot.tone),
-            if (slot.window != null) Text(slot.window!, style: AstrText.labelSm),
-            if (slot.note != null) Text(slot.note!, style: AstrText.labelSm),
+            if (slot.window != null) Text(slot.window!, style: detail),
+            if (slot.note != null) Text(slot.note!, style: detail),
           ],
         ),
       ),

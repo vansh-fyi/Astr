@@ -72,9 +72,11 @@ class WeatherRepositoryImpl implements IWeatherRepository, IWeatherSource {
       final List<double> humidities = (data['humidity'] as List<dynamic>).cast<double>();
       final List<double> windSpeeds = (data['windSpeed'] as List<dynamic>).cast<double>();
       final List<dynamic> codes = data['weatherCode'] as List<dynamic>;
+      final List<dynamic>? upperWinds = data['upperWind'] as List<dynamic>?;
+      final List<DateTime> hours = <DateTime>[for (final String t in times) DateTime.parse(t).toUtc()];
       final List<HourlyForecast> forecasts = <HourlyForecast>[
-        for (int i = 0; i < times.length; i++) _hour(DateTime.parse(times[i]).toUtc(), cloudCovers[i],
-            temperatures[i], humidities[i], windSpeeds[i], (codes[i] as num).toInt()),
+        for (int i = 0; i < times.length; i++) _hour(hours[i], cloudCovers[i], _lastHours(hours, temperatures, i),
+            humidities[i], windSpeeds[i], (upperWinds?[i] as num?)?.toDouble(), (codes[i] as num).toInt()),
       ];
       final WeatherGrid cell = WeatherGrid(latitude: (grid['latitude'] as num).toDouble(),
           longitude: (grid['longitude'] as num).toDouble(), elevationM: (grid['elevation'] as num?)?.toDouble());
@@ -99,11 +101,19 @@ class WeatherRepositoryImpl implements IWeatherRepository, IWeatherSource {
     }
   }
 
-  HourlyForecast _hour(DateTime time, double cloud, double temperature, double humidity, double wind, int code) {
+  /// The temperatures of hour [i] and of the two hours before it, oldest first.
+  /// A missing hour is left out, never replaced by an older one.
+  static List<double> _lastHours(List<DateTime> hours, List<double> temperatures, int i) => <double>[
+        for (int j = i < 2 ? 0 : i - 2; j <= i; j++)
+          if (hours[i].difference(hours[j]) <= const Duration(hours: 2)) temperatures[j],
+      ];
+
+  HourlyForecast _hour(DateTime time, double cloud, List<double> temperatures, double humidity, double wind,
+      double? upperWind, int code) {
     final (int seeingScore, String seeingLabel) = _seeingCalculator.calculateSeeing(
-        temperatures: <double>[temperature], windSpeeds: <double>[wind], humidities: <double>[humidity]);
-    return HourlyForecast(time: time, weatherCode: code, cloudCover: cloud, temperatureC: temperature,
-        humidity: humidity.round(), windSpeedKph: wind, seeingScore: seeingScore, seeingLabel: seeingLabel);
+        temperatures: temperatures, windSpeed: wind, upperWindSpeed: upperWind);
+    return HourlyForecast(time: time, weatherCode: code, cloudCover: cloud, temperatureC: temperatures.last,
+        humidity: humidity.round(), windSpeedKph: wind, jetStreamKph: upperWind, seeingScore: seeingScore, seeingLabel: seeingLabel);
   }
 
   static FailureReason _reason(DioException error) => switch (error.type) {

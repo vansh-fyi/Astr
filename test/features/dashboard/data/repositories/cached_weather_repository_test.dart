@@ -254,6 +254,20 @@ void main() {
     expect(h.first.time.minute, 0);
   });
   group('envelope', () {
+    test('the jet stream wind survives a restart, and an hour saved without one reads unknown', () async {
+      when(() => source.fetchForecast(a)).thenAnswer((_) async {
+        final List<HourlyForecast> hours = allHours(a);
+        return ok(<HourlyForecast>[hours.first.copyWith(jetStreamKph: 212.5), ...hours.skip(1)]);
+      });
+      await repo.getForecast(a);
+      repo.dispose();
+      repo = CachedWeatherRepository(innerRepository: source, cacheBox: box, now: () => now);
+      final List<HourlyForecast> restored = (await repo.getForecast(a)).payload!.hours;
+      expect(restored.first.jetStreamKph, 212.5);
+      expect(restored[1].jetStreamKph, isNull);
+      verify(() => source.fetchForecast(a)).called(1);
+    });
+
     test('reports grid, elevation and fetch time; a restart and cache hits keep them', () async {
       final DataEnvelope<WeatherForecast> first = await repo.getForecast(a);
       expect(first.availability, Availability.available);

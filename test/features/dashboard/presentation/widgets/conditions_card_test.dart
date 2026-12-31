@@ -409,7 +409,8 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(attempts, 2, reason: 'Retry must issue a new repository fetch');
-    expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+    expect(find.byType(AstrSheet), findsNothing, reason: 'Retry is its own press, not the bar\'s');
+    expect(find.bySemanticsLabel(RegExp('Loading')), findsOneWidget);
     expect(find.text('Retry'), findsNothing);
     fetched.complete(<HourlyForecast>[
       HourlyForecast(
@@ -444,11 +445,23 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('Retry')), findsNothing);
   });
 
+  test('the title is Today, Tomorrow, Yesterday or the date, on the place\'s own calendar', () {
+    String title(DateTime date, {bool current = false}) => ConditionsCard.dayTitle(
+        AstrContext(selectedDate: date, location: london, isCurrentTime: current), DateTime.utc(2026, 12, 31, 20));
+
+    expect(title(DateTime.utc(2026, 12, 31, 20), current: true), 'Today');
+    expect(title(DateTime.utc(2026, 12, 31, 5)), 'Today');
+    expect(title(DateTime.utc(2027, 1, 1, 1)), 'Tomorrow', reason: 'across the year');
+    expect(title(DateTime.utc(2026, 12, 30, 23)), 'Yesterday');
+    expect(title(DateTime.utc(2027, 1, 3, 20)), '3 Jan');
+    expect(title(DateTime.utc(2026, 12, 29, 20)), '29 Dec');
+  });
+
   testWidgets(
       'shows the night facts, cloud cover and the four times in the observer zone',
       (WidgetTester tester) async {
     await pump(tester);
-    expect(find.text('Tonight'), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
     expect(find.text('8 dark hours, moon up for 3'), findsOneWidget);
     expect(find.text('Cloud Cover'), findsOneWidget);
     expect(find.text('10%'), findsOneWidget);
@@ -553,6 +566,26 @@ void main() {
     expect(note(tester), "The Moon doesn't set on this date", reason: 'the pill states the fact plainly');
   });
 
+  testWidgets('a Moon that only does not rise keeps --:-- and says nothing in a pill (UAT 19, test 8)',
+      (WidgetTester tester) async {
+    final AstronomyCrossing set = AstronomyCrossing(AstronomyCrossingKind.set, DateTime.utc(2025, 1, 1, 9));
+    final ControlledSky sky = ControlledSky();
+    sky.outcomes[CelestialBody.moon] = AstronomyComputed<DailyAstronomyEvents>(
+        DailyAstronomyEvents(
+          startUtc: DateTime.utc(2025),
+          endUtc: DateTime.utc(2025, 1, 2),
+          crossings: <AstronomyCrossing>[set],
+          rise: const AstronomyEventAbsent(),
+          set: AstronomyEventCrossings(<AstronomyCrossing>[set]),
+        ),
+        _scripted);
+    await pump(tester, sky: sky);
+    await settle(tester);
+    expect(cell(tester, 'MOONRISE'), '--:--');
+    expect(timeCell(tester, 'MOONRISE').spoken, 'No rise on this date');
+    expect(note(tester), isNull);
+  });
+
   testWidgets("today's absence follows the place's own civil date, not UTC", (WidgetTester tester) async {
     // 16:30 UTC on 23 July is already 01:30 on 24 July in Tokyo.
     await pump(tester,
@@ -575,7 +608,7 @@ void main() {
     expect(note(tester), 'Rise and set times not supported for this date');
     expect(find.text('Date not supported'), findsNothing, reason: 'no status block in place of the cells');
     expect(find.text('Retry'), findsNothing);
-    expect(find.text('Selected night'), findsOneWidget, reason: 'the selected date is kept');
+    expect(tester.widget<AstrConditionsCard>(find.byType(AstrConditionsCard)).title, '22 May', reason: 'the selected date is kept');
     expect(find.text('Sky data is missing'), findsOneWidget, reason: 'the night facts need the same supported night (D-13)');
     expect(find.text('10%'), findsOneWidget);
   });
@@ -683,7 +716,7 @@ void main() {
     expect(timesRetry(), findsNothing);
     expect(find.textContaining('Updated'), findsNothing, reason: 'no success message');
     expect(sky.nightCalls, nights, reason: 'Retry does not rerun the night or other regions');
-    expect(find.text('Selected night'), findsOneWidget, reason: 'the selected date is kept');
+    expect(tester.widget<AstrConditionsCard>(find.byType(AstrConditionsCard)).title, '1 Dec', reason: 'the selected date is kept');
     semantics.dispose();
   });
 
@@ -993,7 +1026,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('06:02'), findsNWidgets(2));
-    expect(find.text('Selected night'), findsOneWidget);
+    expect(tester.widget<AstrConditionsCard>(find.byType(AstrConditionsCard)).title, '3 Jan');
   });
 
   testWidgets('a weather failure shows the cloud bar error, not 0%',
@@ -1035,6 +1068,16 @@ void main() {
     expect(find.text('0%'), findsOneWidget,
         reason: 'genuine zero remains measured data');
     expect(find.text('Updating'), findsNothing);
+  });
+
+  testWidgets('the cloud bar opens the same atmospherics sheet as Explore', (WidgetTester tester) async {
+    await pump(tester, extra: <Override>[
+      visibilityProvider.overrideWith((Ref ref) => VisibilityNotifier(_NoZoneService())),
+    ]);
+    await tester.tap(find.byType(AstrCloudBar));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.text('Atmospherics'), findsOneWidget);
   });
 
   testWidgets('Explore opens the shared atmospherics sheet',

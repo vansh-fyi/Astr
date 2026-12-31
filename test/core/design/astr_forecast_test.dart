@@ -1,7 +1,7 @@
 // The Forecast day row (website/content/components/forecast-day-row.mdx, D-04
 // to D-06, OPEN-2). One observing night as a list row: the weekday or Today, the
-// date and the sky state, one cause line, and at the end the cloud value or
-// --:-- with at most one short pill. A night with weather coverage is a pressable
+// date and the cloud value or --:--, and at the end the sky
+// state over the bars it fills with at most one short pill. A night with weather coverage is a pressable
 // row; a night without it is a static row at full strength that can never select
 // a night. The row draws only what it is given, shows every line at 200 percent
 // text and at 320 logical pixels, and keeps its trailing column at or under f144.
@@ -51,7 +51,7 @@ Widget _covered({VoidCallback? onPressed, bool selected = false}) => AstrForecas
       title: 'Tuesday',
       date: '29 Dec',
       state: 'Starry skies',
-      cause: 'Limited by cloud',
+      bars: 4,
       cloud: 'Cloud 32%',
       selected: selected,
       onPressed: onPressed ?? () {},
@@ -61,21 +61,26 @@ const Widget _beyond = AstrForecastDayRow(
   title: 'Saturday',
   date: '9 Jan',
   state: 'Starry skies',
-  cause: 'Nothing significant limits the sky',
   note: 'Weather unavailable',
 );
 
 void main() {
   group('covered night', () {
-    testWidgets('shows the title, the date and state, the cause and the cloud value', (WidgetTester tester) async {
+    testWidgets('shows the title, the date, the cloud and the state over its bars', (WidgetTester tester) async {
       await tester.pumpWidget(_host(_covered()));
 
-      expect(find.text('Tuesday'), findsOneWidget);
-      // The first subtitle line is the date and the state, the second is the cause.
-      expect(tester.widget<AstrListRow>(_row).subtitle, '29 Dec · Starry skies\nLimited by cloud');
-      expect(find.text('Cloud 32%'), findsOneWidget);
-      expect(find.text('--:--'), findsNothing);
+      expect(find.text('Tuesday, 29 Dec'), findsOneWidget);
+      expect(tester.widget<AstrListRow>(_row).subtitle, 'Cloud 32%');
+      expect(find.text('Starry skies'), findsOneWidget);
+      expect(tester.widget<AstrRatingBars>(find.byType(AstrRatingBars)).lit, 4);
+      expect(find.textContaining('--:--'), findsNothing);
       expect(find.byType(AstrPill), findsNothing);
+    });
+
+    testWidgets('the state is on the line of the title', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(_covered()));
+
+      expect(tester.getRect(find.text('Starry skies')).top, tester.getRect(find.text('Tuesday, 29 Dec')).top);
     });
 
     testWidgets('is one button and reports each press once', (WidgetTester tester) async {
@@ -106,22 +111,22 @@ void main() {
         title: 'Tuesday',
         date: '29 Dec',
         state: 'Starry skies',
-        cause: 'Limited by cloud',
         cloud: 'Cloud 32%',
         note: 'Date not supported',
       )));
 
-      expect(find.text('Cloud 32%'), findsOneWidget);
+      expect(find.textContaining('Cloud 32%'), findsOneWidget);
       expect(find.byType(AstrPill), findsOneWidget);
     });
   });
 
   group('night beyond weather coverage', () {
-    testWidgets('shows the state, the cause, --:-- and exactly one pill', (WidgetTester tester) async {
+    testWidgets('shows the state, --:-- and exactly one pill', (WidgetTester tester) async {
       await tester.pumpWidget(_host(_beyond));
 
-      expect(tester.widget<AstrListRow>(_row).subtitle, '9 Jan · Starry skies\nNothing significant limits the sky');
-      expect(find.text('--:--'), findsOneWidget);
+      expect(tester.widget<AstrListRow>(_row).subtitle, '--:--');
+      expect(find.text('Starry skies'), findsOneWidget);
+      expect(find.byType(AstrRatingBars), findsNothing, reason: 'no bars for half an answer');
       expect(find.text('Weather unavailable'), findsOneWidget);
       expect(find.byType(AstrPill), findsOneWidget);
       final AstrPill pill = tester.widget<AstrPill>(find.byType(AstrPill));
@@ -169,24 +174,22 @@ void main() {
       final SemanticsHandle semantics = tester.ensureSemantics();
       await tester.pumpWidget(_host(_beyond));
 
-      expect(tester.widget<Text>(find.text('--:--')).semanticsLabel, 'Unavailable');
       // The row's one name carries the word, not the dashes.
-      expect(tester.getSemantics(_row).label, contains('Unavailable'));
+      expect(tester.getSemantics(_row).label, allOf(contains('Unavailable'), isNot(contains('--:--'))));
       semantics.dispose();
     });
   });
 
   group('other states', () {
-    testWidgets('weather failed keeps the state and cause with its one pill, static', (WidgetTester tester) async {
+    testWidgets('weather failed keeps the state with its one pill, static', (WidgetTester tester) async {
       await tester.pumpWidget(_host(const AstrForecastDayRow(
         title: 'Friday',
         date: '1 Jan',
         state: 'Few stars',
-        cause: 'Limited by the moon',
         note: 'Weather unavailable for this time',
       )));
 
-      expect(find.text('--:--'), findsOneWidget);
+      expect(tester.widget<AstrListRow>(_row).subtitle, '--:--');
       expect(find.text('Weather unavailable for this time'), findsOneWidget);
       expect(find.byType(AstrPill), findsOneWidget);
       expect(tester.widget<AstrListRow>(_row).onPressed, isNull);
@@ -199,12 +202,12 @@ void main() {
         note: 'Date not supported',
       )));
 
-      expect(tester.widget<AstrListRow>(_row).subtitle, '28 Dec 2027');
+      expect(tester.widget<AstrListRow>(_row).subtitle, '--:--');
       expect(find.text('Date not supported'), findsOneWidget);
       expect(find.byType(AstrPill), findsOneWidget);
     });
 
-    testWidgets('a night with no darkness shows its words and no cause line', (WidgetTester tester) async {
+    testWidgets('a night with no darkness shows its words', (WidgetTester tester) async {
       await tester.pumpWidget(_host(const AstrForecastDayRow(
         title: 'Sunday',
         date: '21 Jun',
@@ -212,16 +215,16 @@ void main() {
         cloud: 'Cloud 12%',
       )));
 
-      expect(tester.widget<AstrListRow>(_row).subtitle, '21 Jun · The sky does not get dark enough');
-      expect(find.text('Cloud 12%'), findsOneWidget);
+      expect(tester.widget<AstrListRow>(_row).subtitle, 'Cloud 12%');
+      expect(find.text('The sky does not get dark enough'), findsOneWidget);
       expect(find.byType(AstrPill), findsNothing);
     });
 
     testWidgets('loading shows the title, the date and the spinner and no values', (WidgetTester tester) async {
       await tester.pumpWidget(_host(const AstrForecastDayRow(title: 'Wednesday', date: '30 Dec', loading: true)));
 
-      expect(find.text('Wednesday'), findsOneWidget);
-      expect(tester.widget<AstrListRow>(_row).subtitle, '30 Dec');
+      expect(find.text('Wednesday, 30 Dec'), findsOneWidget);
+      expect(tester.widget<AstrListRow>(_row).subtitle, isNull);
       expect(find.byType(AstrSpinner), findsOneWidget);
       expect(find.text('--:--'), findsNothing);
       expect(find.byType(AstrPill), findsNothing);
@@ -246,19 +249,21 @@ void main() {
   });
 
   group('what the row refuses', () {
-    test('a loading row takes no state, cause, cloud value or note', () {
+    test('a loading row takes no state, cloud value or note', () {
       expect(() => AstrForecastDayRow(title: 't', date: 'd', loading: true, state: 'Starry skies'), throwsAssertionError);
       expect(() => AstrForecastDayRow(title: 't', date: 'd', loading: true, cloud: 'Cloud 1%'), throwsAssertionError);
       expect(() => AstrForecastDayRow(title: 't', date: 'd', loading: true, note: 'Weather unavailable'), throwsAssertionError);
+    });
+
+    test('bars need a state and stay within 0 to 5', () {
+      expect(() => AstrForecastDayRow(title: 't', date: 'd', cloud: 'Cloud 1%', bars: 3), throwsAssertionError);
+      expect(() => AstrForecastDayRow(title: 't', date: 'd', state: 's', cloud: 'Cloud 1%', bars: 6), throwsAssertionError);
     });
 
     test('--:-- needs its one pill', () {
       expect(() => AstrForecastDayRow(title: 't', date: 'd', state: 'Starry skies'), throwsAssertionError);
     });
 
-    test('a cause line needs a state', () {
-      expect(() => AstrForecastDayRow(title: 't', date: 'd', cause: 'Limited by cloud', cloud: 'Cloud 1%'), throwsAssertionError);
-    });
   });
 
   group('long text and narrow width', () {
@@ -266,7 +271,6 @@ void main() {
       title: 'Wednesday',
       date: '30 Dec',
       state: 'Milky Way visible',
-      cause: 'Limited by light pollution',
       note: 'Weather unavailable for this time',
     );
 
@@ -276,8 +280,9 @@ void main() {
           await tester.pumpWidget(_host(longest, width: width, scale: scale));
 
           expect(tester.takeException(), isNull);
-          expect(find.text('Wednesday'), findsOneWidget);
-          expect(tester.widget<AstrListRow>(_row).subtitle, '30 Dec · Milky Way visible\nLimited by light pollution');
+          expect(find.text('Wednesday, 30 Dec'), findsOneWidget);
+          expect(tester.widget<AstrListRow>(_row).subtitle, '--:--');
+          expect(find.text('Milky Way visible'), findsOneWidget);
           expect(find.text('Weather unavailable for this time'), findsOneWidget);
           expect(tester.widget<AstrListRow>(_row).titleMaxLines, isNull);
           expect(tester.widget<AstrListRow>(_row).subtitleMaxLines, isNull);
@@ -302,7 +307,8 @@ void main() {
       await tester.pumpWidget(_host(_covered(), width: 320, scale: 2));
 
       expect(tester.takeException(), isNull);
-      expect(find.text('Cloud 32%'), findsOneWidget);
+      expect(find.textContaining('Cloud 32%'), findsOneWidget);
+      expect(find.byType(AstrRatingBars), findsOneWidget);
     });
   });
 }

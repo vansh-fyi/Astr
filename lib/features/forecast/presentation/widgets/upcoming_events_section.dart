@@ -10,10 +10,10 @@ import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../../events/index.dart';
 
 /// Forecast's Upcoming events (CONTEXT D-17, UX-01): the events of the seven observing nights after Home's
-/// selected night, grouped by observing date in date order, each date with the date column. It computes
+/// selected night, grouped by observing date in date order, each date a card with the date as its subheader. It computes
 /// nothing and maps nothing of its own: it reads [upcomingEventsStateProvider] (the same night-keyed family
 /// Home's Events of today reads) and draws every row through [eventRowContent] and [eventRowWidget], so a
-/// row, its glyph, its map control and its words are exactly Home's.
+/// row, its glyph and its words are exactly Home's. It offers no map: the tag takes the map button's place.
 ///
 /// The four outcomes stay apart, per date: a date that was computed with no event is not drawn (and when all
 /// seven are that, the one caption of an empty period); a date outside coverage is its own group with the
@@ -60,9 +60,6 @@ class UpcomingEventsSection extends ConsumerWidget {
       }) =>
           AstrEventGroup(
             label: full,
-            weekday: DateFormat('EEE').format(day),
-            day: day.day.toString(),
-            month: DateFormat('MMM').format(day),
             rows: rows,
             note: note,
             unsupported: unsupported,

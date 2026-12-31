@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/data/data_envelope.dart';
 import '../../../../core/design/astr_feedback.dart';
@@ -44,9 +45,7 @@ class ConditionsCard extends ConsumerWidget {
     final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
     final DateTime Function() clock = ref.watch(observerClockProvider);
 
-    final String title = observer == null || observer.isCurrentTime
-        ? 'Tonight'
-        : 'Selected night';
+    final String title = observer == null ? 'Today' : dayTitle(observer, clock());
 
     // Event times are shown in the observed place's time zone, not the phone's.
     String? local(DateTime instant) {
@@ -71,6 +70,9 @@ class ConditionsCard extends ConsumerWidget {
         ? (events.isLoading ? null : failed)
         : eventCells(slots.moon, body: 'Moon', today: today, local: local);
 
+    void explore() => unawaited(
+        showAstrSheet<void>(context: context, builder: (_) => const AtmosphericsSheet()));
+
     return AstrConditionsCard(
       title: title,
       subtitle: facts.isLoading ? 'Reading the sky' : _facts(facts.value),
@@ -93,9 +95,31 @@ class ConditionsCard extends ConsumerWidget {
       timesNote: sun == null || moon == null ? null : timesNote(sun: sun, moon: moon, today: today),
       onTimesRetry: retryable ? () => retryTimes(ref) : null,
       timesRetryBusy: retrying,
-      onExplore: () => showAstrSheet<void>(
-          context: context, builder: (_) => const AtmosphericsSheet()),
+      onExplore: explore,
+      onCloudPressed: explore,
     );
+  }
+
+  /// The selected day as the card's title: Today, Tomorrow or Yesterday against
+  /// the place's own civil date at [now], or the date, such as "3 Jan". An
+  /// unresolved zone gives the date, never a guess from the phone's zone.
+  static String dayTitle(AstrContext observer, DateTime now) {
+    if (observer.isCurrentTime) return 'Today';
+    try {
+      final DateTime selected = observer.localTime;
+      final DateTime current = observerTime(observer.location, now);
+      final int days = DateTime.utc(selected.year, selected.month, selected.day)
+          .difference(DateTime.utc(current.year, current.month, current.day))
+          .inDays;
+      return switch (days) {
+        0 => 'Today',
+        1 => 'Tomorrow',
+        -1 => 'Yesterday',
+        _ => DateFormat('d MMM').format(selected),
+      };
+    } on Object {
+      return DateFormat('d MMM').format(observer.selectedDate);
+    }
   }
 
   /// Whether the day's times can be retried: a body's calculation failed in a
@@ -129,7 +153,8 @@ class ConditionsCard extends ConsumerWidget {
   /// the horizon all day". Anything else keeps its [EventGap] for the note. An
   /// indeterminate slot is never an absence. [subject] names the body in the
   /// facts when "The [body]" does not fit, such as an object's own name
-  /// ("Sirius stays up all day").
+  /// ("Sirius stays up all day"). A Moon that sets but does not rise has no
+  /// fact: its cell is `--:--` and still says why to a screen reader.
   static BodyEvents eventCells(AstronomyOutcome<DailyAstronomyEvents> outcome,
       {required String body, String? subject, required bool today, required String? Function(DateTime) local}) {
     final String when = today ? 'today' : 'on this date';
@@ -160,7 +185,8 @@ class ConditionsCard extends ConsumerWidget {
         final String? fact = noRise && noSet
             ? "$who doesn't rise or set $when"
             : noRise
-                ? "$who doesn't rise $when"
+                // A Moon that only does not rise is `--:--` alone, no pill (owner, 2026-12-31).
+                ? (body == 'Moon' ? null : "$who doesn't rise $when")
                 : noSet
                     ? "$who doesn't set $when"
                     : null;

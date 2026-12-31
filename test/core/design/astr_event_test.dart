@@ -54,6 +54,8 @@ List<SemanticsNode> _buttons(WidgetTester tester) {
 
 int _occurrences(String text, String of) => of.allMatches(text).length;
 
+void _noMap() {}
+
 void main() {
   group('informational event', () {
     testWidgets('shows the name and the time and no tag', (WidgetTester tester) async {
@@ -91,6 +93,7 @@ void main() {
         name: _name,
         glyph: TablerIcons.moon,
         visibility: AstrRowVisibility('Good', window: 'from 21:40', note: 'Clouds not included'),
+        onShowOnMap: _noMap,
       )));
 
       expect(find.text(_name), findsOneWidget);
@@ -183,6 +186,27 @@ void main() {
       expect(calls, 1);
     });
 
+    testWidgets('without a map button the tag stands at the end and its window is the one line', (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: AstrEventRow(
+            name: 'Venus at greatest western elongation',
+            glyph: TablerIcons.moon,
+            visibility: AstrRowVisibility('Fair', window: 'from 04:39 in 4 days'),
+          ),
+        ),
+      ));
+
+      final AstrListRow row = tester.widget<AstrListRow>(find.byType(AstrListRow));
+      expect(row.visibility, isNull);
+      expect(row.subtitle, 'from 04:39 in 4 days');
+      final Rect tag = tester.getRect(find.byType(AstrPill));
+      expect(tag.left, greaterThan(tester.getRect(find.text('Venus at greatest western elongation')).right));
+      expect(find.bySemanticsLabel(RegExp('Fair, from 04:39 in 4 days')), findsOneWidget);
+      semantics.dispose();
+    });
+
     testWidgets('the map label is a parameter and still ends in the event name', (WidgetTester tester) async {
       final SemanticsHandle semantics = tester.ensureSemantics();
       await tester.pumpWidget(_host(AstrEventRow(
@@ -206,9 +230,9 @@ void main() {
       final AstrGlassTile mark = tester.widget<AstrGlassTile>(_mark);
       expect(mark.round, isTrue);
       expect(mark.decorative, isTrue);
-      expect(mark.size, AstrTileSize.md);
+      expect(mark.size, AstrTileSize.sm);
       expect(mark.onPressed, isNull);
-      expect(tester.getSize(_mark), const Size.square(AstrSpace.f55));
+      expect(tester.getSize(_mark), const Size.square(AstrSpace.f34));
       // The mark's label is not spoken: the name is heard once, as the row's own text.
       expect(_occurrences(tester.getSemantics(_row).label, _name), 1);
       expect(_buttons(tester), isEmpty);

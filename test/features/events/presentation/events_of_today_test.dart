@@ -113,7 +113,7 @@ void main() {
       expect(find.text('23:00'), findsNothing, reason: 'the occurrence time is not repeated on a rateable row');
     });
 
-    testWidgets('a row with an object has the map control and a row with none has no control (D-15)',
+    testWidgets('no row offers the map control',
         (WidgetTester tester) async {
       final SemanticsHandle handle = tester.ensureSemantics();
       await pumpHome(
@@ -123,9 +123,9 @@ void main() {
               extra: <Override>[zoneFollowsPlace]));
 
       expect(rows(), findsNWidgets(2));
-      expect(find.bySemanticsLabel('Show on Sky Map, Mars and Jupiter'), findsOneWidget);
+      expect(find.bySemanticsLabel('Show on Sky Map, Mars and Jupiter'), findsNothing);
       expect(find.bySemanticsLabel(RegExp('Show on Sky Map, September equinox')), findsNothing,
-          reason: 'an event with no associated object draws no control');
+          reason: 'no row draws a control');
       handle.dispose();
     });
 

@@ -249,6 +249,9 @@ void main() {
   const List<String> legacy = <String>['EXCELLENT', 'GOOD', 'FAIR', 'POOR', 'BAD'];
 
   /// The number of lines a laid-out paragraph occupies: its height over the height of its first line.
+  // The subheader of a date card, such as 'Wednesday 11 November'.
+  Finder dated(int d, String month) => find.textContaining(RegExp('^[A-Z][a-z]+day $d $month\$'));
+
   int lines(RenderParagraph p) => (p.size.height / p.getFullHeightForCaret(const TextPosition(offset: 0))).round();
 
   group('Forecast acceptance states at the phone width (UI-SPEC Acceptance Matrix)', () {
@@ -264,7 +267,7 @@ void main() {
       final List<AstrForecastDayRow> frame = rows(tester);
       expect(frame, hasLength(kForecastNights));
       expect(frame.every((AstrForecastDayRow r) => r.loading), isTrue, reason: "London's rows must not show under Madrid");
-      expect(frame.every((AstrForecastDayRow r) => r.state == null && r.cause == null && r.cloud == null && r.note == null), isTrue);
+      expect(frame.every((AstrForecastDayRow r) => r.state == null && r.cloud == null && r.note == null), isTrue);
       expect(find.descendant(of: find.byType(AstrForecastDayRow), matching: find.byType(AstrSpinner)), findsNWidgets(kForecastNights));
       expect(find.text('Upcoming events'), findsOneWidget);
       expect(find.byType(AstrEventRow), findsNothing, reason: "London's events must not show under Madrid");
@@ -275,14 +278,13 @@ void main() {
       expect(find.text(UpcomingEventsSection.emptyCaption), findsNothing, reason: 'loading is never an empty period');
     });
 
-    testWidgets('data: covered rows say state, cause and cloud; the seven dated event groups follow, days first',
+    testWidgets('data: covered rows say state and cloud; the seven dated event groups follow, days first',
         (WidgetTester tester) async {
       await pumpScene(tester, _dataScene());
       final List<AstrForecastDayRow> all = rows(tester);
       expect(all, hasLength(kForecastNights));
       for (final AstrForecastDayRow row in all.take(3)) {
         expect(row.state, 'Starry skies', reason: row.date);
-        expect(row.cause, 'Limited by the moon', reason: row.date);
         expect(row.cloud, 'Cloud 20%', reason: row.date);
         expect(row.note, isNull, reason: row.date);
         expect(row.onPressed, isNotNull, reason: row.date);
@@ -290,18 +292,17 @@ void main() {
       expect(all.first.title, 'Today');
       expect(find.byType(AstrEventRow), findsNWidgets(7));
       for (int d = 11; d <= 17; d++) {
-        expect(find.text('$d'), findsOneWidget, reason: 'the date column of 11 November onward, once per date: $d');
+        expect(dated(d, 'November'), findsOneWidget, reason: 'one date card from 11 November onward: $d');
         expect(find.text('Equinox $d'), findsOneWidget);
       }
-      expect(find.text('Nov'), findsNWidgets(7));
-      final List<double> tops = <double>[for (int d = 11; d <= 17; d++) tester.getTopLeft(find.text('$d')).dy];
+      final List<double> tops = <double>[for (int d = 11; d <= 17; d++) tester.getTopLeft(dated(d, 'November')).dy];
       expect(tops, <double>[...tops]..sort(), reason: 'the dates run in date order');
       final double lastDay = tester.getTopLeft(find.byType(AstrForecastDayRow).last).dy;
       expect(tester.getTopLeft(find.text('Upcoming events')).dy, greaterThan(lastDay));
       for (final String word in legacy) {
         expect(find.text(word), findsNothing);
       }
-      expect(find.byType(AstrRatingBars), findsNothing);
+      expect(find.byType(AstrRatingBars), findsNWidgets(3), reason: 'one set of bars per night with weather');
       expect(find.byType(AstrStatus), findsNothing);
     });
 
@@ -381,7 +382,6 @@ void main() {
       await pumpScene(tester, scene);
       final AstrForecastDayRow unsupported = rows(tester)[1];
       expect(unsupported.state, isNull);
-      expect(unsupported.cause, isNull);
       expect(unsupported.note, 'Date not supported');
       expect(unsupported.onPressed, isNull);
       expect(find.text('Retry'), findsNothing, reason: 'no limit here can recover');
@@ -436,7 +436,6 @@ void main() {
       await pumpScene(tester, scene);
       final AstrForecastDayRow polar = rows(tester)[1];
       expect(polar.state, 'No astronomical night');
-      expect(polar.cause, isNull, reason: 'no cause line without a night');
       expect(polar.cloud, 'Cloud 20%');
       expect(find.text('The sky does not get dark enough'), findsOneWidget, reason: 'the no-night words, once');
       expect(find.text('Solstice'), findsOneWidget, reason: 'informational rows are kept');
@@ -574,13 +573,13 @@ void main() {
         (WidgetTester tester) async {
       await pumpPlusFiveToEleven(tester);
       final DateTime before = chainContext.state.value!.selectedDate;
-      expect(find.text('--:--'), findsOneWidget, reason: 'only plus 11 has no weather');
-      await tester.tap(find.text('--:--'), warnIfMissed: false);
+      expect(find.textContaining('--:--'), findsOneWidget, reason: 'only plus 11 has no weather');
+      await tester.tap(find.textContaining('--:--'), warnIfMissed: false);
       await realSettle(tester);
       expect(find.text('HOME'), findsNothing, reason: 'plus 11 goes nowhere');
       expect(chainContext.state.value!.selectedDate, before);
 
-      await tester.tap(find.text('Wednesday')); // 21 October 2026 is a Wednesday and plus 10
+      await tester.tap(find.text('Wednesday, 21 Oct')); // 21 October 2026 is a Wednesday and plus 10
       await realSettle(tester);
       expect(find.text('HOME'), findsOneWidget, reason: 'plus 10 opens that night on Home');
       expect(chainContext.state.value!.selectedDate.toUtc(), DateTime.utc(2026, 10, 21, 21), reason: '22:00 BST of the night it names');
@@ -608,7 +607,7 @@ void main() {
           upcoming: upcoming ?? _sevenDates(name: 'Event with a long enough name'),
         );
 
-    testWidgets('every day row shows its full cause line and pill with no overflow and a trailing column within its cap',
+    testWidgets('every day row shows its words and pill in full with no overflow and a trailing column within its cap',
         (WidgetTester tester) async {
       await pumpScene(tester, _dataScene(), width: narrow, height: 9000, scale: 2);
       expect(tester.takeException(), isNull);
@@ -619,12 +618,6 @@ void main() {
         expect(rect.left, greaterThanOrEqualTo(0));
         expect(rect.right, lessThanOrEqualTo(narrow));
       }
-      // The full cause line is laid out, not clipped to a line count.
-      for (final Element cause in find.textContaining('Limited by the moon').evaluate()) {
-        final RenderParagraph p = cause.renderObject! as RenderParagraph;
-        expect(p.didExceedMaxLines, isFalse);
-      }
-      expect(find.textContaining('Limited by light pollution'), findsWidgets);
       expect(find.text('Weather unavailable'), findsNWidgets(4), reason: 'each uncovered night keeps its one pill, in full');
       // The trailing column never exceeds its cap (the 144 of AstrSpace.f144).
       for (final Element pill in find.byType(AstrPill).evaluate()) {
@@ -650,32 +643,22 @@ void main() {
       }
     });
 
-    testWidgets('Upcoming events: the date column is once per group, one line each, and never meets a row, its mark or its map control',
+    testWidgets('Upcoming events: each date is once over its rows and never meets one',
         (WidgetTester tester) async {
       await pumpScene(tester, _dataScene(), width: narrow, height: 9000, scale: 2);
       expect(tester.takeException(), isNull);
       expect(find.byType(AstrEventRow), findsNWidgets(7));
       final List<Rect> eventRows = <Rect>[for (final Element e in find.byType(AstrEventRow).evaluate()) tester.getRect(find.byWidget(e.widget))];
-      final List<Finder> column = <Finder>[
-        for (int d = 11; d <= 17; d++) find.text('$d'),
-        find.text('Nov'),
-        for (final String w in <String>['Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue']) find.text(w),
-      ];
-      expect(find.text('Nov'), findsNWidgets(7), reason: 'the date column once per date');
-      for (final Finder f in column) {
-        for (final Element e in f.evaluate()) {
-          final RenderParagraph p = e.renderObject! as RenderParagraph;
-          expect(lines(p), 1, reason: 'no wrap in the date column');
-          final Rect rect = tester.getRect(find.byWidget(e.widget));
-          expect(rect.left, greaterThanOrEqualTo(0));
-          expect(rect.right, lessThanOrEqualTo(narrow));
-          for (final Rect row in eventRows) {
-            expect(rect.overlaps(row), isFalse, reason: 'the date column does not collide with a row');
-          }
+      for (int d = 11; d <= 17; d++) {
+        final Rect rect = tester.getRect(dated(d, 'November'));
+        expect(tester.renderObject<RenderParagraph>(dated(d, 'November')).didExceedMaxLines, isFalse);
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(narrow));
+        for (final Rect row in eventRows) {
+          expect(rect.overlaps(row), isFalse, reason: 'the date does not collide with a row');
         }
+        expect(tester.getTopLeft(find.text('Equinox $d')).dy, greaterThan(rect.top));
       }
-      // The narrow form: the date line sits above its rows.
-      expect(tester.getTopLeft(find.text('Equinox 11')).dy, greaterThan(tester.getTopLeft(find.text('11')).dy));
       for (final Rect row in eventRows) {
         expect(row.left, greaterThanOrEqualTo(0));
         expect(row.right, lessThanOrEqualTo(narrow));
@@ -718,9 +701,8 @@ void main() {
       );
       await pumpScene(tester, scene, width: narrow, height: 9000, scale: 2);
       expect(tester.takeException(), isNull);
-      final List<double> tops = <double>[for (int d = 23; d <= 29; d++) tester.getTopLeft(find.text('$d')).dy];
+      final List<double> tops = <double>[for (int d = 23; d <= 29; d++) tester.getTopLeft(dated(d, 'October')).dy];
       expect(tops, <double>[...tops]..sort(), reason: 'the dates run in date order');
-      expect(find.text('Oct'), findsNWidgets(7));
       expect(find.text('23:00'), findsNWidgets(2), reason: '23 and 24 October are summer time, so 22:00 UTC is 23:00');
       expect(find.text('22:00'), findsNWidgets(5), reason: '25 to 29 October are winter time');
     });
